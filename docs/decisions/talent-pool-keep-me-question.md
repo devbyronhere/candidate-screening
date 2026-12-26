@@ -1,0 +1,46 @@
+---
+title: Ask everyone the keep-me question at the end
+status: agreed
+date: 2026-12-26
+basis: Evidence + Assumption
+backed_by: [../investigations/talent-pool-consent.md, ../investigations/legal-ai-act-gdpr-mexico-incentives.md]
+settings: [retention_months]
+---
+# Ask everyone the keep-me question at the end
+
+## At a glance
+- **Decision:** At the end of every chat, ask a separate yes or no question about keeping their details for future roles. Silence counts as no.
+- **Why:** Spain's data protection authority (AEPD) says a talent pool needs its own consent. Asking everyone lets the client run an urgent "message everyone" campaign later, legally.
+- **Basis:** Evidence for the consent rule, Assumption for the 12 month default.
+- **What would change it:** The client's DPO setting a different retention period or wording.
+
+## Decision
+
+Wording:
+
+```
+Can we keep your details for up to {retention_months} months and contact you if a suitable driver role opens? Reply YES or NO. You can say STOP any time. Your answer doesn't affect this application.
+```
+
+- `{retention_months}` comes from the `retention_months` setting. Default 12, labelled Assumption, to be set by the client's DPO.
+- Everyone gets it: qualified, verified, not now and not eligible.
+- Qualified candidates get a prefix: "Separately: if this role doesn't work out..." so it doesn't sound like a rejection.
+- Asked at the end, separate from the application, so the answer can't affect the outcome.
+- Silence counts as no.
+- Only people who said yes are ever contacted again. STOP removes them.
+- No A/B testing of the wording for opt-in rate. Testing for clarity only is a future idea, after DPO sign-off.
+
+## Why
+- Consent must be free, specific and separate. Bundling it with the application would fail that.
+- Asking at the end means the candidate already knows their outcome, so the choice is fairer.
+
+## Options considered
+
+| Option | Pros | Cons |
+|---|---|---|
+| End of chat, everyone (chosen) | Separate, fair, biggest legal pool | One more message |
+| Up front, before screening | Captures drop-offs | Feels bundled, lower trust |
+| Only not now | Shorter for others | Loses qualified people who later drop out |
+
+## What would change it
+- A DPO ruling on retention or wording. Change the setting, not the code.

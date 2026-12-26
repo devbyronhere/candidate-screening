@@ -1,0 +1,44 @@
+---
+title: Settings live in config, admin panel comes after the gate
+status: agreed
+date: 2026-12-26
+basis: Judgment
+backed_by: none
+settings: all, listed below
+---
+# Settings live in config, admin panel comes after the gate
+
+## At a glance
+- **Decision:** The core reads every setting from `config/defaults.py`. There's no settings UI until the gate passes.
+- **Why:** A real admin panel is needed in the end, but it isn't on the gate. Config keeps the behaviour switchable now without the UI cost.
+- **Basis:** Judgment.
+- **What would change it:** The gate passing early.
+
+## Decision
+
+Every setting named so far:
+
+| Setting | Default | Basis | What it does |
+|---|---|---|---|
+| `bicycles_allowed` | Off | Judgment | Bicycles pass the vehicle gate |
+| `insurance_reask_enabled` | On | Judgment | Explicit re-ask on insurance cover |
+| `require_licence_upload` | On | Judgment | Licence photo needed before recruiter contact |
+| `require_insurance_upload` | Off | Judgment | Insurance proof needed before recruiter contact |
+| `require_registration_upload` | Off | Judgment | Registration needed before recruiter contact |
+| `require_dgt_proof_upload` | Off | Judgment | Spain DGT proof needed before recruiter contact |
+| `upload_reminder_hours` | 24, 72 | Judgment | When upload reminders go |
+| `retention_months` | 12 | Assumption | Talent pool keep period, set by the client's DPO |
+| `verification_score_weight` | To be set | Judgment | Score boost for uploads |
+| `verified_first_default` | On | Judgment | Queue toggle starts on |
+| `nudge_in_window_minutes` | To be set | Judgment | When the free nudge goes inside the 24 h window |
+| `template_nudge_after_window` | On | Judgment | One template nudge after the window closes |
+| `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
+| `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
+| `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
+
+## Why
+- Settings in one file are easy to test and easy to show in the video.
+- The admin panel, with an AI-readable change log, is on [the ideas list](../ideas.md).
+
+## What would change it
+- Time left after the gate. The panel is a strong extra for the demo.

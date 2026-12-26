@@ -1,0 +1,24 @@
+# Ideas
+
+**TL;DR:** Good ideas we're not building yet. Each one names the client problem it solves.
+
+**Rule:** everything here is parked until the [9-point gate](decisions/core-first-gate.md) passes. Then pick 1 or 2. The first pick is the live queue and callbacks.
+
+Effort is rough: S (hours), M (a day), L (several days).
+
+| Idea | Client problem it solves | Effort | Status | Link |
+|---|---|---|---|---|
+| Live queue and callbacks | Qualified people wait and drift off before a recruiter calls | M | First after the gate | [queue and callbacks](investigations/queue-and-callbacks.md) |
+| AI document pre-checks | Recruiters spend time on blurry, expired or wrong-class licences | M | After the gate | [document check confidence](investigations/document-check-confidence.md) |
+| Recruiter-picked AI re-engagement | Good leads go cold and nobody has time to chase them | M | Parked | [outcomes and statuses](decisions/outcomes-and-statuses.md) |
+| Talent pool re-engagement | New zones or busy seasons need riders fast | M | Parked | [talent pool consent](investigations/talent-pool-consent.md) |
+| Upload to jump the queue | Recruiters want ready people first; candidates want to be seen sooner | S | Parked | [verification in ranking](decisions/verification-in-ranking.md) |
+| Lead score tuning | Ranking uses guessed weights | M | Parked, needs pilot data | [lead scoring and city supply](investigations/lead-scoring-and-city-supply.md) |
+| Full admin panel with an AI-readable change log | Ops can't change settings without a developer, and nobody knows what changed when | L | Parked | [settings decision](decisions/settings-in-config-admin-panel-after-gate.md) |
+| Vehicle loan partner | Keen people with no vehicle are lost | L | Parked | [screening questions](decisions/screening-questions.md) |
+| Support calls and incentive pay | Some candidates need a person to help them sign up | M | Parked, off by default, needs labour lawyers | [legal note](investigations/legal-ai-act-gdpr-mexico-incentives.md) |
+| Voice agent | Some candidates prefer to talk, not type | L | Parked | none |
+| RAG FAQ | Candidates ask about pay, shifts and zones | M | Parked, no FAQ provided | none |
+| Analytics | Client can't see where candidates drop off | M | Parked | none |
+| Consent clarity A/B test | Unclear consent wording | S | Parked, clarity only, after DPO sign-off | [talent pool decision](decisions/talent-pool-keep-me-question.md) |
+| WhatsApp Flows for structured answers | Typing answers is slower than tapping | M | Parked, not for documents | [WhatsApp boundary](decisions/whatsapp-boundary.md) |

@@ -1,0 +1,46 @@
+# Investigations
+
+**How to use this folder:** read this index first. Each row gives the answer in one line. Open a note only when you need the reasoning or the sources. Every note starts with a five-line "At a glance" block.
+
+Desk research done on Sat 26 Dec 2026, public sources only. Legal notes are not legal advice. "On-site needed" means the answer rests on something only the client, a lawyer or a provider can confirm; those steps are collected in [../on-site-checks.md](../on-site-checks.md).
+
+Strength: **Strong** (primary source says it directly), **Moderate** (good sources, some gaps), **Weak** (little public evidence, mostly reasoning).
+
+## Channel
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Channels, WhatsApp vs SMS vs others](channels-whatsapp-vs-sms.md) | Which channel should candidates in Spain and Mexico use, and what does the 24-hour window mean for the flow? | WhatsApp first, started by the candidate, everything collected inside the free 24 h window, one utility template nudge after it | Moderate | on-site needed | [whatsapp-first-24h-window](../decisions/whatsapp-first-24h-window.md) |
+| [Collecting documents over WhatsApp](whatsapp-document-intake.md) | Can we collect licence and vehicle documents through WhatsApp itself, and what would that take? | Technically the chat works, but compression and the ID policy make our own upload page better, with WhatsApp sending only the link and reminders | Moderate | desk done | [documents-via-upload-page](../decisions/documents-via-upload-page.md), [whatsapp-boundary](../decisions/whatsapp-boundary.md) |
+| [WhatsApp policy on ID documents](whatsapp-id-document-policy.md) | Does the WhatsApp Business Policy let us ask for licence or ID photos in the chat? | No. The policy bans asking for personal ID card numbers, a licence photo shows one, and breaking the rule can end in a permanent ban | Strong | on-site needed | [documents-via-upload-page](../decisions/documents-via-upload-page.md), [whatsapp-boundary](../decisions/whatsapp-boundary.md) |
+| [Document upload drop-off](document-upload-drop-off.md) | How many candidates drop off at document upload, and which design loses the fewest? | No public drop-off data exists (failed search recorded), so one upload page with a checklist is a labelled judgment, to be tested in a pilot | Weak | on-site needed | [documents-via-upload-page](../decisions/documents-via-upload-page.md) |
+
+## Candidates and scoring
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Lead scoring and city supply](lead-scoring-and-city-supply.md) | What predicts a delivery driver who starts and stays, and how should city supply change the queue? | Keep the hard gates, weight the score toward schedule fit and fast replies, and let city supply change outreach speed and queue size, never the gates | Weak | on-site needed | [verification-in-ranking](../decisions/verification-in-ranking.md), [screening-questions](../decisions/screening-questions.md) |
+| [Schedule fit claim check](schedule-fit-claim-check.md) | Is schedule fit really the best-supported predictor of a driver who stays past 90 days? | Weak as worded: the strong evidence is about employer scheduling after hire, so schedule fit is a hypothesis to test and the honest job preview is the supported part | Moderate | desk done | [screening-questions](../decisions/screening-questions.md) |
+| [Talent pool consent](talent-pool-consent.md) | Do we need consent to keep a candidate's details for future roles, and when and how should we ask? | Screening needs no consent, but keeping someone does in Spain, so ask once, separately, at the end of the chat, with silence meaning no | Moderate | on-site needed | [talent-pool-keep-me-question](../decisions/talent-pool-keep-me-question.md) |
+
+## Vehicles and documents
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Vehicle and licence rules (Spain, CDMX)](vehicle-and-licence-rules.md) | Which licence does each delivery vehicle need in Spain and Mexico City, and what must the employer check? | The licence class has to match the vehicle, so screening asks for both and a person checks the documents before the first shift | Moderate | on-site needed | [licence-gate-by-vehicle](../decisions/licence-gate-by-vehicle.md), [screening-questions](../decisions/screening-questions.md), [claim-now-prove-later](../decisions/claim-now-prove-later.md) |
+| [Document check confidence](document-check-confidence.md) | How far can software be trusted to check a driving licence photo, and what must a person still review? | Photo quality, rule checks and name matching are reliable; tamper detection from one photo is not, so a recruiter signs off every time | Moderate | on-site needed | [onboarding-document-checks](../decisions/onboarding-document-checks.md), [claim-now-prove-later](../decisions/claim-now-prove-later.md) |
+| [Spain background and document checks](spain-background-checks.md) | Which licence, fines, criminal record and identity checks can an employer in Spain lawfully run on a delivery driver? | Licence class and validity through the candidate's own DGT proof plus an identity match; no criminal records, fines, social media or credit checks | Weak | on-site needed | [onboarding-document-checks](../decisions/onboarding-document-checks.md) |
+| [Mexico background and document checks](mexico-background-checks.md) | Which licence, fines, criminal record and identity checks can an employer in Mexico lawfully run on a delivery driver? | Licence validity through the public SEMOVI page (CDMX, Edomex), expiry and name checks, consented INE and CURP checks; no blanket criminal record letter | Weak | on-site needed | [onboarding-document-checks](../decisions/onboarding-document-checks.md) |
+
+## Legal
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Legal (AI Act, GDPR, Mexico, incentive pay)](legal-ai-act-gdpr-mexico-incentives.md) | What do the AI Act, GDPR, Spanish labour law and Mexico's data law require of an AI screening agent, and is recruiter incentive pay safe? | Recruitment AI is high-risk from 2 Dec 2027 and an unchecked auto-reject looks like a banned automated decision, so a person confirms outcomes and notices, logs and oversight get built now | Moderate | on-site needed | [human-sign-off-on-outcomes](../decisions/human-sign-off-on-outcomes.md), [talent-pool-keep-me-question](../decisions/talent-pool-keep-me-question.md), [llm-choice](../decisions/llm-choice.md) |
+
+## LLM
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [LLM choice, neutral comparison](llm-neutral-comparison.md) | Which LLM for the demo and for production, judged the same way across vendors? | Haiku 5.5 on the direct API for the demo with synthetic data. Production is open between three EU-processing options, decided by data terms and the eval | Moderate | on-site needed | [llm-choice](../decisions/llm-choice.md), [evals-with-claude-as-baseline](../decisions/evals-with-claude-as-baseline.md) |
+| [LLM choice, first pass](llm-choice-first-pass.md) | Which LLM should run the screening agent? | Picked Claude Haiku 5.5, but the brief leaned toward Anthropic, so it was replaced by the neutral comparison | Weak | superseded | none (superseded by [llm-neutral-comparison](llm-neutral-comparison.md)) |
+
+## Queue
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Queue and callbacks](queue-and-callbacks.md) | How should a live recruiter queue estimate waits, and when should it offer a callback? | Wait is about place × call length ÷ free recruiters. Offer a callback after about 30 s, or straight away if the wait is over 5 min | Weak | on-site needed | none yet (supports the live queue on [ideas](../ideas.md)) |

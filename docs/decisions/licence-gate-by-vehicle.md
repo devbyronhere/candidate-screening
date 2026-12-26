@@ -1,0 +1,45 @@
+---
+title: Licence class must match the vehicle, per country
+status: agreed
+date: 2026-12-26
+basis: Evidence
+backed_by: [../investigations/vehicle-and-licence-rules.md]
+settings: [bicycles_allowed]
+---
+# Licence class must match the vehicle, per country
+
+## At a glance
+- **Decision:** The licence gate checks the class against the vehicle type, using a per-country table. Bicycles are out by default.
+- **Why:** "Has a licence" isn't enough. A car licence doesn't cover a motorbike in Mexico City, and 125cc in Spain needs B held 3+ years or A1.
+- **Basis:** Evidence, from Spanish DGT and CDMX SEMOVI rules.
+- **What would change it:** A rule change, or Grupo Sazón allowing bicycles.
+
+## Decision
+
+| Vehicle | Spain | Mexico City (CDMX) |
+|---|---|---|
+| Moped (up to 50cc) | AM, or any higher class | Motorbike licence (A1 or A2) |
+| Motorbike 125cc | A1, or B held 3+ years (Spain only) | A1 or A2 |
+| Bigger motorbike | A2 or A | A2 |
+| Car | B | A |
+| Bicycle | None needed | None needed |
+
+Rules:
+- A car licence doesn't cover motorbikes in CDMX.
+- Years held is asked only when a Spain B holder says motorbike.
+- Bicycles are out by default, controlled by `bicycles_allowed` (default off). A bicycle rider goes to "not now" and gets the keep-me question for the talent pool.
+- A mismatch gets one plan-to-fix follow-up (see [screening questions](screening-questions.md)).
+
+## Why
+- Delivering on the wrong licence is a legal and insurance risk for Grupo Sazón.
+- The table is small enough to keep in config and test with unit tests.
+
+## Suggest X if Y
+
+| If | Then |
+|---|---|
+| Grupo Sazón uses bicycles in dense zones | Turn `bicycles_allowed` on for those cities |
+| A new city is added | Add a row set for that country before launch |
+
+## What would change it
+- A change in DGT or SEMOVI rules. Check the table before each new market.
