@@ -25,7 +25,8 @@ Status: draft for review. Each choice links to its decision record in [decisions
 Rules for branching:
 - **Order is a guide, not a script.** If a candidate gives three answers in one message, the agent takes all three and skips ahead. It only asks for what's still missing.
 - **Fail fast on gates, kindly.** A gate fail (licence, zone, insurance, shifts, start date) triggers one plan-to-fix follow-up straight away, so nobody answers ten questions only to be told no ([screening questions](decisions/screening-questions.md)).
-- **Plan-to-fix sorts the outcome.** "Yes, by March" means not now, with a ready-by date. "No" means not eligible. Either way, the rest of the fields are still collected, since they matter for the talent pool.
+- **One language at a time.** The link on each ad pre-fills the candidate's first message in the ad's language ("Hola, quiero ser repartidor"), and the agent replies in that language. If the first message doesn't show one (an emoji, "hi"), it uses `default_language`, Spanish.
+- **Plan-to-fix sorts the outcome.** "Yes, by March" means not now, with a ready-by date. "No" means not eligible. Either way, the rest of the fields are still collected, since their data is still valuable for the pipeline.
 
 ## 2. Personality
 
@@ -71,8 +72,8 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | | Qualified, then verified | Not now | Not eligible |
 |---|---|---|---|
 | When | Passes every gate | Fails a gate, plans to fix it | Fails a gate, no plan to fix it |
-| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | "Not eligible at this time", plus a human contact |
-| Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | Draft to confirm before it's sent |
+| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | At the end of the chat: "a recruiter will review and get back to you within 2 working days". Once confirmed: "not eligible at this time", plus a human contact |
+| Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | The drafted notice and reason, in a daily batch, nudged on WhatsApp each morning ([human sign-off](decisions/human-sign-off-on-outcomes.md)) |
 | Next | Upload reminders at `upload_reminder_hours`, then the recruiter | Re-contact near the ready-by date, if they said yes to keep me | Nothing, unless they said yes to keep me |
 
 The statuses are in progress, qualified, verified, not now and not eligible ([outcomes and statuses](decisions/outcomes-and-statuses.md)). Every outcome ends with the keep-me question ([talent pool](decisions/talent-pool-keep-me-question.md)).
@@ -88,14 +89,10 @@ At the end, the summary for the recruiter has: status and reason, all fields, fl
 - **No jargon:** say "licence for motorbikes up to 125cc", not "A1".
 - **Bad news is short, kind and specific,** with a next step.
 
-Examples (EN, then ES):
+The first message, in whichever one language the candidate used (Spanish shown first, it's the default):
 ```
-Hi! I'm Sazón's hiring assistant (an AI). A few quick questions, about 3 minutes. What's your full name?
-¡Hola! Soy el asistente de contratación de Sazón (una IA). Unas preguntas rápidas, unos 3 minutos. ¿Cómo te llamas (nombre y apellido)?
+ES: ¡Hola! Soy el asistente de contratación de Sazón (una IA). Unas preguntas rápidas, unos 3 minutos. ¿Cómo te llamas (nombre y apellido)?
+EN: Hi! I'm Sazón's hiring assistant (an AI). A few quick questions, about 3 minutes. What's your full name?
 ```
 
-## Open for review
-- `start_date_max_days` and `service_zones` are new settings that need defaults (assumed 30 days, and a sample zone list per city).
-- Should not-now candidates still be asked every field, or stop after the gate fail plus plan-to-fix? The draft says ask every field, since the talent pool needs them.
-
-Test plan: [evals/scenarios.md](../evals/scenarios.md) lists one scenario per path and edge case above.
+Test plan: [evals/scenarios.md](../evals/scenarios.md) has one scenario per path and edge case above, each run in several wordings, plus a simulated candidate ([evals decision](decisions/evals-with-claude-as-baseline.md)).

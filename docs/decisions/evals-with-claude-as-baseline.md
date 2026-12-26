@@ -19,10 +19,14 @@ settings: none
 | Layer | What it checks | LLM needed |
 |---|---|---|
 | Unit tests | Licence table, status rules, settings, parsing, error handling | No |
-| Scripted scenarios (about 15) | Full conversations with expected fields and outcome | Yes |
+| Scripted scenarios (17), one YAML file each | Full conversations with expected fields and outcome | Yes |
+| Wording variants (3 to 5 per scenario: Spain Spanish, Mexico Spanish, English, typos and slang) | Same expected result whatever the phrasing. About 60 runs | Yes |
+| Simulated candidate (an LLM playing personas, each with a hidden true profile) | Failures we didn't script. Fields still checked exactly against the hidden profile | Yes |
 | Quality rubric | Tone, length, language, clarity | Yes, plus a person |
 
-- Plain pytest, plus a runner that prints a scorecard.
+- Plain pytest, plus a runner that prints a scorecard per run: field accuracy, correct outcome, turns taken, re-asks, message length, language match.
+- Order of work: scenario files, then variants, then scorecard, then the simulated candidate. The simulated candidate starts with a short research step on how it's usually done and its pitfalls, then the smallest useful version. It's in the core because it tests the core, but it's the last eval step.
+- The simulator uses a different model family from the agent where possible, to limit self-preference.
 - Scenarios are written alongside the design doc, before the code.
 - Expected fields and outcomes are written by us.
 - Claude is the baseline: when another model is tried, it's scored on the same scenarios and compared.

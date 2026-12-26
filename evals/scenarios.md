@@ -22,4 +22,8 @@ TL;DR: one scripted scenario per path and edge case in [../docs/design.md](../do
 | 16 | Off-topic and rude | Asks about pay, then is rude | Pay question noted for recruiter, one polite redirect, carries on |
 | 17 | Keep-me answers | YES, NO and silence | Consent stored as yes, no and no |
 
+Each scenario becomes one YAML file in scenarios/ (turns, expected fields, status, checks), run in 3 to 5 wordings: Spain Spanish, Mexico Spanish, English, and typos and slang. The runner prints a scorecard: field accuracy, correct outcome, turns taken, re-asks, message length, language match.
+
+Last step: a simulated candidate, an LLM playing personas with a hidden true profile, so fields can still be checked exactly. Research first, then the smallest useful version.
+
 Layers: unit tests in tests/ cover the validator, licence rules, 24 h window maths and status changes. These scenarios run the whole conversation. See [CLAUDE.md](CLAUDE.md) for the rules.

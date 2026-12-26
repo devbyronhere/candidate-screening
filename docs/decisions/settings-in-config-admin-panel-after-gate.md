@@ -35,6 +35,12 @@ Every setting named so far:
 | `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
 | `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
+| `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
+| `service_zones` | Sample list per city (synthetic for the demo) | Assumption | Zones that pass the city and zone check |
+| `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
+| `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
+| `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |
+| `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 
 ## Why
 - Settings in one file are easy to test and easy to show in the video.

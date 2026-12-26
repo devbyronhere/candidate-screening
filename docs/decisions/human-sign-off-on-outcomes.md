@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-26
 basis: Evidence
 backed_by: [../investigations/legal-ai-act-gdpr-mexico-incentives.md]
-settings: none
+settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_review_reminder_time]
 ---
 # A person signs off on every negative outcome
 
@@ -20,6 +20,13 @@ settings: none
 - **Not now.** Recruiters review these in a batch. The candidate is told what's missing and asked the plan-to-fix question.
 - **Qualified and verified.** No sign-off needed to move forward, a person meets them at interview.
 - The AI never rejects on its own.
+
+## How rejection notices reach the candidate
+- **End of chat:** "Thanks! A recruiter will review your answers and get back to you within 2 working days."
+- **Daily batch:** recruiters confirm not-eligible drafts in one list, and can confirm several at once.
+- **Daily WhatsApp nudge to recruiters** at `recruiter_review_reminder_time` (default 09:00 local): "12 candidates to review, 3 waiting over 20 h." The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
+- **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).
+- **Setting:** `send_rejection_notices`, on by default. Drafts older than `rejection_confirm_target_hours` (24) are flagged in the nudge.
 
 ## Why
 - GDPR art. 22: a person must be able to step in on decisions with a big effect.
