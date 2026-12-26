@@ -41,6 +41,7 @@ Every setting named so far:
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
 | `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
+| `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
 
 ## Why
 - Settings in one file are easy to test and easy to show in the video.

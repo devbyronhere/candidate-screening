@@ -26,7 +26,7 @@ settings: none
 
 - Plain pytest, plus a runner that prints a scorecard per run: field accuracy, correct outcome, turns taken, re-asks, message length, language match.
 - Order of work: scenario files, then variants, then scorecard, then the simulated candidate. The simulated candidate follows the [research note](../investigations/simulated-candidate-evals.md): 6 to 10 personas with a hidden true profile, exact field and status checks, 5 runs each with an 80% pass bar, skipped by default, each failure turned into a new scripted scenario. It's in the core because it tests the core, but it's the last eval step.
-- The simulator uses a different model family from the agent where possible, to limit self-preference.
+- The simulator's model is a setting, `sim_model`. v1 uses Claude so it runs on one API key. Once it works, swap it to a non-Claude model to limit self-preference. Until then, results note that Claude is testing Claude.
 - Scenarios are written alongside the design doc, before the code.
 - Expected fields and outcomes are written by us.
 - Claude is the baseline: when another model is tried, it's scored on the same scenarios and compared.

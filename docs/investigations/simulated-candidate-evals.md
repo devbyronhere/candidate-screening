@@ -40,7 +40,7 @@ superseded_by: none
 
 ## Assumptions
 - **Assumption:** about 12 turns and about 2k tokens of context per call. Why: typical length of our scripted chats. Check: measure on the first runs.
-- **Assumption:** the simulator runs on a non-Claude small model. Why: limits self-preference. Check: needs a second API key; if not available, run on Claude and note the risk.
+- **Decided:** v1 of the simulator runs on Claude, so it works with one API key. Once it's working, swap the simulator to a non-Claude model (setting `sim_model`) to limit self-preference. Until then, results carry a note that Claude is testing Claude.
 
 ## Sources
 - [tau-bench paper](https://arxiv.org/abs/2406.12045), accessed 2026-12-26: simulated user, end-state checks, pass^k.
