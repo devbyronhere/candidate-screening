@@ -1,0 +1,101 @@
+# Phase 1 design: WhatsApp screening for Grupo Sazón drivers
+
+**TL;DR:** the candidate messages first, so the free 24-hour WhatsApp window is open. In one short sitting, the agent collects the 7 brief fields plus vehicle and insurance, re-asks anything unclear, and sorts the candidate into qualified, not now or not eligible. Qualified candidates get an upload link and become verified once their licence is in. Only verified candidates reach a recruiter, ranked, with a summary. A person confirms every rejection.
+
+Status: draft for review. Each choice links to its decision record in [decisions/](decisions/README.md).
+
+## 1. Conversation stages
+
+```
+ Candidate taps link or QR ─► 24 h window opens
+ 1 Hello      AI notice, language picked from their first message
+ 2 Basics     name, city and zone ──── zone outside service area? ─► plan-to-fix
+ 3 Vehicle    vehicle type, licence class (+ years held if Spain B on a motorbike)
+              ── class doesn't match? ─► plan-to-fix
+              in your name? (recorded)  insured for you? (re-ask once if no)
+ 4 Work fit   availability, schedule, concrete days and hours vs real shifts,
+              start date, experience ── no overlap or start too far? ─► plan-to-fix
+ 5 Confirm    one-line read-back of the answers, "anything wrong?"
+ 6 Outcome    qualified ─► upload link ─► verified ─► recruiter queue
+              not now ─► what's missing + ready-by date
+              not eligible ─► drafted, recruiter confirms, then told
+ 7 Keep me?   separate yes or no question about the talent pool, everyone
+```
+
+Rules for branching:
+- **Order is a guide, not a script.** If a candidate gives three answers in one message, the agent takes all three and skips ahead. It only asks for what's still missing.
+- **Fail fast on gates, kindly.** A gate fail (licence, zone, insurance, shifts, start date) triggers one plan-to-fix follow-up straight away, so nobody answers ten questions only to be told no ([screening questions](decisions/screening-questions.md)).
+- **Plan-to-fix sorts the outcome.** "Yes, by March" means not now, with a ready-by date. "No" means not eligible. Either way, the rest of the fields are still collected, since they matter for the talent pool.
+
+## 2. Personality
+
+A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the candidate's side.
+- Uses their first name once it knows it. Uses tú in Spain and Mexico.
+- Says it's an AI in the first message and never pretends otherwise ([human sign-off](decisions/human-sign-off-on-outcomes.md)).
+- Doesn't oversell the job. It shows real shifts and real requirements, because honest job previews are the best-supported part of the retention research ([schedule-fit check](investigations/schedule-fit-claim-check.md)).
+- Off-topic or rude input gets one polite redirect, then the agent carries on with the question.
+
+## 3. Fields and validation
+
+| Field | Accepts | Invalid or unclear means | Gate? |
+|---|---|---|---|
+| Full name | First name plus at least one surname | One word or obvious junk: ask once for the full name | No |
+| City and zone | A zone in `service_zones` for their country | Unknown place: offer the nearest 2 or 3 zones | Yes |
+| Vehicle type | car, moped, motorbike, bicycle or e-bike | "bike": ask which (motorbike or bicycle) | Yes (bicycles off by setting) |
+| Driver's licence | Yes or no, plus class | Must match the vehicle per country ([licence gate](decisions/licence-gate-by-vehicle.md)) | Yes |
+| Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |
+| Vehicle in your name | Yes or no | Recorded for the recruiter | No |
+| Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`) | Yes |
+| Availability | full-time, part-time, weekends | Free text gets mapped, then confirmed | No |
+| Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and hours, checked against real shifts | Yes if no overlap |
+| Experience | Years (0 is fine) and platforms | "a bit": ask for rough years | No |
+| Start date | A date, or "now" | Relative dates ("next Monday") become a real date and get confirmed. Later than `start_date_max_days` means not now | Yes |
+
+The extractor returns one JSON object every turn, with each field's value, a confidence level and the raw text it came from. Our own validator, not the model, decides whether a value is accepted.
+
+## 4. Edge cases
+
+| Case | What the agent does |
+|---|---|
+| **Goes quiet mid-chat** | One free nudge inside the window after `nudge_in_window_minutes`. After the window closes, one utility template with a resume link. Then stop. On return it picks up at the next missing field, with a one-line recap ([24 h window](decisions/whatsapp-first-24h-window.md)) |
+| **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter |
+| **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
+| **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |
+| **Sends a photo or ID number in chat** | Doesn't read it or store it. Replies with the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
+| **Asks a question the agent can't answer** | Says a recruiter will answer, and notes it in the summary |
+| **Junk, emoji, voice notes** | Voice note: asks for text (for now). Junk: one redirect. Never crashes |
+| **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and saves state for a retry |
+
+## 5. Outcomes
+
+| | Qualified, then verified | Not now | Not eligible |
+|---|---|---|---|
+| When | Passes every gate | Fails a gate, plans to fix it | Fails a gate, no plan to fix it |
+| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | "Not eligible at this time", plus a human contact |
+| Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | Draft to confirm before it's sent |
+| Next | Upload reminders at `upload_reminder_hours`, then the recruiter | Re-contact near the ready-by date, if they said yes to keep me | Nothing, unless they said yes to keep me |
+
+The statuses are in progress, qualified, verified, not now and not eligible ([outcomes and statuses](decisions/outcomes-and-statuses.md)). Every outcome ends with the keep-me question ([talent pool](decisions/talent-pool-keep-me-question.md)).
+
+At the end, the summary for the recruiter has: status and reason, all fields, flags (re-asked fields, unanswered questions, insurance not sure), ready-by date, and the keep-me answer.
+
+## 6. Tone and length
+
+- **One idea per message, two at most.** Under about 300 characters. Never a wall of text.
+- **One question per message,** unless asking for two linked things ("licence class and how long you've had it?").
+- **Buttons or numbered options** for fixed choices (vehicle, availability, schedule). Free text for name, zone and dates.
+- **Emoji:** at most one, only in the hello and the outcome.
+- **No jargon:** say "licence for motorbikes up to 125cc", not "A1".
+- **Bad news is short, kind and specific,** with a next step.
+
+Examples (EN, then ES):
+```
+Hi! I'm Sazón's hiring assistant (an AI). A few quick questions, about 3 minutes. What's your full name?
+¡Hola! Soy el asistente de contratación de Sazón (una IA). Unas preguntas rápidas, unos 3 minutos. ¿Cómo te llamas (nombre y apellido)?
+```
+
+## Open for review
+- `start_date_max_days` and `service_zones` are new settings that need defaults (assumed 30 days, and a sample zone list per city).
+- Should not-now candidates still be asked every field, or stop after the gate fail plus plan-to-fix? The draft says ask every field, since the talent pool needs them.
+
+Test plan: [evals/scenarios.md](../evals/scenarios.md) lists one scenario per path and edge case above.

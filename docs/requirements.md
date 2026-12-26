@@ -5,14 +5,14 @@ TL;DR: every requirement in the [brief](brief.md), where it's designed, where it
 ## Phase 1: design doc
 | Requirement | Designed in | Status |
 |---|---|---|
-| Conversation stages and branching | [design.md](design.md) | not started |
-| Agent personality | [design.md](design.md) | not started |
-| Data fields and validation rules | [design.md](design.md) | not started |
-| Edge case: candidate stops responding | [design.md](design.md) | not started |
-| Edge case: invalid or ambiguous answers | [design.md](design.md) | not started |
-| Edge case: switch between Spanish and English | [design.md](design.md) | not started |
-| Qualified vs disqualified paths | [design.md](design.md), [outcomes and statuses](decisions/outcomes-and-statuses.md) | decided, not written up |
-| Message tone and length | [design.md](design.md) | not started |
+| Conversation stages and branching | [design.md](design.md) | drafted, in review |
+| Agent personality | [design.md](design.md) | drafted, in review |
+| Data fields and validation rules | [design.md](design.md) | drafted, in review |
+| Edge case: candidate stops responding | [design.md](design.md) | drafted, in review |
+| Edge case: invalid or ambiguous answers | [design.md](design.md) | drafted, in review |
+| Edge case: switch between Spanish and English | [design.md](design.md) | drafted, in review |
+| Qualified vs disqualified paths | [design.md](design.md), [outcomes and statuses](decisions/outcomes-and-statuses.md) | drafted, in review |
+| Message tone and length | [design.md](design.md) | drafted, in review |
 
 ## Phase 2: core build
 | Requirement | Decision | Built in | Proved by | Gate item |
@@ -42,7 +42,7 @@ Other bonuses (voice, RAG, analytics, scheduling, ATS and deployment design) are
 | Deliverable | Where | Status |
 |---|---|---|
 | Git repo | this repo | started |
-| Process design doc | [design.md](design.md) | not started |
+| Process design doc | [design.md](design.md) | drafted, in review |
 | Demo video, 5 to 10 min (Robert asked for about 5), at least 1 day before the review | link goes here | not started |
 | README: setup, architecture, decisions, improvements | [../README.md](../README.md) | skeleton |
 | Sample conversations | samples/ | not started |

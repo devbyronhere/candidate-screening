@@ -20,13 +20,13 @@ Questions, roughly in order:
 
 | Question | Why | Gate or recorded |
 |---|---|---|
-| The 7 brief fields (name, city and zone, licence, vehicle, availability, start date, experience) | The brief requires them | Mixed, see [outcomes](outcomes-and-statuses.md) |
+| The 7 brief fields: full name, driver's licence, city and zone, availability (full-time, part-time, weekends), preferred schedule (morning, afternoon, evening, flexible), prior delivery experience (years and platform), start date | The brief requires them | Licence and zone are gates. The rest is recorded, see [outcomes](outcomes-and-statuses.md) |
 | Vehicle type (bicycle, moped, motorbike, car) | Licence class depends on it | Gate |
 | Licence class | Must match the vehicle, see [licence gate](licence-gate-by-vehicle.md) | Gate |
 | Years held | Only when a Spain B holder says motorbike (125cc needs B held 3+ years) | Gate, only in that case |
 | Is the vehicle in your name? | Context for the recruiter | Recorded, not a gate |
 | Is it insured for you to drive? | Uninsured or wrong cover blocks the first shift | Gate |
-| Days and hours you can work | Matched against real shifts | Gate if no overlap |
+| Concrete days and hours, on top of the brief's availability and schedule categories | Matched against real shifts | Gate if no overlap |
 
 Details:
 - **Insurance re-ask.** If they say no or aren't sure, ask once more, explicitly: "Some policies only cover the owner, or don't cover delivery work. Does your policy cover you, personally, driving it for deliveries?" Controlled by `insurance_reask_enabled`, on by default.
