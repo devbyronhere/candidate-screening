@@ -3,7 +3,7 @@ title: Evals, with Claude as the baseline, not the benchmark
 status: agreed
 date: 2026-12-26
 basis: Judgment
-backed_by: [../investigations/llm-neutral-comparison.md]
+backed_by: [../investigations/llm-neutral-comparison.md, ../investigations/simulated-candidate-evals.md]
 settings: none
 ---
 # Evals, with Claude as the baseline, not the benchmark
@@ -25,7 +25,7 @@ settings: none
 | Quality rubric | Tone, length, language, clarity | Yes, plus a person |
 
 - Plain pytest, plus a runner that prints a scorecard per run: field accuracy, correct outcome, turns taken, re-asks, message length, language match.
-- Order of work: scenario files, then variants, then scorecard, then the simulated candidate. The simulated candidate starts with a short research step on how it's usually done and its pitfalls, then the smallest useful version. It's in the core because it tests the core, but it's the last eval step.
+- Order of work: scenario files, then variants, then scorecard, then the simulated candidate. The simulated candidate follows the [research note](../investigations/simulated-candidate-evals.md): 6 to 10 personas with a hidden true profile, exact field and status checks, 5 runs each with an 80% pass bar, skipped by default, each failure turned into a new scripted scenario. It's in the core because it tests the core, but it's the last eval step.
 - The simulator uses a different model family from the agent where possible, to limit self-preference.
 - Scenarios are written alongside the design doc, before the code.
 - Expected fields and outcomes are written by us.

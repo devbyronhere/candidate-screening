@@ -38,6 +38,7 @@ Strength: **Strong** (primary source says it directly), **Moderate** (good sourc
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |
 |---|---|---|---|---|---|
 | [LLM choice, neutral comparison](llm-neutral-comparison.md) | Which LLM for the demo and for production, judged the same way across vendors? | Haiku 5.5 on the direct API for the demo with synthetic data. Production is open between three EU-processing options, decided by data terms and the eval | Moderate | on-site needed | [llm-choice](../decisions/llm-choice.md), [evals-with-claude-as-baseline](../decisions/evals-with-claude-as-baseline.md) |
+| [Simulated candidate for evals](simulated-candidate-evals.md) | How do we test the agent against an LLM playing realistic candidates, and keep the result checkable? | Copy tau-bench: personas with a hidden true profile, exact field and status checks, 5 runs each for a pass rate, simulator on another model family | Moderate | desk done | [evals-with-claude-as-baseline](../decisions/evals-with-claude-as-baseline.md) |
 | [LLM choice, first pass](llm-choice-first-pass.md) | Which LLM should run the screening agent? | Picked Claude Haiku 5.5, but the brief leaned toward Anthropic, so it was replaced by the neutral comparison | Weak | superseded | none (superseded by [llm-neutral-comparison](llm-neutral-comparison.md)) |
 
 ## Queue
