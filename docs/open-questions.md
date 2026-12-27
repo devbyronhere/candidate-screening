@@ -5,6 +5,7 @@
 ## Open questions
 | Question | Options or draft | Blocks |
 |---|---|---|
+| None right now | Next: scope the recruiter WhatsApp assistant (to-do below) | |
 
 ## To-dos
 - [ ] **Scope the recruiter WhatsApp assistant together**, once the open questions above are cleared. Starting points: a separate WhatsApp number for recruiters, an allowlist of recruiter numbers, requests like "who's next?", "latest sign-ups" and "info pack for Ana", no document photos or ID numbers through it, and how it makes recruiter nudges free (each recruiter message opens their 24 h window). Listed on [ideas](ideas.md).
