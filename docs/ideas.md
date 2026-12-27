@@ -8,7 +8,10 @@ Effort is rough: S (hours), M (a day), L (several days).
 
 | Idea | Client problem it solves | Effort | Status | Link |
 |---|---|---|---|---|
-| Recruiter WhatsApp assistant (separate number, allowlist, "who's next?", "latest sign-ups", info packs) | Recruiters work from their phones; it also makes recruiter nudges free | M to L | To scope together once open questions are cleared, see [open questions](open-questions.md) | none yet |
+| Masked calls: "Call" makes Twilio ring the recruiter, then bridges to the candidate from a company number | Recruiters on personal phones don't expose their own number | M | First add-on after the gate | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
+| Weekly recruiter digest on WhatsApp (sign-ups, calls done, conversion versus last week) | Keeps the team pointed at the numbers without opening the portal | S | After the gate. Totals only | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
+| Read-only recruiter WhatsApp assistant ("who's next?", "my calls today") | Quick answers on the go | M | v2. Counts, times and links only, every action stays in the portal | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
+| WhatsApp calls on the company number (candidate taps call, a recruiter answers in the browser; or business-initiated after permission) | Calls stay on the company number, free when the candidate calls | M to L | v2. Needs Meta business verification and a proof of concept; browser answering is undocumented | [recruiter phones](investigations/recruiter-phones-and-whatsapp.md) |
 | Mixed vehicle fleets per store (counts per vehicle type, updated on placement) | Stores with a few company motos can't say so in v1 | M | v2, data model ready | [vehicle supply](decisions/vehicle-supply-per-store.md) |
 | Live queue and callbacks | Qualified people wait and drift off before a recruiter calls | M | First after the gate | [queue and callbacks](investigations/queue-and-callbacks.md) |
 | AI document pre-checks | Recruiters spend time on blurry, expired or wrong-class licences | M | After the gate | [document check confidence](investigations/document-check-confidence.md) |

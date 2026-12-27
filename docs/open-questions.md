@@ -1,12 +1,11 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. Clear the open questions first, then scope the recruiter WhatsApp assistant together.
+**TL;DR:** what's still undecided, and the work queued behind it. Nothing is open right now.
 
 ## Open questions
 | Question | Options or draft | Blocks |
 |---|---|---|
-| None right now | Next: scope the recruiter WhatsApp assistant (to-do below) | |
+| None right now | | |
 
 ## To-dos
-- [ ] **Scope the recruiter WhatsApp assistant together**, once the open questions above are cleared. Starting points: a separate WhatsApp number for recruiters, an allowlist of recruiter numbers, requests like "who's next?", "latest sign-ups" and "info pack for Ana", no document photos or ID numbers through it, and how it makes recruiter nudges free (each recruiter message opens their 24 h window). Listed on [ideas](ideas.md).
 - [ ] When the code starts: ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)).

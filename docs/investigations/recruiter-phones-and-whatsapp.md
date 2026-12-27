@@ -4,7 +4,7 @@ question: Can recruiters contact candidates from their personal WhatsApp, and wh
 date: 2026-12-27
 strength: Moderate
 status: settled
-feeds_decisions: []
+feeds_decisions: [../decisions/recruiter-portal-and-whatsapp.md]
 supersedes: none
 superseded_by: none
 ---
@@ -42,6 +42,8 @@ superseded_by: none
 - Anything said off-platform is missing from our transcript and summary.
 
 ## Options
+Chosen: portal messaging from the company number plus a plain dialler call for the hand-in, masked calls first after the gate ([decision](../decisions/recruiter-portal-and-whatsapp.md)).
+
 | | Option | Effort |
 |---|---|---|
 | v1 | Recruiters reply to candidates from the portal, sent from the company WhatsApp number and logged | Low, reuses our sender |

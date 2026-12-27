@@ -59,10 +59,8 @@ Every setting named so far:
 | `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
-| `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |
-| `recruiter_nudge_active_only` | On | Judgment | Nudge only recruiters who messaged in the last 24 h (free, and skips people not working) |
-| `recruiter_nudge_fallback_enabled` | On | Judgment | If no recruiter was active in 24 h, nudge the fallback group instead |
-| `recruiter_nudge_fallback_group` | All recruiters (multi-select) | Judgment | Who gets the fallback nudge |
+| `recruiter_nudges` | Daily review 09:00 local; call reminder 15 min before; overdue alert past `rejection_confirm_target_hours` | Judgment | List of recruiter WhatsApp nudges, each with type, time and on or off. Counts and links only ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
+| `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
 
