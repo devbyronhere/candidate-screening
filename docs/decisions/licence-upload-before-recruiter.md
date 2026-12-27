@@ -24,7 +24,7 @@ settings: [require_licence_upload, require_insurance_upload, require_registratio
 | Insurance | `require_insurance_upload` | Off |
 | Registration | `require_registration_upload` | Off |
 | Spain DGT proof | `require_dgt_proof_upload` | Off |
-| Proof of work authorisation (residence card) | `require_work_permit_upload` | Spain on for non-EU applicants, Mexico off ([right to work and age](right-to-work-and-age.md)) |
+| Proof of work authorisation (residence card) | `require_work_permit_upload` | On in both countries, for non-citizens only (non-EU in Spain, non-Mexican in Mexico) ([right to work and age](right-to-work-and-age.md)) |
 
 - The support sign-up path (a person signing someone up by hand) skips this.
 - Core build: the upload is required and stored. Nothing checks it automatically.

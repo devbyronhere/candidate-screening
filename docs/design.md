@@ -9,7 +9,7 @@ Status: draft for review. Each choice links to its decision record in [decisions
 ```
  Candidate taps link or QR ─► 24 h window opens
  1 Hello      AI notice, language from their first message, country from their number
- 2 Basics     name, 18 or over?, right to work? (Spain non-EU: proof on upload page)
+ 2 Basics     name, 18 or over?, right to work? (non-citizens: proof on upload page)
               where they'll work (neighbourhood, postcode or pin) ─► stores in reach
               ── none in reach? ─► "would you commute to the nearest?"
  3 Vehicle    own vehicle? (always asked; stores that supply one don't need it)

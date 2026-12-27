@@ -50,7 +50,7 @@ Every setting named so far:
 | `default_country` | Spain | Judgment | Used when the code doesn't map |
 | `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date |
 | `min_age` | 18, per country | Judgment (Spain), Evidence (Mexico) | Age knockout ([right to work and age](right-to-work-and-age.md)) |
-| `require_work_permit_upload` | Spain on for non-EU, Mexico off | Judgment | Proof of work authorisation before recruiter contact |
+| `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
 | `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |

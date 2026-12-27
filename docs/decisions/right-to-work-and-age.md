@@ -9,7 +9,7 @@ settings: [min_age, require_work_permit_upload]
 # Ask about right to work and age, with proof where it matters
 
 ## At a glance
-- **Decision:** both countries ask "Are you 18 or over?" and a right-to-work yes or no. In Spain, non-EU applicants upload proof of work authorisation on the upload page before a recruiter calls. In Mexico, proof is checked at onboarding.
+- **Decision:** both countries ask "Are you 18 or over?" and a right-to-work yes or no. One rule in both countries: anyone who isn't a citizen (non-EU in Spain, non-Mexican in Mexico) uploads proof of work authorisation on the upload page before a recruiter calls. Citizens never see the step.
 - **Why:** the client's problem is recruiters calling people who can't be hired. In Spain a missing permit is likely common and carries fines of EUR 10,001 to 100,000 per worker. In Mexico it's rarer, but under 18s legally can't drive for work.
 - **Basis:** Evidence for the law, Judgment for where proof is required, Assumption that 18+ in Spain is client policy.
 - **What would change it:** a lawyer's view, or pilot data on how often each question disqualifies.
@@ -19,7 +19,9 @@ settings: [min_age, require_work_permit_upload]
 |---|---|---|
 | Age | "Are you 18 or over?" Knockout (client policy: night shifts, insurance) | Same. Knockout (law: under 18s can't drive for work) |
 | Right to work | "Are you an EU, EEA or Swiss citizen, or do you have a card that lets you work in Spain?" Yes, No, Not sure | "Are you Mexican, or do you have a residence card that lets you work in Mexico?" Yes, No, Not sure |
-| Proof before recruiter contact | On for non-EU applicants (`require_work_permit_upload`), photo of the residence card on the upload page | Off. Checked at onboarding (CURP, INE, migration card) |
+| Proof before recruiter contact | On for non-EU applicants (`require_work_permit_upload`), photo of the residence card on the upload page | On for non-Mexican applicants, photo of the residence card on the upload page. Mexicans' CURP and INE are checked at onboarding |
+
+**Why one rule for both:** the first draft required proof only in Spain, because a missing permit looked more common there and the fines are clear (EUR 10,001 to 100,000 per worker). But about 3 in 10 platform riders in Mexico are migrants, and the idea that an own fleet sees fewer had no evidence. Since the step only reaches non-citizens, applying it in both countries costs citizens nothing, is simpler to explain, and still stops calls to people who can't legally be hired. It stays a per-country setting.
 
 - **Ask about authorisation, never nationality alone.**
 - **"Not sure"** goes to the recruiter with a flag, no knockout.
@@ -31,7 +33,7 @@ settings: [min_age, require_work_permit_upload]
 | Setting | Default | Basis |
 |---|---|---|
 | `min_age` | 18, per country | Spain Judgment (client policy), Mexico Evidence (law) |
-| `require_work_permit_upload` | Spain on for non-EU, Mexico off | Judgment |
+| `require_work_permit_upload` | On in both countries, non-citizens only. Per-country setting | Judgment |
 
 ## What would change it
 - A lawyer saying the Spain question needs other wording.
