@@ -39,7 +39,7 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 ## Re-prompts
 **Default pattern:**
 - **Inside the window:** a free nudge after 60 minutes of silence, and a last free nudge 2 hours before the window closes.
-- **Outside the window:** one paid utility template (about USD 0.02) inviting them to carry on. Their reply opens a new 24 h window, so everything after that is free again.
+- **Outside the window:** one paid utility template (about USD 0.02) inviting them to carry on. Their reply opens a new 24 h window, so everything after that is cheap again (no Meta fee up to 1,000 service messages a month per number, see the [24 h window](whatsapp-first-24h-window.md) pricing note).
 
 **Fully tunable:** `in_window_nudges` and `outside_window_nudges` are lists. Each rule is either "after X of silence" or "X before the window closes" (inside), or "X after the window closed" (outside). Add, remove or retime as many as needed in the settings.
 

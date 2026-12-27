@@ -10,7 +10,8 @@ settings: [in_window_nudges, outside_window_nudges]
 
 ## At a glance
 - **Decision:** The candidate starts the chat (link or QR code). The AI collects everything while the 24 hour window is open, and qualified leads are handed off before it closes.
-- **Why:** Inside the window, free-form messages are allowed and free. Outside it, only paid, pre-approved templates can go out.
+- **Why:** Inside the window, free-form messages are allowed and almost free. Outside it, only paid, pre-approved templates can go out.
+- **Pricing note (corrected 27 Dec):** since 1 Oct 2026 Meta charges in-window service messages beyond the first 1,000 a month per number, and charges utility templates even inside the window. Twilio adds $0.005 per message either way ([Twilio sandbox](../investigations/twilio-sandbox-limits.md)). "Free" in these docs means "no Meta fee within that allowance". The design still holds: in-window messages stay far cheaper than templates.
 - **Basis:** Evidence for the window rules, Judgment for the flow built on them.
 - **What would change it:** A client that already has candidates' opt-in for templates, or a channel other than WhatsApp.
 
@@ -32,7 +33,7 @@ window closes ─► one utility template nudge, then stop
 
 ## Why
 - WhatsApp is the main channel for the target candidates in Spain and Mexico.
-- Free messages inside the window cost nothing; templates cost money and need approval.
+- Messages inside the window carry no Meta fee up to 1,000 a month per number (then a small one), plus Twilio's $0.005; templates cost more and need approval.
 - Speed matters. Delivery drivers apply to several platforms at once, and the first one to answer often wins.
 
 ## Options considered
