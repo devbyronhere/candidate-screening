@@ -72,7 +72,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | | Qualified, then verified | Not now | Not eligible |
 |---|---|---|---|
 | When | Passes every gate | Fails a gate, plans to fix it | Fails a gate, no plan to fix it |
-| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | At the end of the chat: "a recruiter will review and get back to you within 2 working days". Once confirmed: "not eligible at this time", plus a human contact |
+| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | At the end of the chat: "a recruiter will review and get back to you within {N} working days" (`rejection_reply_promise_working_days`, default 2). Once confirmed: "not eligible at this time", plus a human contact |
 | Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | The drafted notice and reason, in a daily batch, nudged on WhatsApp each morning ([human sign-off](decisions/human-sign-off-on-outcomes.md)) |
 | Next | Upload reminders at `upload_reminder_hours`, then the recruiter | Re-contact near the ready-by date, if they said yes to keep me | Nothing, unless they said yes to keep me |
 

@@ -40,6 +40,10 @@ Every setting named so far:
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
 | `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |
+| `rejection_reply_promise_working_days` | 2 | Judgment | The "we'll get back to you within N working days" promise at the end of the chat |
+| `recruiter_nudge_active_only` | On | Judgment | Nudge only recruiters who messaged in the last 24 h (free, and skips people not working) |
+| `recruiter_nudge_fallback_enabled` | On | Judgment | If no recruiter was active in 24 h, nudge the fallback group instead |
+| `recruiter_nudge_fallback_group` | All recruiters (multi-select) | Judgment | Who gets the fallback nudge |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
 
