@@ -40,8 +40,8 @@ Every setting named so far:
 | `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
 | `stores` | 16 synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)). Each store has name, city, postcode, coordinates, open or closed, and `vehicle_supplied`. Editable in the admin panel: add, close or move a store without code |
 | `vehicle_supplied` (per store) | Not supplied | Assumption | Supplied or not supplied in v1. "Mixed" is in the data model for v2 but not built ([vehicle supply](vehicle-supply-per-store.md)) |
-| `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there |
-| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on | Assumption | Straight-line distance limit from candidate to store |
+| `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there. Default from [comparable chains](../investigations/comparable-chains-rider-ops.md) |
+| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on. Defaults from [comparable chains](../investigations/comparable-chains-rider-ops.md) | Assumption | Straight-line distance limit from candidate to store |
 | `max_stores_shown` | No limit | Judgment | How many matching stores to list |
 | `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
 | `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |
