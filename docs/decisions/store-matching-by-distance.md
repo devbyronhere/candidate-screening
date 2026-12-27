@@ -1,0 +1,44 @@
+---
+title: Match candidates to stores by straight-line distance
+status: agreed
+date: 2026-12-27
+basis: Evidence + Judgment + Assumption
+backed_by: [../investigations/service-areas.md]
+settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, offer_commute_when_none_nearby]
+---
+# Match candidates to stores by straight-line distance
+
+## At a glance
+- **Decision:** the candidate sends a neighbourhood, a postcode or a location pin. We show every store within a max straight-line distance for their vehicle, and they can work at all of them or pick some. If none are close, we ask whether they'd commute to the nearest one.
+- **Why:** a chain with its own riders hires per store, so the store is the zone. Postcodes and pins need no zone names.
+- **Basis:** Evidence for how chains hire, Judgment for the flow, Assumption for the distance defaults.
+- **What would change it:** Grupo Sazón having fixed delivery zones, or hiring per city rather than per store.
+
+## Decision
+1. **Ask:** "Where do you want to work from? Send a neighbourhood, a postcode, or share your location."
+2. **Turn it into a point:** neighbourhood or postcode from a lookup table, pin as sent. Then convert the pin to the nearest postcode and **drop the coordinates**. Only the postcode and the matched stores are stored.
+3. **Match:** straight-line (haversine) distance to every store. No travel time estimate.
+4. **Show every store within `max_distance_km_by_vehicle`,** nearest first, with the distance. `max_stores_shown` defaults to no limit.
+5. **Default is all of them:** "There are 6 Sazón stores within 8 km of you: ... Happy to work at any of them? Reply YES, or tell me which ones." WhatsApp lists are single choice, so multi-pick is a text reply, not a list.
+6. **None within reach** (`offer_commute_when_none_nearby`, on): "There's no store within 8 km of you. The nearest is Sazón Coyoacán, 14 km away. Would you be willing to work from there?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area".
+7. **Stores are synthetic** for the demo: Grupo Sazón is fictional, so stores sit at real neighbourhoods with real postcodes, clearly labelled as made up.
+
+## Settings
+| Setting | Default | Basis |
+|---|---|---|
+| `max_distance_km_by_vehicle` | To be set from the comparable-chains research (placeholder: moped 5, motorbike 8, car 10, e-bike 4, bicycle 3) | Assumption |
+| `max_stores_shown` | No limit | Judgment |
+| `location_pin_allowed` | On | Judgment |
+| `offer_commute_when_none_nearby` | On | Judgment |
+
+## Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| Postcode, neighbourhood or pin, matched to stores (chosen) | Maps straight to a store opening, no zone names, little data kept | Needs a postcode and neighbourhood table |
+| City only | Simplest | Too coarse in Madrid and Mexico City, which crosses into Estado de México |
+| Named zones | Familiar to marketplace riders | Confusing near borders, lists to maintain |
+| Radius from home | Simple maths | Keeps the home location, weak on privacy |
+
+## What would change it
+- Real store delivery areas from the client: match on those instead of distance.
+- Riders hired per city or hub: ask for the city only.

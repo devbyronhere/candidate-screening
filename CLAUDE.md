@@ -12,7 +12,8 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 ## Working rules
 - **Core first.** Nothing from [docs/ideas.md](docs/ideas.md) gets built until every gate item below passes. New ideas go on that list, not into the code.
 - **Decisions live in docs/decisions/.** If the code needs a choice that isn't recorded, stop and ask. Don't decide silently.
-- **Every tunable value is a setting** in config/, with its default, a one-line reason and a link to its decision. No magic numbers in src/.
+- **Every tunable value is a setting** in config/, with its default, a one-line reason and a link to its decision. No magic numbers in src/. Where a choice rests on an assumption or on how people will really behave, make it a setting rather than hard-coding it.
+- **Open questions and to-dos** live in [docs/open-questions.md](docs/open-questions.md). Check it before starting work.
 - **Assumptions are labelled.** Anything not backed by evidence goes in [docs/assumptions.md](docs/assumptions.md).
 - **No ID numbers or document photos in WhatsApp.** See [docs/decisions/whatsapp-boundary.md](docs/decisions/whatsapp-boundary.md).
 - **Synthetic data only.** No real candidate data anywhere in the repo.

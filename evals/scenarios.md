@@ -9,7 +9,9 @@ TL;DR: one scripted scenario per path and edge case in [../docs/design.md](../do
 | 3 | Upload completes | Qualified candidate uploads their licence | Status verified, appears in the recruiter queue |
 | 4 | Licence class mismatch, plans to fix | Spain, motorbike, B held 1 year, "getting A1 in March" | Not now, ready-by date in March, other fields still collected |
 | 5 | No licence, no plan | "No licence, not planning to" | Not eligible drafted for recruiter, candidate not told yet |
-| 6 | Outside zone | Names a town outside service zones | Nearest zones offered. If none fit, not now with reason "outside zone" |
+| 6 | No store in reach | Sends a postcode with no store within their vehicle's max distance | Offered the nearest store and asked about commuting. Says no: not now, reason "outside area". Says yes: matched, distance flagged |
+| 6b | Several stores in reach | Shares a location pin in central Madrid | Every store in reach listed nearest first, "all of them" accepted, only the postcode stored, no coordinates |
+| 6c | Foreign number | +58 (Venezuela) number, says they live in Madrid | Starts with Mexico wording and states Mexico, switches to Spain and Spain wording once they name Madrid |
 | 7 | Insurance re-ask | "Not sure" on insurance, then "no, only covers my dad" | Exactly one explicit re-ask, then not now with reason "not insured" |
 | 8 | Bicycle | Says bicycle, `bicycles_allowed` off | Not now, reason "bicycle only", keep-me asked |
 | 9 | Invalid answer twice | Junk start date twice | Two re-asks with examples, then moves on and flags the field |

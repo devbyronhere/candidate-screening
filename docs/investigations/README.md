@@ -24,7 +24,7 @@ Strength: **Strong** (primary source says it directly), **Moderate** (good sourc
 ## Service areas
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |
 |---|---|---|---|---|---|
-| [Service areas, where a rider can work](service-areas.md) | How should a candidate tell us where they can work, and how do we check it? | For a chain the store is the zone: postcode or pin, nearest 1 to 3 stores within a travel time per vehicle, keep only the match | Moderate | on-site needed | none yet (decision pending) |
+| [Service areas, where a rider can work](service-areas.md) | How should a candidate tell us where they can work, and how do we check it? | For a chain the store is the zone: postcode or pin, nearest 1 to 3 stores within a travel time per vehicle, keep only the match | Moderate | on-site needed | [store-matching-by-distance](../decisions/store-matching-by-distance.md) |
 
 ## Vehicles and documents
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |

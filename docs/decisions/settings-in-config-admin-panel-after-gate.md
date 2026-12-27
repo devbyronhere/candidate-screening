@@ -16,6 +16,8 @@ settings: all, listed below
 
 ## Decision
 
+**Rule:** where a choice rests on an assumption, or on how recruiters and candidates will really behave, it's a setting with a sensible default, not hard-coded. That way the client can tune it, and A/B tests or real use can inform it later.
+
 Every setting named so far:
 
 | Setting | Default | Basis | What it does |
@@ -36,7 +38,15 @@ Every setting named so far:
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
 | `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
 | `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
-| `service_zones` | Sample list per city (synthetic for the demo) | Assumption | Zones that pass the city and zone check |
+| `stores` | Synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)) |
+| `max_distance_km_by_vehicle` | Placeholder: moped 5, motorbike 8, car 10, e-bike 4, bicycle 3 | Assumption | Straight-line distance limit from candidate to store |
+| `max_stores_shown` | No limit | Judgment | How many matching stores to list |
+| `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
+| `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |
+| `country_from_phone_prefix` | On | Judgment | Starting country from the number's country code |
+| `prefix_country_map` | +34 Spain, +52 Mexico, other Europe Spain, Latin America and +1 Mexico | Assumption | How country codes map to a country |
+| `default_country` | Spain | Judgment | Used when the code doesn't map |
+| `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
 | `recruiter_review_reminder_time` | 09:00 local, daily | Judgment | When recruiters get the WhatsApp reminder to review the batch |

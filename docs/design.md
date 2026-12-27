@@ -8,8 +8,9 @@ Status: draft for review. Each choice links to its decision record in [decisions
 
 ```
  Candidate taps link or QR ─► 24 h window opens
- 1 Hello      AI notice, language picked from their first message
- 2 Basics     name, city and zone ──── zone outside service area? ─► plan-to-fix
+ 1 Hello      AI notice, language from their first message, country from their number
+ 2 Basics     name, where they'll work (neighbourhood, postcode or pin) ─► stores in reach
+              ── none in reach? ─► "would you commute to the nearest?"
  3 Vehicle    vehicle type, licence class (+ years held if Spain B on a motorbike)
               ── class doesn't match? ─► plan-to-fix
               in your name? (recorded)  insured for you? (re-ask once if no)
@@ -26,6 +27,7 @@ Rules for branching:
 - **Order is a guide, not a script.** If a candidate gives three answers in one message, the agent takes all three and skips ahead. It only asks for what's still missing.
 - **Fail fast on gates, kindly.** A gate fail (licence, zone, insurance, shifts, start date) triggers one plan-to-fix follow-up straight away, so nobody answers ten questions only to be told no ([screening questions](decisions/screening-questions.md)).
 - **One language at a time.** The link on each ad pre-fills the candidate's first message in the ad's language ("Hola, quiero ser repartidor"), and the agent replies in that language. If the first message doesn't show one (an emoji, "hi"), it uses `default_language`, Spanish.
+- **Country from the number, stated out loud.** +34 means Spain, +52 Mexico, other codes are mapped by a setting. The agent names the country naturally ("These are delivery roles in Mexico City") so the candidate can correct it, and uses Spain or Mexico wording to match ([country from phone](decisions/country-from-phone-number.md)).
 - **Plan-to-fix sorts the outcome.** "Yes, by March" means not now, with a ready-by date. "No" means not eligible. Either way, the rest of the fields are still collected, since their data is still valuable for the pipeline.
 
 ## 2. Personality
@@ -41,7 +43,7 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 | Field | Accepts | Invalid or unclear means | Gate? |
 |---|---|---|---|
 | Full name | First name plus at least one surname | One word or obvious junk: ask once for the full name | No |
-| City and zone | A zone in `service_zones` for their country | Unknown place: offer the nearest 2 or 3 zones | Yes |
+| City and zone | A neighbourhood, postcode or location pin, matched to every store within `max_distance_km_by_vehicle` ([store matching](decisions/store-matching-by-distance.md)) | Unknown place: ask for a postcode or pin. None in reach: ask if they'd commute to the nearest store. Only the postcode and matched stores are kept | Yes |
 | Vehicle type | car, moped, motorbike, bicycle or e-bike | "bike": ask which (motorbike or bicycle) | Yes (bicycles off by setting) |
 | Driver's licence | Yes or no, plus class | Must match the vehicle per country ([licence gate](decisions/licence-gate-by-vehicle.md)) | Yes |
 | Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |

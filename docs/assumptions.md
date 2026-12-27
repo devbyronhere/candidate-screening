@@ -24,3 +24,9 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 | Personal policies may exclude delivery work | Re-ask names delivery work explicitly | Business use is often excluded | Medium | Ask the insurer | Open |
 | Upload drop-off is acceptable | One upload required before recruiter contact | No public data found | Low | Measure drop-off at the upload page | Open |
 | Candidates start the chat | Link or QR code on ads | Opens the free 24 hour window | High | Ask Grupo Sazón where ads run | Open |
+| Stores for the demo | Synthetic stores at real neighbourhoods and postcodes (`stores`) | Grupo Sazón is fictional, so there are no real stores | High | Load the real store list | Open |
+| Max distance from candidate to store | Placeholder moped 5 km, motorbike 8, car 10, e-bike 4, bicycle 3 (`max_distance_km_by_vehicle`) | To be replaced by comparable-chains research | Low | Ask operations what commute works | Open |
+| Riders can work at several stores | Show every store in reach, default "all of them" (`max_stores_shown` no limit) | No reason to limit a willing rider | Medium | Ask how rotas are built per store | Open |
+| Foreign numbers map to a country | Europe to Spain, Latin America and +1 to Mexico (`prefix_country_map`) | Likeliest guess; stated in chat so it can be corrected | Medium | Check real applicant numbers in a pilot | Open |
+| 30 days is "ready soon" | `start_date_max_days` 30, auto-promote on | A month is enough notice to plan rotas | Medium | Ask recruiters how far ahead they plan | Open |
+| Recruiters message the number when working | Only active recruiters get the free nudge, fallback group otherwise | Holds once the recruiter WhatsApp assistant exists | Low | Measure once the assistant is scoped | Open |

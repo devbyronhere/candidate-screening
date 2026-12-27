@@ -4,7 +4,7 @@ question: How should a candidate tell us where they can work, and how do we chec
 date: 2026-12-27
 strength: Moderate
 status: on-site needed
-feeds_decisions: []
+feeds_decisions: [../decisions/store-matching-by-distance.md]
 supersedes: none
 superseded_by: none
 ---
