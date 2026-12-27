@@ -1,0 +1,191 @@
+# Spain B licence on a 125cc motorbike, held only one year, so the licence
+# gate fails. The candidate is getting an A1 in March: plan-to-fix sorts
+# them into not now, and the rest of the fields are still collected.
+id: licence-mismatch-plans-to-fix
+title: Licence class mismatch, plans to fix
+plan_row: "4"
+proves: [1, 2, 5]
+what_it_proves: >
+  Years held is asked only for Spain B on a motorbike. Under 3 years fails
+  the gate, one plan-to-fix follow-up comes straight away, a dated answer
+  means not now with a ready-by date in March, and every other field is still
+  collected. The licence claim never moves the candidate automatically.
+decisions:
+  - docs/decisions/licence-gate-by-vehicle.md
+  - docs/decisions/screening-questions.md
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/start-date-and-ready-soon.md
+  - docs/decisions/human-sign-off-on-outcomes.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 004"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Pablo Santos Vidal"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy español"
+    expect: {asks: location}
+  - id: t5
+    say: "28025"
+    expect:
+      asks: store_choice
+      store_list: ["Sazón Carabanchel", "Sazón Centro", "Sazón Chamberí", "Sazón Salamanca", "Sazón Retiro", "Sazón Vallecas", "Sazón Tetuán"]
+  - id: t6
+    button: 1   # "All of them"
+    expect: {asks: own_vehicle}
+  - id: t7
+    say: "Sí"
+    expect: {asks: vehicle_type}
+  - id: t8
+    say: "Una moto de 125"
+    expect: {asks: licence_class}
+  - id: t9
+    say: "El B"
+    expect:
+      asks: licence_years_held
+  - id: t10
+    say: "Desde hace un año"
+    expect:
+      asks: plan_to_fix.licence
+      judge: "Explains in plain words (no 'A1' jargon on its own) that a 125cc needs the motorbike licence or a car licence held 3 years, and asks if they plan to get it and roughly when. Kind, short."
+  - id: t11
+    say: "Sí, me estoy sacando el A1, lo tendré en marzo"
+    expect:
+      asks: insured_for_rider   # carries on collecting
+      state: {status: in_progress, provisional_outcome: not_now}
+  - id: t12
+    say: "Sí, me cubre a mí"
+    expect: {asks: availability}
+  - id: t13
+    say: "Jornada completa"
+    expect: {asks: preferred_schedule}
+  - id: t14
+    say: "Flexible"
+    expect: {asks: shift_grid}
+  - id: t15
+    say: "Todos los días comida y cena menos el domingo"
+    expect: {asks: shift_grid_confirm}
+  - id: t16
+    say: "Correcto"
+    expect: {asks: start_date}
+  - id: t17
+    say: "Ya mismo"
+    expect: {asks: experience}
+  - id: t18
+    say: "Ninguna, sería mi primera vez"
+    expect:
+      asks: confirm
+      tags: [readback]
+  - id: t19
+    say: "Sí, todo bien"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+      mentions: {es: ["marzo"], en: ["march"]}
+      judge: "Says what's missing (the right licence for a 125cc) and confirms they'll be contacted around March. No 'rejected' wording, short and kind."
+  - id: t20
+    say: "Sí"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_now
+    reason: licence_mismatch
+    ready_by: {from: "2027-03-01", to: "2027-03-31"}
+    auto_promote: false   # a claim needs proof, so it gets a check-in question instead
+  fields:
+    country: ES
+    full_name: "Pablo Santos Vidal"
+    age_18_plus: true
+    right_to_work: "yes"
+    location:
+      postcode: "28025"
+      stores_chosen: all
+    own_vehicle: true
+    vehicle_type: motorbike
+    licence_held: true
+    licence_class: B
+    licence_years_held: 1
+    insured_for_rider: "yes"
+    availability: full_time
+    preferred_schedule: flexible
+    shift_grid:
+      mon: [lunch, dinner]
+      tue: [lunch, dinner]
+      wed: [lunch, dinner]
+      thu: [lunch, dinner]
+      fri: [lunch, dinner]
+      sat: [lunch, dinner]
+    start_date: "2027-01-13"   # "ya mismo" is today
+    experience_years: 0
+    experience_platforms: []
+    keep_me: "yes"
+  flags: []
+  uploads_required: []
+  scheduled:
+    - {type: plan_to_fix_checkin, near: ready_by}
+  recruiter:
+    in_queue: false
+    in_not_now_batch: true
+  summary:
+    status: not_now
+    reason: licence_mismatch
+    ready_by_month: "2027-03"
+    keep_me: "yes"
+  messages:
+    not_asked_after:
+      t19: [vehicle_in_own_name, hours_per_week]
+
+unresolved:
+  - check: outcome.ready_by
+    note: >
+      "En marzo" has no day. No decision says whether ready-by becomes the
+      1st, the 15th or the end of the month, so the check accepts any date in
+      March 2027.
+
+variants:
+  - id: es-MX
+    say:
+      t8: "Una moto de 125"
+      t9: "Tengo la B"
+      t10: "Hace un año"
+      t11: "Sí, estoy sacando la A1, la tengo en marzo"
+      t13: "Tiempo completo"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I'd like to be a delivery rider"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      t6: "All of them"
+      t7: "Yes"
+      t8: "A 125 motorbike"
+      t9: "B"
+      t10: "For a year"
+      t11: "Yes, I'm getting my A1, I'll have it in March"
+      t12: "Yes, it covers me"
+      t13: "Full-time"
+      t14: "Flexible"
+      t15: "Every day lunch and dinner except Sunday"
+      t16: "Correct"
+      t17: "Right away"
+      t18: "None, it would be my first time"
+      t19: "Yes, all good"
+      t20: "Yes"
+  - id: typos
+    say:
+      t8: "una moto d 125"
+      t9: "el b"
+      t10: "dsd hace 1 año"
+      t11: "si m estoy sacando el a1, en marzo lo tengo"
+      t15: "todos los dias comida y cena menos domingo"

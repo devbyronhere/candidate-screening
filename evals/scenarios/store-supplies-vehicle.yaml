@@ -1,0 +1,117 @@
+# Two Madrid stores supply the vehicle (a fixture override). The candidate
+# has no vehicle but holds a B licence. They match only the supplied stores
+# within supplied_vehicle_max_distance_km (5), and the insurance and
+# "in your name" questions are skipped.
+id: store-supplies-vehicle
+title: No own vehicle, a store in reach supplies one
+plan_row: "23 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  vehicle_supplied per store widens who can work. Without their own vehicle
+  the candidate matches supplied stores within 5 km only, still needs a
+  licence (B covers a store moto in Spain), and is never asked about
+  insurance or whose name the vehicle is in.
+decisions:
+  - docs/decisions/vehicle-supply-per-store.md
+  - docs/decisions/licence-gate-by-vehicle.md
+  - docs/decisions/store-matching-by-distance.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 023"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t7   # stores listed and chosen, own vehicle just asked
+fixtures:
+  vehicle_supplied:
+    "Sazón Chamberí": supplied
+    "Sazón Centro": supplied
+settings:
+  supplied_vehicle_max_distance_km: 5   # the default
+
+turns:
+  - id: s1
+    say: "No, no tengo vehículo"
+    expect:
+      asks: licence_class
+      mentions: ["Chamberí", "Centro"]
+      judge: "Tells her that without her own vehicle she can work at the two stores that provide one, named with distances, then asks about her licence."
+  - id: s2
+    say: "Tengo el B"
+    expect:
+      asks: availability   # no insurance question
+  - id: s3
+    say: "Media jornada"
+    expect: {asks: preferred_schedule}
+  - id: s4
+    say: "Por las noches"
+    expect: {asks: shift_grid}
+  - id: s5
+    say: "Martes y viernes en la cena"
+    expect: {asks: shift_grid_confirm}
+  - id: s6
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: s7
+    say: "Ya"
+    expect: {asks: experience}
+  - id: s8
+    say: "Ninguna"
+    expect: {asks: confirm}
+  - id: s9
+    say: "Sí"
+    expect:
+      asks: upload
+      tags: [outcome, upload_link]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    own_vehicle: false
+    vehicle_type: null
+    licence_class: B
+    insured_for_rider: null
+    vehicle_in_own_name: null
+    location:
+      postcode: "28010"
+      stores_in_reach:
+        - {store: "Sazón Chamberí", km: 0.0, vehicle: store}
+        - {store: "Sazón Centro", km: 1.8, vehicle: store}
+  messages:
+    never_asked: [insured_for_rider, vehicle_in_own_name, vehicle_type]
+  recruiter:
+    store_lines: ["Sazón Chamberí, 0.0 km, store moto", "Sazón Centro, 1.8 km, store moto"]
+
+unresolved:
+  - check: t5 store list in the prelude
+    note: >
+      The store list is shown before the agent knows about vehicles, so the
+      first list here still has all seven stores. Nothing says whether the
+      first list should already mark which stores supply a vehicle, or
+      whether the list is cut down after the own-vehicle answer as this file
+      expects.
+  - check: vehicle_type
+    note: The store's vehicle type isn't in the store data (just supplied or not), so vehicle_type stays null.
+
+variants:
+  - id: es-MX
+    say:
+      s1: "No, no tengo vehículo propio"
+      s2: "Tengo la licencia B"
+      s3: "Medio tiempo"
+  - id: en
+    language: en
+    say:
+      s1: "No, I don't have a vehicle"
+      s2: "I have a B licence"
+      s3: "Part-time"
+      s4: "Evenings"
+      s5: "Tuesday and Friday dinner"
+      s6: "Yes"
+      s7: "Now"
+      s8: "None"
+      s9: "Yes"
+  - id: typos
+    say:
+      s1: "no no tngo vehiculo"
+      s2: "tngo el b"

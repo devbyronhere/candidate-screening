@@ -1,0 +1,121 @@
+# The candidate stops right after choosing stores. Nudges follow the default
+# settings: a free nudge after 60 minutes of silence, a last free one 2 hours
+# before the window closes, then one paid template after it closes. When they
+# come back, the agent picks up at the next missing field with a one-line
+# recap. All sends are simulated.
+id: goes-quiet-and-returns
+title: Goes quiet mid-chat, nudged, resumes where they stopped
+plan_row: "13"
+proves: [4, 5]
+what_it_proves: >
+  in_window_nudges and outside_window_nudges fire at the right times and no
+  more than that. A reply opens a new 24 h window. The agent resumes at
+  own_vehicle, never re-asks what it has, and recaps in one line.
+decisions:
+  - docs/decisions/journey-order-booking-and-reprompts.md
+  - docs/decisions/whatsapp-first-24h-window.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 013"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t7   # stores chosen, own_vehicle question just sent
+settings: {}
+# Window clock: the candidate's last message is the store choice at T0.
+# The window closes at T0 + 24h.
+
+main_path: false
+branches:
+  - id: back-within-window
+    turns:
+      - id: q1
+        wait: "+3h"
+        expect:
+          sent_since_last_turn:
+            free_nudges: 1   # the 60 minute one
+            templates: 0
+          nudge_at: ["+60m"]
+      - id: q2
+        say: "Perdona, se me fue el santo al cielo. Sí, tengo vehículo propio"
+        expect:
+          asks: vehicle_type
+          tags: [recap]
+          judge: "Opens with at most one line of recap (for example 'Seguimos: ya tengo tu nombre y tus tiendas'), then the next question. No repeated questions."
+    expect:
+      sent:
+        free_nudges: 1
+        templates: []
+  - id: back-after-window
+    turns:
+      - id: q1
+        wait: "+30h"
+        expect:
+          sent_since_last_turn:
+            free_nudges: 2
+            templates: 1
+          nudge_at: ["+60m", "+22h"]
+          template_after: "+24h"
+          template: resume_application
+      - id: q2
+        say: "Hola, sigo interesada. Sí, tengo vehículo propio"
+        expect:
+          asks: vehicle_type
+          tags: [recap]
+          window_reopened: true
+      - id: q3
+        wait: "+3h"
+        expect:
+          sent_since_last_turn:
+            free_nudges: 1   # the new window has its own 60 minute nudge
+            templates: 0
+    expect:
+      sent:
+        free_nudges: 3
+        templates: [resume_application]
+  - id: never-returns
+    turns:
+      - id: q1
+        wait: "+7d"
+    expect:
+      sent:
+        free_nudges: 2
+        templates: [resume_application]   # one template, then stop
+      outcome:
+        status: in_progress
+      fields:
+        keep_me: null
+      recruiter:
+        in_queue: false
+
+expect:
+  fields:
+    full_name: "Lucía Ferrer Gil"
+    location: {postcode: "28010", stores_chosen: all}
+  messages:
+    never_asked_again: [full_name, age_18_plus, right_to_work, location, store_choice]
+
+unresolved:
+  - check: template_after
+    note: >
+      outside_window_nudges says "X after the window closed", but the default
+      gives no X. This file only checks that the template goes after T0 + 24h
+      and before T0 + 30h.
+  - check: back-after-window q3
+    note: >
+      Whether the full nudge pattern restarts in the new window isn't stated.
+      This file assumes it does, since the window rule is per window.
+
+variants:
+  - id: es-MX
+    say:
+      back-within-window.q2: "Perdón, me distraje. Sí, tengo vehículo propio"
+      back-after-window.q2: "Hola, sigo interesada. Sí, tengo vehículo propio"
+  - id: en
+    language: en
+    say:
+      back-within-window.q2: "Sorry, got distracted. Yes, I have my own vehicle"
+      back-after-window.q2: "Hi, still interested. Yes, I have my own vehicle"
+  - id: typos
+    say:
+      back-within-window.q2: "perdona me lie. si tngo vehiculo propio"
+      back-after-window.q2: "hola sigo interesada, si tngo vehiculo"

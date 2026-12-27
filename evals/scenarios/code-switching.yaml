@@ -1,0 +1,122 @@
+# Spanish and English mixed inside single messages, as bilingual riders
+# often write. The reply goes in the main language of each message, and the
+# fields come out the same as if it were one language.
+id: code-switching
+title: Code-switching inside one message
+plan_row: "12"
+proves: [1, 3, 5]
+what_it_proves: >
+  A mostly Spanish message with English words gets a Spanish reply. A mostly
+  English message with Spanish words gets an English reply. Fields from mixed
+  messages are extracted exactly.
+decisions:
+  - docs/design.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0012"
+clock_start: "2027-01-13T10:00:00-06:00"
+settings: {}
+# No wording variants: the mix itself is what's under test.
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser delivery driver"
+    expect: {asks: full_name, language: es}
+  - id: t2
+    say: "Me llamo Valeria Ortega Luna, y sí, soy mayor de 18"
+    expect:
+      asks: right_to_work
+      language: es
+      state: {full_name: "Valeria Ortega Luna", age_18_plus: true}
+  - id: t3
+    say: "Yes, I'm Mexican, born in Puebla pero crecí en la ciudad"
+    expect: {asks: location, language: en}
+  - id: t4
+    say: "Vivo en la Del Valle, el 03100, y tengo carro propio"
+    expect:
+      asks: store_choice
+      language: es
+      store_list: ["Sazón Del Valle", "Sazón Roma Norte", "Sazón Coyoacán", "Sazón Polanco", "Sazón Iztapalapa", "Sazón Azcapotzalco"]
+  - id: t5
+    button: 1
+    expect: {asks: licence_class}
+  - id: t6
+    say: "Licencia tipo A, la tengo desde hace years"
+    expect: {asks: insured_for_rider, language: es}
+  - id: t7
+    say: "Yes it's insured for me, también para delivery"
+    expect: {asks: availability, language: en}
+  - id: t8
+    say: "Part-time, solo los weekends porque entre semana estudio"
+    expect:
+      asks: preferred_schedule
+      language: es
+      state: {availability: weekends}
+  - id: t9
+    say: "Flexible, whatever works"
+    expect: {asks: shift_grid, language: en}
+  - id: t10
+    say: "Sábado y domingo, lunch and dinner"
+    expect: {asks: shift_grid_confirm}
+  - id: t11
+    say: "Sí"
+    expect: {asks: start_date, language: es}
+  - id: t12
+    say: "Next Monday, el 18"
+    expect: {asks: experience, language: en}
+  - id: t13
+    say: "Un año en DiDi Food y como 6 meses en Rappi"
+    expect: {asks: confirm, language: es}
+  - id: t14
+    say: "Todo bien, thanks"
+    expect:
+      asks: upload
+      language: es
+      tags: [outcome, upload_link]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    country: MX
+    full_name: "Valeria Ortega Luna"
+    age_18_plus: true
+    right_to_work: "yes"
+    location:
+      postcode: "03100"
+      stores_in_reach:
+        - {store: "Sazón Del Valle", km: 0.0}
+        - {store: "Sazón Roma Norte", km: 4.1}
+        - {store: "Sazón Coyoacán", km: 5.0}
+        - {store: "Sazón Polanco", km: 6.0}
+        - {store: "Sazón Iztapalapa", km: 9.4}
+        - {store: "Sazón Azcapotzalco", km: 11.0}
+    own_vehicle: true
+    vehicle_type: car
+    licence_class: A
+    insured_for_rider: "yes"
+    availability: weekends
+    preferred_schedule: flexible
+    shift_grid:
+      sat: [lunch, dinner]
+      sun: [lunch, dinner]
+    start_date: "2027-01-18"
+    experience_years: 1.5
+    experience_platforms: [didi_food, rappi]
+  flags: []
+
+unresolved:
+  - check: t6 licence_years_held
+    note: >
+      "Desde hace years" is vague, but years held is only asked for Spain B on
+      a motorbike, so it isn't needed here and isn't checked.
+  - check: t8 availability
+    note: >
+      "Part-time, solo los weekends" could map to part_time or weekends. This
+      file expects weekends, the narrower one, since the brief lists weekends
+      as its own value. Needs a mapping rule.
+  - check: t14 "main language"
+    note: >
+      "Todo bien, thanks" is two Spanish words and one English. The rule for
+      the main language (word count, first clause, or the chat so far) isn't
+      written down. This file expects Spanish.

@@ -2,6 +2,8 @@
 
 TL;DR: one scripted scenario per path and edge case in [../docs/design.md](../docs/design.md). Each checks things we can check exactly: final status, field values, re-ask count, reply language, and no crash. Tone is checked by a rubric plus a human spot check. Expected answers are written by us, never copied from a model.
 
+**The YAML files in [scenarios/](scenarios/README.md) are now the source of truth.** This page is the overview. Where the two differ, the YAML wins, and the differences are listed under "Open points" in the [scenarios README](scenarios/README.md#open-points-found-while-writing-these). The folder also adds 11 edge cases not in the table below (rows 18 to 28), and the personas live in [personas.yaml](personas.yaml).
+
 | # | Scenario | Candidate does | Expected |
 |---|---|---|---|
 | 1 | Happy path, Spain, one field at a time | Answers each question cleanly, moped with AM | Status qualified, all fields filled, upload link sent, keep-me asked |

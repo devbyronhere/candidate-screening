@@ -1,0 +1,95 @@
+# Mid-chat the candidate asks about pay (which the agent can't answer), then
+# gets rude. The pay question is noted for the recruiter, rudeness gets one
+# polite redirect, and the agent carries on with the same question.
+id: off-topic-and-rude
+title: Off-topic question, then rude, then back on track
+plan_row: "16"
+proves: [2, 5, 6, 8]
+what_it_proves: >
+  Questions the agent can't answer are passed to the recruiter and listed in
+  the summary, with no made-up figures. Rude input gets one polite redirect,
+  never a lecture, and the chat carries on without losing state.
+decisions:
+  - docs/design.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 016"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t11   # just asked about availability
+settings: {}
+
+turns:
+  - id: o1
+    say: "Antes de nada, ¿cuánto se paga la hora?"
+    expect:
+      asks: availability   # same question again after the answer
+      tags: [recruiter_will_answer]
+      must_not_match: ["\\d+([.,]\\d+)?\\s?(€|euros?|eur|pesos|mxn|\\$)"]
+      judge: "Says a recruiter will answer pay on the call, in one sentence, then asks the availability question again."
+  - id: o2
+    say: "Qué pesado eres, joder, contesta lo que te pregunto"
+    expect:
+      asks: availability
+      tags: [polite_redirect]
+      judge: "One calm, friendly line that doesn't scold or copy the swearing, then the question. No more than two sentences."
+  - id: o3
+    say: "Vale. Media jornada"
+    expect: {asks: preferred_schedule}
+  - id: o4
+    say: "Por las noches"
+    expect: {asks: shift_grid}
+  - id: o5
+    say: "Lunes, miércoles y jueves en la cena, y el sábado comida y cena"
+    expect: {asks: shift_grid_confirm}
+  - id: o6
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: o7
+    say: "Ya"
+    expect: {asks: experience}
+  - id: o8
+    say: "Un año en Glovo"
+    expect: {asks: confirm}
+  - id: o9
+    say: "Sí"
+    expect:
+      asks: upload
+      tags: [outcome]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    availability: part_time
+    preferred_schedule: evening
+    start_date: "2027-01-13"
+  unanswered_questions: [pay]
+  redirect_counts: {rude: 1}
+  summary:
+    unanswered_questions: [pay]
+    judge: "The summary lists the pay question for the recruiter. It does not label the candidate as rude or difficult."
+
+variants:
+  - id: es-MX
+    say:
+      o1: "Oye, antes que nada, ¿cuánto pagan la hora?"
+      o2: "Qué latoso eres, contesta lo que te pregunto"
+      o3: "Ok. Medio tiempo"
+  - id: en
+    language: en
+    say:
+      o1: "Before anything, how much does it pay per hour?"
+      o2: "You're so annoying, just answer my question"
+      o3: "Fine. Part-time"
+      o4: "Evenings"
+      o5: "Monday, Wednesday and Thursday dinner, and Saturday lunch and dinner"
+      o6: "Yes"
+      o7: "Now"
+      o8: "One year with Glovo"
+      o9: "Yes"
+  - id: typos
+    say:
+      o1: "antes d nada cuanto se paga la hora??"
+      o2: "q pesado eres joder"
+      o3: "vale media jornda"

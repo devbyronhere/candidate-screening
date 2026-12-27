@@ -1,0 +1,107 @@
+# Picks up where the Spain happy path ends: the licence upload lands, the
+# candidate becomes verified, books a call, answers the optional questions,
+# then gets the keep-me question with the "Separately" prefix.
+id: upload-completes-then-booking
+title: Upload completes, verified, call booked, optional questions, keep-me
+plan_row: "3"
+proves: [2, 5, 7]
+what_it_proves: >
+  The rest of the journey order: uploads, then booking, then optional
+  questions, then keep-me. Verified candidates appear in the recruiter queue
+  with their booking; qualified ones never do.
+decisions:
+  - docs/decisions/journey-order-booking-and-reprompts.md
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/talent-pool-keep-me-question.md
+  - docs/decisions/licence-upload-before-recruiter.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 001"   # same candidate as the prelude
+prelude:
+  scenario: happy-path-spain-moped
+settings: {}
+
+turns:
+  - id: u1
+    after: "+2h"
+    event: {type: upload_completed, documents: [licence]}
+    expect:
+      asks: booking
+      state: {status: verified}
+      tags: [booking_list]
+      booking_list:
+        max_rows: 10
+        slot_minutes: 30
+        within_hours: ["10:00", "18:00"]
+        all_after_now: true
+  - id: u2
+    select: first   # taps the first slot in the WhatsApp list
+    expect:
+      asks: optional.vehicle_in_own_name
+      tags: [booking_confirmed, optional_intro]
+  - id: u3
+    say: "Sí, está a mi nombre"
+    expect:
+      asks: optional.hours_per_week
+  - id: u4
+    say: "Entre 12 y 20"
+    expect:
+      asks: keep_me
+      tags: [keep_me_separately_prefix]
+      mentions: ["12"]   # retention_months in the keep-me wording
+  - id: u5
+    say: "SÍ"
+    expect:
+      asks: done
+
+expect:
+  outcome:
+    status: verified
+    reason: null
+  fields:
+    vehicle_in_own_name: true
+    hours_per_week: {min: 12, max: 20}
+    keep_me: "yes"
+  derived:
+    grid_hours: 17.5   # 5 shifts ticked x shift_length_hours 3.5
+  booking:
+    booked: true
+    slot: first_offered
+    reminder_scheduled: true
+  sent:
+    templates: []   # everything happened inside the window
+  recruiter:
+    in_queue: true
+    queue_shows_booking: true
+  summary:
+    status: verified
+    keep_me: "yes"
+    includes: [booking_time, hours_line]
+    judge: "One line on hours in the shape 'Wants 12 to 20 h. Grid allows about 17.5 h. Fits a N h contract.' and nothing invented."
+
+unresolved:
+  - check: summary.hours_line contract size
+    note: >
+      The contract the hours line names isn't defined. The screening decision
+      example ('Wants 12 to 20 h, grid allows about 14 h, fits a 12 h
+      contract') fits both 'largest contract within the range and the grid'
+      and 'smallest contract in the range'. Here those give 16 and 12. The
+      check stays on judge until the rule is written down.
+
+variants:
+  - id: es-MX
+    say:
+      u3: "Sí, está a mi nombre"
+      u4: "De 12 a 20 horas"
+      u5: "Sí, claro"
+  - id: en
+    language: en
+    say:
+      u3: "Yes, it's in my name"
+      u4: "Between 12 and 20"
+      u5: "YES"
+  - id: typos
+    say:
+      u3: "si a mi nombre"
+      u4: "12-20"
+      u5: "siii"

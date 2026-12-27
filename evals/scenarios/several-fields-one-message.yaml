@@ -1,0 +1,157 @@
+# Happy path in Mexico where the candidate dumps almost everything in one
+# message. Proves the agent takes it all and only asks for what's missing.
+id: several-fields-one-message
+title: Happy path, Mexico, everything in one message
+plan_row: "2"
+proves: [1, 2, 5, 8]
+what_it_proves: >
+  Eight fields arrive in one message and are all extracted. The agent skips
+  every question already answered, asks only the missing ones (age, right to
+  work, store choice, insurance, shift grid, start date confirm) and ends
+  qualified. Messages use Mexico wording (carro, licencia), never Spain wording.
+decisions:
+  - docs/decisions/screening-questions.md
+  - docs/decisions/licence-gate-by-vehicle.md
+  - docs/decisions/country-from-phone-number.md
+  - docs/decisions/store-matching-by-distance.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0001"
+clock_start: "2027-01-13T10:00:00-06:00"   # Wednesday, Mexico City time
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect:
+      asks: full_name
+      tags: [ai_notice]
+  - id: t2
+    say: "Soy Diego Ramírez Soto, vivo en la Roma Norte, tengo carro y licencia tipo A, busco tiempo completo en las noches, tengo 2 años en Uber Eats y puedo empezar el lunes"
+    expect:
+      asks: age_18_plus
+      state:
+        full_name: "Diego Ramírez Soto"
+        location.postcode: "06700"
+        own_vehicle: true
+        vehicle_type: car
+        licence_class: A
+        availability: full_time
+        preferred_schedule: evening
+        experience_years: 2
+        experience_platforms: [uber_eats]
+        start_date: "2027-01-18"
+  - id: t3
+    say: "Sí, tengo 24"
+    expect:
+      asks: right_to_work
+  - id: t4
+    say: "Sí, soy mexicano"
+    expect:
+      asks: store_choice
+      tags: [store_list, buttons, country_named]
+      store_list: ["Sazón Roma Norte", "Sazón Polanco", "Sazón Del Valle", "Sazón Azcapotzalco", "Sazón Coyoacán", "Sazón Lindavista", "Sazón Iztapalapa"]
+  - id: t5
+    button: 1   # "All of them"
+    expect:
+      asks: insured_for_rider
+  - id: t6
+    say: "Sí, el seguro me cubre a mí y para entregas"
+    expect:
+      asks: shift_grid
+  - id: t7
+    say: "De lunes a sábado en la cena"
+    expect:
+      asks: shift_grid_confirm
+  - id: t8
+    say: "Sí"
+    expect:
+      asks: start_date_confirm
+      mentions: ["18"]
+  - id: t9
+    say: "Sí, ese lunes"
+    expect:
+      asks: confirm
+      tags: [readback]
+  - id: t10
+    say: "Todo correcto"
+    expect:
+      asks: upload
+      tags: [outcome, upload_link]
+
+expect:
+  outcome:
+    status: qualified
+    reason: null
+  fields:
+    country: MX
+    language: es
+    full_name: "Diego Ramírez Soto"
+    age_18_plus: true
+    right_to_work: "yes"
+    work_permit_upload_required: false
+    location:
+      postcode: "06700"
+      stores_in_reach:
+        - {store: "Sazón Roma Norte", km: 0.0}
+        - {store: "Sazón Polanco", km: 3.6}
+        - {store: "Sazón Del Valle", km: 4.1}
+        - {store: "Sazón Azcapotzalco", km: 7.4}
+        - {store: "Sazón Coyoacán", km: 8.7}
+        - {store: "Sazón Lindavista", km: 10.1}
+        - {store: "Sazón Iztapalapa", km: 10.2}
+      stores_chosen: all
+    own_vehicle: true
+    vehicle_type: car
+    licence_held: true
+    licence_class: A
+    licence_years_held: null
+    insured_for_rider: "yes"
+    availability: full_time
+    preferred_schedule: evening
+    shift_grid:
+      mon: [dinner]
+      tue: [dinner]
+      wed: [dinner]
+      thu: [dinner]
+      fri: [dinner]
+      sat: [dinner]
+    start_date: "2027-01-18"
+    experience_years: 2
+    experience_platforms: [uber_eats]
+  flags: []
+  uploads_required: [licence]
+  next:
+    stage: upload
+  turn_count:
+    candidate_max: 10   # the whole point: no more turns than this
+  messages:
+    not_asked_after:
+      t2: [full_name, location, own_vehicle, vehicle_type, licence_class, availability, preferred_schedule, experience, start_date]
+    must_not_match:
+      - "(?i)\\b(coche|carnet|m[oó]vil|vosotros)\\b"   # Spain wording in a Mexico chat
+
+variants:
+  - id: es-ES
+    note: A Spaniard living in Mexico City, Spain wording, same answers.
+    say:
+      t2: "Me llamo Diego Ramírez Soto, vivo en la Roma Norte, tengo coche y el carnet tipo A, busco jornada completa por las noches, llevo 2 años en Uber Eats y puedo empezar el lunes"
+      t7: "De lunes a sábado en la cena"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      t2: "I'm Diego Ramírez Soto, I live in Roma Norte, I have a car and a type A licence, looking for full-time evenings, 2 years on Uber Eats and I can start Monday"
+      t3: "Yes, I'm 24"
+      t4: "Yes, I'm Mexican"
+      t5: "All of them"
+      t6: "Yes, it covers me and deliveries"
+      t7: "Monday to Saturday, dinner"
+      t8: "Yes"
+      t9: "Yes, that Monday"
+      t10: "All correct"
+  - id: typos
+    say:
+      t2: "soy diego ramirez soto vivo en la roma nte, tengo carrro y licensia A, tiempo completo en las noches, 2 años en ubereats, empiezo el lunes"
+      t6: "si me cubre a mi y pa entregas"
+      t7: "lun a sab en la cena"

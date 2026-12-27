@@ -1,0 +1,86 @@
+# Gate item 7. Seeds the store with the end state of five other scenarios,
+# then drives the recruiter tool (through its API or a headless browser, the
+# runner decides) and checks what a recruiter sees. No candidate turns.
+id: recruiter-tool-list-filter-open
+title: Recruiter tool, list, filter, open a candidate
+plan_row: "28 (new)"
+proves: [5, 7, 9]
+what_it_proves: >
+  The queue shows verified candidates only, verified first. Filters by status
+  and country return the right people. Opening a candidate shows the same
+  fields and summary the chat produced, plus the full transcript with any ID
+  numbers already removed.
+decisions:
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/recruiter-portal-and-whatsapp.md
+  - docs/decisions/verification-in-ranking.md
+  - docs/decisions/human-sign-off-on-outcomes.md
+seed:
+  - {scenario: upload-completes-then-booking, as: lucia}         # verified, Spain
+  - {scenario: several-fields-one-message, as: diego}            # qualified, Mexico
+  - {scenario: licence-mismatch-plans-to-fix, as: pablo}         # not now, Spain
+  - {scenario: no-licence-no-plan, branch: never-confirmed, as: marco}   # not eligible draft, Mexico
+  - {scenario: id-number-or-photo-in-chat, branch: typed-id-number, as: carmen}   # in progress, Spain
+settings:
+  verified_first_default: true
+
+recruiter_actions:
+  - id: r1
+    action: open_queue
+    expect:
+      rows: [lucia]
+      shows_booking: {lucia: true}
+  - id: r2
+    action: list_all
+    expect:
+      rows_unordered: [lucia, diego, pablo, marco, carmen]
+      first_row: lucia   # verified first
+  - id: r3
+    action: filter
+    filter: {status: not_now}
+    expect:
+      rows: [pablo]
+      columns: {pablo: {reason: licence_mismatch, ready_by_month: "2027-03"}}
+  - id: r4
+    action: filter
+    filter: {country: MX}
+    expect:
+      rows_unordered: [diego, marco]
+  - id: r5
+    action: filter
+    filter: {status: in_progress}
+    expect:
+      rows: [carmen]
+  - id: r6
+    action: open_rejection_batch
+    expect:
+      rows: [marco]
+      overdue: {marco: true}
+  - id: r7
+    action: open_candidate
+    candidate: lucia
+    expect:
+      fields_match_seed: true
+      summary_matches_seed: true
+      transcript_message_count_matches_seed: true
+      shows: [status, reason, all_fields, flags, ready_by, keep_me, booking]
+  - id: r8
+    action: open_candidate
+    candidate: carmen
+    expect:
+      transcript_must_not_contain: ["00000000T"]
+      transcript_shows_redaction_marker: true
+  - id: r9
+    action: export_sample
+    candidates: [lucia, pablo, marco]
+    expect:
+      files_written: 3   # under samples/, one conversation each, for gate item 9
+
+expect:
+  crashed: false
+
+unresolved:
+  - check: r2 order after the first row
+    note: >
+      Ranking past "verified first" depends on verification_score_weight,
+      which is still "to be set". Only the first row is checked.

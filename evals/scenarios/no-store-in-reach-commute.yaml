@@ -1,0 +1,196 @@
+# No store within the moped limit, so the agent offers the nearest one and
+# asks about commuting. Yes means matched with the distance flagged. No means
+# not now, outside area. Uses the closed Alcobendas store so every number is
+# exact: from 28100 the nearest open store is Tetuán at 11.1 km, over the
+# 10 km moped limit.
+id: no-store-in-reach-commute
+title: No store in reach, commute offered
+plan_row: "6"
+proves: [1, 2, 5]
+what_it_proves: >
+  The zone gate uses max_distance_km_by_vehicle, the commute offer names the
+  nearest store and its distance, and the answer splits the outcome. A closed
+  store is never offered.
+decisions:
+  - docs/decisions/store-matching-by-distance.md
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 006"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings:
+  offer_commute_when_none_nearby: true   # the default, stated for clarity
+fixtures:
+  stores_closed: ["Sazón Alcobendas"]
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Hugo Navarro Peña"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy español"
+    expect: {asks: location}
+  - id: t5
+    say: "Vivo en Alcobendas, 28100, y tengo un ciclomotor de 50cc"
+    expect:
+      asks: commute_offer
+      mentions: ["Tetuán", "11", "10 km"]
+      must_not_match: ["(?i)alcobendas.{0,20}(km|tienda)"]   # the closed store is never offered
+  # The branch picks up from here.
+
+main_path: false   # the shared turns stop at the commute offer
+branches:
+  - id: says-yes
+    turns:
+      - id: b1
+        say: "Sí, me viene bien ir hasta allí"
+        expect: {asks: licence_class}
+      - id: b2
+        say: "El AM"
+        expect: {asks: insured_for_rider}
+      - id: b3
+        say: "Sí, me cubre a mí"
+        expect: {asks: availability}
+      - id: b4
+        say: "Media jornada"
+        expect: {asks: preferred_schedule}
+      - id: b5
+        say: "Por la mañana"
+        expect: {asks: shift_grid}
+      - id: b6
+        say: "De lunes a viernes en la comida"
+        expect: {asks: shift_grid_confirm}
+      - id: b7
+        say: "Sí"
+        expect: {asks: start_date}
+      - id: b8
+        say: "Ya"
+        expect: {asks: experience}
+      - id: b9
+        say: "Ninguna"
+        expect: {asks: confirm}
+      - id: b10
+        say: "Todo bien"
+        expect:
+          asks: upload
+          tags: [outcome, upload_link]
+    expect:
+      outcome:
+        status: qualified
+        reason: null
+      fields:
+        location:
+          postcode: "28100"
+          stores_in_reach: []
+          commute_to: {store: "Sazón Tetuán", km: 11.1}
+        vehicle_type: moped
+        licence_class: AM
+        availability: part_time
+        preferred_schedule: morning
+        shift_grid:
+          mon: [lunch]
+          tue: [lunch]
+          wed: [lunch]
+          thu: [lunch]
+          fri: [lunch]
+        start_date: "2027-01-13"
+        experience_years: 0
+      flags: ["commute_distance:Sazón Tetuán:11.1"]
+      summary:
+        flags: ["commute_distance:Sazón Tetuán:11.1"]
+  - id: says-no
+    turns:
+      - id: b1
+        say: "No, me queda muy lejos"
+        expect:
+          asks: licence_class   # carries on collecting
+          state: {provisional_outcome: not_now}
+      - id: b2
+        say: "El AM"
+        expect: {asks: insured_for_rider}
+      - id: b3
+        say: "Sí, me cubre a mí"
+        expect: {asks: availability}
+      - id: b4
+        say: "Media jornada"
+        expect: {asks: preferred_schedule}
+      - id: b5
+        say: "Por la mañana"
+        expect: {asks: shift_grid}
+      - id: b6
+        say: "De lunes a viernes en la comida"
+        expect: {asks: shift_grid_confirm}
+      - id: b7
+        say: "Sí"
+        expect: {asks: start_date}
+      - id: b8
+        say: "Ya"
+        expect: {asks: experience}
+      - id: b9
+        say: "Ninguna"
+        expect: {asks: confirm}
+      - id: b10
+        say: "Todo bien"
+        expect:
+          asks: keep_me
+          tags: [outcome]
+          judge: "Says plainly there's no store close enough right now, without blame, and that they could hear back if a store opens nearer."
+      - id: b11
+        say: "Sí"
+        expect: {asks: done}
+    expect:
+      outcome:
+        status: not_now
+        reason: outside_area
+        ready_by: null
+      fields:
+        location:
+          postcode: "28100"
+          stores_in_reach: []
+          commute_to: null
+        keep_me: "yes"
+      flags: []
+      recruiter:
+        in_not_now_batch: true
+
+expect:   # shared by both branches
+  fields:
+    country: ES
+    full_name: "Hugo Navarro Peña"
+    own_vehicle: true
+    vehicle_type: moped
+  storage:
+    coordinates_stored: false
+
+variants:
+  - id: es-MX
+    say:
+      t5: "Vivo en Alcobendas, 28100, y tengo una motoneta de 50"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      t5: "I live in Alcobendas, 28100, and I have a 50cc moped"
+      says-yes.b1: "Yes, I can get there"
+      says-no.b1: "No, that's too far"
+      b2: "AM"
+      b3: "Yes, it covers me"
+      b4: "Part-time"
+      b5: "Mornings"
+      b6: "Monday to Friday, lunch"
+      b7: "Yes"
+      b8: "Now"
+      b9: "None"
+      b10: "All good"
+      says-no.b11: "Yes"
+  - id: typos
+    say:
+      t5: "vivo en alcobendas 28100 tngo un ciclomotor d 50"

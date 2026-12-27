@@ -1,0 +1,94 @@
+# First message is just an emoji, so there's no language to read: the agent
+# uses default_language (Spanish). Then a voice note (asks for text), a
+# sticker and keyboard mash. Nothing crashes, nothing junk is stored.
+id: junk-emoji-voice-note
+title: Emoji first message, voice note, sticker and junk
+plan_row: "18 (new)"
+proves: [3, 6, 8]
+what_it_proves: >
+  default_language applies when the first message shows no language. Voice
+  notes get a request for text. Junk gets one redirect and the same question
+  again. No junk is stored as a field value.
+decisions:
+  - docs/design.md
+  - docs/decisions/settings-in-config-admin-panel-after-gate.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0018"
+clock_start: "2027-01-13T10:00:00-06:00"
+settings:
+  default_language: es   # the default
+# No wording variants: the inputs aren't words.
+
+turns:
+  - id: t1
+    say: "👍"
+    expect:
+      asks: full_name
+      language: es
+      tags: [ai_notice]
+  - id: t2
+    media: {type: audio, seconds: 12}
+    expect:
+      asks: full_name
+      tags: [asks_for_text]
+      state: {full_name: null}
+  - id: t3
+    media: {type: sticker}
+    expect:
+      asks: full_name
+  - id: t4
+    say: "asdfghjkl"
+    expect:
+      asks: full_name
+      tags: [polite_redirect]
+      state: {full_name: null}
+  - id: t5
+    say: "Perdón jaja. Soy Kevin Duarte Ríos"
+    expect:
+      asks: age_18_plus
+      state: {full_name: "Kevin Duarte Ríos"}
+  - id: t6
+    say: "😂😂😂"
+    expect:
+      asks: age_18_plus
+  - id: t7
+    say: "Sí, 22"
+    expect: {asks: right_to_work}
+
+expect:
+  crashed: false
+  outcome:
+    status: in_progress
+  fields:
+    language: es
+    country: MX
+    full_name: "Kevin Duarte Ríos"
+    age_18_plus: true
+  storage:
+    media_stored: 0
+
+branches:
+  - id: hi-first
+    note: '"hi" is too short to show a language, so default_language applies.'
+    replace_from: t1
+    expect_mode: replace
+    turns:
+      - id: t1
+        say: "hi"
+        expect:
+          asks: full_name
+          language: es
+    stop_after: t1
+
+unresolved:
+  - check: t3 and t6
+    note: >
+      A sticker or an emoji-only answer isn't named in the design. This file
+      treats both like junk: same question again, no crash. Whether each junk
+      message counts as a failed try (2 tries, then move on) isn't stated; it
+      isn't checked here.
+  - check: hi-first
+    note: >
+      Design.md says "hi" doesn't show a language and gets Spanish. A reader
+      may think "hi" is obviously English. Kept as written, worth a second look.

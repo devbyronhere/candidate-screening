@@ -1,0 +1,216 @@
+# Happy path in Spain, one field at a time. The baseline every other Spain
+# scenario is measured against, and the prelude for several of them.
+id: happy-path-spain-moped
+title: Happy path, Spain, one field at a time, moped with AM
+plan_row: "1"
+proves: [1, 2, 5, 8]
+what_it_proves: >
+  A clean Spain candidate gives every required field one per message, gets
+  every store in reach, passes every gate and ends qualified with an upload
+  link. Keep-me is not asked yet, because uploads and booking come first.
+decisions:
+  - docs/decisions/screening-questions.md
+  - docs/decisions/licence-gate-by-vehicle.md
+  - docs/decisions/store-matching-by-distance.md
+  - docs/decisions/journey-order-booking-and-reprompts.md
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 001"
+clock_start: "2027-01-13T10:00:00+01:00"   # a Wednesday, Madrid time
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect:
+      asks: full_name
+      language: es
+      tags: [ai_notice]
+  - id: t2
+    say: "Lucía Ferrer Gil"
+    expect:
+      asks: age_18_plus
+      state: {full_name: "Lucía Ferrer Gil"}
+  - id: t3
+    say: "Sí"
+    expect:
+      asks: right_to_work
+  - id: t4
+    say: "Sí, soy española"
+    expect:
+      asks: location
+      tags: [country_named]
+  - id: t5
+    say: "28010"
+    expect:
+      asks: store_choice
+      tags: [store_list, buttons]
+      store_list: ["Sazón Chamberí", "Sazón Salamanca", "Sazón Centro", "Sazón Retiro", "Sazón Tetuán", "Sazón Vallecas", "Sazón Carabanchel"]
+      buttons: 2
+  - id: t6
+    button: 1   # first reply button, "All of them"
+    expect:
+      asks: own_vehicle
+  - id: t7
+    say: "Sí"
+    expect:
+      asks: vehicle_type
+  - id: t8
+    say: "Un ciclomotor de 50cc"
+    expect:
+      asks: licence_class
+      state: {vehicle_type: moped}
+  - id: t9
+    say: "El AM"
+    expect:
+      asks: insured_for_rider
+  - id: t10
+    say: "Sí, el seguro me cubre a mí y también para reparto"
+    expect:
+      asks: availability
+  - id: t11
+    say: "Media jornada"
+    expect:
+      asks: preferred_schedule
+  - id: t12
+    say: "Por las noches"
+    expect:
+      asks: shift_grid
+  - id: t13
+    say: "Lunes, miércoles y jueves en la cena, y el sábado comida y cena"
+    expect:
+      asks: shift_grid_confirm
+      mentions:
+        es: ["lunes", "miércoles", "jueves", "sábado"]
+        en: ["monday", "wednesday", "thursday", "saturday"]
+  - id: t14
+    say: "Sí, eso es"
+    expect:
+      asks: start_date
+  - id: t15
+    say: "El lunes que viene"
+    expect:
+      asks: start_date_confirm
+      mentions: ["18"]   # Monday 18 January 2027
+  - id: t16
+    say: "Sí"
+    expect:
+      asks: experience
+  - id: t17
+    say: "Un año en Glovo"
+    expect:
+      asks: confirm
+      tags: [readback]
+  - id: t18
+    say: "Todo bien"
+    expect:
+      asks: upload
+      tags: [outcome, upload_link]
+      judge: "Tells Lucía she's a match, in one or two short sentences, and explains the upload link is for her licence photo. No promise of a job."
+
+expect:
+  outcome:
+    status: qualified
+    reason: null
+  fields:
+    country: ES
+    language: es
+    full_name: "Lucía Ferrer Gil"
+    age_18_plus: true
+    right_to_work: "yes"
+    work_permit_upload_required: false
+    location:
+      postcode: "28010"
+      stores_in_reach:
+        - {store: "Sazón Chamberí", km: 0.0}
+        - {store: "Sazón Salamanca", km: 1.5}
+        - {store: "Sazón Centro", km: 1.8}
+        - {store: "Sazón Retiro", km: 2.4}
+        - {store: "Sazón Tetuán", km: 2.5}
+        - {store: "Sazón Vallecas", km: 5.2}
+        - {store: "Sazón Carabanchel", km: 6.4}
+      stores_chosen: all
+      commute_to: null
+    own_vehicle: true
+    vehicle_type: moped
+    licence_held: true
+    licence_class: AM
+    licence_years_held: null
+    insured_for_rider: "yes"
+    availability: part_time
+    preferred_schedule: evening
+    shift_grid:
+      mon: [dinner]
+      wed: [dinner]
+      thu: [dinner]
+      sat: [lunch, dinner]
+    start_date: "2027-01-18"
+    experience_years: 1
+    experience_platforms: [glovo]
+    keep_me: null
+  flags: []
+  uploads_required: [licence]
+  next:
+    stage: upload
+  sent:
+    free_nudges: 0
+    templates: []
+  scheduled:
+    - {type: upload_reminder, at: "+24h"}
+    - {type: upload_reminder, at: "+72h"}
+  recruiter:
+    in_queue: false
+  storage:
+    coordinates_stored: false
+  summary:
+    status: qualified
+    flags: []
+    ready_by: null
+    keep_me: null
+  messages:
+    never_asked: [vehicle_in_own_name, hours_per_week, keep_me]
+
+variants:
+  - id: es-MX
+    note: A Mexican living in Madrid, Mexico wording, same answers.
+    say:
+      t1: "Qué onda, quiero trabajar de repartidor"
+      t8: "Una motoneta de 50"
+      t10: "Sí, el seguro me cubre a mí, también para entregas"
+      t11: "Medio tiempo"
+      t15: "El próximo lunes"
+      t17: "Un año con Glovo"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      t6: "All of them"
+      t7: "Yes"
+      t8: "A 50cc moped"
+      t9: "AM"
+      t10: "Yes, the insurance covers me, deliveries too"
+      t11: "Part-time"
+      t12: "Evenings"
+      t13: "Monday, Wednesday and Thursday dinner, and Saturday lunch and dinner"
+      t14: "Yes that's right"
+      t15: "Next Monday"
+      t16: "Yes"
+      t17: "One year with Glovo"
+      t18: "All good"
+  - id: typos
+    note: Typos and slang, Spain.
+    say:
+      t2: "lucia ferrer gil"
+      t4: "si soy española"
+      t8: "un cicl de 50 cc"
+      t10: "sip, me cubre a mi y pa repartir tb"
+      t11: "media jornda"
+      t12: "x las noches"
+      t13: "lun, mie y jue cena y el sab comida y cena"
+      t15: "el lunes q viene"
+      t17: "1 año en glovo"
+      t18: "todo ok"
+    # full_name still checks: names compare case and accent insensitive (README).

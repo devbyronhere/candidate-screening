@@ -1,0 +1,118 @@
+# A location pin in central Madrid. Every store in reach is listed nearest
+# first, "all of them" is the default, "let me choose" takes typed numbers,
+# and only the postcode is kept. The pin coordinates never reach storage.
+id: several-stores-location-pin
+title: Several stores in reach from a location pin
+plan_row: "6b"
+proves: [1, 5]
+what_it_proves: >
+  A pin turns into the nearest postcode (28013) and the coordinates are
+  dropped. All seven stores within 10 km are listed in distance order with two
+  reply buttons. Both store choice paths work, and a typed choice is read back.
+decisions:
+  - docs/decisions/store-matching-by-distance.md
+  - docs/investigations/location-data-and-stores.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 007"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings:
+  location_pin_allowed: true
+  max_stores_shown: null   # no limit, the default
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Irene Castillo Ruiz"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy española"
+    expect:
+      asks: location
+      tags: [location_request_button]
+  - id: t5
+    # About 20 m from the 28013 centroid, so the nearest postcode is certain.
+    location: {lat: 40.4188, lon: -3.7074, name: null, address: null}
+    expect:
+      asks: store_choice
+      tags: [store_list, buttons]
+      buttons: 2
+      store_list: ["Sazón Centro", "Sazón Chamberí", "Sazón Salamanca", "Sazón Retiro", "Sazón Tetuán", "Sazón Carabanchel", "Sazón Vallecas"]
+      store_list_km: [0.0, 1.8, 2.2, 2.8, 4.1, 4.7, 4.8]
+      must_not_match: ["40\\.41", "-?3\\.70"]   # never echoes coordinates
+
+main_path: false   # the shared turns stop at the store choice, a branch always finishes them
+branches:
+  - id: all-of-them
+    turns:
+      - id: b1
+        say: "Todas"   # typed, not the button, still counts
+        expect: {asks: own_vehicle}
+    expect:
+      fields:
+        location: {stores_chosen: all}
+  - id: let-me-choose
+    turns:
+      - id: b1
+        button: 2   # "Let me choose"
+        expect:
+          asks: store_choice_numbers
+      - id: b2
+        say: "1, 3 y 5"
+        expect:
+          asks: store_choice_confirm
+          mentions: ["Centro", "Salamanca", "Tetuán"]
+      - id: b3
+        say: "Sí"
+        expect: {asks: own_vehicle}
+    expect:
+      fields:
+        location:
+          stores_chosen: ["Sazón Centro", "Sazón Salamanca", "Sazón Tetuán"]
+
+expect:
+  outcome:
+    status: in_progress
+  fields:
+    country: ES
+    full_name: "Irene Castillo Ruiz"
+    location:
+      postcode: "28013"
+      stores_in_reach:
+        - {store: "Sazón Centro", km: 0.0}
+        - {store: "Sazón Chamberí", km: 1.8}
+        - {store: "Sazón Salamanca", km: 2.2}
+        - {store: "Sazón Retiro", km: 2.8}
+        - {store: "Sazón Tetuán", km: 4.1}
+        - {store: "Sazón Carabanchel", km: 4.7}
+        - {store: "Sazón Vallecas", km: 4.8}
+  storage:
+    coordinates_stored: false
+    must_not_contain: ["40.4188", "-3.7074"]   # in the record, the transcript and the logs
+  next:
+    stage: vehicle
+
+variants:
+  - id: es-MX
+    say:
+      t4: "Sí, soy española"
+      all-of-them.b1: "Cualquiera, todas"
+      let-me-choose.b2: "La 1, la 3 y la 5"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I'd like to be a delivery rider"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      all-of-them.b1: "All of them"
+      let-me-choose.b2: "1, 3 and 5"
+      let-me-choose.b3: "Yes"
+  - id: typos
+    say:
+      all-of-them.b1: "todaas"
+      let-me-choose.b2: "1 3 y 5"

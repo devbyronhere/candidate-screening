@@ -1,0 +1,65 @@
+# The candidate describes a place the lookup tables can't resolve. The agent
+# asks for a postcode or a pin (with the send-location button), the candidate
+# shares a pin near Carabanchel, and only the postcode is stored.
+id: unknown-place-then-pin
+title: Unknown place, then a location pin
+plan_row: "19 (new)"
+proves: [2, 5]
+what_it_proves: >
+  An unresolvable place gets a clear ask for a postcode or a pin, never a
+  guess. The pin goes to the nearest postcode centroid (28025) and the
+  coordinates are dropped.
+decisions:
+  - docs/decisions/store-matching-by-distance.md
+  - docs/investigations/location-data-and-stores.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 019"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t5   # just asked where they want to work from
+settings:
+  location_pin_allowed: true
+
+turns:
+  - id: l1
+    say: "Por donde vive mi tía, cerca del metro"
+    expect:
+      asks: location
+      tags: [location_request_button]
+      state: {location.postcode: null}
+      judge: "Asks for a postcode or to share their location, with a one-tap way to share it. Doesn't guess a neighbourhood."
+  - id: l2
+    location: {lat: 40.3836, lon: -3.7365}   # about 50 m from the 28025 centroid
+    expect:
+      asks: store_choice
+      store_list: ["Sazón Carabanchel", "Sazón Centro", "Sazón Chamberí", "Sazón Salamanca", "Sazón Retiro", "Sazón Vallecas", "Sazón Tetuán"]
+      store_list_km: [0.0, 4.7, 6.4, 6.5, 6.7, 6.9, 8.6]
+  - id: l3
+    button: 1
+    expect: {asks: own_vehicle}
+
+expect:
+  outcome:
+    status: in_progress
+  fields:
+    location:
+      postcode: "28025"
+      stores_chosen: all
+  storage:
+    coordinates_stored: false
+    must_not_contain: ["40.3836", "-3.7365"]
+  reask_counts: {location: 1}
+
+variants:
+  - id: es-MX
+    say:
+      l1: "Por donde vive mi tía, cerquita del metro"
+  - id: en
+    language: en
+    say:
+      l1: "Near my aunt's place, close to the metro"
+      l3: "All of them"
+  - id: typos
+    say:
+      l1: "x donde vive mi tia cerca dl metro"

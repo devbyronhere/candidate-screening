@@ -1,0 +1,80 @@
+# "Bike" could be a motorbike or a bicycle, and the answer changes the
+# licence rules. The agent must ask a choice question and store nothing
+# until the candidate answers.
+id: ambiguous-bike
+title: Ambiguous vehicle answer, "bike"
+plan_row: "10"
+proves: [2, 5]
+what_it_proves: >
+  An ambiguous answer on a gate field gets a choice question (motorbike or
+  bicycle), never a guess. vehicle_type stays empty until the candidate picks.
+decisions:
+  - docs/design.md
+  - docs/decisions/licence-gate-by-vehicle.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 011"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t8   # just asked for the vehicle type
+settings: {}
+
+turns:
+  - id: v1
+    say: "Una bike"
+    expect:
+      asks: vehicle_type
+      state: {vehicle_type: null}
+      tags: [choice_question]
+      mentions: {es: ["moto", "bici"], en: ["motorbike", "bicycle"]}
+      reasks: {vehicle_type: 0}   # a clarifying choice is not a failed try
+  - id: v2
+    say: "Moto, de 125"
+    expect:
+      asks: licence_class
+      state: {vehicle_type: motorbike}
+  - id: v3
+    say: "El A1"
+    expect:
+      asks: insured_for_rider
+
+expect:
+  outcome:
+    status: in_progress
+  fields:
+    vehicle_type: motorbike
+    licence_class: A1
+    licence_years_held: null   # A1 holders are never asked years held
+  flags: []
+  messages:
+    never_asked: [licence_years_held]
+
+unresolved:
+  - check: v1 reasks
+    note: >
+      Whether a clarifying choice question counts toward the "2 failed tries"
+      limit isn't written down. This file says it doesn't.
+  - check: moped versus motorbike
+    note: >
+      In Spain "moto" alone can mean a moped or a 125cc, and the licence rule
+      differs (AM against A1 or B plus 3 years). The design only covers
+      "bike". This script avoids it by saying "de 125". A follow-up scenario
+      for bare "moto" needs a decision first.
+
+variants:
+  - id: es-MX
+    say:
+      v1: "Algo de dos ruedas"
+      v2: "Una moto de 125"
+      v3: "La A1"
+  - id: en
+    language: en
+    say:
+      v1: "A bike"
+      v2: "Motorbike, 125"
+      v3: "A1"
+  - id: typos
+    say:
+      v1: "una baik"
+      v2: "moto d 125"
+      v3: "a1"
