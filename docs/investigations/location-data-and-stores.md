@@ -23,6 +23,7 @@ superseded_by: none
 - **Nominatim** is allowed for light use but adds a network dependency and sends candidate text to a third party (Strong, [policy](https://operations.osmfoundation.org/policies/nominatim/)). Not used.
 - **Pin to postcode by nearest centroid** is fine for a demo; it can be wrong near borders (Moderate).
 - **WhatsApp** (Strong, Meta docs): a location message carries latitude, longitude, name and address ([webhook](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/location.md)); a location request message shows a "send location" button ([ref](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/location-request-messages.md)); list messages are single select, 10 rows max ([ref](https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-list-messages)); reply buttons max 3 ([ref](https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-reply-buttons-messages)); multi-select needs WhatsApp Flows ([ref](https://developers.facebook.com/docs/whatsapp/flows/reference/components)).
+- **Later finding:** Twilio has no location request content type, so the button isn't available in our build. The agent asks in text and reads the pin the candidate shares by hand ([Twilio sandbox](twilio-sandbox-limits.md)).
 
 ## Flow
 ```

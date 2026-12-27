@@ -11,7 +11,7 @@ settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model]
 Status: proposed, waiting on Byron's review in the technical decisions review page.
 
 ## At a glance
-- **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, a canned "sorry, could you say that again?" and the turn is logged for review.
+- **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, the candidate gets a canned "give me a moment" and the turn is saved for retry and flagged for review.
 - **Why:** gate 6 says no crash on an LLM timeout or bad output. The SDK default is a 10 minute timeout with 2 retries, far past anything a chat can wait (Evidence, [Claude API note](../investigations/claude-api-for-extraction.md)).
 - **Basis:** Evidence for the SDK defaults, Judgment for the 5 seconds and the ladder.
 - **What would change it:** eval timings showing Haiku often needs more than 5 seconds.
@@ -27,11 +27,11 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 **A.** The ladder:
 ```
 Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
-   ─fail─► llm_fallback_model once ─fail─► canned reply + flag the turn
+   ─fail─► llm_fallback_model once ─fail─► "give me a moment" + turn saved for retry + flagged
 ```
 - "Fail" means a timeout, an API error, a refusal, a non-`end_turn` stop or output that fails Pydantic validation.
 - This fits [which LLM](llm-choice.md), which says Sonnet takes over after two failed validations: the first try plus one retry are those two.
-- The canned reply is in both languages and asks again for the same field, so the [state machine](agent-architecture-state-machine.md) stays where it was.
+- The canned reply ("give me a moment") is in both languages. The turn is saved for retry, so the [state machine](agent-architecture-state-machine.md) stays where it was. Same wording as the [design](../design.md) edge cases and the [technical design](../technical-design.md) failure ladder.
 - The whole ladder runs in the background turn, so it never holds up Twilio ([webhook](twilio-webhook-ack-then-reply.md)).
 
 ## Risks

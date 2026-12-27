@@ -18,17 +18,17 @@ settings: [in_window_nudges, outside_window_nudges]
 ## Decision
 - Entry is candidate-initiated: a link or QR code on job ads, posters and the Grupo Sazón careers page. That opens the 24 hour window.
 - The AI aims to get every field in one sitting, several per message where it can.
-- If the candidate goes quiet, one free nudge inside the window.
-- After the window closes, one utility template nudge. No more chasing after that.
+- If the candidate goes quiet, free nudges inside the window. By default one after 60 minutes of silence and a last one 2 hours before the window closes. The list is tunable (`in_window_nudges`), see [journey order and re-prompts](journey-order-booking-and-reprompts.md).
+- After the window closes, one utility template nudge by default (`outside_window_nudges`, also tunable). No more chasing after that.
 - Qualified and verified candidates are handed to a recruiter while the window is still open, so the recruiter can reply without a template.
 
 ```
 candidate taps link ─► window opens (24 h)
    │  AI screens, several fields per message
-   │  quiet? one free nudge
+   │  quiet? free nudges (default: after 60 min, and 2 h before close)
    │  done ─► outcome + handoff while window open
    ▼
-window closes ─► one utility template nudge, then stop
+window closes ─► one utility template nudge (default), then stop
 ```
 
 ## Why

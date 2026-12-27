@@ -13,6 +13,7 @@ superseded_by: none
 ## At a glance
 - **Question:** do we ask about right to work and age, and how is proof checked?
 - **Answer:** Spain: both are yes or no knockouts, and lack of a permit is likely a frequent disqualifier, so non-EU applicants upload proof before a recruiter calls. Mexico: 18+ is a legal must for moto delivery, right to work is a light yes or no that rarely triggers, proof checked at onboarding.
+- **Decision changed this:** the [right to work decision](../decisions/right-to-work-and-age.md) uses one rule in both countries. Non-citizens (non-EU in Spain, non-Mexican in Mexico) upload proof on the upload page before a recruiter calls. Mexicans' CURP and INE are still checked at onboarding.
 - **Changed in the build:** two new questions, a per-country proof upload setting.
 - **Confidence:** Moderate. Law is Strong; how often it disqualifies has no official figure. Desk research, not legal advice.
 - **Open on site:** lawyer checks listed under Assumptions.

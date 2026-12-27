@@ -12,7 +12,7 @@ settings: [insurance_reask_enabled, bicycles_allowed]
 - **Decision:** Ask the 7 brief fields plus vehicle type, whether the vehicle is in their name, and whether it's insured for them. Every fixable fail gets one plan-to-fix follow-up.
 - **Why:** The licence rules depend on the vehicle, and insurance that doesn't cover the rider is a common hidden blocker.
 - **Basis:** Evidence for licence and insurance rules, Judgment for the wording and order.
-- **What would change it:** Grupo Sazón providing vehicles, or a different insurance setup.
+- **What would change it:** Grupo Sazón supplying vehicles at every store (today it's per store, see [vehicle supply per store](vehicle-supply-per-store.md)), or a different insurance setup.
 
 ## Decision
 
@@ -21,11 +21,11 @@ Questions, roughly in order:
 | Question | Why | Gate or recorded |
 |---|---|---|
 | The 7 brief fields: full name, driver's licence, city and zone, availability (full-time, part-time, weekends), preferred schedule (morning, afternoon, evening, flexible), prior delivery experience (years and platform), start date | The brief requires them | Licence and zone are gates. The rest is recorded, see [outcomes](outcomes-and-statuses.md) |
-| Vehicle type (bicycle, moped, motorbike, car) | Licence class depends on it | Gate |
+| Do you have your own moto or car? Then vehicle type (moped, motorbike, car; bicycle and e-bike only when `bicycles_allowed` is on) | Licence class depends on it. Always asked, after location, because it widens the stores they can work at ([vehicle supply per store](vehicle-supply-per-store.md)) | Gate, decided per store |
 | Licence class | Must match the vehicle, see [licence gate](licence-gate-by-vehicle.md) | Gate |
 | Years held | Only when a Spain B holder says motorbike (125cc needs B held 3+ years) | Gate, only in that case |
-| Is the vehicle in your name? | Context for the recruiter | Recorded, not a gate |
-| Is it insured for you to drive? | Uninsured or wrong cover blocks the first shift | Gate |
+| Is the vehicle in your name? | Context for the recruiter. Skipped when only vehicle supplied stores are in play | Recorded, not a gate |
+| Is it insured for you to drive? | Uninsured or wrong cover blocks the first shift. Skipped for vehicle supplied stores, whose vehicle carries the store's insurance | Gate, own vehicle stores only |
 | Concrete days and hours, on top of the brief's availability and schedule categories | Matched against real shifts | Gate if no overlap |
 
 Details:
@@ -35,7 +35,7 @@ Details:
   - Future ideas: a WhatsApp Flow tap form, and asking against each store's real shift needs ([ideas](../ideas.md)).
 - **No vehicle photo.** It proves little and adds an upload.
 - **Plan-to-fix follow-up.** One follow-up per failed fixable item, for example: "Are you planning to get the A1 licence, or a vehicle that matches your licence? Roughly when?" The answer sorts them into "not now" (with a ready-by date) or "not eligible". The ready-by date drives re-engagement later.
-- Own vehicle is assumed (see [assumptions](../assumptions.md)). No vehicle means "not now".
+- **Own vehicle is decided per store,** not assumed. Location comes first, so we know which stores in reach supply a vehicle. No own vehicle and no vehicle supplied store in reach means "not now", reason "no vehicle". See [vehicle supply per store](vehicle-supply-per-store.md).
 
 ## Why
 - Matching licence to vehicle is the main legal gate for riders.
@@ -43,5 +43,5 @@ Details:
 - Checking real expectations about schedule is a reasonable, untested bet. The research found that unpredictable schedules and misrepresented jobs are linked to early quitting, not that schedule fit is the best predictor.
 
 ## What would change it
-- If Grupo Sazón provides vehicles, drop the vehicle and insurance questions and ask about licence only.
+- If Grupo Sazón confirms every store supplies vehicles, drop the "in your name" and insurance questions. The own vehicle question and licence stay, see [vehicle supply per store](vehicle-supply-per-store.md).
 - If the insurer confirms a fleet policy covers all riders, drop the insurance question.

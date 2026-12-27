@@ -47,7 +47,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - **WhatsApp, candidate first:** reach is 91 to 95% in both countries, and a chat they start skips the cold call that 60% ignore ([channels](investigations/channels-whatsapp-vs-sms.md)).
 - **Code owns the rules:** every gate and outcome is plain, testable code, so a bad model answer can only ever mean "ask again", never "reject" ([technical design](technical-design.md)).
 - **Compliance designed in, not bolted on:** no IDs in chat, a human on every rejection, separate consent for the talent pool.
-- **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so the client tunes them without code ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so the client tunes them without code ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
 
 ---
 
@@ -215,7 +215,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - A simulated candidate: an LLM plays 6 to 10 personas, each with a hidden true profile, so fields are still checked exactly. 5 runs each, 80% pass bar, skipped by default.
 - A scorecard per run: field accuracy, correct outcome, turns, re-asks, message length, language match.
 - **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows (proposed tech decision).
-- Links: [evals](decisions/evals-with-claude-as-baseline.md), [scenarios](../evals/scenarios.md), research: [simulated candidates](investigations/simulated-candidate-evals.md).
+- Links: [evals](decisions/evals-with-claude-as-baseline.md), [pytest and YAML scenarios](decisions/evals-pytest-yaml-scenarios.md), [scenarios](../evals/scenarios.md), research: [simulated candidates](investigations/simulated-candidate-evals.md).
 
 **"Isn't Claude grading Claude?"**
 - For the soft rubric, yes, and I say so. That's why the hard checks (fields, outcome, status) are code, the rubric is specific ("asks one thing at a time"), and a native speaker spot checks Spanish.
@@ -231,7 +231,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 ## Technical architecture
 
-**Status: proposed, may change after review.** These come from the technical review and [technical-design.md](technical-design.md). The decision records are being written now.
+**Status: proposed, may change after review.** These come from the technical review and [technical-design.md](technical-design.md). Each answer links its decision record in [decisions](decisions/README.md), all still proposed. Tooling has no question of its own: [Python 3.13, uv and ruff](decisions/python-tooling-uv-ruff.md).
 
 **TL;DR:** one FastAPI service on one always-on machine. Code runs a state machine. Claude extracts and words replies. Twilio gets a 200 at once and the reply goes out later via REST.
 
@@ -239,37 +239,37 @@ ad link ─► WhatsApp chat (24 h window open)
 - Our code. A state machine holds the required fields and gates. Each turn: the model extracts fields, code validates and picks the next step, the model words the reply for that step.
 - So every rule is testable code, and bad model output is caught by validation and becomes a re-ask, never an action.
 - **Alternative:** a model-driven agent loop with tools. **Why not:** rules in a prompt can be skipped, evals get fuzzy, and a wrong `set_outcome` call is a wrong rejection.
-- Links: [technical design](technical-design.md), research: [Claude API](investigations/claude-api-for-extraction.md).
+- Links: [state machine](decisions/agent-architecture-state-machine.md), [technical design](technical-design.md), research: [Claude API](investigations/claude-api-for-extraction.md).
 
 **"Why two model calls per turn? Isn't that slow?"**
 - Call one extracts fields with `messages.parse()` and a Pydantic model. Code decides. Call two writes the reply for the step code chose. One call would write the reply before code decided, so it could promise the wrong next step.
 - It's about 1.5x input tokens, still pennies.
 - **Alternative:** forced tool use. **Why not:** Sonnet 5.6 rejects forced `tool_choice` with a 400, which breaks the fallback.
-- Links: [Claude API](investigations/claude-api-for-extraction.md).
+- Links: [two-step JSON calls](decisions/claude-calls-json-outputs-two-step.md), research: [Claude API](investigations/claude-api-for-extraction.md).
 
 **"What happens when Claude is slow or returns junk?"**
 - Short timeout and one retry on Haiku, then Sonnet once, then a canned "give me a moment" with the turn saved for retry. The candidate never sees silence.
 - The SDK default is a 10 minute timeout with 2 retries, far too long for chat.
-- Links: [technical design](technical-design.md), research: [Claude API](investigations/claude-api-for-extraction.md).
+- Links: [timeouts and fallback](decisions/model-timeouts-and-fallback.md), [technical design](technical-design.md), research: [Claude API](investigations/claude-api-for-extraction.md).
 
 **"How do you stay inside Twilio's 15 second webhook limit?"**
 - Check the signature, store the message, return 200 straight away. A background task runs the turn and replies via the REST API. A per-candidate lock keeps two quick messages in order.
 - **Alternative:** reply inside the webhook. **Why not:** a slow turn hits 15 s and the reply is lost. A Redis queue is the pilot upgrade, overkill for the demo.
-- Links: [technical design](technical-design.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).
+- Links: [webhook ack then reply](decisions/twilio-webhook-ack-then-reply.md), [technical design](technical-design.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).
 
 **"Why FastAPI plus HTMX and not Streamlit or React?"**
 - One service, real mobile HTML, plain HTTP tests. Streamlit is weak on phones and its login is OIDC only. React is two codebases in two days.
-- Links: research: [portal stack](investigations/portal-stack.md).
+- Links: [FastAPI](decisions/web-framework-fastapi.md), [portal in HTMX](decisions/portal-ui-htmx.md), [portal login](decisions/portal-login-password-session.md), research: [portal stack](investigations/portal-stack.md).
 
-**"Why SQLite?"** See [curveballs](#curveball-questions). Short version: zero setup for a demo, SQLModel moves to Postgres.
+**"Why SQLite?"** See [curveballs](#curveball-questions). Short version: zero setup for a demo, SQLModel moves to Postgres. Decision: [SQLite and SQLModel](decisions/database-sqlite-sqlmodel.md).
 
 **"Why Fly.io?"**
 - Always on, Frankfurt, a real disk. Sleeping free tiers (Render wakes in about 1 minute) miss Twilio's 15 s window. Railway Hobby at $5 a month is the fallback.
-- Links: research: [hosting](investigations/hosting.md).
+- Links: [Fly always on](decisions/hosting-fly-always-on.md), research: [hosting](investigations/hosting.md).
 
 **"How do you demo templates the sandbox can't send?"**
 - One sender interface. In-window messages go through Twilio for real. Templates go through a simulated sender that logs the rendered template, category and cost, labelled "simulated" in the portal. A test clock jumps "25 hours later" in seconds.
-- Links: [technical design](technical-design.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).
+- Links: [sender interface and simulated templates](decisions/sender-interface-and-simulated-templates.md), [in-app scheduler](decisions/scheduler-in-app-due-items.md), [buttons with text fallback](decisions/interactive-messages-with-text-fallback.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).
 
 **"Which LLM and why?"**
 - Claude Haiku 5.5 on the direct API for the demo, with synthetic data. Fast and cheap for short chats. Fallback Sonnet 5.6.
@@ -281,7 +281,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **"How do you protect candidate data?"**
 - Twilio signature check on every webhook, secrets in env, JSON logs with hashed phone numbers and no message bodies at info level, candidate text wrapped as untrusted data in prompts.
 - Uploads: single-use signed links, type and size checks, EXIF stripped, stored outside the static folder, behind login, deleted at retention end.
-- Links: [technical design](technical-design.md), [risks](risks.md).
+- Links: [logging, security and privacy](decisions/logging-security-privacy.md), [upload storage](decisions/document-upload-storage.md), [risks](risks.md).
 
 ---
 

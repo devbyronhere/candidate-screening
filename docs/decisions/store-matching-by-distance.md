@@ -15,7 +15,7 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
 - **What would change it:** Grupo Sazón having fixed delivery zones, or hiring per city rather than per store.
 
 ## Decision
-1. **Ask:** "Where do you want to work from? Send a neighbourhood, a postcode, or share your location."
+1. **Ask in text:** "Where do you want to work from? Send a neighbourhood, a postcode, or share your location (tap the clip icon, then Location)." The agent reads the pin when it arrives. Twilio has no location request button, but inbound pins work ([Twilio sandbox](../investigations/twilio-sandbox-limits.md)).
 2. **Turn it into a point:** neighbourhood or postcode from a lookup table, pin as sent. Then convert the pin to the nearest postcode and **drop the coordinates**. Only the postcode and the matched stores are stored.
 3. **Match:** straight-line (haversine) distance to every store. No travel time estimate.
 4. **Show every store within `max_distance_km_by_vehicle`,** nearest first, with the distance. `max_stores_shown` defaults to no limit.
@@ -32,7 +32,8 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
 7. **Stores are synthetic** for the demo: Grupo Sazón is fictional, so 16 stores sit at real neighbourhoods with real postcodes (8 Madrid area, 8 Mexico City area), clearly labelled as made up. Table in [location data and stores](../investigations/location-data-and-stores.md).
 8. **Lookup data:** GeoNames postcode centroids (CC BY 4.0), trimmed to the two metro areas and shipped in the repo. Mexico colonia names come from the same file; Madrid barrio names need a small hand table. No online geocoder, so nothing the candidate types goes to a third party.
 9. **Always work from the postcode centroid,** even after a pin, so every path is the same and testable.
-10. The store list goes in a plain text message, so there's no 10-row limit. A "send location" button (location request message) makes the pin one tap.
+10. The store list goes in a plain text message, so there's no 10-row limit.
+11. **Production note:** if the production sender can send Meta's location request message, a "send location" button would make the pin one tap. Not available through Twilio today, so the build asks in text.
 
 ## Settings
 | Setting | Default | Basis |

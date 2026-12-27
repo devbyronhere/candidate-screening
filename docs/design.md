@@ -50,11 +50,13 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 |---|---|---|---|
 | Full name | First name plus at least one surname | One word or obvious junk: ask once for the full name | No |
 | City and zone | A neighbourhood, postcode or location pin, matched to every store within `max_distance_km_by_vehicle` ([store matching](decisions/store-matching-by-distance.md)) | Unknown place: ask for a postcode or pin. None in reach: ask if they'd commute to the nearest store. Only the postcode and matched stores are kept | Yes |
-| Vehicle type | car, moped, motorbike, bicycle or e-bike | "bike": ask which (motorbike or bicycle) | Yes (bicycles off by setting) |
+| 18 or over | Yes or no | "No": plan-to-fix asks when they turn 18, a date means not now, none means not eligible ([right to work and age](decisions/right-to-work-and-age.md)) | Yes (`min_age`, 18) |
+| Right to work | Yes, No, Not sure. Asked as authorisation, never nationality alone | "Not sure": goes to the recruiter flagged, no knockout. "No": plan-to-fix asks if a permit is on the way. Non-citizens upload proof on the upload page before a recruiter call (`require_work_permit_upload`) | Yes |
+| Own vehicle, then vehicle type | car, moped or motorbike. Bicycle and e-bike only when `bicycles_allowed` is on | "bike": ask which (motorbike or bicycle). No own vehicle is fine if a store in reach supplies one ([vehicle supply](decisions/vehicle-supply-per-store.md)) | Yes, per store (bicycles off by setting) |
 | Driver's licence | Yes or no, plus class | Must match the vehicle per country ([licence gate](decisions/licence-gate-by-vehicle.md)) | Yes |
 | Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |
 | Vehicle in your name | Yes or no | Recorded for the recruiter | No |
-| Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`) | Yes |
+| Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`). Skipped for vehicle supplied stores | Yes, own vehicle stores only |
 | Availability | full-time, part-time, weekends | Free text gets mapped, then confirmed | No |
 | Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and hours, checked against real shifts | Yes if no overlap |
 | Experience | Years (0 is fine) and platforms | "a bit": ask for rough years | No |
@@ -73,7 +75,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | **Sends a photo or ID number in chat** | Doesn't read it or store it. Replies with the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
 | **Asks a question the agent can't answer** | Says a recruiter will answer, and notes it in the summary |
 | **Junk, emoji, voice notes** | Voice note: asks for text (for now). Junk: one redirect. Never crashes |
-| **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and saves state for a retry |
+| **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and the turn is saved for retry ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)) |
 
 ## 5. Outcomes
 
