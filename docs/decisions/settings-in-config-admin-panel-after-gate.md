@@ -32,8 +32,13 @@ Every setting named so far:
 | `retention_months` | 12 | Assumption | Talent pool keep period, set by the client's DPO |
 | `verification_score_weight` | To be set | Judgment | Score boost for uploads |
 | `verified_first_default` | On | Judgment | Queue toggle starts on |
-| `nudge_in_window_minutes` | To be set | Judgment | When the free nudge goes inside the 24 h window |
-| `template_nudge_after_window` | On | Judgment | One template nudge after the window closes |
+| `in_window_nudges` | After 60 min of silence; 2 h before the window closes | Judgment | List of free nudges inside the 24 h window, each "after X of silence" or "X before close" ([journey](journey-order-booking-and-reprompts.md)) |
+| `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
+| `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
+| `call_slots` | 30 min, 10:00 to 18:00, per team | Assumption | Recruiter call slots offered for booking |
+| `call_reminder_enabled` | On | Judgment | One reminder before the booked call |
+| `shift_length_hours` | 3.5 | Assumption | Used to check preferred hours against the availability grid |
+| `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
 | `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |

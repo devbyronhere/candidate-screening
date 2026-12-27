@@ -1,0 +1,57 @@
+---
+title: Journey order, call booking and re-prompts
+status: agreed
+date: 2026-12-27
+basis: Judgment + Evidence
+backed_by: [../investigations/channels-whatsapp-vs-sms.md, ../investigations/right-to-work-and-age.md]
+settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, call_slots, call_reminder_enabled]
+---
+# Journey order, call booking and re-prompts
+
+## At a glance
+- **Decision:** required questions, then required uploads, then book a recruiter call, then optional questions, then the keep-me question. Every step is chased with free nudges inside the 24 h window and paid templates after it, all tunable.
+- **Why:** the two things that matter most are the required information and a booked call. Everything else is nice to have, and the recruiter can ask it on the call.
+- **Basis:** Judgment for the order, Evidence for the 24 h window rules.
+- **What would change it:** pilot data showing people drop off at the upload before booking.
+
+## Order
+```
+1 Required questions ──► outcome (qualified, not now, not eligible)
+2 Required uploads: licence, plus proof of work authorisation for non-citizens
+     upload page finishes ──► WhatsApp: "Thanks! Now let's book your call."
+3 Book a recruiter call: next free slots in a WhatsApp list, one tap
+4 Optional questions: "two quick optional questions, skip if you like"
+5 Keep-me question
+```
+- **Required tier:** the 7 brief fields plus every gate (18+, right to work, where they'll work, own vehicle, vehicle type, licence class, years held for a Spain B licence on a motorbike, insurance for own vehicles).
+- **Optional tier:** vehicle in your name, preferred hours a week, and anything added later.
+- **No call can be booked before the uploads,** so recruiters never call an unverified candidate.
+- **Ideally all of it fits in one 24 h window.** If the candidate stops after step 3, the recruiter has what they need and asks the rest on the call.
+
+## Booking (MVP)
+- Recruiter call slots are a setting (`call_slots`, for example 30 minutes, 10:00 to 18:00, per team).
+- The agent offers the next free slots in a WhatsApp list (up to 10 rows, one choice) and the candidate taps one.
+- The booking shows in the recruiter tool with the candidate's summary.
+- One reminder before the call (`call_reminder_enabled`), a paid utility template if outside the window.
+- This covers the brief's "interview scheduling" bonus.
+- **v2:** "a recruiter is free now, call?" is the live queue idea on [ideas](../ideas.md).
+
+## Re-prompts
+**Default pattern:**
+- **Inside the window:** a free nudge after 60 minutes of silence, and a last free nudge 2 hours before the window closes.
+- **Outside the window:** one paid utility template (about USD 0.02) inviting them to carry on. Their reply opens a new 24 h window, so everything after that is free again.
+
+**Fully tunable:** `in_window_nudges` and `outside_window_nudges` are lists. Each rule is either "after X of silence" or "X before the window closes" (inside), or "X after the window closed" (outside). Add, remove or retime as many as needed in the settings.
+
+**What gets chased, by stage** (`reprompt_enabled_by_stage`):
+
+| They stopped at | Inside the window | After it | Why |
+|---|---|---|---|
+| Halfway through required questions | Yes | Yes, "pick up where you left off" | Can't be ranked without it |
+| Required done, uploads not done | Yes | Yes, upload link (`upload_reminder_hours`, 24 and 72) | Uploads gate the call |
+| Uploaded, call not booked | Yes | Yes, "pick a call time" | The call is the goal |
+| Booked, optional questions unfinished | Yes, once | No | The recruiter asks on the call |
+| Everything done except the keep-me question | No | No | Silence means no; chasing consent looks like pressure |
+
+## What would change it
+- Heavy drop-off at the upload step: let people book first, with the call confirmed only once uploads are done.

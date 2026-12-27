@@ -19,11 +19,15 @@ Status: draft for review. Each choice links to its decision record in [decisions
  4 Work fit   availability, schedule, concrete days and hours vs real shifts,
               start date, experience ── no overlap or start too far? ─► plan-to-fix
  5 Confirm    one-line read-back of the answers, "anything wrong?"
- 6 Outcome    qualified ─► upload link ─► verified ─► recruiter queue
+ 6 Outcome    qualified ─► upload link (licence, + work permit for non-citizens)
+                 ─► verified ─► book a recruiter call (slot list, one tap)
               not now ─► what's missing + ready-by date
               not eligible ─► drafted, recruiter confirms, then told
- 7 Keep me?   separate yes or no question about the talent pool, everyone
+ 7 Optional   "two quick optional questions": vehicle in your name, hours a week
+ 8 Keep me?   separate yes or no question about the talent pool, everyone
 ```
+
+Required first, then the call, then optional, then consent ([journey order](decisions/journey-order-booking-and-reprompts.md)). Steps 1 to 6 are the required tier.
 
 Rules for branching:
 - **Order is a guide, not a script.** If a candidate gives three answers in one message, the agent takes all three and skips ahead. It only asks for what's still missing.
@@ -62,7 +66,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 
 | Case | What the agent does |
 |---|---|
-| **Goes quiet mid-chat** | One free nudge inside the window after `nudge_in_window_minutes`. After the window closes, one utility template with a resume link. Then stop. On return it picks up at the next missing field, with a one-line recap ([24 h window](decisions/whatsapp-first-24h-window.md)) |
+| **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). On return it picks up at the next missing field, with a one-line recap |
 | **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
 | **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |

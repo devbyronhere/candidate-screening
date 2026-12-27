@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-26
 basis: Evidence + Judgment
 backed_by: [../investigations/channels-whatsapp-vs-sms.md, ../investigations/queue-and-callbacks.md]
-settings: [nudge_in_window_minutes, template_nudge_after_window]
+settings: [in_window_nudges, outside_window_nudges]
 ---
 # Design the flow around the WhatsApp 24 hour window
 

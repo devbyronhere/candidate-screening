@@ -25,6 +25,7 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 | [Licence class must match the vehicle, per country](licence-gate-by-vehicle.md) | Per-country licence and vehicle table, bicycles off by default | Evidence | Agreed |
 | [Outcomes and statuses](outcomes-and-statuses.md) | In progress, qualified, verified, not now, not eligible | Judgment + Evidence | Agreed |
 | [Match candidates to stores by straight-line distance](store-matching-by-distance.md) | Neighbourhood, postcode or pin, every store within a max distance per vehicle, offer a commute if none | Evidence + Judgment + Assumption | Agreed |
+| [Journey order, call booking and re-prompts](journey-order-booking-and-reprompts.md) | Required questions, uploads, book a call, optional questions, consent; tunable nudges inside and after the window | Judgment + Evidence | Agreed |
 | [Ask about right to work and age, with proof where it matters](right-to-work-and-age.md) | 18+ and right to work asked in both countries; non-citizens upload proof before a recruiter calls, in both | Evidence + Judgment + Assumption | Agreed |
 | [Each store says whether it supplies the vehicle](vehicle-supply-per-store.md) | v1 supplied or not per store, always ask about own vehicle, mixed fleets in the data model for v2 | Evidence + Judgment + Assumption | Agreed (v1) |
 | [Infer the country from the phone number, and say it out loud](country-from-phone-number.md) | +34 Spain, +52 Mexico, foreign codes mapped, country stated so it can be corrected | Judgment + Assumption | Agreed |
