@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-26
 basis: Judgment
 backed_by: [../investigations/document-upload-drop-off.md, ../investigations/document-check-confidence.md]
-settings: [require_licence_upload, require_insurance_upload, require_registration_upload, require_dgt_proof_upload]
+settings: [require_licence_upload, require_insurance_upload, require_registration_upload, require_dgt_proof_upload, require_work_permit_upload]
 ---
 # Licence photo upload before recruiter contact
 
@@ -24,6 +24,7 @@ settings: [require_licence_upload, require_insurance_upload, require_registratio
 | Insurance | `require_insurance_upload` | Off |
 | Registration | `require_registration_upload` | Off |
 | Spain DGT proof | `require_dgt_proof_upload` | Off |
+| Proof of work authorisation (residence card) | `require_work_permit_upload` | Spain on for non-EU applicants, Mexico off ([right to work and age](right-to-work-and-age.md)) |
 
 - The support sign-up path (a person signing someone up by hand) skips this.
 - Core build: the upload is required and stored. Nothing checks it automatically.
