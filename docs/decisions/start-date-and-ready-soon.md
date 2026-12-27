@@ -1,6 +1,6 @@
 ---
 title: Start date decides "ready soon", and moves people back automatically
-status: agreed (closing wording open)
+status: agreed
 date: 2026-12-27
 basis: Judgment
 backed_by: none
@@ -16,7 +16,10 @@ settings: [start_date_max_days, start_date_auto_promote]
 
 ## Decision
 - **Check:** start date within 30 days passes. Later means not now, reason "start date too far".
-- **Closing message in the chat** sets expectations without a hard promise. Wording still to agree, see [open questions](../open-questions.md).
+- **Closing message in the chat** sets expectations without a hard promise:
+  ```
+  Thanks, Ana! You're on our list for a 15 March start. We'll message you closer to the date to check you're still available.
+  ```
 - **Auto-promote** (`start_date_auto_promote`, on): on the ready-by date, if start date was the only blocker, move to qualified and send "Still good to start on 15 March?". Then the normal flow carries on (upload link, recruiter).
 - **The check-in is about their own application,** so it doesn't need the talent pool yes. It's past the 24 h window, so it's a paid utility template (about USD 0.02).
 - **Only time-based blockers move automatically.** A claim like "I'll have my A1 by March" gets a check-in question, never an automatic move, because it has to be proven.

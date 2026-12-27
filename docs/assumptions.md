@@ -6,7 +6,8 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 
 | Assumption | Value used | Reason | Confidence | On-site step | Status |
 |---|---|---|---|---|---|
-| Riders use their own vehicle | Own vehicle; no vehicle means "not now" | Agreed for the assignment. Comparable chains challenge it: Telepizza and Burger King Spain supply motos, Mexico is mixed ([comparable chains](investigations/comparable-chains-rider-ops.md)) | Low | Ask Grupo Sazón operations | Open, under review |
+| Which stores supply a vehicle | Per-store `vehicle_supplied`, default not supplied; no vehicle and no supplied store in reach means "not now" | Replaces "riders use their own vehicle". Comparable chains vary: Telepizza and Burger King Spain supply motos, Mexico is mixed ([vehicle supply](decisions/vehicle-supply-per-store.md)) | Low | Ask each store or area manager | Open |
+| Riders work scheduled shifts, not log on when they like | Screening asks which shifts they can do; recruiters book them onto a rota | Comparable chains employ riders on fixed part-time contracts with lunch and dinner shifts. Spain's rider law and Glovo's 2025 switch push the same way ([comparable chains](investigations/comparable-chains-rider-ops.md)) | Medium | Ask operations how rotas work | Open |
 | Talent pool keep period | 12 months (`retention_months`) | A common default, short enough to defend | Medium | Grupo Sazón DPO sets it | Open |
 | No FAQ was provided for RAG | No RAG in the core | Confirmed in Robert's email of 18 Dec | High | None | Confirmed |
 | Bicycles are out | `bicycles_allowed` off | The brief talks about drivers | Medium | Ask Grupo Sazón operations | Open |

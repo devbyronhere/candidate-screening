@@ -19,7 +19,15 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
 2. **Turn it into a point:** neighbourhood or postcode from a lookup table, pin as sent. Then convert the pin to the nearest postcode and **drop the coordinates**. Only the postcode and the matched stores are stored.
 3. **Match:** straight-line (haversine) distance to every store. No travel time estimate.
 4. **Show every store within `max_distance_km_by_vehicle`,** nearest first, with the distance. `max_stores_shown` defaults to no limit.
-5. **Default is all of them:** "There are 6 Sazón stores within 8 km of you: ... Happy to work at any of them? Reply YES, or tell me which ones." WhatsApp lists are single choice, so multi-pick is a text reply, not a list.
+5. **Default is all of them.** The stores go in a numbered text message with two reply buttons, "All of them" and "Let me choose". "Let me choose" asks for the numbers in a typed reply ("1, 3 and 5"), which the agent reads back to confirm. WhatsApp lists only allow one choice, so a list can't do this.
+   ```
+   There are 6 Sazón stores near you:
+   1. Sazón Centro, 1.2 km
+   2. Sazón Chamberí, 2.4 km
+   ...
+   Happy to work at any of them?
+   [All of them]  [Let me choose]
+   ```
 6. **None within reach** (`offer_commute_when_none_nearby`, on): "There's no store within 8 km of you. The nearest is Sazón Coyoacán, 14 km away. Would you be willing to work from there?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area".
 7. **Stores are synthetic** for the demo: Grupo Sazón is fictional, so 16 stores sit at real neighbourhoods with real postcodes (8 Madrid area, 8 Mexico City area), clearly labelled as made up. Table in [location data and stores](../investigations/location-data-and-stores.md).
 8. **Lookup data:** GeoNames postcode centroids (CC BY 4.0), trimmed to the two metro areas and shipped in the repo. Mexico colonia names come from the same file; Madrid barrio names need a small hand table. No online geocoder, so nothing the candidate types goes to a third party.

@@ -11,9 +11,10 @@ Status: draft for review. Each choice links to its decision record in [decisions
  1 Hello      AI notice, language from their first message, country from their number
  2 Basics     name, where they'll work (neighbourhood, postcode or pin) ─► stores in reach
               ── none in reach? ─► "would you commute to the nearest?"
- 3 Vehicle    vehicle type, licence class (+ years held if Spain B on a motorbike)
+ 3 Vehicle    own vehicle? (always asked; stores that supply one don't need it)
+              vehicle type, licence class (+ years held if Spain B on a motorbike)
               ── class doesn't match? ─► plan-to-fix
-              in your name? (recorded)  insured for you? (re-ask once if no)
+              own vehicle only: in your name? (recorded)  insured for you? (re-ask once if no)
  4 Work fit   availability, schedule, concrete days and hours vs real shifts,
               start date, experience ── no overlap or start too far? ─► plan-to-fix
  5 Confirm    one-line read-back of the answers, "anything wrong?"

@@ -38,8 +38,10 @@ Every setting named so far:
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
 | `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
 | `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
-| `stores` | Synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)) |
-| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12, e-bike 4, bicycle 4 | Assumption | Straight-line distance limit from candidate to store |
+| `stores` | 16 synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)). Each store has name, city, postcode, coordinates, open or closed, and `vehicle_supplied`. Editable in the admin panel: add, close or move a store without code |
+| `vehicle_supplied` (per store) | Not supplied | Assumption | Supplied or not supplied in v1. "Mixed" is in the data model for v2 but not built ([vehicle supply](vehicle-supply-per-store.md)) |
+| `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there |
+| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on | Assumption | Straight-line distance limit from candidate to store |
 | `max_stores_shown` | No limit | Judgment | How many matching stores to list |
 | `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
 | `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |

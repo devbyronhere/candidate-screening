@@ -9,6 +9,7 @@ Effort is rough: S (hours), M (a day), L (several days).
 | Idea | Client problem it solves | Effort | Status | Link |
 |---|---|---|---|---|
 | Recruiter WhatsApp assistant (separate number, allowlist, "who's next?", "latest sign-ups", info packs) | Recruiters work from their phones; it also makes recruiter nudges free | M to L | To scope together once open questions are cleared, see [open questions](open-questions.md) | none yet |
+| Mixed vehicle fleets per store (counts per vehicle type, updated on placement) | Stores with a few company motos can't say so in v1 | M | v2, data model ready | [vehicle supply](decisions/vehicle-supply-per-store.md) |
 | Live queue and callbacks | Qualified people wait and drift off before a recruiter calls | M | First after the gate | [queue and callbacks](investigations/queue-and-callbacks.md) |
 | AI document pre-checks | Recruiters spend time on blurry, expired or wrong-class licences | M | After the gate | [document check confidence](investigations/document-check-confidence.md) |
 | Recruiter-picked AI re-engagement | Good leads go cold and nobody has time to chase them | M | Parked | [outcomes and statuses](decisions/outcomes-and-statuses.md) |
