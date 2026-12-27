@@ -49,6 +49,7 @@ Every setting named so far:
 | `prefix_country_map` | +34 Spain, +52 Mexico, other Europe Spain, Latin America and +1 Mexico | Assumption | How country codes map to a country |
 | `default_country` | Spain | Judgment | Used when the code doesn't map |
 | `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date |
+| `shift_slots` | Lunch, dinner | Evidence | Slots in the availability grid ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `min_age` | 18, per country | Judgment (Spain), Evidence (Mexico) | Age knockout ([right to work and age](right-to-work-and-age.md)) |
 | `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |

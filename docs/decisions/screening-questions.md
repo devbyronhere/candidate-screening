@@ -30,7 +30,9 @@ Questions, roughly in order:
 
 Details:
 - **Insurance re-ask.** If they say no or aren't sure, ask once more, explicitly: "Some policies only cover the owner, or don't cover delivery work. Does your policy cover you, personally, driving it for deliveries?" Controlled by `insurance_reask_enabled`, on by default.
-- **Availability.** Ask for concrete days and hours, and show the real shifts for their zone. Don't ask "are you flexible?".
+- **Availability: free text into a days-by-shifts grid, read back to confirm.** "Which days and shifts can you usually work? For example 'Mon and Wed dinner, Sat lunch'." The agent builds a 7-day grid of shift slots (`shift_slots`, default lunch and dinner, from [comparable chains](../investigations/comparable-chains-rider-ops.md)), reads it back ("Got it: dinner on Mon, Wed and Thu, plus lunch on Sat and Sun. Right?"), then asks "Roughly how many hours a week would you like?". The brief's availability and schedule fields are worked out from the grid. Vague answers ("whenever") get one follow-up: "Any days or times you can't do?".
+  - Ruled out: the brief's categories alone (too coarse to match shifts), hours only (says nothing about when), a button per day or shift (7 to 14 taps).
+  - Future ideas: a WhatsApp Flow tap form, and asking against each store's real shift needs ([ideas](../ideas.md)).
 - **No vehicle photo.** It proves little and adds an upload.
 - **Plan-to-fix follow-up.** One follow-up per failed fixable item, for example: "Are you planning to get the A1 licence, or a vehicle that matches your licence? Roughly when?" The answer sorts them into "not now" (with a ready-by date) or "not eligible". The ready-by date drives re-engagement later.
 - Own vehicle is assumed (see [assumptions](../assumptions.md)). No vehicle means "not now".

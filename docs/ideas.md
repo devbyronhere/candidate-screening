@@ -23,4 +23,5 @@ Effort is rough: S (hours), M (a day), L (several days).
 | RAG FAQ | Candidates ask about pay, shifts and zones | M | Parked, no FAQ provided | none |
 | Analytics | Client can't see where candidates drop off | M | Parked | none |
 | Consent clarity A/B test | Unclear consent wording | S | Parked, clarity only, after DPO sign-off | [talent pool decision](decisions/talent-pool-keep-me-question.md) |
-| WhatsApp Flows for structured answers | Typing answers is slower than tapping | M | Parked, not for documents | [WhatsApp boundary](decisions/whatsapp-boundary.md) |
+| WhatsApp Flows for structured answers, starting with an availability tap form (checkbox grid of days and shifts) | Typing answers is slower than tapping, and free text can be misread | M | Parked, not for documents. Fallback if evals show availability parsing is unreliable | [screening questions](decisions/screening-questions.md), [WhatsApp boundary](decisions/whatsapp-boundary.md) |
+| Ask availability against each store's real shift needs ("Sazón Centro needs Fri dinner, Sat lunch. Which can you do?") | Answers match real demand, so recruiters can book straight away | M | Needs a shift-needs setting per store; messy when a candidate matches several stores | [screening questions](decisions/screening-questions.md) |
