@@ -21,6 +21,11 @@ Strength: **Strong** (primary source says it directly), **Moderate** (good sourc
 | [Schedule fit claim check](schedule-fit-claim-check.md) | Is schedule fit really the best-supported predictor of a driver who stays past 90 days? | Weak as worded: the strong evidence is about employer scheduling after hire, so schedule fit is a hypothesis to test and the honest job preview is the supported part | Moderate | desk done | [screening-questions](../decisions/screening-questions.md) |
 | [Talent pool consent](talent-pool-consent.md) | Do we need consent to keep a candidate's details for future roles, and when and how should we ask? | Screening needs no consent, but keeping someone does in Spain, so ask once, separately, at the end of the chat, with silence meaning no | Moderate | on-site needed | [talent-pool-keep-me-question](../decisions/talent-pool-keep-me-question.md) |
 
+## Service areas
+| Note | Question | Answer in one line | Strength | Status | Fed decisions |
+|---|---|---|---|---|---|
+| [Service areas, where a rider can work](service-areas.md) | How should a candidate tell us where they can work, and how do we check it? | For a chain the store is the zone: postcode or pin, nearest 1 to 3 stores within a travel time per vehicle, keep only the match | Moderate | on-site needed | none yet (decision pending) |
+
 ## Vehicles and documents
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |
 |---|---|---|---|---|---|
