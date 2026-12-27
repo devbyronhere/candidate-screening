@@ -1,0 +1,38 @@
+---
+title: Model timeouts, one retry, Sonnet fallback, then a canned reply
+status: proposed
+date: 2026-12-27
+basis: Evidence + Judgment
+backed_by: [../investigations/claude-api-for-extraction.md]
+settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model]
+---
+# Model timeouts, one retry, Sonnet fallback, then a canned reply
+
+Status: proposed, waiting on Byron's review in the technical decisions review page.
+
+## At a glance
+- **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, a canned "sorry, could you say that again?" and the turn is logged for review.
+- **Why:** gate 6 says no crash on an LLM timeout or bad output. The SDK default is a 10 minute timeout with 2 retries, far past anything a chat can wait (Evidence, [Claude API note](../investigations/claude-api-for-extraction.md)).
+- **Basis:** Evidence for the SDK defaults, Judgment for the 5 seconds and the ladder.
+- **What would change it:** eval timings showing Haiku often needs more than 5 seconds.
+
+## Options
+| Option | Pros | Cons | Best for |
+|---|---|---|---|
+| **A. Short timeout, one retry, Sonnet, canned message** | Bounded wait; always replies; fallback has a different failure profile | Sonnet costs about 20x more (still cents); cache starts cold on the fallback | Live chat, where silence is the worst outcome |
+| B. SDK defaults | Nothing to build | A hung call can take minutes, candidate sees nothing | Batch jobs |
+| C. Queue and retry later | Survives long outages | Candidate waits with no feedback; more moving parts | Back-office processing |
+
+## Chosen and why
+**A.** The ladder:
+```
+Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
+   ─fail─► llm_fallback_model once ─fail─► canned reply + flag the turn
+```
+- "Fail" means a timeout, an API error, a refusal, a non-`end_turn` stop or output that fails Pydantic validation.
+- This fits [which LLM](llm-choice.md), which says Sonnet takes over after two failed validations: the first try plus one retry are those two.
+- The canned reply is in both languages and asks again for the same field, so the [state machine](agent-architecture-state-machine.md) stays where it was.
+- The whole ladder runs in the background turn, so it never holds up Twilio ([webhook](twilio-webhook-ack-then-reply.md)).
+
+## Risks
+- Claude outage or a low rate-limit tier during the demo: top up and test limits early, the canned reply covers the rest. See [risks](../risks.md).

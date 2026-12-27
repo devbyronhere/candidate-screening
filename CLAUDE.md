@@ -5,7 +5,8 @@ WhatsApp screening agent plus a recruiter tool for Grupo Sazón (fictional clien
 ## Read first, in this order
 1. [docs/brief.md](docs/brief.md): the assignment. It is the requirements.
 2. [docs/design.md](docs/design.md): the Phase 1 design. The build follows it.
-3. [docs/decisions/README.md](docs/decisions/README.md): index of every decision. Open a decision only when your task touches it.
+3. [docs/technical-design.md](docs/technical-design.md): architecture, message flow, data model, layout. Risks in [docs/risks.md](docs/risks.md).
+4. [docs/decisions/README.md](docs/decisions/README.md): index of every decision. Open a decision only when your task touches it.
 
 Don't read docs/investigations/ unless a task needs the evidence behind a decision. Start from its README.
 

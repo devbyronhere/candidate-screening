@@ -15,11 +15,14 @@ The candidate messages first on WhatsApp, the agent collects everything inside t
 |---|---|
 | The assignment | [docs/brief.md](docs/brief.md) |
 | How the conversation works | [docs/design.md](docs/design.md) (Phase 1 design) |
+| How the system is built | [docs/technical-design.md](docs/technical-design.md) (architecture, flows, data model) |
+| What could go wrong, and the fallback | [docs/risks.md](docs/risks.md) |
 | Why we chose what we chose | [docs/decisions/](docs/decisions/README.md) |
 | The research behind it | [docs/investigations/](docs/investigations/README.md) |
 | What we assumed, and how to check it | [docs/assumptions.md](docs/assumptions.md), [docs/on-site-checks.md](docs/on-site-checks.md) |
 | What's parked for later | [docs/ideas.md](docs/ideas.md) |
 | Which requirement is built where | [docs/requirements.md](docs/requirements.md) |
+| Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
 
 ## Setup
 Coming with the first code.

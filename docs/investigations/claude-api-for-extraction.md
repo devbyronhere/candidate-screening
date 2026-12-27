@@ -4,7 +4,7 @@ question: How should the agent call Claude to extract fields reliably, reply fas
 date: 2026-12-27
 strength: Strong
 status: settled
-feeds_decisions: []
+feeds_decisions: [../decisions/agent-architecture-state-machine.md, ../decisions/claude-calls-json-outputs-two-step.md, ../decisions/model-timeouts-and-fallback.md, ../decisions/evals-pytest-yaml-scenarios.md, ../decisions/logging-security-privacy.md]
 supersedes: none
 superseded_by: none
 ---

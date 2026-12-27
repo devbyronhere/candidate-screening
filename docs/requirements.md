@@ -15,6 +15,8 @@ TL;DR: every requirement in the [brief](brief.md), where it's designed, where it
 | Message tone and length | [design.md](design.md) | drafted, in review |
 
 ## Phase 2: core build
+How it's built (architecture, message flow, data model, layout) is in [technical-design.md](technical-design.md).
+
 | Requirement | Decision | Built in | Proved by | Gate item |
 |---|---|---|---|---|
 | Python | (brief) | | | |

@@ -63,6 +63,23 @@ Every setting named so far:
 | `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
+| `llm_timeout_seconds` | 5 | Judgment | Timeout per model call; the SDK default of 10 minutes is far too long for chat (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_retries` | 1 | Judgment | Retries on the main model before `llm_fallback_model` takes over (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
+| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
+| `test_clock_enabled` | On in evals and the demo, off in production | Judgment | Lets the 24 h window and nudges be fast-forwarded (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
+| `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails (proposed, [buttons and lists](interactive-messages-with-text-fallback.md)) |
+| `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders (proposed, [scheduler](scheduler-in-app-due-items.md)) |
+| `upload_max_mb` | 10 | Judgment | Largest upload accepted per file (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
+| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (proposed, [portal login](portal-login-password-session.md)) |
+| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (proposed, [eval runner](evals-pytest-yaml-scenarios.md)) |
+| `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
+| `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
+| `log_message_bodies` | Off | Judgment | Message text in logs at info level; the transcript lives in the database (proposed, [logging and privacy](logging-security-privacy.md)) |
 
 ## Why
 - Settings in one file are easy to test and easy to show in the video.

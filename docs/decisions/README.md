@@ -65,3 +65,27 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
 | [Settings live in config, admin panel after the gate](settings-in-config-admin-panel-after-gate.md) | All settings in `config/defaults.py`, no UI in the core | Judgment | Agreed |
+
+## Technical decisions (proposed)
+
+Waiting on Byron's review in the technical decisions review page.
+
+| Decision | In one line | Basis | Status |
+|---|---|---|---|
+| [Agent architecture, a state machine in code](agent-architecture-state-machine.md) | Code owns stages, gates and outcomes; the model only extracts fields and words replies | Judgment | Proposed |
+| [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Proposed |
+| [Model timeouts and fallback](model-timeouts-and-fallback.md) | Haiku 5 s with 1 retry, then Sonnet once, then a canned reply | Evidence + Judgment | Proposed |
+| [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Proposed |
+| [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app | Judgment | Proposed |
+| [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end | Evidence + Judgment | Proposed |
+| [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | One file, WAL mode, same models move to Postgres for the pilot | Judgment | Proposed |
+| [Host on one always-on Fly.io machine](hosting-fly-always-on.md) | Frankfurt, never sleeps, volume for data; Railway Hobby as fallback | Evidence + Judgment + Assumption | Proposed |
+| [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock | Evidence + Judgment | Proposed |
+| [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one | Evidence + Assumption | Proposed |
+| [In-app scheduler over a due-items table](scheduler-in-app-due-items.md) | One-minute tick, restart-safe because state is in the database | Judgment + Evidence | Proposed |
+| [Store document uploads on our own volume](document-upload-storage.md) | Behind login, type and size checks, EXIF stripped, purged at retention end | Judgment + Evidence | Proposed |
+| [Portal login with password and session cookie](portal-login-password-session.md) | argon2 hashes, Secure HttpOnly cookie, CSRF tokens; SSO for the pilot | Evidence + Judgment | Proposed |
+| [Settings as YAML, validated with Pydantic](settings-yaml-pydantic.md) | Defaults and reasons in `config/*.yaml`, database overrides later; would replace `config/defaults.py` | Judgment | Proposed |
+| [Evals in pytest from YAML scenarios](evals-pytest-yaml-scenarios.md) | One runner, exact checks, simulated candidate behind a flag | Judgment + Evidence | Proposed |
+| [Redacted logs, signed webhooks, secrets in env](logging-security-privacy.md) | Hashed numbers, no bodies in logs, signature check, candidate text as data | Evidence + Judgment | Proposed |
+| [Python 3.13 with uv, ruff and pytest](python-tooling-uv-ruff.md) | One-command setup, src layout | Judgment | Proposed |

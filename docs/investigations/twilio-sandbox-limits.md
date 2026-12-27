@@ -4,7 +4,7 @@ question: Which parts of our WhatsApp design work on the Twilio sandbox, and wha
 date: 2026-12-27
 strength: Strong
 status: on-site needed
-feeds_decisions: []
+feeds_decisions: [../decisions/twilio-webhook-ack-then-reply.md, ../decisions/sender-interface-and-simulated-templates.md, ../decisions/interactive-messages-with-text-fallback.md, ../decisions/logging-security-privacy.md]
 supersedes: none
 superseded_by: none
 ---
