@@ -25,6 +25,8 @@ Strength: **Strong** (primary source says it directly), **Moderate** (good sourc
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |
 |---|---|---|---|---|---|
 | [Service areas, where a rider can work](service-areas.md) | How should a candidate tell us where they can work, and how do we check it? | For a chain the store is the zone: postcode or pin, nearest 1 to 3 stores within a travel time per vehicle, keep only the match | Moderate | on-site needed | [store-matching-by-distance](../decisions/store-matching-by-distance.md) |
+| [Location data and synthetic stores](location-data-and-stores.md) | What open data turns a postcode, neighbourhood or pin into a point, and where do the demo stores go? | GeoNames postcode centroids offline, a hand table for Madrid barrios, no online geocoder, 16 synthetic stores at real places | Strong | desk done | [store-matching-by-distance](../decisions/store-matching-by-distance.md) |
+| [How comparable chains run their riders](comparable-chains-rider-ops.md) | How do real own-fleet chains in Spain and Mexico hire, schedule and equip riders? | Per store, part-time lunch and dinner shifts, weekends expected; Spain usually supplies the moto, Mexico mixed; 18+, licence and right to work required | Moderate | desk done | [store-matching-by-distance](../decisions/store-matching-by-distance.md), [screening-questions](../decisions/screening-questions.md) |
 
 ## Vehicles and documents
 | Note | Question | Answer in one line | Strength | Status | Fed decisions |

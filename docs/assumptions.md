@@ -6,7 +6,7 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 
 | Assumption | Value used | Reason | Confidence | On-site step | Status |
 |---|---|---|---|---|---|
-| Riders use their own vehicle | Own vehicle; no vehicle means "not now" | Common for delivery work in both markets | Medium | Ask Grupo Sazón operations | Open |
+| Riders use their own vehicle | Own vehicle; no vehicle means "not now" | Agreed for the assignment. Comparable chains challenge it: Telepizza and Burger King Spain supply motos, Mexico is mixed ([comparable chains](investigations/comparable-chains-rider-ops.md)) | Low | Ask Grupo Sazón operations | Open, under review |
 | Talent pool keep period | 12 months (`retention_months`) | A common default, short enough to defend | Medium | Grupo Sazón DPO sets it | Open |
 | No FAQ was provided for RAG | No RAG in the core | Confirmed in Robert's email of 18 Dec | High | None | Confirmed |
 | Bicycles are out | `bicycles_allowed` off | The brief talks about drivers | Medium | Ask Grupo Sazón operations | Open |
@@ -25,7 +25,7 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 | Upload drop-off is acceptable | One upload required before recruiter contact | No public data found | Low | Measure drop-off at the upload page | Open |
 | Candidates start the chat | Link or QR code on ads | Opens the free 24 hour window | High | Ask Grupo Sazón where ads run | Open |
 | Stores for the demo | Synthetic stores at real neighbourhoods and postcodes (`stores`) | Grupo Sazón is fictional, so there are no real stores | High | Load the real store list | Open |
-| Max distance from candidate to store | Placeholder moped 5 km, motorbike 8, car 10, e-bike 4, bicycle 3 (`max_distance_km_by_vehicle`) | To be replaced by comparable-chains research | Low | Ask operations what commute works | Open |
+| Max distance from candidate to store | Moped 10 km, motorbike 10, car 12, e-bike 4, bicycle 4 (`max_distance_km_by_vehicle`) | Sized so the commute doesn't eat a 3 to 4 h shift, with 23 to 30 min delivery promises ([comparable chains](investigations/comparable-chains-rider-ops.md)). No source gives a figure | Low | Ask operations what commute works | Open |
 | Riders can work at several stores | Show every store in reach, default "all of them" (`max_stores_shown` no limit) | No reason to limit a willing rider | Medium | Ask how rotas are built per store | Open |
 | Foreign numbers map to a country | Europe to Spain, Latin America and +1 to Mexico (`prefix_country_map`) | Likeliest guess; stated in chat so it can be corrected | Medium | Check real applicant numbers in a pilot | Open |
 | 30 days is "ready soon" | `start_date_max_days` 30, auto-promote on | A month is enough notice to plan rotas | Medium | Ask recruiters how far ahead they plan | Open |

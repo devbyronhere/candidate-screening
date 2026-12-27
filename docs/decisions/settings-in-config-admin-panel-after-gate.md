@@ -39,7 +39,7 @@ Every setting named so far:
 | `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
 | `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
 | `stores` | Synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)) |
-| `max_distance_km_by_vehicle` | Placeholder: moped 5, motorbike 8, car 10, e-bike 4, bicycle 3 | Assumption | Straight-line distance limit from candidate to store |
+| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12, e-bike 4, bicycle 4 | Assumption | Straight-line distance limit from candidate to store |
 | `max_stores_shown` | No limit | Judgment | How many matching stores to list |
 | `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
 | `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |
