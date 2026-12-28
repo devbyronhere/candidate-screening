@@ -12,7 +12,7 @@
 - Each item says what it is, why it matters, where it was decided, and a rough size.
 - Sizes are T-shirt sizes and always Judgment: **XS** an hour or two, **S** hours, **M** a day, **L** several days, **XL** weeks (usually waiting on someone else).
 - Items marked **(Judgment)** in the "What" column come only from our judgment, not from a decision or the ideas we wrote down earlier.
-- The platform is built so each item plugs in without a rewrite: settings for every tunable value, a trace of every turn, one sender interface, and a data model with room to grow. See [built to extend](../README.md#built-to-extend).
+- The platform is built so each item plugs in without a rewrite: settings for every tunable value, a trace of every turn, one sender interface, and a data model with room to grow. See [built to extend](technical-design.md#built-to-extend).
 
 ## 1. Production ready (before a pilot with real candidates)
 
