@@ -48,7 +48,7 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 
 | Field | Accepts | Invalid or unclear means | Gate? |
 |---|---|---|---|
-| Full name | First name plus at least one surname | One word or obvious junk: ask once for the full name | No |
+| Full name | First name plus at least one surname | One word or obvious junk: ask once for the full name. Still one word: keep it and flag it | No |
 | City and zone | A neighbourhood, postcode or location pin, matched to every store within `max_distance_km_by_vehicle` ([store matching](decisions/store-matching-by-distance.md)) | Unknown place: ask for a postcode or pin. None in reach: ask if they'd commute to the nearest store. Only the postcode and matched stores are kept | Yes |
 | 18 or over | Yes or no | "No": plan-to-fix asks when they turn 18, a date means not now, none means not eligible ([right to work and age](decisions/right-to-work-and-age.md)) | Yes (`min_age`, 18) |
 | Right to work | Yes, No, Not sure. Asked as authorisation, never nationality alone | "Not sure": goes to the recruiter flagged, no knockout. "No": plan-to-fix asks if a permit is on the way. Non-citizens upload proof on the upload page before a recruiter call (`require_work_permit_upload`) | Yes |
@@ -69,7 +69,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | Case | What the agent does |
 |---|---|
 | **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). On return it picks up at the next missing field, with a one-line recap |
-| **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter |
+| **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
 | **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |
 | **Sends a photo or ID number in chat** | Doesn't read it or store it. Replies with the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |

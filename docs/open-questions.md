@@ -43,8 +43,15 @@
 |---|---|---|
 | The store list comes before the vehicle question, using the largest allowed own-vehicle limit. It narrows once the vehicle is known; with no own vehicle, only stores that supply one, within `supplied_vehicle_max_distance_km` | Matches the scenario order (location, then stores, then vehicle) | `agent/reach.py` |
 | A field gets one re-ask; after `max_field_attempts` (2) failed tries the agent moves on and flags `failed_twice:<field>` | Keeps the chat moving; the recruiter sees the gap | setting `max_field_attempts`, `agent/machine.py` |
-| A missing field after too many tries doesn't block qualified; it adds `incomplete:<field>` | A person can fill it in; blocking would lose good candidates on a typo | `agent/machine.py` (`finalise_outcome`) |
-| A clarifying question ("bike": motorbike or bicycle?) doesn't count as a failed try | The candidate answered, just vaguely | `agent/machine.py` |
+| A missing field after too many tries adds `incomplete:<field>`. If it's a gate, the outcome is a not eligible draft; if not, it doesn't block qualified | **Settled 29 Dec:** an unanswered gate isn't a passed one, and a recruiter signs off the draft ([outcomes](decisions/outcomes-and-statuses.md)) | `agent/gates.py` (`decide_outcome`), `agent/machine.py` (`finalise_outcome`) |
+| A clarifying question ("bike": motorbike or bicycle?) doesn't count as a failed try the first time. If they're still unclear after seeing the choices, it counts (changed 29 Dec, it used to loop forever) | The candidate answered, just vaguely | `agent/machine.py` |
+| A message that asks us something is never a failed try. Rude or off-topic messages get `max_redirects_per_field` (1) free redirect, then count (added 29 Dec) | The design gives "one polite redirect", and a pay question isn't a bad answer | setting `max_redirects_per_field`, `agent/machine.py` |
+| When the country changes, the right to work is asked again in the new country's form, unless they answered it in the same message. The old postcode and stores are dropped (added 29 Dec) | "Can you work in Mexico?" says nothing about Spain | `agent/machine.py` (`_switch_country`) |
+| A message that mixes Spanish and English counts as the language most of it is in, or the one it starts in if it's about even (added 29 Dec) | The design says "the main language" without a rule | `llm/prompts.py` |
+| Naming only the city or country ("Madrid") switches the country and still asks for a postcode or neighbourhood (added 29 Dec) | Enough to know the country, too wide to match a store | `data/city_names.tsv`, `agent/geo.py` |
+| A vehicle they plan to get is only a plan. It isn't stored as their vehicle (added 29 Dec) | It would open the licence and insurance questions for a bike they don't have | `agent/machine.py` (`_without_planned`) |
+| A date or shifts corrected at the read-back are read back again there, with no extra confirm step (added 29 Dec) | The read-back already is the confirm | `agent/machine.py` (`_reconfirm`) |
+| STOP sets keep-me to no, even after an earlier yes (added 29 Dec) | STOP withdraws consent | `agent/machine.py` |
 | No vehicle and bicycle only are always not now, even with no plan; the plan question is still asked | The outcomes table lists them as not now | `agent/gates.py` (`ALWAYS_NOT_NOW`) |
 | Outside the area and a start date too far get no plan-to-fix question | Nothing for the candidate to fix; the date gives the ready-by | `agent/gates.py` (`NO_PLAN_QUESTION`) |
 | Start date too far: not now with ready-by = start date minus `start_date_max_days` | So the team contacts them in time for their start | `agent/gates.py` |
@@ -52,7 +59,8 @@
 | A plan answer we couldn't read counts as not now with no date, never not eligible | A rejection needs a clear "no plan" | `agent/gates.py` |
 | Insurance "no" or "not sure" gets one explicit re-ask; then "no" goes to the plan question and "not sure" passes with the `insurance_not_sure` flag | Many riders don't know their policy wording; a recruiter checks | setting `insurance_reask_enabled`, `agent/gates.py` |
 | A store vehicle's insurance is the store's, so store-vehicle riders aren't asked | They don't insure the store's vehicle | `agent/gates.py` (`insurance_applies`) |
-| A vague month ("en marzo") becomes the first of that month, marked relative so it gets a confirm | Safe early date; the confirm catches a wrong guess | `agent/dates.py` |
+| A vague month ("en marzo", "a finales de febrero") becomes the day set in `month_part_days` (1, 15 or 25) and gets a confirm | Safe early date; the confirm catches a wrong guess | setting `month_part_days`, `agent/dates.py` |
+| Only dates we worked out get a confirm ("el lunes que viene"). "Ya", "now", "el 18" and "1 de febrero" don't, and "whenever suits you" counts as now (added 29 Dec) | The design confirms relative dates only; the read-back still shows every date | `agent/dates.py`, `llm/prompts.py` |
 | A postcode or place in the other country switches the candidate's country | What they say beats the guess from the phone number | `agent/machine.py` (`_apply_location`) |
 | No store in reach: offer the nearest store as a commute, once, behind `offer_commute_when_none_nearby`. A "no" is not now, outside area | Some people will travel; the recruiter sees the distance flag | `agent/machine.py` |
 | The recruiter summary is built by code, not the model | Can't invent or drop a field, costs nothing, always current | `agent/summary.py` |
@@ -62,7 +70,7 @@
 | No server-side `fallbacks` parameter on the Claude calls | Our own ladder already sends a refusal to Sonnet, and Haiku refusals have no server-side fallback | `llm/caller.py` |
 | A bare "yes" to the right to work, with no citizen or permit, leaves the upload rule unknown; the recruiter checks | Asking "citizen or permit?" every time is one more question | `agent/state.py` (`work_permit_upload_required`) |
 
-New settings this added, each in `config/defaults.yaml` with its reason and decision: `llm_effort`, `llm_bad_output_retries`, `llm_retry_max_tokens`, `country_timezones`, `max_field_attempts`, `experience_platforms`, `sqlite_busy_timeout_ms`.
+New settings this added, each in `config/defaults.yaml` with its reason and decision: `llm_effort`, `llm_bad_output_retries`, `llm_retry_max_tokens`, `country_timezones`, `max_field_attempts`, `max_redirects_per_field`, `month_part_days`, `experience_platforms`, `sqlite_busy_timeout_ms`.
 
 ### Scheduler and conversation service (28 Dec, second build)
 **TL;DR:** nudges, the scheduler tick and the test clock needed a few more drafts. Same deal: assumptions, easy to change.

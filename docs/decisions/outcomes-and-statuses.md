@@ -22,7 +22,12 @@ settings: [upload_reminder_hours]
 | Qualified | Passes every gate, required upload not done yet. Gets reminders at 24 h and 72 h. Not in the queue. |
 | Verified | Required uploads done. In the recruiter queue. |
 | Not now | Fails a gate but could fix it: plans to get the right licence, vehicle or insurance, is moving into a zone, hours may change, or start date too far. Also no vehicle, bicycle only, and uploads unfinished. Has a ready-by date where given. |
-| Not eligible | Fails a gate and says they have no plan to fix it (for example no licence and not planning to get one, or not insured and can't get cover) |
+| Not eligible | Fails a gate and says they have no plan to fix it (for example no licence and not planning to get one, or not insured and can't get cover). Also when a gate question never got a clear answer, see below |
+
+**Unanswered gates.** Status: agreed 29 Dec 2026 (Byron going over it on the review page; may change).
+- If a gate question still has no usable answer after `max_field_attempts` tries, it counts as not passed. The outcome is a not eligible **draft**, reason `incomplete_answers`, flagged `incomplete:<field>`.
+- The candidate hears "a recruiter will review your application", never that they were rejected. The recruiter can ask the missing question and decide.
+- A missing answer that isn't a gate (name, availability, experience) is only flagged. A one-word name is kept and flagged `incomplete:full_name`.
 
 Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
 
@@ -39,6 +44,10 @@ How the three outcomes compare:
 ## Why
 - A human confirms every rejection, as GDPR art. 22 expects (see [human sign-off](human-sign-off-on-outcomes.md)).
 - Riders who are "not now" are a cheap future pipeline, which matters in cities with low supply.
+- Qualified means "passes every gate", and an unanswered gate wasn't passed. A draft puts a person on it instead of losing the candidate or waving them through.
+
+## How we got here
+- **"What if they never answer a gate?" (29 Dec)** The first build only looked for failed gates, so someone who never gave their age came out qualified. We compared "qualified plus a flag" with "draft for a recruiter" and took the draft, since a person already signs off every not eligible.
 
 ## What would change it
 - If recruiters want to call qualified people before upload, add a toggle to show them in the queue.

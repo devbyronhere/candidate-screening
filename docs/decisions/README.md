@@ -24,7 +24,7 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 |---|---|---|---|
 | [What the screening asks](screening-questions.md) | 7 brief fields plus vehicle, in your name, insured for you, plan-to-fix follow-ups | Evidence + Judgment | Agreed |
 | [Licence class must match the vehicle, per country](licence-gate-by-vehicle.md) | Per-country licence and vehicle table, bicycles off by default | Evidence | Agreed |
-| [Outcomes and statuses](outcomes-and-statuses.md) | In progress, qualified, verified, not now, not eligible | Judgment + Evidence | Agreed |
+| [Outcomes and statuses](outcomes-and-statuses.md) | In progress, qualified, verified, not now, not eligible. An unanswered gate is a not eligible draft for a recruiter | Judgment + Evidence | Agreed; unanswered gates 29 Dec 2026 (Byron going over it on the review page; may change) |
 | [Match candidates to stores by straight-line distance](store-matching-by-distance.md) | Neighbourhood, postcode or pin, every store within a max distance per vehicle, offer a commute if none | Evidence + Judgment + Assumption | Agreed |
 | [Recruiter portal first, WhatsApp for nudges](recruiter-portal-and-whatsapp.md) | All recruiter work in a mobile web portal; WhatsApp nudges with counts and links only; candidate contact from the company number; masked calls after the gate | Evidence + Judgment | Agreed |
 | [Journey order, call booking and re-prompts](journey-order-booking-and-reprompts.md) | Required questions, uploads, book a call, optional questions, consent; tunable nudges inside and after the window | Judgment + Evidence | Agreed |

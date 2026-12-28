@@ -24,7 +24,7 @@ settings: [country_from_phone_prefix, prefix_country_map, default_country]
 | Anything else | `default_country`, Spain |
 
 - **Say it, don't ask it.** The country is stated naturally, never as "we assumed": "These are delivery roles in Mexico City. Where would you like to work from?" If the candidate says otherwise, switch.
-- **What they say wins.** A place or postcode they give overrides the number.
+- **What they say wins.** A place, postcode, or just the city or country they name overrides the number. The right to work is then asked again for the new country (added 29 Dec, a build default in [open questions](../open-questions.md#build-assumptions-28-dec)).
 - **Wording follows the country:** vosotros, coche, móvil, carnet de conducir in Spain; ustedes, carro, celular, licencia de manejo in Mexico. Tú in both.
 - The map is a setting, `prefix_country_map`, so it can be tuned without code.
 

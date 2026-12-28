@@ -9,7 +9,7 @@ settings: [reply_checks, reply_max_chars_by_step, public_job_facts]
 # Checking every reply before it's sent, and the allowed facts it's checked against
 
 ## At a glance
-- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Eight checks are enforced, three run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
+- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Nine checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
 - **Why:** option A lets the model write freely so replies feel natural (see [agent architecture](agent-architecture-state-machine.md), add-on 6). The checks keep that freedom safe. But checks that are too strict block good, natural replies, so only checks that protect against real harm are enforced.
 - **Basis:** Judgment.
 - **What would change it:** shadow data showing a shadow check catches real problems (move it to enforce), or an enforced check firing on good replies (loosen it).
@@ -49,7 +49,7 @@ send(reply, buttons=build_buttons(step))
 | Invented money, times, dates, URLs | Enforce | The highest-harm invention: a promised wage or a made-up shift |
 | Regenerate, then fallback | Always on | The safety net; the chat never stalls |
 | Required step words | Shadow | A backup in case `asks` is wrong. Wide word lists per language and country, and the option labels count ("¿Te dieron A1, A2 o B?" passes). Enforce only if shadow data shows `asks` can't be trusted |
-| Language detector | Shadow | The reply call is told the language and has examples, so slips are rare. Skips under about 40 characters, removes names and store names first, and only counts a confident wrong answer. Enforce if shadow shows real slips |
+| Language detector | Enforce (was shadow until 29 Dec) | Real slips showed up: recorded chats sent Spanish questions to an English candidate. Blocks a reply labelled with the wrong language, and "¿" or "¡" in an English one. Otherwise it skips under about 40 characters, removes names and store names first, and only counts a confident wrong answer |
 | Other invented numbers | Shadow | High false-positive risk ("dos preguntas", "llevo 2 años") |
 | Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). Already covered by `asks` and the naturalness judge |
 | Spain or Mexico word lists | Dropped at runtime, kept in evals | A Mexican reading "coche" understands it, so the harm is tiny, while false positives ("vale la pena" in Mexico, echoing the candidate's own "carro") and upkeep are real. As an eval check it still guides the prompt |
@@ -95,6 +95,7 @@ These are the questions that shaped this decision, kept so the reasoning can be 
 3. **"Are our guards too strict?"** Byron's example: counting question marks blocks "¿Tienes carnet? ¿De qué tipo?". A sweep found more, the worst being that the ID-photo block would have stopped the agent asking for the driving licence upload, because "carnet" also means driving licence. Each check was rewritten to block only the real harm.
 4. **"Are some guards unnecessary?"** Byron asked whether the language detector and the Spain or Mexico word lists were both needed, and suggested making one a setting to test. That led to the off, shadow and enforce modes, three checks dropped and three moved to shadow.
 5. **"Where do allowed facts come from, and is the list built every turn or maintained?"** Rebuilt every turn, for the reasons above.
+6. **The language check moves from shadow to enforce (29 Dec, default taken in the build, Byron to review).** This page said "enforce if shadow shows real slips". The recorded chats did: an English candidate got Spanish questions. The word lists were too short to notice, so they grew too.
 
 ## Evals this adds
 - **A must-pass set:** about 30 natural replies the checks must not block, including every example on this page. A check that blocks one is too strict. This tests the guards themselves.
