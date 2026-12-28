@@ -59,6 +59,7 @@
   - Insurance that only covers the owner, or excludes delivery work, is a known hidden blocker.
   - Availability goes into a days-by-shifts grid, read back to confirm, so it can be matched to real shifts.
 - **An answer that fits two options (agreed 29 Dec, Byron reviewing):** I chose to ask "part time or weekends?" because "part-time, only weekends" is both, and a guess goes unnoticed until the recruiter's call. The read-back at the end is the confirmation, so nobody gets an extra question.
+- **Checking shifts against the store (agreed 29 Dec, Byron reviewing):** I chose to collect days and shifts but not reject on them because we have no real store shifts, and made-up ones would turn good people away.
 - **Not:** the brief's availability categories alone (too coarse to match shifts), or a button per day or shift (7 to 14 taps).
 - **Would change if:** every store supplies vehicles (drop "in your name" and insurance), or a fleet policy covers all riders.
 - **Detail:** [What the screening asks](decisions/screening-questions.md)
@@ -266,7 +267,7 @@
 - **Because:**
   - Every rule becomes plain, testable code.
   - A bad model answer can only lead to a re-ask, never a wrong outcome. The model never sets a status.
-  - Six add-ons fix the one weak spot, wording, and it still costs about one cent per conversation on Haiku.
+  - Six add-ons fix the one weak spot, wording, and it still costs about 1.5 cents per conversation on Haiku.
 - **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
 - **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
 - **Would change if:** evals show replies still feel scripted after the add-ons.
@@ -277,7 +278,7 @@
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
-  - About $0.008 per 20-turn chat on Haiku.
+  - It's cheap: about 1.5 cents a screening on Haiku, measured in live runs.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
 - **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
   - **Not Sonnet for every extraction:** it works, but it's about 23 times the cost (32 cents a screening instead of 1.5) and slower.
@@ -314,6 +315,8 @@
   - Messages are stored first, so a restart picks up anything unanswered.
   - It's what makes the holding message ("Un segundo…" at 10 s) possible, since the reply goes out separately.
   - Failed Twilio sends get staggered retries (10 s, 1 min, 5 min, 30 min, 2 h), so a Twilio outage doesn't lose the chat. Flagged for a recruiter after 5 minutes, retries carry on.
+- **Recovered messages keep their real time (29 Dec, Byron to review):** I chose the time Twilio got the message because the 24 hour window runs from then. Timed from when we found it, we'd send free text WhatsApp refuses. If the window has closed, a recruiter gets it instead.
+- **Redeploys wait for running turns (29 Dec, Byron to review):** I chose up to 20 seconds because a turn cut off after sending but before saving would send its reply twice.
 - **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit. Not one retry on send: any outage past a few seconds would lose the reply.
 - **Guard rails on retries:** if the candidate has written since, drop the old reply and run a fresh turn; never send after the 24 h window closes, hand over to the template nudge and recruiter instead.
 - **Note for questions:** the timeouts didn't create this problem. Even with 5 s timeouts a turn could pass Twilio's 15 s.
@@ -377,6 +380,8 @@
   - the turn can freeze after we answer Twilio, so no reply
 - **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
 - **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
+- **Service settings by hand in the dashboard (29 Dec, Byron to review):** I chose this over a `railway.json` because Railway ignores that file for new services, and its replacement needs an npm toolchain in a Python repo. The cost is that those few settings aren't in git, so the setup checklist lists them.
+- **The container runs as root (29 Dec, Byron to review):** I chose to keep it because Railway mounts the volume as root, so another user can't write the database. For the pilot it should start as root, then drop to an app user.
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
@@ -397,6 +402,7 @@
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
   - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.
+- **Buttons leave nothing in Twilio's content store (29 Dec, Byron to review):** I chose to delete each content item a minute after its send because its text can hold a candidate's name, and Twilio keeps it until someone deletes it.
 - **Not:** interactive only. Breaks the demo if the sandbox refuses.
 - **Would change if:** the day-one test fails. Then the default flips to off.
 - **Detail:** [Buttons and lists with a text fallback](decisions/interactive-messages-with-text-fallback.md)
@@ -437,6 +443,7 @@
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
 - **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a copied cookie working for 7 days isn't acceptable, even on a demo, and a cookie alone can't be taken back. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
 - **Where the secrets live (29 Dec, agreed, Byron is reviewing it):** I chose to keep the demo account's argon2 hash in config because recruiters are seeded from there and the password is long and random, so the hash is no use to anyone. The signing key is always an environment variable. I dropped the local-dev switch because a switch that loosens security can end up on in a deploy.
+- **Two password checks at a time (29 Dec, Byron to review):** I chose a limit because each argon2 check takes 64 MB, so a flood of logins could run the server out of memory. The rest wait their turn.
 - **What to say about revoking:** "The cookie only carries a session id. The server keeps a hashed copy, so logging out, or logging out everywhere, kills even a stolen cookie, and a database leak gives no live sessions."
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
@@ -483,6 +490,7 @@
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
+- **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory. I removed the planned switch for message text in logs because nothing used it, and the transcript is in the portal anyway.
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)

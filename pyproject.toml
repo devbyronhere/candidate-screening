@@ -24,6 +24,8 @@ dependencies = [
 [project.scripts]
 # Migrations, then the app with the scheduler and the inbound catch-up (screening/run.py).
 screening-serve = "screening.run:main"
+# Made-up candidates for an empty database, so the portal has something to show (screening/seed.py).
+screening-seed = "screening.seed:main"
 
 [dependency-groups]
 dev = [

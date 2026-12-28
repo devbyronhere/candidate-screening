@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment
 backed_by: [../investigations/observability-tools.md, ../investigations/observability-posthog.md]
-settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggregate_retention]
+settings: [trace_store_allowed_facts, report_default_days, aggregate_retention]
 ---
 # A trace of every turn and an event log, for debugging, evals, reports and improvement
 
@@ -27,7 +27,7 @@ settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggreg
 | `event` | Anything else that happens | status changes, nudges and templates sent, uploads, bookings, recruiter actions, deploys with their config version, timeouts. Replaces the `audit` table |
 
 ## Design rules
-- **In the database, not the logs.** Same login, retention and deletion as the transcript. `log_message_bodies` stays off.
+- **In the database, not the logs.** Same login, retention and deletion as the transcript. Message text never goes in the logs.
 - **Point to messages, don't copy them,** so personal data isn't duplicated.
 - **Store prompt versions, not full prompts.** Version plus the traced inputs rebuild any prompt exactly.
 - **Store the config version** (the git commit the app runs) on every trace. Settings change only by a push ([settings as YAML](settings-yaml-pydantic.md)), so the commit says exactly which settings a turn ran on.
@@ -51,7 +51,9 @@ settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggreg
 | Tuning settings automatically from the data | Pilot | Needs real data and client sign-off; any change arrives as a pull request to `config/`, never a live edit |
 
 ## Settings
-`trace_enabled` (on), `trace_store_allowed_facts` (on), `report_default_days` (7), `aggregate_retention` (keep). See the [settings table](settings-in-config-admin-panel-after-gate.md).
+`trace_store_allowed_facts` (on), `report_default_days` (7), `aggregate_retention` (keep). See the [settings table](settings-in-config-admin-panel-after-gate.md).
+
+Traces can't be switched off. A `trace_enabled` setting existed but nothing read it, and turning traces off would break the app: a message with no trace counts as unanswered, so every restart would answer it again. Removed on 29 Dec 2026.
 
 ## How we got here
 While agreeing which reply checks only log, Byron asked whether we log everything so we can later see results, process and data used, and turn that into regular reports with improvement suggestions. The existing logging decision covered privacy but not analysis, so this decision adds the trace layer and places each part by effort and by when it becomes useful.

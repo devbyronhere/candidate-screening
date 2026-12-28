@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -127,6 +128,38 @@ def test_history_is_oldest_first_and_limited(engine, settings):
         ]  # fmt: skip
 
 
+def test_a_test_clock_reset_does_not_scramble_the_chat(engine, settings):
+    ahead = FixedClock(CLOCK.now() + timedelta(hours=25))
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        assert row.id is not None
+        for body, clock in [("one", CLOCK), ("two", ahead), ("three", CLOCK)]:
+            message = store.record_inbound(session, row, body, clock, twilio_sid=body)
+        assert message is not None
+        session.flush()
+        assert [m.body for m in store.transcript(session, row.id)] == ["one", "two", "three"]
+        assert [m.text for m in store.history(session, row.id, 2)] == ["two", "three"]
+        assert [m.text for m in store.history_before(session, message, 1)] == ["two"]
+
+
+def test_an_inbound_message_and_its_time_are_saved_together_or_not_at_all(engine, settings):
+    """For a returning candidate nothing is written before the message, and SQLite commits a
+    savepoint that comes first: the message would stay with nobody to answer it."""
+    with session_scope(engine) as session:
+        store.get_or_create(session, PHONE, settings, CLOCK)
+
+    def store_then_fail() -> None:
+        with session_scope(engine) as session:
+            row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+            assert store.record_inbound(session, row, "hola", CLOCK, twilio_sid="SM1")
+            raise RuntimeError("the app died here")
+
+    with pytest.raises(RuntimeError, match="died"):
+        store_then_fail()
+    with Session(engine) as session:
+        assert not store.sid_stored(session, "SM1")
+
+
 def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
     gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")])
     with session_scope(engine) as session:
@@ -214,6 +247,38 @@ def test_the_name_search_migration_fills_in_existing_candidates(tmp_path: Path, 
         found = connection.execute(text("SELECT full_name_search FROM candidate ORDER BY phone"))
         assert found.scalars().all() == ["alvaro pena gil", None]
     engine.dispose()
+
+
+def test_migrations_run_on_a_database_with_a_conversation_in_it(tmp_path: Path, settings):
+    """Rebuilding a table drops the old one, which SQLite refuses while a trace points at a
+    message and foreign keys are on."""
+    url = f"sqlite:///{tmp_path / 'used.db'}"
+    _alembic(url, "upgrade", "ce78c62797ad")  # the first schema
+    engine = make_engine(settings, url)
+    rows = {
+        "candidate": {"id": 1, "phone": PHONE, "phone_hash": "h", "country": "ES",
+                      "language": "es", "status": "in_progress", "flags": "[]", "state": "{}",
+                      "created_at": "2027-01-13", "updated_at": "2027-01-13"},
+        "message": {"id": 1, "candidate_id": 1, "direction": "in", "body": "hola",
+                    "status": "received", "created_at": "2027-01-13"},
+        "turn_trace": {"candidate_id": 1, "message_id": 1, "prompt_version": "v", "stalled": 0,
+                       "used_fallback": 0, "alert": 0, "problems": "[]", "shadow": "[]",
+                       "attempts": "[]", "steps": "[]", "learned": "[]",
+                       "created_at": "2027-01-13"},
+    }  # fmt: skip
+    with engine.begin() as connection:
+        for table, row in rows.items():
+            columns, values = ", ".join(row), ", ".join(f":{c}" for c in row)
+            connection.execute(text(f"INSERT INTO {table} ({columns}) VALUES ({values})"), row)  # noqa: S608
+
+    def bodies() -> Sequence[str]:
+        with engine.connect() as connection:
+            joined = "SELECT body FROM message m JOIN turn_trace t ON t.message_id = m.id"
+            return connection.execute(text(joined)).scalars().all()
+
+    for step in (["upgrade", "head"], ["downgrade", "ce78c62797ad"]):
+        _alembic(url, *step)
+        assert bodies() == ["hola"]
 
 
 def test_test_clock_offset_persists_and_only_moves_forward(engine):

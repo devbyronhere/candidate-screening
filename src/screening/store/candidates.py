@@ -158,17 +158,30 @@ def record_inbound(
     pin: tuple[float, float] | None = None,
     media_count: int = 0,
     attachment: Attachment | None = None,
+    sent_at: datetime | None = None,
 ) -> Message | None:
     """Store an incoming message. Returns None when this Twilio message was already stored, so
     a retried webhook never runs a turn twice.
 
     ID numbers are taken out here, on the one path into the message table, so the webhook, the
-    catch-up job and every later retry only ever see the redacted text."""
+    catch-up job and every later retry only ever see the redacted text.
+
+    ``sent_at`` is for a message found late: the 24 h window runs from when it was sent."""
     assert row.id is not None
     body = redact(body)
     if twilio_sid is not None and sid_stored(session, twilio_sid):
         return None
     now = clock.now()
+    before = row.last_inbound_at
+    if sent_at is None:
+        row.last_inbound_at = now
+    else:
+        now = min(sent_at, now)
+        row.last_inbound_at = max(before, now) if before is not None else now
+    # Written before the savepoint below. SQLite commits a savepoint that comes first in its
+    # transaction, which would keep the message even if this update then failed.
+    session.add(row)
+    session.flush()
     latitude, longitude = pin if pin is not None else (None, None)
     if button_id is not None:
         button_id = button_id[:BUTTON_ID_MAX_LENGTH]  # our ids are short; anything longer is junk
@@ -180,9 +193,9 @@ def record_inbound(
         with session.begin_nested():
             session.add(message)
     except IntegrityError:
+        row.last_inbound_at = before
+        session.add(row)
         return None  # a concurrent duplicate won the race
-    row.last_inbound_at = now
-    session.add(row)
     return message
 
 
@@ -248,12 +261,34 @@ def forget_pins(session: Session, message: Message) -> None:
     )
 
 
+def media_to_delete(session: Session) -> list[str]:
+    """The SIDs of inbound messages whose photos or voice notes are still at Twilio."""
+    query = (
+        select(Message.twilio_sid)
+        .where(col(Message.media_count) > 0, col(Message.media_deleted_at).is_(None))
+        .order_by(col(Message.id))
+    )
+    return [sid for sid in session.exec(query).all() if sid is not None]
+
+
+def mark_media_deleted(session: Session, twilio_sid: str, clock: Clock) -> None:
+    session.exec(
+        sa.update(Message)
+        .where(col(Message.twilio_sid) == twilio_sid)
+        .values(media_deleted_at=clock.now())
+    )
+
+
+# Messages are always in id order, the order we handled them in. Their times can go backwards:
+# a test clock reset does that, and so does a message the catch-up job found late.
+
+
 def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMessage]:
     """The last ``limit`` messages, oldest first, as the agent sees them."""
     rows = session.exec(
         select(Message)
         .where(Message.candidate_id == candidate_id)
-        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .order_by(col(Message.id).desc())
         .limit(limit)
     ).all()
     return [
@@ -284,7 +319,7 @@ def history_before(session: Session, message: Message, limit: int) -> list[Histo
         .where(Message.candidate_id == message.candidate_id)
         .where(col(Message.id) != message.id)
         .where(~later_inbound)
-        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .order_by(col(Message.id).desc())
         .limit(limit)
     ).all()
     return [
@@ -439,9 +474,7 @@ def list_candidates(
 def transcript(session: Session, candidate_id: int) -> list[Message]:
     return list(
         session.exec(
-            select(Message)
-            .where(Message.candidate_id == candidate_id)
-            .order_by(col(Message.created_at), col(Message.id))
+            select(Message).where(Message.candidate_id == candidate_id).order_by(col(Message.id))
         ).all()
     )
 

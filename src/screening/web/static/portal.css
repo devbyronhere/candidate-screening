@@ -1,7 +1,6 @@
 /* Small additions on top of Pico. Designed at 375 px first (docs/decisions/portal-ui-htmx.md). */
 
 .muted { color: var(--pico-muted-color); }
-.nowrap { white-space: nowrap; }
 .error { color: var(--pico-del-color); }
 .brand { text-decoration: none; }
 .who { color: var(--pico-muted-color); }
@@ -33,7 +32,9 @@ button.small { padding: 0.3rem 0.7rem; font-size: 0.875rem; margin: 0; }
 .filters fieldset.statuses { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .filters .status-option { margin: 0; }
 .count { font-size: 0.875rem; }
-table.candidates td, table.candidates th { font-size: 0.9rem; }
+/* Flags and the last activity wrap, so all nine columns fit in a 1280 px window */
+table.candidates td, table.candidates th { font-size: 0.9rem; padding: 0.6rem 0.5rem; }
+table.candidates .flag { white-space: normal; }
 .empty { padding: 2rem 0; text-align: center; color: var(--pico-muted-color); }
 
 /* Candidate card */

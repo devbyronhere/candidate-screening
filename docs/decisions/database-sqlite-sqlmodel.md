@@ -54,10 +54,11 @@ Later:    the same Postgres under Django     (Django's preferred database)
 - **Why:** half the names have an accent and recruiters won't type it. SQLite only lower-cases plain letters, so "álvaro" didn't even find "Álvaro", (Evidence, run on SQLite). Postgres lower-cases it but still keeps the accent (Judgment, not run).
 - **Not:** folding in Python after the query. It breaks the list limit, since the filter would run on an already cut list.
 - A migration adds the column and fills it for the candidates already there.
+- **How we got here:** the first search used the database's own lower-casing, and the code review found it missed names with accents.
 
 ## Rules that keep the move cheap (enforced in the build)
 These go into [coding rules](../coding-rules.md), each with how it's enforced.
-1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests.
+1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests. On SQLite, foreign keys are off while they run, because changing a table means rebuilding it, and dropping the old one fails while other rows point at it. Every link is checked again at the end, and a broken one stops the start-up.
 2. **No SQLite-only habits:** declare every column type and length, use SQLAlchemy types (not raw SQLite SQL), store times as timezone-aware UTC, use SQLAlchemy's JSON type rather than SQLite JSON functions, and give every table a real primary key.
 3. **A CI run against Postgres before the pilot** catches anything that slipped through. Possible earlier: the test suite can take its database URL from a setting, so one job runs it on Postgres.
 4. **Only `store/` touches SQLModel** (from the agent logic decision).

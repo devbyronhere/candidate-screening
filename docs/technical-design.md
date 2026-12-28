@@ -125,6 +125,7 @@ The tables that exist, in [`models.py`](../src/screening/models.py):
 ```
 src/screening/
   run.py           one command: migrations, then the app
+  seed.py          six made-up candidates for an empty database
   agent/           state machine, gates, extraction and reply schemas, reply checks, wording, summary
   llm/             prompts, the Claude calls and the failure ladder
   conversation.py  one message from stored to answered

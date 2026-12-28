@@ -7,7 +7,8 @@ store once per MessageSid, then run the turn in the background
     catch-up ┘   (a repeat SID stops here)       └─► run_stored_turn (lock, model, reply)
 
 The catch-up job lists recent inbound messages from Twilio and feeds any SID we haven't stored
-through the same path, so messages that arrived while we were down still get an answer.
+through the same path, so messages that arrived while we were down still get an answer. Its loop
+also deletes any photo or voice note the first try left at Twilio.
 """
 
 from __future__ import annotations
@@ -24,12 +25,14 @@ from sqlalchemy.engine import Engine
 
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
+from screening.agent.nudges import window_open
 from screening.clock import Clock, SystemClock
 from screening.conversation import run_stored_turn, store_inbound
 from screening.db import session_scope
 from screening.sending import Senders
 from screening.settings import Settings
-from screening.store import checkpoints
+from screening.store import candidates as store
+from screening.store import checkpoints, due
 from screening.twilio_api import TwilioClient, TwilioMessage
 from screening.vocab import MediaKind
 
@@ -103,18 +106,44 @@ class InboundProcessor:
     client: TwilioClient | None = None
     _tasks: set[asyncio.Task[None]] = field(default_factory=set)
 
-    def store(self, parsed: ParsedInbound) -> int | None:
-        """Store the message; None if this SID was stored before (a retry or a duplicate)."""
+    def store(self, parsed: ParsedInbound, sent_at: datetime | None = None) -> int | None:
+        """Store the message; None if this SID was stored before (a retry or a duplicate).
+        ``sent_at`` is for a message found late, on this processor's clock."""
         return store_inbound(
             self.engine, phone=parsed.phone, inbound=parsed.inbound, twilio_sid=parsed.sid,
-            settings=self.settings, clock=self.clock,
+            settings=self.settings, clock=self.clock, sent_at=sent_at,
         )  # fmt: skip
 
     def start(self, message_id: int, parsed: ParsedInbound) -> None:
         """Run the turn, and delete any media, without waiting for either."""
-        self._spawn(self._turn(message_id))
+        if self._window_open(message_id):
+            self._spawn(self._turn(message_id))
+        else:
+            # Found too late to answer: free text can't go any more. The retry path knows what
+            # to do with a closed window, it flags the candidate for a recruiter.
+            self._queue_retry(message_id, self.clock.now())
         if parsed.inbound.media_count and self.settings.delete_inbound_media:
             self._spawn(self._delete_media(parsed.sid))
+
+    async def delete_leftover_media(self) -> None:
+        """Try again for photos and voice notes whose delete failed or never ran."""
+        if not self.settings.delete_inbound_media:
+            return
+        with session_scope(self.engine) as session:
+            sids = store.media_to_delete(session)
+        for sid in sids:
+            await self._delete_media(sid)
+
+    @asynccontextmanager
+    async def lifespan(self) -> AsyncIterator[None]:
+        """A shutdown hook: give running turns ``shutdown_drain_seconds`` to finish, so a reply
+        that went out is saved too. One that doesn't make it runs again at the next start."""
+        yield
+        try:
+            async with asyncio.timeout(self.settings.shutdown_drain_seconds):
+                await self.drain()
+        except TimeoutError:
+            log.warning("shut down with turns still running; they run again at the next start")
 
     async def drain(self) -> None:
         """Wait for every background task, including any they start. For tests and shutdown."""
@@ -135,14 +164,36 @@ class InboundProcessor:
         except Exception as exc:
             # The type and the row id only: an error's text can quote what the candidate wrote.
             log.error("background turn failed for message %s: %s", message_id, type(exc).__name__)
+            delays = self.settings.stalled_turn_retry_minutes
+            if delays:
+                self._queue_retry(message_id, self.clock.now() + timedelta(minutes=delays[0]))
+
+    def _window_open(self, message_id: int) -> bool:
+        with session_scope(self.engine) as session:
+            message = store.get_message(session, message_id)
+            candidate = store.get_candidate(session, message.candidate_id)
+            return window_open(candidate.last_inbound_at, self.clock.now(), self.settings)
+
+    def _queue_retry(self, message_id: int, due_at: datetime) -> None:
+        """Leave the message to the scheduler, as if its turn had stalled."""
+        try:
+            with session_scope(self.engine) as session:
+                candidate_id = store.get_message(session, message_id).candidate_id
+                due.add_stall_retry(session, candidate_id, message_id=message_id, attempt=1,
+                                    stalled_at=self.clock.now(), due_at=due_at)  # fmt: skip
+        except Exception as exc:
+            log.error("no retry queued for message %s: %s", message_id, type(exc).__name__)
 
     async def _delete_media(self, sid: str) -> None:
         if self.client is None:
             return
         try:
             deleted = await self.client.delete_media(sid)
+            with session_scope(self.engine) as session:
+                store.mark_media_deleted(session, sid, self.clock)
             log.info("deleted %s media item(s) from an inbound message", deleted)
         except Exception as exc:
+            # Still marked as there, so ``delete_leftover_media`` tries again.
             log.error("could not delete inbound media: %s", type(exc).__name__)
 
 
@@ -178,8 +229,11 @@ async def catch_up(
         m async for m in client.list_inbound(settings.twilio_whatsapp_from, since)
     ]
     stored: list[int] = []
-    # Oldest first, so a candidate's messages are answered in the order they were sent.
-    for message in sorted(listed, key=lambda m: m.sent_at or now):
+    # Twilio's times are real; ours may be a test clock running ahead.
+    ahead = processor.clock.now() - now
+    # Oldest first, so a candidate's messages are answered in the order they were sent. Twilio
+    # lists newest first and dates to the second, so reversing keeps the order within a second.
+    for message in sorted(reversed(listed), key=lambda m: m.sent_at or now):
         fields = {
             "MessageSid": message.sid,
             "From": message.from_,
@@ -189,7 +243,8 @@ async def catch_up(
         parsed = parse_webhook(fields)
         if parsed is None:
             continue
-        message_id = processor.store(parsed)  # None for a SID we already have
+        sent_at = message.sent_at + ahead if message.sent_at else None
+        message_id = processor.store(parsed, sent_at)  # None for a SID we already have
         if message_id is not None:
             stored.append(message_id)
             processor.start(message_id, parsed)
@@ -213,6 +268,10 @@ def catch_up_lifespan(
                 await catch_up(processor, client, now=SystemClock().now())
             except Exception as exc:
                 log.error("inbound catch-up failed: %s", type(exc).__name__)
+            try:
+                await processor.delete_leftover_media()
+            except Exception as exc:
+                log.error("leftover media not checked: %s", type(exc).__name__)
             await asyncio.sleep(interval)
 
     @asynccontextmanager

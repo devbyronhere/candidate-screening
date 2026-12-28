@@ -1,8 +1,67 @@
 # Phase 1 design: WhatsApp screening for Grupo Sazón drivers
 
-**TL;DR:** the candidate messages first, so the free 24-hour WhatsApp window is open. In one short sitting, the agent collects the 7 brief fields plus vehicle and insurance, re-asks anything unclear, and sorts the candidate into qualified, not now or not eligible. Qualified candidates get an upload link and become verified once their licence is in. Only verified candidates reach a recruiter, ranked, with a summary. A person confirms every rejection.
+**TL;DR:** the candidate messages first on WhatsApp. In one short chat the agent collects the brief's 7 fields, plus age, right to work, vehicle and insurance. It re-asks anything unclear and sorts them into qualified, not now or not eligible. A person confirms every rejection.
 
-Status: draft for review. Each choice links to its decision record in [decisions/](decisions/README.md).
+**The glance below is the Phase 1 document.** Everything after it is the detail, for when you want the why.
+
+## Process design at a glance
+
+### Stages and branching
+| Stage | What happens | If it goes wrong | Status |
+|---|---|---|---|
+| 1 Hello | Says it's an AI. Picks the language from their first message and the country from their number | No clear language: Spanish | Built |
+| 2 Basics | Name, 18 or over, right to work, where they live, which nearby stores | No store in reach: offers the nearest one | Built |
+| 3 Vehicle | Own vehicle, type, licence class, insurance | Licence doesn't match the vehicle: "planning to get it?" | Built |
+| 4 Work fit | Availability, schedule, days and shifts, start date, experience | Start is over 30 days away: not now | Built. Matching days to each store's real shifts is designed only |
+| 5 Confirm | Reads the answers back once | They correct it, and it reads back again | Built |
+| 6 Outcome | Qualified, not now or not eligible | See the paths below | Built |
+| 7 Upload, verified, booking | Licence photo on a secure page, then pick a call time | Reminders after 24 and 72 hours | Designed only |
+| 8 Keep my details? | A separate yes or no, silence means no | Never chased | Built for not now and not eligible. Qualified people get it after booking, so not yet |
+
+- **The order is a guide.** Give three answers in one message and it skips ahead to what's missing.
+- **Fail early, kindly.** A failed must-have gets one "do you plan to fix it?" question straight away.
+
+### Personality
+A friendly dispatcher: quick, warm, direct, and on the candidate's side. Uses "tú" and their first name. Never pretends to be human, and never oversells the job.
+
+### Fields and validation
+| Field | Accepted | Must-have? |
+|---|---|---|
+| Full name | Name and surname. One word: asked once more, then kept and flagged | No |
+| Driver's licence | The class must cover their vehicle in their country. "No" with no plan to get one: not eligible | Yes |
+| City or zone | Postcode, neighbourhood or pin, within 10 to 12 km of a store | Yes |
+| Availability and schedule | Full-time, part-time or weekends. Morning, afternoon, evening or flexible, plus days and shifts | No |
+| Experience | Years (0 is fine) and platforms | No |
+| Start date | A date or "now", within 30 days | Yes |
+| Added by us: age, right to work, vehicle, insurance | 18 or over, allowed to work, a vehicle we can use, cover for deliveries | Yes |
+
+Claude reads the message into JSON. Code decides whether each value is accepted.
+
+### Edge cases
+| Case | What the agent does |
+|---|---|
+| **Stops responding** | Nudges after 1 hour and again 2 hours before WhatsApp's 24 hour window closes. One template after it, then it stops. When they return, it picks up at the next missing answer |
+| **Invalid or ambiguous answer** | Invalid: says what it needs with an example, asks again, moves on after 2 failed tries and flags it. Ambiguous ("bike"): offers a choice, never guesses. A must-have left unanswered goes to a recruiter as a draft |
+| **Switches language** | Replies in the language of their latest message. Mixed messages get the main one. Nothing is asked twice |
+
+### Qualified and disqualified paths
+| Outcome | When | What the candidate hears | What happens next |
+|---|---|---|---|
+| **Qualified** | Every must-have passes | "You meet the requirements", and that a secure upload link is coming | Designed: upload, verified, booked call. Today a recruiter follows up |
+| **Not now** | Fails one but could fix it | What's missing and when to try again | Kept for later if they say yes |
+| **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application". Never a rejection from the AI | Saved as a draft. The recruiter's confirm button is designed only |
+
+### Tone and length
+- One question per message, under 300 characters (500 for store lists and the read-back).
+- Buttons for short choices. One emoji at most, and only in the hello and the outcome.
+- Plain words: "A1 (125cc bike)", not "A1". Spain and Mexico get their own vocabulary.
+- Bad news is short, kind and says what's next.
+
+---
+
+# The detail
+
+Each choice links to its decision record in [decisions/](decisions/README.md). This part describes the full design. Where it goes further than the build, the Status column above wins.
 
 ## 1. Conversation stages
 
@@ -26,6 +85,8 @@ Status: draft for review. Each choice links to its decision record in [decisions
  7 Optional   "two quick optional questions": vehicle in your name, hours a week
  8 Keep me?   separate yes or no question about the talent pool, everyone
 ```
+
+**Designed, not built:** the upload page and link, work permit proof, "verified", call booking, the optional questions (including "in your name?"), the shift overlap check, and a recruiter confirming a rejection. All are on the [roadmap](roadmap.md).
 
 Required first, then the call, then optional, then consent ([journey order](decisions/journey-order-booking-and-reprompts.md)). Steps 1 to 6 are the required tier.
 
@@ -55,10 +116,10 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 | Own vehicle, then vehicle type | car, moped or motorbike. Bicycle and e-bike only when `bicycles_allowed` is on | "bike": ask which (motorbike or bicycle). No own vehicle is fine if a store in reach supplies one ([vehicle supply](decisions/vehicle-supply-per-store.md)) | Yes, per store (bicycles off by setting) |
 | Driver's licence | Yes or no, plus class | Must match the vehicle per country ([licence gate](decisions/licence-gate-by-vehicle.md)) | Yes |
 | Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |
-| Vehicle in your name | Yes or no | Recorded for the recruiter | No |
+| Vehicle in your name (not built) | Yes or no | Recorded for the recruiter | No |
 | Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`). Skipped for vehicle supplied stores | Yes, own vehicle stores only |
 | Availability | full-time, part-time, weekends | Free text gets mapped to one. If it fits two ("part time, only weekends"), a short choice question asks which, never a guess. The read-back at the end is the confirmation, there's no separate one ([details](decisions/screening-questions.md)) | No |
-| Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and hours, checked against real shifts | Yes if no overlap |
+| Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and shifts, read back to confirm. Checking them against each store's real shifts is designed, not built: there's no store shift data yet | Not today. Designed as yes, if no overlap |
 | Experience | Years (0 is fine) and platforms | "a bit": ask for rough years | No |
 | Start date | A date, or "now" | Relative dates ("next Monday") become a real date and get confirmed. Later than `start_date_max_days` means not now | Yes |
 
@@ -72,12 +133,14 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
 | **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |
-| **Sends a photo or ID number in chat** | Doesn't read it or store it. Replies with the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
+| **Sends a photo or ID number in chat** | Never opens a file, and cuts the number out before storing the message. Gives a short reason and says documents go through a secure link ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
 | **Asks a question the agent can't answer** | Says a recruiter will answer, and notes it in the summary |
 | **Junk, emoji, voice notes** | Voice note: asks for text (for now). Junk: one redirect. Never crashes |
 | **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and the turn is saved for retry. If the last retry fails, one line says a recruiter will message them ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)) |
 
 ## 5. Outcomes
+
+Built: the three outcomes, their messages, drafts, and the keep-me question after not now and not eligible. Designed only: verified, ranking, booking, the review batches, the final notice and re-contact.
 
 | | Qualified, then verified | Not now | Not eligible |
 |---|---|---|---|

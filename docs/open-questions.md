@@ -1,11 +1,29 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test (now with a [setup checklist](setup-twilio-and-deploy.md)), the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. The hand-in steps are first, in [Now](#now-29-dec). After that: the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+
+## Now (29 Dec)
+**To-dos for Byron, in order:**
+- [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
+- [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
+- [ ] **Check the Twilio sandbox number** in the console against `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml). The trial account showed a different one.
+- [ ] **Set the env vars and deploy** ([checklist](setup-twilio-and-deploy.md), about 30 minutes on Railway).
+- [ ] **Test on WhatsApp:** the smoke test in the checklist, then one practice run of each chat in the [demo script](demo-script.md).
+- [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
+- [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
+- [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
+
+**Three calls to make:**
+
+| Call | What the code does now | The other option |
+|---|---|---|
+| A start date nobody can read, asked twice | Ends as a draft for a recruiter, not qualified, because the start date is a must-have ([outcomes](decisions/outcomes-and-statuses.md)) | Qualified with a flag. Kinder to someone who's vague, but "qualified" stops meaning every must-have passed |
+| How the silence nudge opens | "Seguimos cuando quieras", then the question | "¿Seguimos?", then the question. Warmer, but it's two questions, so a "sí" is unclear |
+| Two questions in one message | The prompt asks for one and the evals fail a run with two, but code lets it through to the candidate | Block it in code. Always one question, but a simple count of question marks also blocks natural replies like "¿Tienes carnet? ¿De qué tipo?" ([reply checks](decisions/reply-checks-and-allowed-facts.md)) |
 
 ## Open questions
 | Question | Options or draft | Blocks |
 |---|---|---|
-| Technical decisions (agent architecture and Claude calls agreed, the rest proposed) | Byron reviews them on the technical decisions review page, then they are marked agreed or changed, with their block in [why we chose it](why-we-chose.md) | The build |
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
 | Which Twilio account runs the WhatsApp demo? (28 Dec) The new trial account has a sandbox (+1 737 250 8034), but trial testers must have a number from the signup country (+62), which Byron doesn't have to hand, and only one tester at a time. The main upgraded account shows no WhatsApp sandbox we could find | Parked. Build and test the webhook offline against Twilio's request format, record sample conversations through the simulated sender. Later: upgrade the trial (risk: the sandbox may disappear on upgrade, as it seems to have on the main account) or register a real WhatsApp sender | A live WhatsApp demo, the day-one sandbox test |
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
@@ -37,7 +55,10 @@
 | Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
 | `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
 | The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
-| Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
+| Quick-reply content items (changed 29 Dec) | Default taken: made for each send and deleted 60 s later, since the text can hold a name. To check on the first live send: the buttons still arrive. Language is `default_language` | `twilio_api.py`, setting `quick_reply_keep_seconds` |
+| A message recovered after its 24 hour window (added 29 Dec) | Default taken: no reply, since WhatsApp refuses free text by then. The candidate is flagged for a recruiter | `inbound.py` (`start`) |
+| The container runs as root (added 29 Dec) | Default taken: kept, because Railway's volume is only writable by root ([hosting](decisions/hosting-railway-always-on.md)). The pilot should start as root, then drop to an app user | `Dockerfile` |
+| Switching traces off (added 29 Dec) | Default taken: `trace_enabled` is removed. Nothing read it, and an untraced message would be answered again at every restart | `config/defaults.yaml` |
 | `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
 | The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
@@ -107,7 +128,8 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
 | The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
 | CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
-| No body size cap before the CSRF check reads a form | Fine for the demo; worth a cap behind a proxy | `web/csrf.py` |
+| No body size cap before the CSRF check reads a form | **Done 29 Dec:** every request over `max_request_body_bytes` (64 KB) gets a 413 before it's read in full, the webhook included. The upload page will need its own, bigger limit | `web/security.py` |
+| Anyone can keep the demo login locked (added 29 Dec) | Default taken: accepted for the demo and written down. The username is public and it's the only account, so five wrong passwords every 15 minutes lock reviewers out | [portal login](decisions/portal-login-password-session.md#known-cost-anyone-can-keep-the-demo-account-locked) |
 | Cookie sessions couldn't be revoked on the server: a copied cookie worked until it expired (`session_cookie_days`) | **Built 28 Dec (Byron's call):** a `portal_session` table holds a hash of each session id; logout and "Log out everywhere" revoke rows, sessions end 7 days after login, on real time. Removing a recruiter from config still cuts them off | [portal login](decisions/portal-login-password-session.md), `store/portal_sessions.py` |
 | Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | **Done 28 Dec:** widened to 64 with a migration | `models.py`, `migrations/` |
 | A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |
@@ -115,6 +137,18 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Times show in the candidate's country timezone; the test clock banner shows app time in UTC | Recruiters think in local time | `web/context.py` |
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
+
+### Sample candidates (29 Dec)
+**TL;DR:** `uv run screening-seed` adds six made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
+
+| Default taken | Why | Where it lives |
+|---|---|---|
+| Scripted chats go through the real turn code. Only Claude's reading of each message is scripted | The portal can't show a status, flag or summary the app wouldn't produce | `seed.py`, `data/seed_candidates.yaml` |
+| Replies are the pre-written wording, marked "Sample" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
+| No nudges are planned for them, and nothing is sent | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
+| It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
+
+**Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).
 
 ### Eval runner (28 Dec, second build)
 **TL;DR:** the runner had to read the scenario format in places the README doesn't settle. One finding is a real agent gap: a button tap with no text is lost on yes or no steps.
@@ -145,11 +179,11 @@ New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window
 
 ## To-dos
 
-### Now (29 Dec)
-- [ ] **Byron: go through the code review decisions page** (14 calls from the lens review, each built as recommended on 29 Dec) and mark agree, change or discuss. Changes get made after. Owner: Byron. Due: 29 Dec.
+What to do today is at the top, in [Now](#now-29-dec).
 
-### Before we build (after all technical decisions are reviewed)
-Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions. Add to this list as the review turns up more.
+### After the hand-in
+Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions.
+- [ ] **Postcodes outside the two areas we loaded:** some Spanish postcodes also exist in Mexico (08500 is near Barcelona and in Mexico City), so that candidate is switched to Mexico. Seen on 29 Dec in a check of the state machine, not fixed.
 - [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
 - [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
 - [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
@@ -161,9 +195,8 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Settings in config:** expand the two-bullet "why" ([settings](decisions/settings-in-config-admin-panel-after-gate.md)). The format is settled: YAML, changed only by a push ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
-### When the code starts
+### Live checks still to do
 - [ ] Day-one Twilio test: stop the server, send a sandbox message, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
 - [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI; time a sandbox message round trip to the 200.
 - [x] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)). Done in `src/screening/data/`.
-- [ ] First real Claude calls, once Byron has signed in: the latency test (about 60 calls, under $1) and a check that `messages.parse()` with `output_config.effort` behaves on Haiku 5.5 as the fakes assume ([timeouts](decisions/model-timeouts-and-fallback.md)).
-- [ ] Next build steps: webhook and sender, scheduler (nudges), recruiter portal, eval runner ([technical design](technical-design.md)).
+- [ ] The latency test (about 60 calls, under $1), to check the timeouts against real numbers ([timeouts](decisions/model-timeouts-and-fallback.md)). First real calls are done ([live findings](live-eval-findings.md)).
