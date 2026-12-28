@@ -33,5 +33,12 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - Candidate text is wrapped as untrusted data and the model gets no tools (see [logging and privacy](logging-security-privacy.md)).
 - Prompt caching on the system prompt. Caches are per model, so a fallback starts cold. Cost stays in cents either way.
 
+**Updated after the [agent architecture](agent-architecture-state-machine.md) was agreed (28 Dec):**
+- **Call 1, extract** also returns side remarks (notes and questions) and memory updates (add, update or resolve by item id).
+- **Call 2, reply** gets the cached tone guide, the memory, the chat, the [allowed facts](reply-checks-and-allowed-facts.md) and the step, and returns `text`, `asks`, `language` and `acknowledges`. Code runs the reply checks; on an enforced fail, one regenerate (a rare third call).
+- **Why two calls matters more now:** code picks the step between the calls, so the reply can be given exactly the right facts and checked against that step. One call (option B) couldn't.
+- **Watch in evals:** the bigger extraction schema may lower Haiku accuracy, and thinking counts toward `llm_max_tokens` (1,024), which may need raising.
+- **Cost:** about one cent per conversation on Haiku with all add-ons.
+
 ## Risks
 - Model misreads a field: Pydantic validation, a read-back confirm and a re-ask, plus [wording variants](evals-with-claude-as-baseline.md) in evals. See [risks](../risks.md).

@@ -34,5 +34,11 @@ Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
 - The canned reply ("give me a moment") is in both languages. The turn is saved for retry, so the [state machine](agent-architecture-state-machine.md) stays where it was. Same wording as the [design](../design.md) edge cases and the [technical design](../technical-design.md) failure ladder.
 - The whole ladder runs in the background turn, so it never holds up Twilio ([webhook](twilio-webhook-ack-then-reply.md)).
 
+**Updated after the [agent architecture](agent-architecture-state-machine.md) was agreed (28 Dec):** the ladder runs per call, and the last rung depends on which call failed.
+- Extraction fails all the way: the canned "give me a moment", turn saved for retry and flagged.
+- Extraction worked but the reply call fails all the way: code already knows the next step, so it sends the pre-written wording for that step instead of the canned message.
+- The reply fails an enforced check: one regenerate, then the same pre-written wording ([reply checks](reply-checks-and-allowed-facts.md)).
+- Every rung is recorded in the [turn trace](turn-traces-and-event-log.md).
+
 ## Risks
 - Claude outage or a low rate-limit tier during the demo: top up and test limits early, the canned reply covers the rest. See [risks](../risks.md).
