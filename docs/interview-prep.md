@@ -265,7 +265,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - Links: [state machine](decisions/agent-architecture-state-machine.md), [technical design](technical-design.md), research: [Claude API](investigations/claude-api-for-extraction.md).
 
 **"Why two model calls per turn? Isn't that slow?"**
-- Call one extracts fields with `messages.parse()` and a Pydantic model. Code decides. Call two writes the reply for the step code chose. One call would write the reply before code decided, so it could promise the wrong next step.
+- Call one extracts fields into a Pydantic model. Code decides. Call two writes the reply for the step code chose. One call would write the reply before code decided, so it could promise the wrong next step.
 - It's about 1.5x input tokens, still pennies.
 - **Alternative:** forced tool use. **Why not:** Sonnet 5.6 rejects forced `tool_choice` with a 400, which breaks the fallback.
 - Links: [two-step JSON calls](decisions/claude-calls-json-outputs-two-step.md), research: [Claude API](investigations/claude-api-for-extraction.md).

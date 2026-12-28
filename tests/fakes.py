@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 from typing import Any
 
 import anthropic
 import httpx2
+from pydantic import BaseModel
 
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.gateway import Attempt, CallResult, ExtractRequest, ReplyRequest
@@ -17,8 +17,10 @@ from screening.agent.reply import Reply
 _REQUEST = httpx2.Request("POST", "https://api.anthropic.test/v1/messages")
 
 
-def status_error(cls: type[anthropic.APIStatusError], code: int) -> anthropic.APIStatusError:
-    response = httpx2.Response(code, request=_REQUEST)
+def status_error(
+    cls: type[anthropic.APIStatusError], code: int, headers: dict[str, str] | None = None
+) -> anthropic.APIStatusError:
+    response = httpx2.Response(code, request=_REQUEST, headers=headers)
     return cls(f"status {code}", response=response, body=None)
 
 
@@ -26,32 +28,41 @@ def timeout_error() -> anthropic.APITimeoutError:
     return anthropic.APITimeoutError(request=_REQUEST)
 
 
-def message(parsed: Any, stop_reason: str = "end_turn") -> SimpleNamespace:
-    return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed)
-
-
-def text_message(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
-    """A plain reply, as ``messages.create`` returns it for a schema sent in the prompt."""
-    return SimpleNamespace(
-        stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)]
+def text_message(
+    text: str, stop_reason: str = "end_turn", *, tokens_in: int = 10, tokens_out: int = 10
+) -> anthropic.types.Message:
+    """What ``messages.create`` returns: a real SDK message, thinking block included. A reply cut
+    off by max_tokens carries the text it got to, and a refusal can carry none."""
+    return anthropic.types.Message.model_validate(
+        {
+            "id": "msg_test",
+            "type": "message",
+            "role": "assistant",
+            "model": "test",
+            "content": [
+                {"type": "thinking", "thinking": "", "signature": "test"},
+                *([{"type": "text", "text": text}] if text else []),
+            ],
+            "stop_reason": stop_reason,
+            "usage": {"input_tokens": tokens_in, "output_tokens": tokens_out},
+        }
     )
 
 
+def message(value: BaseModel) -> anthropic.types.Message:
+    """A finished reply holding ``value`` as JSON."""
+    return text_message(value.model_dump_json())
+
+
 class FakeMessages:
-    """Both SDK methods play back the same script; each call records which method it used."""
+    """Plays back the script, one outcome per call, and records each call's arguments."""
 
     def __init__(self, outcomes: list[Any]) -> None:
         self.outcomes = deque(outcomes)
         self.calls: list[dict[str, Any]] = []
 
-    async def parse(self, **kwargs: Any) -> Any:
-        return self._play("parse", kwargs)
-
     async def create(self, **kwargs: Any) -> Any:
-        return self._play("create", kwargs)
-
-    def _play(self, method: str, kwargs: dict[str, Any]) -> Any:
-        self.calls.append({"method": method, **kwargs})
+        self.calls.append(kwargs)
         outcome = self.outcomes.popleft()
         if isinstance(outcome, Exception):
             raise outcome

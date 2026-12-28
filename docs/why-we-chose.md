@@ -268,7 +268,7 @@
 - **Detail:** [Agent architecture, a state machine in code](decisions/agent-architecture-state-machine.md)
 
 ### How we call Claude · Agreed
-- **I chose:** two calls per turn. `messages.parse()` with Pydantic extracts fields, code decides the step, a second call words the reply.
+- **I chose:** two calls per turn. A call with a Pydantic schema extracts fields, code decides the step, a second call words the reply.
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
@@ -292,6 +292,9 @@
   - The aim is "never feels broken", not the tightest average. 5 s was a guess and could cut off a healthy answer, since Haiku's thinking counts toward its output budget.
   - Different failures need different handling: a network blip is worth a retry, an overload goes straight to Sonnet, our own bug isn't retried at all.
   - Every step is timed in the trace, so timeouts are tuned from data, not guesses.
+- **Retries in our own code (agreed 29 Dec, Byron reviewing):** I chose to switch the SDK's retry off because it got a fresh 30 seconds each time, so two slow Haiku tries used the whole minute and Sonnet never ran. Now half the time left is always kept for Sonnet, which gets one try.
+- **More output tokens:** I chose 2,048 over 1,024 because 5.6% of our recorded extraction tries were cut off, and the limit itself costs nothing.
+- **Tell the candidate when we give up (Byron's call, final):** after the last retry fails I send one short "a recruiter will message you" line, because they were told "give me a moment" and silence after that is worse. Only inside the free 24 hours, and never twice.
 - **Not:** SDK defaults (a hung call can take minutes). Not one retry for everything (wastes the turn budget on failures a retry can't fix).
 - **Accepted trade-off:** Sonnet's first fallback call has no prompt cache, so it's a fraction of a second slower and a fraction of a cent dearer. Rare and tiny, so we build nothing for it.
 - **Would change if:** traces show slow-case latency near the timeout (raise it), or frequent fallbacks (warm Sonnet's cache on the first Haiku failure).

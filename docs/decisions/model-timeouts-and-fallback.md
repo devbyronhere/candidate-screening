@@ -4,11 +4,24 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model, stalled_turn_retry_minutes]
+settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model, llm_fallback_budget_share, llm_retry_max_tokens, stalled_turn_retry_minutes]
 ---
 # Model timeouts, one retry, Sonnet fallback, then a canned reply
 
 Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative timeouts, per-step timings, retries by failure type, stall rescue, cold cache accepted). The original 5 second version is kept for the history.
+
+## Retries move into our code, Sonnet keeps half the time (29 Dec)
+**Status:** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+
+**TL;DR:** the SDK no longer retries anything. Our code does, so every try is counted, traced and inside the 60 seconds, and Haiku can't use up Sonnet's turn.
+
+- **What was wrong:** the SDK's own retry got a fresh 30 seconds. Two slow Haiku tries spent all 60, so Sonnet never ran in exactly the case it's there for. The trace showed one try, not two.
+- **Also wrong:** the SDK read a cut-off or refused reply as bad JSON before we saw why it stopped, so "ran out of tokens" and "refusal" never reached their own rung on calls with an enforced schema.
+- **Now:** each Haiku try gets at most the time left minus `llm_fallback_budget_share` (0.5). Two timeouts take 30 + 15 seconds and leave Sonnet 15.
+- **Sonnet gets exactly one try,** starting with the larger token budget. Before, it got Haiku's full set of retries.
+- **429:** we wait as long as the API asks, once, if that fits Haiku's share. No wait given, or a long one: straight to Sonnet, which has its own limit.
+- **Token budget raised:** `llm_max_tokens` 1,024 to 2,048, and `llm_retry_max_tokens` 2,048 to 4,096. In our recorded live runs 90 of 1,607 Haiku extraction tries (5.6%) were cut off at 1,024, and the longest good one used 1,573 (Evidence, our cassettes). You pay for tokens used, not for the limit.
+- **Not:** keeping the SDK retry with a shorter timeout. The retry would still be missing from the trace and ignore the budget.
 
 ## What was built (29 Dec)
 **TL;DR:** the ladder, the holding message and now the stalled-turn retries. The suspected-stall flag and the outage check are not built yet.
@@ -65,18 +78,18 @@ Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
 | `holding_message_after_seconds` | 10 | "Un segundo…" once, so a slow turn never feels like silence |
 
 - **Time every step.** The [turn trace](turn-traces-and-event-log.md) records the time of each step and attempt (extraction, validation, reply, checks, regenerate, fallback, send), with model, attempt and result. The report command shows typical and slow-case times per step, so each timeout is tuned from data.
-- **Retries by kind of failure,** in `llm_retries_by_failure`. The SDK handles network, timeout, 429 and 5xx retries (`max_retries` 1); our code handles the rest, all inside `turn_budget_seconds`.
+- **Retries by kind of failure,** all in our code and inside `turn_budget_seconds` (`llm_max_retries` and `llm_bad_output_retries` set the counts). The SDK's own retries are off.
 
 | Failure | Retry same model | Then |
 |---|---|---|
-| Connection error or connect timeout | 1 (SDK) | Sonnet |
-| Slow answer (timeout) | 1 (SDK) | Sonnet |
-| 429 rate limit | 1, after the wait the API asks for | Sonnet, which has its own limit |
+| Connection error or connect timeout | 1 | Sonnet |
+| Slow answer (timeout) | 1, with half the time that's left | Sonnet |
+| 429 rate limit | 1, after the wait the API asks for, if it fits | Sonnet, which has its own limit |
 | 529 overloaded or 5xx | 0 | Sonnet straight away |
 | Bad output (schema or Pydantic) | 1, telling it what was wrong | Sonnet |
-| Ran out of output tokens | 1, with a higher `llm_max_tokens` | Sonnet |
+| Ran out of output tokens | 1, with `llm_retry_max_tokens` | Sonnet |
 | Refusal | 0 | Sonnet once, then canned and flagged |
-| 400, 401, 402, 403 | 0, a retry fails the same way | Canned plus an alert, no fallback |
+| 400, 401, 402, 403, 404 | 0, a retry fails the same way | Canned plus an alert, no fallback |
 
 - **Stalled conversations.** A pre-written fallback doesn't stop a chat: the candidate answers and the next turn calls the model again. Only an unrecoverable extraction failure does.
 

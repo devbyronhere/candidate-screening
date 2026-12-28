@@ -12,7 +12,7 @@ llm_model:
 
 llm_fallback_model:
   value: claude-sonnet-5-6
-  reason: Used once after the main model fails twice; a different failure profile.
+  reason: Gets one try after the main model has failed; a different failure profile.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_effort:
@@ -21,8 +21,8 @@ llm_effort:
   decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 llm_max_tokens:
-  value: 1024
-  reason: Haiku 5.5 thinking counts toward the output budget, so leave room beyond the short answer.
+  value: 2048
+  reason: Thinking counts toward the output budget. At 1024, about 1 in 18 recorded extraction tries was cut off, and the longest good one used 1573.
   decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 llm_connect_timeout_seconds:
@@ -37,7 +37,7 @@ llm_timeout_seconds:
 
 llm_max_retries:
   value: 1
-  reason: One SDK retry for network, timeout, 429 and 5xx errors before the fallback model.
+  reason: One more try on the main model after a network error, a timeout or a 429 (after the wait it asks for). Done in our code, never by the SDK, so it stays inside the turn's budget. A 5xx goes straight to the fallback model.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_bad_output_retries:
@@ -46,8 +46,13 @@ llm_bad_output_retries:
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_retry_max_tokens:
-  value: 2048
-  reason: When a call runs out of output tokens, the one retry gets this larger budget, since thinking counts toward it.
+  value: 4096
+  reason: When a call runs out of output tokens, the one retry gets this larger budget, twice the normal one. The fallback model's single try starts with it.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_fallback_budget_share:
+  value: 0.5
+  reason: The part of the time left that each main-model try keeps back for the fallback model. Without it, two slow 30 second tries spend the whole 60 seconds and the fallback never runs.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_schema_in_prompt_calls:

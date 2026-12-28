@@ -1,24 +1,33 @@
 """One model call with the failure ladder (docs/decisions/model-timeouts-and-fallback.md).
 
-    main model ─(SDK: 1 retry on network, timeout, 429, 5xx)─► fallback model once ─► give up
-       ├ bad output (bad JSON, schema miss): 1 retry, told what was wrong
-       ├ ran out of output tokens: 1 retry with llm_retry_max_tokens
-       ├ refusal: straight to the fallback model
+    main model ─(retries by kind of failure)─► fallback model, one try ─► give up
+       ├ network or timeout: llm_max_retries
+       ├ 429: llm_max_retries, after the wait the API asks for, if it fits
+       ├ 529 or 5xx: none, straight to the fallback model
+       ├ bad output (bad JSON, schema miss): llm_bad_output_retries, told what was wrong
+       ├ ran out of output tokens: once, with llm_retry_max_tokens
+       ├ refusal: none, straight to the fallback model
        └ 400, 401, 402, 403, 404: give up with an alert, a retry fails the same way
 
-A call named in ``llm_schema_in_prompt_calls`` sends its schema to the main model as
-instructions and checks the reply in code, since the schema is too complex to enforce there. The
-fallback model always gets the schema enforced.
+Every retry happens here, never inside the SDK, so each one is counted, traced and kept inside
+the budget the turn hands us. A main-model try never gets more than its share of the time left
+(``llm_fallback_budget_share`` is kept back), so a slow main model can't starve the fallback.
 
-Every try is recorded as an Attempt with a reason code, never message text. The whole ladder
-stays inside the budget the turn hands it.
+A call named in ``llm_schema_in_prompt_calls`` sends its schema to the main model as
+instructions, since the schema is too complex to enforce there. The fallback model always gets
+the schema enforced. Either way the text is only read once the model finished it normally, so a
+cut-off or refused reply reaches its own rung instead of looking like bad JSON.
+
+Every try is recorded as an Attempt with a reason code, never message text.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
 
 import anthropic
 from pydantic import BaseModel, ValidationError
@@ -27,21 +36,20 @@ from screening.agent.gateway import Attempt, CallResult, FailureKind
 from screening.clock import Stopwatch
 from screening.settings import Settings
 
-# Refusals and schema misses arrive as a normal 200 with these stop reasons.
+# Refusals and cut-off replies arrive as a normal 200 with these stop reasons.
 _STOP_OK = "end_turn"
-_STOP_MAX_TOKENS = "max_tokens"
-_STOP_REFUSAL = "refusal"
+_STOP_FAILURES: dict[str, FailureKind] = {"max_tokens": "max_tokens", "refusal": "refusal"}
 
 _BAD_OUTPUT_FEEDBACK = "it did not match the JSON schema. Return every field, null if unknown."
 _MIN_TRY_SECONDS = 1.0  # Below this a call can't finish, so don't start one.
 
+CallName = Literal["extract", "reply"]
+Sleep = Callable[[float], Awaitable[None]]
+
 
 class MessagesAPI(Protocol):
-    # Read-only callables rather than methods, so the SDK's (explicit keyword parameters)
-    # and the test fakes (**kwargs) both fit.
-    @property
-    def parse(self) -> Callable[..., Awaitable[Any]]: ...
-
+    # A read-only callable rather than a method, so the SDK's (explicit keyword parameters)
+    # and the test fake's (**kwargs) both fit.
     @property
     def create(self) -> Callable[..., Awaitable[Any]]: ...
 
@@ -49,6 +57,13 @@ class MessagesAPI(Protocol):
 class AnthropicLike(Protocol):
     @property
     def messages(self) -> MessagesAPI: ...
+
+
+@dataclass(frozen=True)
+class _Failed:
+    kind: FailureKind
+    alert: bool = False
+    retry_after: float | None = None  # seconds the API asked us to wait, on a 429
 
 
 def _cached(text: str) -> list[dict[str, Any]]:
@@ -69,6 +84,11 @@ def schema_in_prompt(output_type: type[BaseModel]) -> str:
     )
 
 
+def enforced_schema(output_type: type[BaseModel]) -> dict[str, Any]:
+    """The schema in the form the API enforces while the model writes."""
+    return {"type": "json_schema", "schema": anthropic.transform_schema(output_type)}
+
+
 def read_json[T: BaseModel](message: Any, output_type: type[T]) -> T:
     """The reply's text as ``output_type``. Raises ValidationError if it doesn't match."""
     text = "".join(
@@ -80,9 +100,12 @@ def read_json[T: BaseModel](message: Any, output_type: type[T]) -> T:
 
 
 def make_client(settings: Settings) -> anthropic.AsyncAnthropic:
-    """The real client. Credentials come from the environment or ``ant auth login``."""
+    """The real client. Credentials come from the environment or ``ant auth login``.
+
+    The SDK's own retries are off: they'd each get a fresh timeout, outside our budget, and never
+    show in the trace."""
     return anthropic.AsyncAnthropic(
-        max_retries=settings.llm_max_retries,
+        max_retries=0,
         timeout=anthropic.Timeout(
             settings.llm_timeout_seconds, connect=settings.llm_connect_timeout_seconds
         ),
@@ -115,116 +138,143 @@ def classify(error: Exception) -> tuple[FailureKind, bool]:
     return "bad_output", False
 
 
+def _retry_after(error: Exception) -> float | None:
+    """How long a 429 asks us to wait. None when it doesn't say, or says it as a date."""
+    if not isinstance(error, anthropic.RateLimitError):
+        return None
+    headers = error.response.headers
+    for name, per_second in (("retry-after-ms", 1000), ("retry-after", 1)):
+        try:
+            return max(0.0, float(headers[name]) / per_second)
+        except KeyError, ValueError:
+            continue
+    return None
+
+
 class ModelCaller:
-    def __init__(self, client: AnthropicLike, settings: Settings) -> None:
+    def __init__(
+        self, client: AnthropicLike, settings: Settings, *, sleep: Sleep = asyncio.sleep
+    ) -> None:
         self._client = client
         self._settings = settings
+        self._sleep = sleep
 
     async def call[T: BaseModel](
         self,
-        name: str,
+        name: CallName,
         output_type: type[T],
         system: str,
-        user_message: Any,
+        user_message: Callable[[str | None], str],
         budget_seconds: float,
     ) -> CallResult[T]:
         """``user_message`` is a function from optional feedback text to the message text."""
         s = self._settings
         stopwatch = Stopwatch()
         attempts: list[Attempt] = []
-        failure: FailureKind = "budget_spent"
-        for model in (s.llm_model, s.llm_fallback_model):
-            bad_output_left = s.llm_bad_output_retries
-            max_tokens = s.llm_max_tokens
-            raised_tokens = False
-            feedback: str | None = None
-            number = 0
-            while True:
-                remaining = budget_seconds - stopwatch.elapsed()
-                if remaining < _MIN_TRY_SECONDS:
-                    return CallResult(None, attempts, "budget_spent")
-                number += 1
-                started = stopwatch.elapsed()
 
-                usage: list[Any] = [None]  # filled once a reply arrives, for its token counts
+        def main_share() -> float:
+            """The most the main model may use now, leaving the fallback its part."""
+            left = budget_seconds - stopwatch.elapsed()
+            return left * (1 - s.llm_fallback_budget_share)
 
-                def record(
-                    result: Any,
-                    model: str = model,
-                    n: int = number,
-                    t: float = started,
-                    usage: list[Any] = usage,
-                ):
-                    ms = int((stopwatch.elapsed() - t) * 1000)
-                    tokens_in = getattr(usage[0], "input_tokens", None)
-                    tokens_out = getattr(usage[0], "output_tokens", None)
-                    cache_read = getattr(usage[0], "cache_read_input_tokens", None)
-                    cache_write = getattr(usage[0], "cache_creation_input_tokens", None)
-                    attempts.append(
-                        Attempt(name, model, n, ms, result, tokens_in, tokens_out,  # type: ignore[arg-type]
-                                cache_read, cache_write)
-                    )  # fmt: skip
+        async def attempt(
+            model: str, timeout: float, max_tokens: int, feedback: str | None
+        ) -> T | _Failed:
+            return await self._try(name, output_type, system, user_message(feedback), model,
+                                   timeout, max_tokens, attempts)  # fmt: skip
 
-                request: dict[str, Any] = {
-                    "model": model,
-                    "max_tokens": max_tokens,
-                    "messages": [{"role": "user", "content": user_message(feedback)}],
-                    "output_config": {"effort": s.llm_effort},
-                    "timeout": anthropic.Timeout(
-                        min(s.llm_timeout_seconds, remaining),
-                        connect=s.llm_connect_timeout_seconds,
-                    ),
-                }
-                try:
-                    if name in s.llm_schema_in_prompt_calls and model == s.llm_model:
-                        message = await self._client.messages.create(
-                            system=_cached(system + schema_in_prompt(output_type)), **request
-                        )
-                        usage[0] = getattr(message, "usage", None)
-                        stop = getattr(message, "stop_reason", None)
-                        parsed = read_json(message, output_type) if stop == _STOP_OK else None
-                    else:
-                        message = await self._client.messages.parse(
-                            system=_cached(system), output_format=output_type, **request
-                        )
-                        usage[0] = getattr(message, "usage", None)
-                        stop = getattr(message, "stop_reason", None)
-                        parsed = getattr(message, "parsed_output", None)
-                except (
-                    ValidationError,
-                    json.JSONDecodeError,
-                    anthropic.APIResponseValidationError,
-                ):
-                    kind: FailureKind = "bad_output"
-                except anthropic.AnthropicError as error:
-                    kind, alert = classify(error)
-                    record(kind)
-                    if alert:
-                        return CallResult(None, attempts, kind, alert=True)
-                    failure = kind
+        retries = {
+            "connection": s.llm_max_retries,
+            "timeout": s.llm_max_retries,
+            "rate_limited": s.llm_max_retries,
+            "bad_output": s.llm_bad_output_retries,
+            "max_tokens": 1,  # one try with the larger budget; a third would get the same one
+        }
+        max_tokens = s.llm_max_tokens
+        feedback: str | None = None
+        while (timeout := main_share()) >= _MIN_TRY_SECONDS:
+            got = await attempt(s.llm_model, timeout, max_tokens, feedback)
+            if not isinstance(got, _Failed):
+                return CallResult(got, attempts)
+            if got.alert:
+                return CallResult(None, attempts, got.kind, alert=True)
+            if retries.get(got.kind, 0) <= 0:
+                break
+            retries[got.kind] -= 1
+            if got.kind == "rate_limited":
+                # No wait given, or one that eats the main model's time: the fallback model has
+                # its own limit, so go there instead.
+                if got.retry_after is None or got.retry_after > main_share() - _MIN_TRY_SECONDS:
                     break
-                else:
-                    if stop == _STOP_OK and isinstance(parsed, output_type):
-                        record("ok")
-                        return CallResult(parsed, attempts)
-                    if stop == _STOP_REFUSAL:
-                        record("refusal")
-                        failure = "refusal"
-                        break
-                    if stop == _STOP_MAX_TOKENS:
-                        record("max_tokens")
-                        failure = "max_tokens"
-                        if raised_tokens:
-                            break
-                        raised_tokens = True
-                        max_tokens = s.llm_retry_max_tokens
-                        continue
-                    kind = "bad_output"  # schema_enforcement_failed, no parsed output, etc.
-
-                record(kind)
-                failure = kind
-                if bad_output_left <= 0:
-                    break
-                bad_output_left -= 1
+                await self._sleep(got.retry_after)
+            elif got.kind == "bad_output":
                 feedback = _BAD_OUTPUT_FEEDBACK
-        return CallResult(None, attempts, failure)
+            elif got.kind == "max_tokens":
+                max_tokens = s.llm_retry_max_tokens
+
+        remaining = budget_seconds - stopwatch.elapsed()
+        if remaining < _MIN_TRY_SECONDS:
+            return CallResult(None, attempts, "budget_spent")
+        # One try only, so it starts with the larger token budget.
+        got = await attempt(s.llm_fallback_model, remaining, s.llm_retry_max_tokens, None)
+        if isinstance(got, _Failed):
+            return CallResult(None, attempts, got.kind, alert=got.alert)
+        return CallResult(got, attempts)
+
+    async def _try[T: BaseModel](
+        self,
+        name: CallName,
+        output_type: type[T],
+        system: str,
+        user_text: str,
+        model: str,
+        timeout: float,
+        max_tokens: int,
+        attempts: list[Attempt],
+    ) -> T | _Failed:
+        """One request to one model, recorded in ``attempts``."""
+        s = self._settings
+        output_config: dict[str, Any] = {"effort": s.llm_effort}
+        if name in s.llm_schema_in_prompt_calls and model == s.llm_model:
+            system += schema_in_prompt(output_type)
+        else:
+            output_config["format"] = enforced_schema(output_type)
+        stopwatch = Stopwatch()
+        usage: Any = None
+        got: T | _Failed
+        try:
+            message = await self._client.messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                system=_cached(system),
+                messages=[{"role": "user", "content": user_text}],
+                output_config=output_config,
+                timeout=anthropic.Timeout(
+                    min(s.llm_timeout_seconds, timeout),
+                    connect=min(s.llm_connect_timeout_seconds, timeout),
+                ),
+            )
+            usage = message.usage
+            if message.stop_reason == _STOP_OK:
+                got = read_json(message, output_type)
+            else:
+                got = _Failed(_STOP_FAILURES.get(message.stop_reason, "bad_output"))
+        except ValidationError:
+            got = _Failed("bad_output")
+        except anthropic.AnthropicError as error:
+            kind, alert = classify(error)
+            got = _Failed(kind, alert, _retry_after(error))
+        attempts.append(
+            Attempt(
+                call=name,
+                model=model,
+                attempt=1 + sum(a.model == model for a in attempts),
+                ms=int(stopwatch.elapsed() * 1000),
+                result=got.kind if isinstance(got, _Failed) else "ok",
+                input_tokens=getattr(usage, "input_tokens", None),
+                output_tokens=getattr(usage, "output_tokens", None),
+                cache_read_tokens=getattr(usage, "cache_read_input_tokens", None),
+                cache_write_tokens=getattr(usage, "cache_creation_input_tokens", None),
+            )
+        )
+        return got
