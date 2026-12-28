@@ -13,6 +13,7 @@
 | `agent/` and `llm/` never import FastAPI, SQLModel or `models.py`; they work on Pydantic objects | ruff banned-imports rule, or a test that fails on the import | [agent logic](decisions/agent-logic-independent-of-framework.md) |
 | Only `store/` touches SQLModel | Same check | [agent logic](decisions/agent-logic-independent-of-framework.md) |
 | Scheduled jobs are plain functions that take a row id, keep no in-memory state, and mark the row done in the same transaction as the send, so a rerun sends nothing. Due items live in the database, never only in APScheduler | A test that runs each job twice and checks one send | [scheduler](decisions/scheduler-in-app-due-items.md) |
+| The background turn is a plain function on a stored message id, so it can become a queue task later | Code review | [webhook](decisions/twilio-webhook-ack-then-reply.md) |
 
 ## To collect before the build (from other agreed decisions)
 Listed here so nothing is missed when the stub is finished:

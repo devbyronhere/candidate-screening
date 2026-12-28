@@ -54,6 +54,8 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 3. **A CI run against Postgres before the pilot** catches anything that slipped through. Possible earlier: the test suite can take its database URL from a setting, so one job runs it on Postgres.
 4. **Only `store/` touches SQLModel** (from the agent logic decision).
 
+**Order of the pilot moves:** Postgres before the worker. A worker is a second service, a Railway volume can't be shared between services, and safe row claiming (`FOR UPDATE SKIP LOCKED`) needs Postgres ([scheduler](scheduler-in-app-due-items.md#moving-to-c-later)).
+
 ## Future stack, as planned
 | Part | Hand-in | Long-term product |
 |---|---|---|
@@ -61,6 +63,7 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 | Recruiter portal | Jinja + HTMX | Same templates and HTMX, as Django views |
 | Agent | Plain Python modules | Unchanged |
 | Background turns | asyncio task | Queue and worker |
+| Nudges and reminders | In-app tick over the due-items table ([scheduler](scheduler-in-app-due-items.md)) | Same worker; the table carries over |
 | Database | SQLite on the Railway server | Managed Postgres in the EU (Supabase by default, or the client's cloud) |
 | Uploads | Railway volume | Private bucket (Supabase Storage, or S3 or R2) |
 | Monitoring | Our own traces | Sentry |

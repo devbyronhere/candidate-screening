@@ -286,6 +286,11 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"Why SQLite?"** See [curveballs](#curveball-questions). Short version: zero setup for a demo, SQLModel moves to Postgres. Decision: [SQLite and SQLModel](decisions/database-sqlite-sqlmodel.md).
 
+**"Why an in-app scheduler and not a queue from the start?"** (agreed, 28 Dec)
+> "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Starting with a worker would have meant Postgres, a queue and a second service on day one, for a single server that doesn't need them. I wrote the jobs queue-ready instead, so the later move is setting up infrastructure, not rewriting logic."
+- **Follow-up, "Isn't nudging every 60 s slow?":** only timed jobs wait for the tick, at most a minute late, and the shortest rule is an hour of silence. Replies run straight away.
+- Links: [scheduler](decisions/scheduler-in-app-due-items.md).
+
 **"Why Railway? Why not Fly.io, or Vercel which you know?"** (agreed, 28 Dec)
 > "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
 - Links: [hosting](decisions/hosting-railway-always-on.md), research: [Railway vs Fly](investigations/hosting-railway-vs-fly.md), [Fly vs Vercel](investigations/hosting-fly-vs-vercel.md).

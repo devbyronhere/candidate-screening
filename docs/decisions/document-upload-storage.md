@@ -33,6 +33,8 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 
 **Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo) and are in the volume backups. Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
 
+**Since the scheduler decision (28 Dec):** the retention purge deletes these files, so once purge jobs run in a separate worker, the files must already be in the private bucket. A worker on another Railway service can't reach this volume. So the bucket move comes before the worker move.
+
 **For production:** suggest the client's own EU bucket if they have a cloud, Cloudflare R2 if not ([hosting](../investigations/hosting.md)). We assumed no stated cloud, so we chose the volume for the demo.
 
 ## Risks
