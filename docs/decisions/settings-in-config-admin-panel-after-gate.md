@@ -63,8 +63,15 @@ Every setting named so far:
 | `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
-| `llm_timeout_seconds` | 5 | Judgment | Timeout per model call; the SDK default of 10 minutes is far too long for chat (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_max_retries` | 1 | Judgment | Retries on the main model before `llm_fallback_model` takes over (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_connect_timeout_seconds` | 5 | Judgment | Connection problems fail fast and retry (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_timeout_seconds` | 30 | Judgment | Time per try; conservative so a slow healthy answer isn't cut off (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `turn_budget_seconds` | 60 | Judgment | Cap on the whole fallback ladder for one turn (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `holding_message_after_seconds` | 10 | Judgment | Send "Un segundo…" once if a reply is slow (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
