@@ -78,7 +78,7 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Agreed |
 | [Model timeouts and fallback](model-timeouts-and-fallback.md) | Conservative timeouts (30 s per try, 60 s per turn, holding message at 10 s), retries by failure type, Sonnet, then pre-written or canned wording; stalled turns retried, then flagged for a recruiter | Evidence + Judgment | Agreed |
 | [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Proposed |
-| [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app | Judgment | Proposed |
+| [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app; SQLAdmin for the admin panel instead of switching to Django | Judgment | Agreed |
 | [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end | Evidence + Judgment | Proposed |
 | [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | One file, WAL mode, same models move to Postgres for the pilot | Judgment | Proposed |
 | [Host on one always-on Fly.io machine](hosting-fly-always-on.md) | Frankfurt, never sleeps, volume for data; Railway Hobby as fallback | Evidence + Judgment + Assumption | Proposed |

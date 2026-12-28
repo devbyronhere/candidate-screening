@@ -299,14 +299,16 @@
 - **Would change if:** pilot volume, or restarts mid-turn becoming common. Then a separate queue and worker.
 - **Detail:** [Answer Twilio's webhook at once, reply via REST](decisions/twilio-webhook-ack-then-reply.md)
 
-### One FastAPI service · Proposed
-- **I chose:** one FastAPI app for the webhook, upload page, booking and portal.
+### One FastAPI service · Agreed
+- **I chose:** one FastAPI app for the webhook, upload page, booking and portal, with SQLAdmin for the admin panel.
 - **Because:**
-  - Async by default, which suits background turns and Claude calls.
-  - Pydantic is built in, so the same models serve extraction and routes.
+  - Async by default. The background turn (two Claude calls, up to 60 s, holding message, lock per candidate) is the riskiest part of the build, and in FastAPI it's a plain asyncio task.
+  - Pydantic is built in, so the same models serve extraction, settings and routes.
   - One service is simpler to host, test and explain than two.
-- **Not:** Django. Admin and auth for free, but heavier and async is less natural.
-- **Would change if:** a client mandate for another stack.
+  - SQLAdmin gives a working admin over our own tables (settings, stores, recruiters) for little work, so settings editing moves from v2 to after the gate.
+- **Not:** Django. I looked at it seriously because its admin and login would help with tuning settings. But it makes the async turn harder, and switching a day before hand-in meant reworking three decisions.
+- **What I gave up:** Django admin's polish, per-group permissions, built-in change history and Spanish UI. Our own event log covers history, and two roles (admin, recruiter) are easy to code.
+- **Would change if:** the client wants many admin users with fine-grained roles, a Spanish self-serve back office, or mandates another stack.
 - **Detail:** [One FastAPI service](decisions/web-framework-fastapi.md)
 
 ### Recruiter portal in Jinja and HTMX · Proposed
