@@ -4,13 +4,18 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
-settings: [log_message_bodies, public_base_url]
+settings: [log_message_bodies, public_base_url, max_request_body_bytes]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data
 
 Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended.
 
 **Signature check built (29 Dec):** Twilio's documented HMAC-SHA1 over the full URL plus the sorted POST fields, in `twilio_api.py`, tested against Twilio's own published example. Written out rather than taken from the `twilio` package's `RequestValidator`: it's a few lines, and the package was only needed for this. The URL is the one the proxy forwarded (uvicorn's proxy headers), or `public_base_url` when set. A failed check returns 403, stores nothing and logs only the URL without its query, never the fields. The account SID and auth token come only from `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
+
+**Tightened after the security review (29 Dec, Byron to review):**
+- **No access log.** A portal search puts the candidate's name in the URL, and uvicorn logs every URL. Railway keeps its own request log, so check what it shows before real candidates use the portal.
+- **httpx logs warnings only.** Its info lines hold Twilio URLs, with the account SID and phone numbers in them.
+- **Request bodies stop at `max_request_body_bytes` (64 KB).** Anyone can post to the webhook and the login, and the signature can only be checked once the body is read, so a huge body could fill the server's memory. The bytes are counted as they arrive, since the length header can be missing or wrong.
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?

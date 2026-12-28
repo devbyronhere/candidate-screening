@@ -41,7 +41,8 @@ Rules:
 | Question | Answer |
 |---|---|
 | What's removed | DNI, NIE, CURP, INE voter key, RFC and passport numbers by their shape. Any document, licence or social security number by the word next to it ("mi licencia es la número...") |
-| What stays | Phone numbers, postcodes, dates and years, each tested |
+| What stays | Phone numbers, postcodes, dates and years, each tested. After a document word, a phone-shaped number stays only if punctuation splits them ("tengo INE, 5512345678") or the document can't have one that long ("DNI 612345678") |
+| How people really type it (added 29 Dec) | Also caught: "dni12345678Z", "12345678 - Z", "DNI (12345678)", "\*DNI\* 12345678", "D.N.I. 12345678", "pasaporte PAA 123456", "RFC GARC-850101-AB1", "NSS 28/12345678/40", and "licencia 12345678" with no "número" |
 | Where | `record_inbound`, the one way into the message table, so the webhook, the catch-up job and stalled-turn retries all get the clean text. `run_turn` cleans the message, history and memory again before any model call |
 | The reply | A pre-written line, then the next question. It gives the upload link when there is one. **There's no upload page yet**, so today it says a secure link comes later |
 | A failed try? | The first message with only an ID number in it isn't one. After that it counts, so the chat can't go round in circles |
@@ -52,6 +53,7 @@ Rules:
 
 **Known limits:**
 - Eight bare digits with no letter and no document word stay, since they could be anything.
+- A phone number straight after "INE" or "pasaporte" with nothing between goes too, since nine or ten digits there can be the document. Judgment: losing a phone number we already have costs less than keeping an ID number.
 - Twilio and WhatsApp keep their own copy of the text. We only control ours.
 
 ## A photo, file or voice note
@@ -64,6 +66,7 @@ Rules:
 | Sticker, video, or no type given | Everything else. WhatsApp stickers are WebP. The catch-up job gets no type from Twilio | "I can only read text", and a secure link if it was a document |
 
 - **Only the type is read.** The message keeps how many files came and which kind (`attachment`), never a link or the file.
+- **Deleted for sure, not once and hope (29 Dec).** The message keeps when its files were deleted from Twilio (`media_deleted_at`). If Twilio fails, or the app restarts first, the catch-up loop tries again every `inbound_reconcile_minutes` until it works. With `inbound_reconcile_enabled` off there's only the one try.
 - **Never a failed try.** A voice note may well hold the answer. Not reading it is our limit, so it doesn't use up a try.
 - **A location pin** is fine to share. Its coordinates are cleared as soon as the turn has turned them into a postcode. The transcript shows "[location pin]".
 

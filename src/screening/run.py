@@ -27,8 +27,14 @@ def upgrade_database() -> None:
     command.upgrade(Config(str(REPO_ROOT / "alembic.ini")), "head")
 
 
-def main() -> None:
+def configure_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # httpx logs every request's full URL, and Twilio's hold the account SID and message SIDs.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def main() -> None:
+    configure_logging()
     settings = load_settings()
     upgrade_database()
     port = int(os.environ.get(PORT_ENV) or settings.server_port)
@@ -37,6 +43,9 @@ def main() -> None:
         factory=True,
         host=settings.server_host,
         port=port,
+        # The access log prints the query string, and the portal's search puts names in it
+        # (docs/decisions/logging-security-privacy.md).
+        access_log=False,
         # Behind Railway's proxy or a tunnel, take the public scheme and host from the
         # forwarded headers, so the URL we check Twilio's signature against is the one it
         # signed. Spoofed headers gain nothing: the signature still needs our auth token.

@@ -27,6 +27,11 @@ twilio_http_timeout_seconds:
   reason: A Twilio API call slower than this is treated as failed, so one hung call can't hold a candidate's turn.
   decision: docs/decisions/twilio-webhook-ack-then-reply.md
 
+quick_reply_keep_seconds:
+  value: 60
+  reason: A message with buttons is a content item in the Twilio account and can hold a name, so it's deleted this long after the send; the wait is because Twilio queues messages and doesn't say when it reads the item.
+  decision: docs/decisions/interactive-messages-with-text-fallback.md
+
 delete_inbound_media:
   value: true
   reason: Photos and voice notes sent in chat are deleted from Twilio unread, since an ID photo must never be kept from WhatsApp.
@@ -61,3 +66,13 @@ server_port:
   value: 8000
   reason: The port used when the host doesn't give one; Railway sets PORT, which wins.
   decision: docs/decisions/hosting-railway-always-on.md
+
+max_request_body_bytes:
+  value: 65536
+  reason: Anything bigger gets a 413 before it's read in full; the longest WhatsApp message is about 50 KB once encoded, and no portal form comes close.
+  decision: docs/decisions/logging-security-privacy.md
+
+shutdown_drain_seconds:
+  value: 20
+  reason: On a redeploy, how long to let running turns finish, so a reply already sent is also saved and isn't sent again after the restart; kept under railway.json's drainingSeconds.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md

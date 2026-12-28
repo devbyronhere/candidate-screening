@@ -55,7 +55,10 @@
 | Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
 | `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
 | The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
-| Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
+| Quick-reply content items (changed 29 Dec) | Default taken: made for each send and deleted 60 s later, since the text can hold a name. To check on the first live send: the buttons still arrive. Language is `default_language` | `twilio_api.py`, setting `quick_reply_keep_seconds` |
+| A message recovered after its 24 hour window (added 29 Dec) | Default taken: no reply, since WhatsApp refuses free text by then. The candidate is flagged for a recruiter | `inbound.py` (`start`) |
+| The container runs as root (added 29 Dec) | Default taken: kept, because Railway's volume is only writable by root ([hosting](decisions/hosting-railway-always-on.md)). The pilot should start as root, then drop to an app user | `Dockerfile` |
+| Switching traces off (added 29 Dec) | Default taken: `trace_enabled` is removed. Nothing read it, and an untraced message would be answered again at every restart | `config/defaults.yaml` |
 | `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
 | The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
@@ -125,7 +128,8 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
 | The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
 | CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
-| No body size cap before the CSRF check reads a form | Fine for the demo; worth a cap behind a proxy | `web/csrf.py` |
+| No body size cap before the CSRF check reads a form | **Done 29 Dec:** every request over `max_request_body_bytes` (64 KB) gets a 413 before it's read in full, the webhook included. The upload page will need its own, bigger limit | `web/security.py` |
+| Anyone can keep the demo login locked (added 29 Dec) | Default taken: accepted for the demo and written down. The username is public and it's the only account, so five wrong passwords every 15 minutes lock reviewers out | [portal login](decisions/portal-login-password-session.md#known-cost-anyone-can-keep-the-demo-account-locked) |
 | Cookie sessions couldn't be revoked on the server: a copied cookie worked until it expired (`session_cookie_days`) | **Built 28 Dec (Byron's call):** a `portal_session` table holds a hash of each session id; logout and "Log out everywhere" revoke rows, sessions end 7 days after login, on real time. Removing a recruiter from config still cuts them off | [portal login](decisions/portal-login-password-session.md), `store/portal_sessions.py` |
 | Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | **Done 28 Dec:** widened to 64 with a migration | `models.py`, `migrations/` |
 | A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |

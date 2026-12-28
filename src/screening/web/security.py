@@ -1,4 +1,7 @@
-"""Security headers on every response.
+"""Security headers on every response, and a cap on how big a request may be.
+
+The cap runs before the session, the CSRF check and the webhook's signature check, which all read
+the body, so nobody can fill the memory without logging in or signing anything.
 
 The Content-Security-Policy allows scripts and styles only from this app and the one pinned CDN
 (``assets.CDN_ORIGIN``), no inline code, and no framing. Pico's CSS draws checkboxes and select
@@ -8,6 +11,7 @@ arrows with ``data:`` SVGs, so images also allow ``data:``.
 from __future__ import annotations
 
 from starlette.datastructures import MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from screening.web.assets import CDN_ORIGIN
@@ -60,3 +64,44 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class BodyLimitMiddleware:
+    """Answers 413 to a body over ``max_bytes``. It counts the bytes that arrive, so a missing or
+    false ``Content-Length`` doesn't get round it, and stops reading at the limit. A body within
+    the limit is small enough to read in full first and hand on."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        body = bytearray()
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body += message.get("body", b"")
+            more = message.get("more_body", False)
+            if len(body) > self.max_bytes:
+                await PlainTextResponse("Request too large.", 413)(scope, receive, send)
+                return
+        await self.app(scope, replay_body(bytes(body), receive), send)
+
+
+def replay_body(body: bytes, receive: Receive) -> Receive:
+    """Hand an already-read body to the app, then pass through to the real channel."""
+    sent = False
+
+    async def replay() -> Message:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replay

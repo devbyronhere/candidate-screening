@@ -36,6 +36,23 @@ def test_default_plan_is_two_free_nudges_then_one_template(settings):
     assert (plan[2].template, plan[2].category) == ("resume_application", "utility")
 
 
+@pytest.mark.parametrize(
+    ("late", "in_window"),
+    [
+        (timedelta(seconds=30), [("silence", timedelta(minutes=60))]),
+        (timedelta(hours=2), [("silence", timedelta(hours=3))]),  # an hour after our reply
+        (timedelta(hours=22, minutes=30), [("silence", timedelta(hours=23, minutes=30))]),
+        (timedelta(hours=23, minutes=30), []),
+    ],
+)
+def test_a_late_reply_is_never_chased_straight_away(settings, late, in_window):
+    plan = plan_nudges(_state(), T0, settings, T0 + late)
+    found = [(n.rule_id, n.due_at - T0) for n in plan if n.phase == "in_window"]
+    if late < timedelta(hours=22):
+        in_window = [*in_window, ("before_close", timedelta(hours=22))]
+    assert found == in_window
+
+
 def test_free_nudges_that_would_fall_outside_the_window_are_dropped():
     settings = make_settings(
         in_window_nudges=[

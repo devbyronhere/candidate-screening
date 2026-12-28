@@ -3,6 +3,7 @@ render a page so each template gets the login, CSRF token and test clock banner.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,8 @@ class Portal:
     engine: Engine
     clock: Clock
     authenticator: Authenticator
+    # Each password check takes 64 MiB, so only a few logins run at once and the rest wait.
+    password_checks: asyncio.Semaphore
     throttle: LoginThrottle
     sessions: Sessions
     templates: Jinja2Templates

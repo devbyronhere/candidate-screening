@@ -2,7 +2,8 @@
 
 Requests pass through, outside in::
 
-    security headers ─► signed session cookie ─► login required ─► CSRF check ─► route
+    security headers ─► body size cap ─► signed session cookie ─► login required ─► CSRF check
+    ─► route
 
 The webhook path skips the login and the CSRF check; its route checks Twilio's signature.
 
@@ -18,6 +19,7 @@ Secrets come from the environment, settings from config/ (settings-yaml-pydantic
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -46,7 +48,7 @@ from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThro
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
 from screening.web.csrf import CSRFMiddleware
-from screening.web.security import SecurityHeadersMiddleware
+from screening.web.security import BodyLimitMiddleware, SecurityHeadersMiddleware
 from screening.web.webhook import WEBHOOK_PATH, Webhook
 
 log = logging.getLogger(__name__)
@@ -104,6 +106,7 @@ def create_app(
         engine=engine,
         clock=clock,
         authenticator=authenticator,
+        password_checks=asyncio.Semaphore(settings.login_max_parallel_checks),
         throttle=LoginThrottle(
             session_clock or clock,
             max_failures=settings.login_max_failures,
@@ -138,6 +141,7 @@ def create_app(
         same_site="lax",
         https_only=True,
     )
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(
         SecurityHeadersMiddleware,
         hsts_max_age_seconds=int(timedelta(days=settings.hsts_max_age_days).total_seconds()),
@@ -183,6 +187,8 @@ def main() -> FastAPI:
     if credentials is not None and client is not None and gateway is not None:
         processor = InboundProcessor(engine, settings, clock, gateway, senders, client)
         whatsapp = Webhook(credentials.auth_token, processor, settings.public_base_url)
+        # First in, so last out: the scheduler and the catch-up have stopped when it waits.
+        hooks.insert(0, processor.lifespan)
         if settings.inbound_reconcile_enabled:
             hooks.append(catch_up_lifespan(processor, client))
     return create_app(

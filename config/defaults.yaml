@@ -306,11 +306,6 @@ interactive_messages_enabled:
 
 # --- Traces and logs ----------------------------------------------------------------------------
 
-trace_enabled:
-  value: true
-  reason: Record a trace of every turn, so any conversation can be explained and replayed.
-  decision: docs/decisions/turn-traces-and-event-log.md
-
 trace_store_allowed_facts:
   value: true
   reason: Save the allowed facts with each trace, for exact replay of a blocked reply.

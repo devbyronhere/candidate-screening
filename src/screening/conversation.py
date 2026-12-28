@@ -114,15 +114,17 @@ def store_inbound(
     twilio_sid: str | None,
     settings: Settings,
     clock: Clock,
+    sent_at: datetime | None = None,
 ) -> int | None:
     """Store a message once per Twilio SID and return its id; None if it was already stored.
+    ``sent_at`` is when a message the catch-up job found was really sent.
     Synchronous with no awaits, so two webhook calls in one event loop can't interleave here."""
     with session_scope(engine) as session:
         row, _ = store.get_or_create(session, phone, settings, clock)
         message = store.record_inbound(
             session, row, inbound.text, clock, twilio_sid=twilio_sid,
             button_id=inbound.button_id, pin=inbound.pin, media_count=inbound.media_count,
-            attachment=inbound.attachment,
+            attachment=inbound.attachment, sent_at=sent_at,
         )  # fmt: skip
         if message is None:
             return None
@@ -204,7 +206,7 @@ async def run_stored_turn(
             # none: the candidate is waiting on us, and its retries answer them.
             assert row.last_inbound_at is not None
             plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
-                                                         settings)  # fmt: skip
+                                                         settings, clock.now())  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled

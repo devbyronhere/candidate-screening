@@ -93,6 +93,9 @@ class Message(SQLModel, table=True):
     # How many photos or voice notes came with it. Never their links or contents: anything sent
     # in chat could be an ID photo (docs/decisions/whatsapp-boundary.md).
     media_count: int = Field(default=0)
+    # When Twilio's copy of them was deleted. Empty means it's still there, and the catch-up loop
+    # tries again.
+    media_deleted_at: datetime | None = _time(nullable=True)
     # Unique, so a retried Twilio webhook is stored once
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)

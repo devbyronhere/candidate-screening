@@ -117,6 +117,10 @@ Every setting named so far:
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |
 | `login_max_failures` | 5 | Judgment | Wrong passwords in a row before a username is locked (agreed, [portal login](portal-login-password-session.md)) |
 | `login_lockout_minutes` | 15 | Judgment | How long the lockout lasts, and how far back failures count (agreed, [portal login](portal-login-password-session.md)) |
+| `login_max_parallel_checks` | 2 | Judgment | Logins checked at once, the rest wait; each check takes 64 MiB of memory (added 29 Dec, [portal login](portal-login-password-session.md)) |
+| `max_request_body_bytes` | 65,536 | Judgment | A bigger request gets a 413 before it's read in full (added 29 Dec, [logging and privacy](logging-security-privacy.md)) |
+| `shutdown_drain_seconds` | 20 | Judgment | On a redeploy, how long running turns get to finish (added 29 Dec, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `quick_reply_keep_seconds` | 60 | Assumption | How long a message with buttons stays as a content item in Twilio before it's deleted (added 29 Dec, [buttons and lists](interactive-messages-with-text-fallback.md)) |
 | `hsts_max_age_days` | 365 | Evidence (common recommendation) | How long browsers keep to HTTPS only (agreed, [portal login](portal-login-password-session.md)) |
 | `recruiters` | One synthetic admin, `demo` | Judgment | Portal logins: username, name, argon2id hash and admin flag. Hashes made with `uv run python -m screening.web.hash_password`; passwords never in the repo (added in the build, [portal login](portal-login-password-session.md)) |
 | `portal_list_limit` | 200 | Judgment | Most candidates the list shows at once, latest activity first; the page says when the cap is hit (added in the build, [recruiter portal](recruiter-portal-and-whatsapp.md)) |
@@ -128,7 +132,6 @@ Every setting named so far:
 | `eval_min_replayed_runs` | 1 | Judgment | The suite fails if fewer runs have a cassette. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
-| `trace_enabled` | On | Judgment | Record a trace of every turn in the database ([turn traces](turn-traces-and-event-log.md)) |
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |
 | `report_default_days` | 7 | Judgment | Date range for the report command when none is given ([turn traces](turn-traces-and-event-log.md)) |
 | `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion; personal rows don't ([turn traces](turn-traces-and-event-log.md)) |
