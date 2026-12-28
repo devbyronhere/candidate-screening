@@ -20,6 +20,7 @@
 Listed here so nothing is missed when the stub is finished:
 - Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
 - One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
+- Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key and demo passwords come from Railway variables, never the repo. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
 - Inbound handling keyed on `MessageSid`, so retries and the catch-up job never process a message twice ([webhook](decisions/twilio-webhook-ack-then-reply.md)).
 - No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).
 - Buttons, lists and links built by code, never by the model ([reply checks](decisions/reply-checks-and-allowed-facts.md)).

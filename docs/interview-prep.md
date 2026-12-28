@@ -291,6 +291,11 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Follow-up, "Isn't nudging every 60 s slow?":** only timed jobs wait for the tick, at most a minute late, and the shortest rule is an hour of silence. Replies run straight away.
 - Links: [scheduler](decisions/scheduler-in-app-due-items.md).
 
+**"How is the portal secured? Why not SSO?"** (agreed, 28 Dec)
+> "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
+- **If pushed:** argon2 means a leaked database gives no passwords; Secure, HttpOnly and SameSite stop the session being sniffed, stolen by injected code or sent by another site; CSRF tokens stop another site submitting our forms. Secrets live in Railway variables.
+- Links: [portal login](decisions/portal-login-password-session.md).
+
 **"Why Railway? Why not Fly.io, or Vercel which you know?"** (agreed, 28 Dec)
 > "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
 - Links: [hosting](decisions/hosting-railway-always-on.md), research: [Railway vs Fly](investigations/hosting-railway-vs-fly.md), [Fly vs Vercel](investigations/hosting-fly-vs-vercel.md).

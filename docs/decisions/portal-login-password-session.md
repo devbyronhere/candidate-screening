@@ -1,14 +1,26 @@
 ---
 title: Portal login with a password and a signed session cookie
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/portal-stack.md, ../investigations/sqladmin-vs-django-admin.md]
 settings: [session_cookie_days]
 ---
 # Portal login with a password and a signed session cookie
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SSO is the stated upgrade for a real client.
+
+## How we got here (28 Dec)
+- **Byron's question:** what do "argon2 hashes, Secure HttpOnly SameSite cookie, CSRF tokens on forms" mean, and how do they tie to the rest? They are the three security parts of A, each against a different attack:
+  - **argon2 hashes:** we store a slow, scrambled fingerprint of each password, never the password. A leaked database gives no readable passwords.
+  - **The cookie flags:** Secure (HTTPS only, can't be sniffed), HttpOnly (JavaScript can't read it, so injected code can't steal it), SameSite (not sent when another site triggers the request).
+  - **CSRF tokens:** a hidden code on every form, so another site can't make a logged-in recruiter's browser submit one.
+- **How it ties in:** the CSRF tokens are the one CSRF layer agreed for the portal, admin and upload form; the cookie is the one session the portal and SQLAdmin share; the admin and recruiter roles ride on that session, which is how the Test clock panel stays admin-only.
+- **Agreed:** A. Standard and well tested, and secure enough for synthetic data.
+
+## Where the secrets live
+- The session signing key and the demo accounts' passwords are Railway variables, never in the repo ([hosting](hosting-railway-always-on.md), [logging and privacy](logging-security-privacy.md)). Recruiter names and roles are seeded from config; only their argon2 hashes are stored.
+- The demo password goes in the hand-in notes for reviewers.
 
 ## At a glance
 - **Decision:** recruiters are seeded from config with argon2 password hashes. Login sets a signed session cookie (Secure, HttpOnly, SameSite=Lax) that lasts `session_cookie_days` (7). Every form has a CSRF token.

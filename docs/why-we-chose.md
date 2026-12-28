@@ -402,11 +402,14 @@
 - **Blocks the pilot worker:** a Railway volume attaches to one service only, so a worker (a second service) can't reach the photos, and the retention purge would break. So the photos move to the bucket before any worker is added. All file access goes through one storage module, so the move is one module swap.
 - **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)
 
-### Portal login with password and session cookie · Proposed
+### Portal login with password and session cookie · Agreed
 - **I chose:** recruiters seeded with argon2 hashes, a Secure HttpOnly session cookie for 7 days, CSRF tokens on every form.
 - **Because:**
   - Secure enough for synthetic data, with no email provider.
   - Reviewers can log in with a demo account.
+  - Three standard guards, each against a different attack: argon2 (a leaked database gives no passwords), the cookie flags (the session can't be sniffed, stolen by injected code, or sent by another site), CSRF tokens (another site can't submit our forms).
+  - One session for the portal and the admin, with admin and recruiter roles on it.
+- **What to say:** "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
 - **Not:** magic links. Need an email provider and are awkward for reviewers.
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
 - **Would change if:** a real client with an identity provider. Then SSO.
