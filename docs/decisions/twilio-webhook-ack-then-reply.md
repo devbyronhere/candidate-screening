@@ -52,5 +52,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - **New, proposed: delivery status.** Twilio's status callback (sent, delivered, read, failed) goes to a second small webhook and into the event log. A failed delivery is treated like a failed send.
 - **Every send is timed** in the [turn trace](turn-traces-and-event-log.md). In a pilot, the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
 
+**Since the hosting decision (28 Dec):** Railway has a short downtime on every redeploy (one replica with a volume), and had an 8 hour outage in May 2026 ([Railway vs Fly](../investigations/hosting-railway-vs-fly.md)). A message arriving then gets no answer within Twilio's 15 s, so the proposed catch-up job is what recovers it. That makes the catch-up job more important, not optional.
+
 ## Risks
 - Model call slower than 15 s: removed by this design. Restart mid-turn: recovered from stored messages. See [risks](../risks.md).

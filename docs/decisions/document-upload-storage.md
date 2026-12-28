@@ -31,6 +31,8 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - `upload_link_single_use` (on) closes the link once every required slot is in. Until then it reopens with progress saved, as the [upload page decision](documents-via-upload-page.md) needs.
 - Files are purged with the candidate record at `retention_months`.
 
+**Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo) and are in the volume backups. Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
+
 **For production:** suggest the client's own EU bucket if they have a cloud, Cloudflare R2 if not ([hosting](../investigations/hosting.md)). We assumed no stated cloud, so we chose the volume for the demo.
 
 ## Risks

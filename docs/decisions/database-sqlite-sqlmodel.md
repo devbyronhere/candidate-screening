@@ -28,12 +28,12 @@ Status: agreed by Byron on 28 Dec 2026: SQLite now, managed Postgres for the pil
 
 **For production:**
 - Suggest the client's own managed Postgres if they already run one (AWS RDS, Azure, Cloud SQL), in the EU.
-- Suggest Supabase in Frankfurt on a paid plan if they have no preference (no pause, with backups). Neon Free is ruled out for our scheduler (see below); a paid Neon plan would also work, but Supabase is the default.
+- Suggest Supabase in Frankfurt on a paid plan if they have no preference (no pause, with backups). Supabase has no Amsterdam region, and Frankfurt is its closest EU region to our [Railway](hosting-railway-always-on.md) host (Judgment). Neon Free is ruled out for our scheduler (see below); a paid Neon plan would also work, but Supabase is the default.
 - We assumed no stated cloud (as in [which LLM](llm-choice.md)), so we chose SQLite now with SQLModel to keep the move to Postgres a config change plus a migration.
 
 ## How we got here (28 Dec)
 - **Byron's worry:** "one machine only" sounded like the app would only run on his laptop, so reviewers couldn't use it. **Correction:** it means one *server*. The SQLite file sits on the always-on server (first planned as Fly in Frankfurt, now [Railway](hosting-railway-always-on.md) in Amsterdam), and reviewers use the app over the internet like any website. What SQLite can't do is serve two servers side by side, which only matters at pilot scale.
-- **Supabase vs Neon, if hosted:** checked against their docs ([free tiers](../investigations/hosted-postgres-free-tiers.md)). Neon Free is out: our 60 s scheduler keeps it awake 24/7 and uses up its 100 CU-hours a month in about 16.7 days, so it would be suspended around mid-January. Supabase Free works (the scheduler's queries count as activity), but has no backups, needs the IPv4 pooler from Fly, and still pauses if the app ever stops. So if hosted, Supabase.
+- **Supabase vs Neon, if hosted:** checked against their docs ([free tiers](../investigations/hosted-postgres-free-tiers.md)). Neon Free is out: our 60 s scheduler keeps it awake 24/7 and uses up its 100 CU-hours a month in about 16.7 days, so it would be suspended around mid-January. Supabase Free works (the scheduler's queries count as activity), but has no backups, needs the IPv4 pooler from our host (checked for Fly; assumed the same for Railway), and still pauses if the app ever stops. So if hosted, Supabase.
 - **Why not Supabase right now:** the pause risk and a reminder to babysit it; no backups on Free; more setup on a tight deadline (an extra account, the pooler, a network hop).
 - **Chosen:** the same pattern as the [web framework](web-framework-fastapi.md) and [portal](portal-ui-htmx.md): the simplest solid thing for tomorrow, built so the later move is cheap.
 
