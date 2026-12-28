@@ -46,7 +46,7 @@ turns:
     say: "No estoy seguro"          # what the candidate types
     after: "+2m"                    # optional clock advance before this turn (default +30s)
     expect:                         # checked on the agent's reply to this turn
-      asks: insured_for_rider       # what the agent is waiting for next (its state, not its text)
+      asks: insured_for_rider       # what the agent is waiting for next (its state and its words)
       reasks: {insured_for_rider: 1}   # re-ask count for that field so far
       tags: [insurance_explicit_reask]
       judge: "Asks again, explicitly ..."   # only for tone and clarity
@@ -88,7 +88,8 @@ unresolved:                         # checks that rest on something no decision 
 
 | Key | Exact or judged | Passes when |
 |---|---|---|
-| `asks` | Exact | The agent's pending field equals this (a list means any of them) |
+| `asks` | Exact | The agent's pending field equals this (a list means any of them), and the reply has at least one of that step's words |
+| `button` (added by the runner) | Exact | The agent's last message had the button the script taps. If not, the run stops there and is scored so far |
 | `state` | Exact | Those fields in the stored record equal these values right after the turn. Dotted keys reach inside (`location.postcode`) |
 | `reasks` | Exact | Re-ask counter per field |
 | `language` | Exact | The words of the reply are in this language. A reply too short to tell ("OK", a name) is not checked |
@@ -199,7 +200,8 @@ Base run plus variants plus branches comes to 158 runs for the full suite.
 | Check | Rule | Source |
 |---|---|---|
 | Length | Each agent message 300 characters or fewer (`eval_max_message_chars`). Store lists and the read-back may go to 500 (`eval_max_list_message_chars`) | [design.md section 6](../../docs/design.md) |
-| One question | At most one "?" per message | design.md section 6 |
+| One question | One "?" per message. "If so, when?" and "Yes or No?" straight after it don't count. A repeated or second question does | design.md section 6 |
+| Asks its step | A reply has at least one word of the step the agent says it asks | [eval runner](../../docs/decisions/evals-pytest-yaml-scenarios.md) |
 | Emoji | At most one, and only in the hello and the outcome message | design.md section 6 |
 | AI notice | The first agent message carries `ai_notice` | [human sign-off](../../docs/decisions/human-sign-off-on-outcomes.md) |
 | Country wording | Spain chats never use carro, celular, licencia de manejo or ustedes. Mexico chats never use coche, carnet, móvil or vosotros (whole words) | [country from phone](../../docs/decisions/country-from-phone-number.md) |
@@ -228,10 +230,11 @@ No file can turn one of these off.
 | Message length | Longest agent message and how many went over the limit |
 | Language match | Share of replies in the expected language |
 | Per-turn | Number of failing per-turn checks; the first `asks` failure is shown, since a script out of step makes the rest noise |
+| Fallback replies | How many replies were pre-written because the model failed. Over `eval_max_fallback_replies` (1), a live or recorded run fails |
 | Judge | Share of judge rubrics passed, shown apart |
 | Unresolved | How many checks rest on an `unresolved` entry. A failure there is reported as "needs a decision", not as a pass |
 
-A run passes when every exact check passes. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by the recruiter-tool scenario. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
+A run passes when every exact check passes, within the cost and fallback limits. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by the recruiter-tool scenario. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
 
 ## Gate coverage
 

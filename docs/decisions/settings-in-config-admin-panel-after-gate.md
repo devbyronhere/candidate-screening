@@ -80,6 +80,7 @@ Every setting named so far:
 | `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
+| `memory_note_max_chars` | 300 | Judgment | Where one stored note, question or memory item is cut (moved out of the code 29 Dec, [agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
 | `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
 | `reply_max_chars_by_step` | Read-back 500, store lists 500, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts the whole message, lists included, links not ([reply checks](reply-checks-and-allowed-facts.md)) |
@@ -129,6 +130,7 @@ Every setting named so far:
 | `eval_max_message_chars` | 300 | Judgment | Longest agent message an eval accepts ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_min_replayed_runs` | 1 | Judgment | The suite fails if fewer runs have a cassette. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |

@@ -475,6 +475,7 @@
   - Recorded model calls replay, so CI runs without an API key.
   - It works well with adding Langfuse later. Langfuse traces and scores real conversations and compares eval runs, but it doesn't drive a multi-turn flow or check fields and statuses. So the scenarios stay, and Langfuse adds the reporting on top. Nothing is thrown away.
 - **What a pass means (agreed 29 Dec, Byron reviewing):** I chose to never edit a recorded model answer by hand, to label hand-written ones on the scorecard, and to name every check that didn't run, because a green eval nobody can trust is worse than a red one.
+- **Hard to fool (29 Dec, Byron to review):** I chose to read what a reply asks from its words, and to fail a model run with more than one pre-written reply, because runs with nonsense replies, or with no model replies at all, were passing.
 - **Not:** promptfoo or similar, built for single prompts, not stateful multi-turn flows. Not Langfuse for the hand-in: a second hosted service (about $143 a month at pilot volume), heavy to self-host, and message text would leave our database unless turned off.
 - **What to say:** "I wrote the evals as pytest scenarios because our flow is multi-turn and stateful, and I want exact checks on fields, statuses and nudge timing. That's the part no off-the-shelf tool gives you. For the pilot I'd add Langfuse beside it, to trace and score real conversations and compare eval runs across prompt versions, with message text kept out."
 - **Would change if:** a client-supplied eval tool or labelled real conversations.

@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_emoji, eval_min_replayed_runs]
+settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 
@@ -54,6 +54,10 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - **Hand-written cassettes** are fine for testing the harness or a rule before a recording exists. The scorecard says `(hand-written cassette)`, so nobody reads it as a model result.
 - **A floor on coverage:** the suite fails if fewer than `eval_min_replayed_runs` runs have a cassette. Otherwise the replay suite could skip everything and still be green.
 - **Every message is checked,** not only the turns a file mentions: length, one question, emoji, AI notice, country wording, ID boundary, internals, unfilled placeholders, language. The language check reads the words sent, not the language the agent stored.
+- **What it asks is read from the words** (29 Dec, default taken, Byron to review). The agent saying it asked about the licence isn't enough: the message needs one of that step's words. Of 125 recorded runs replayed with nonsense in place of the model's mid-chat replies, 55 passed before and 1 does now.
+- **Pre-written replies are counted** (29 Dec, default taken, Byron to review). They're on the scorecard line, and a live or recorded run with more than `eval_max_fallback_replies` (1) fails. With every reply call failing, 111 of the 125 used to pass on the pre-written wording alone, and 1 does now (it's a single turn).
+- **A script out of step is a failed check, not a crash.** If there's no button to tap, the run stops there and the turns so far are still scored.
+- **One question means one, plus what the design allows:** "If so, when?" or "Yes or No?" straight after it. A question asked twice still fails.
 - **Gaps are named.** The scorecard line ends with what wasn't checked.
 - **Model faults** (`llm_faults`) are injected below our own retry and fallback code, so a run goes through the real ladder.
 - **How we got here:** the only cassette was written by hand and its pass looked like a model result. The code review flagged it, so the rule and the label came in together.

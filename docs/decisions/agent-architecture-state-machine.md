@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment
 backed_by: [../investigations/claude-api-for-extraction.md]
-settings: [chat_history_max_messages, memory_max_items, max_questions_per_message, reply_max_chars]
+settings: [chat_history_max_messages, memory_max_items, memory_note_max_chars, max_questions_per_message, reply_max_chars]
 ---
 # Agent architecture, a state machine in code with the model reading and wording
 
@@ -57,7 +57,7 @@ Cost with all of it: about 1.5 cents per conversation on Haiku, [measured later]
 - a related field and time frame, if any
 - open or resolved, pinned, flag
 
-The whole memory goes into every reply call, and into nudges, templates and the recruiter summary. The list is capped (`memory_max_items`, about 20, newest kept); never-drop items (possible manipulation flags, recruiter pins) sit outside the cap.
+The whole memory goes into every reply call, and into nudges, templates and the recruiter summary. The list is capped (`memory_max_items`, about 20, newest kept) and each note is cut at `memory_note_max_chars` (300); never-drop items (possible manipulation flags, recruiter pins) sit outside the cap.
 
 ## Downsides and guards
 | Downside | Guards | Risk left |

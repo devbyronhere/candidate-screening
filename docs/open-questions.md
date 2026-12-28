@@ -103,7 +103,7 @@
 | The state is stored as one JSON column, with copies of the filter fields as columns. No separate `field_value` and `memory_item` tables yet | One source of truth for the agent; the portal filters on the columns. Tables can be split out later with a migration | `models.py` |
 | Phone numbers in logs and traces are HMAC-SHA256 with a key from `PHONE_HASH_KEY`. The app won't start without one (29 Dec, it used to fall back to a key in the repo) | A plain hash of a phone number, or one with a public key, is easy to reverse by brute force | `store/candidates.py` |
 | No server-side `fallbacks` parameter on the Claude calls | Our own ladder already sends a refusal to Sonnet, and Haiku refusals have no server-side fallback | `llm/caller.py` |
-| A bare "yes" to the right to work, with no citizen or permit, leaves the upload rule unknown; the recruiter checks | Asking "citizen or permit?" every time is one more question | `agent/state.py` (`work_permit_upload_required`) |
+| A bare "yes" to the right to work, with no citizen or permit, leaves the upload rule unknown; the recruiter checks | Asking "citizen or permit?" every time is one more question | `agent/rules.py` (`work_permit_upload_required`) |
 
 New settings this added, each in `config/defaults.yaml` with its reason and decision: `llm_effort`, `llm_bad_output_retries`, `llm_retry_max_tokens`, `country_timezones`, `max_field_attempts`, `max_redirects_per_field`, `month_part_days`, `experience_platforms`, `sqlite_busy_timeout_ms`, `retention_months`.
 
@@ -179,6 +179,8 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | `fields.language` follows the variant (an `en` variant expects `en`) | Otherwise "a variant never changes an expected field" contradicts the language check | `screening/evals/` |
 | `experience_platforms` and chosen stores compare in any order; `stores_in_reach` stays nearest first | The README only says this for flags | `screening/evals/` |
 | The language check reads the words sent, with a small word list per language, not the language the agent stored | **Changed 29 Dec:** checking the agent against its own label could never fail | `screening/evals/messages.py` |
+| **Default taken 29 Dec:** a live or recorded run with more than `eval_max_fallback_replies` (1) pre-written replies fails. A hand-written cassette doesn't, since it uses them on purpose | Such a run mostly tests our own wording. In 125 live runs only one had two | `screening/evals/checks.py`, `config/evals.yaml` |
+| **Default taken 29 Dec:** each step has a short list of words, and a reply with none of them fails `asks`. The lists are the evals' own, not the agent's | A check that shares the agent's list can't catch the agent's mistakes. New wording may need a word added | `screening/evals/messages.py` |
 | A variant that rewords nothing on a path makes no run; variant wording never touches a prelude | Avoids duplicate runs | `screening/evals/` |
 | New setting `eval_turn_gap_seconds` (30): the clock gap before a turn that sets none | The format's default | `config/evals.yaml` |
 

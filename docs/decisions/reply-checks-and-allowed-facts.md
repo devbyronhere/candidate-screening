@@ -53,7 +53,7 @@ send(reply, buttons=build_buttons(step))
 | Required step words | Shadow | A backup in case `asks` is wrong. Wide word lists per language and country, and the option labels count ("¿Te dieron A1, A2 o B?" passes). Enforce only if shadow data shows `asks` can't be trusted |
 | Language detector | Enforce (was shadow until 29 Dec) | Real slips showed up: recorded chats sent Spanish questions to an English candidate. Blocks a reply labelled with the wrong language, and "¿" or "¡" in an English one. Otherwise it skips under about 40 characters, removes names and store names first, and only counts a confident wrong answer |
 | Other invented numbers | Shadow | High false-positive risk ("dos preguntas", "llevo 2 años") |
-| Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). Already covered by `asks` and the naturalness judge |
+| Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). **Nothing covers it at runtime today** (corrected 29 Dec): `asks` is the model's own claim and the judge isn't built. The prompt asks for one question, and the evals fail a run with two. Blocking it in code is an [open question](../open-questions.md#now-29-dec) |
 | Spain or Mexico word lists | Dropped at runtime, kept in evals | A Mexican reading "coche" understands it, so the harm is tiny, while false positives ("vale la pena" in Mexico, echoing the candidate's own "carro") and upkeep are real. As an eval check it still guides the prompt |
 | `acknowledges` keyword check | Dropped | If the model wrongly claims it acknowledged a remark, the remark just goes unmentioned, a small slip. The judge catches it in evals |
 
