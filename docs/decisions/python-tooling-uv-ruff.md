@@ -28,5 +28,10 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - The README gives `uv sync`, then one command each for run, test and eval. They go in the Commands section of the [project instructions](../../CLAUDE.md) once the code exists.
 - A one-line pip fallback in the README covers reviewers without uv.
 
+**Added by later decisions (28 Dec), all enforced through the [coding rules](../coding-rules.md):**
+- Libraries: Alembic for migrations ([database](database-sqlite-sqlmodel.md)), SQLAdmin pinned ([web framework](web-framework-fastapi.md)), a CSRF middleware library ([portal login](portal-login-password-session.md)), lingua and dateparser ([reply checks](reply-checks-and-allowed-facts.md)).
+- ruff's banned-imports rule keeps FastAPI and the models out of the agent ([agent logic](agent-logic-independent-of-framework.md)).
+- CI: tests, `alembic check`, and one job that runs the suite on Postgres (before the pilot at the latest).
+
 ## Risks
 - Low. See [risks](../risks.md).

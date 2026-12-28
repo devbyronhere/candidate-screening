@@ -41,7 +41,8 @@ superseded_by: none
 
 ## Recommendation
 - **Demo:** one Fly.io machine in Frankfurt, always on (`min_machines_running = 1`, auto-stop off). SQLite and uploads on a Fly volume, APScheduler in the app, secrets in `fly secrets`. Fallback Railway Hobby with the same setup. Develop locally with a tunnel.
-- **Pilot:** a paid always-on EU instance, Postgres from Neon or Supabase in the EU, photos in a private EU bucket with signed links, and nudges in a separate worker so a web restart doesn't drop them.
+- **Update 28 Dec:** the free tiers were checked in more depth in [Supabase vs Neon free tiers](hosted-postgres-free-tiers.md). Neon Free doesn't fit our 60 s scheduler, and Supabase is now the default pilot database.
+- **Pilot:** a paid always-on EU instance, Postgres from Neon or Supabase in the EU (now Supabase by default, see the update above), photos in a private EU bucket with signed links, and nudges in a separate worker so a web restart doesn't drop them.
 
 ## Risks
 - **Slow replies vs Twilio's 15 s:** answer the webhook straight away and send the reply through Twilio's API afterwards, so a slow model call never times out. Set a Twilio fallback URL.

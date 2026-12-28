@@ -391,8 +391,8 @@
   - These are the most sensitive data we hold.
   - Type and size checked on the server (max 10 MB), EXIF stripped, random file names.
   - The link lasts 7 days, which covers the 24 h and 72 h reminders.
-- **Not:** Supabase Storage. Free projects pause after a week idle.
-- **Would change if:** the pilot. Then a private EU bucket with signed links.
+- **Not:** Supabase Storage now. On the free plan the project can pause, with no backups, and we're not using Supabase for the hand-in database.
+- **Would change if:** the pilot. Then a private EU bucket with signed links: Supabase Storage if Supabase is the pilot database (one vendor), otherwise S3 or R2.
 - **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)
 
 ### Portal login with password and session cookie · Proposed

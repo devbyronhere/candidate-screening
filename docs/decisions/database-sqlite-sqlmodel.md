@@ -28,7 +28,7 @@ Status: agreed by Byron on 28 Dec 2026: SQLite now, managed Postgres for the pil
 
 **For production:**
 - Suggest the client's own managed Postgres if they already run one (AWS RDS, Azure, Cloud SQL), in the EU.
-- Suggest Neon or Supabase in the EU if they have no preference.
+- Suggest Supabase in Frankfurt on a paid plan if they have no preference (no pause, with backups). Neon Free is ruled out for our scheduler (see below); a paid Neon plan would also work, but Supabase is the default.
 - We assumed no stated cloud (as in [which LLM](llm-choice.md)), so we chose SQLite now with SQLModel to keep the move to Postgres a config change plus a migration.
 
 ## How we got here (28 Dec)

@@ -399,8 +399,8 @@ ad link ─► WhatsApp chat (24 h window open)
 **"Why SQLite?"**
 - For a demo it's zero setup, one file to back up, and fast. WAL mode handles concurrent reads. SQLModel means the same models move to Postgres.
 - Its limits are real: one writer at a time and one machine. Fine for a demo, not for a pilot.
-- **Alternative:** managed Postgres. **Why not yet:** free tiers pause or suspend (Supabase after a week idle), which could land mid-review.
-- Links: research: [hosting](investigations/hosting.md).
+- **Alternative:** managed Postgres. **Why not yet:** Neon Free would run out of compute in about 16.7 days because our scheduler keeps it awake, and Supabase Free has no backups and pauses if the app stops. The pilot moves to Postgres in Frankfurt, Supabase by default on a paid plan. Full answer and the agreed wording under Technical architecture.
+- Links: [database](decisions/database-sqlite-sqlmodel.md), research: [hosting](investigations/hosting.md), [free tiers](investigations/hosted-postgres-free-tiers.md).
 
 **"What did you cut, and why?"**
 - Cut until the gate passes: voice agent, RAG (no FAQ was provided), analytics, ATS spec, admin panel, AI document checks, masked calls, live queue, WhatsApp Flows.

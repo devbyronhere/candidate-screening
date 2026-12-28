@@ -3,7 +3,7 @@ title: Store document uploads on our own volume, behind login
 status: proposed
 date: 2026-12-27
 basis: Judgment + Evidence
-backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md]
+backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
 settings: [upload_max_mb, upload_allowed_types, upload_link_valid_days, upload_link_single_use]
 ---
 # Store document uploads on our own volume, behind login
@@ -21,7 +21,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 |---|---|---|---|
 | **A. Files on the volume, behind login, signed upload links** | No extra service; strong controls; simple to demo | Tied to one machine; back up with the database | Demo and single-instance apps |
 | B. Private bucket (Cloudflare R2 or S3) with signed URLs | Production pattern, durable | More setup | The pilot |
-| C. Supabase Storage | One vendor with the database | Free projects pause after a week idle | If Supabase is the database |
+| C. Supabase Storage | One vendor with the database | Free projects pause if inactive and have no backups ([free tiers](../investigations/hosted-postgres-free-tiers.md)) | The pilot, since Supabase is the default pilot database ([database](database-sqlite-sqlmodel.md)) |
 
 ## Chosen and why
 **A.** Controls:
