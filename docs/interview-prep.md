@@ -293,7 +293,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"Why can't the client change settings in the app?"** (agreed, 28 Dec)
 > "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on."
-- **If pushed:** a change is a one-line edit and a deploy of a few minutes. If a client's ops team needs to tune settings themselves, database overrides can come back, with the default shown beside each override and a one-click reset.
+- **If pushed:** a change is a one-line edit and a deploy of a few minutes. If a client's ops team needs to tune settings themselves, that comes with the planned Django admin: change history, permissions and a Spanish UI, with the YAML as its starting defaults. Drift returns then, as a deliberate trade, and Django's history makes it visible.
 - Links: [settings as YAML](decisions/settings-yaml-pydantic.md).
 
 **"How is the portal secured? Why not SSO?"** (agreed, 28 Dec)

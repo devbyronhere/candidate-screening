@@ -14,7 +14,7 @@ Status: agreed by Byron on 28 Dec 2026. Option A without the database overrides:
 - **Decision:** defaults and their one-line reasons live in YAML files in `config/`. They load into typed Pydantic models at start-up. **There are no database overrides and no live tuning.** To change a setting, edit the YAML and push; Railway redeploys in a few minutes.
 - **Why:** the repo is always the truth. What git says is what the app runs, so there is no drift between the two.
 - **Basis:** Judgment.
-- **What would change it:** a client who needs non-developers to tune settings themselves. Then reconsider overrides, with the safeguards listed below.
+- **What would change it:** a client who needs non-developers to tune settings themselves. That's the planned Django move, where Django admin makes settings tunable with history and permissions (see How we got here).
 
 This replaces `config/defaults.py` in the [settings in config](settings-in-config-admin-panel-after-gate.md) decision. The rule there stays: every tunable value is a setting.
 
@@ -32,6 +32,11 @@ This replaces `config/defaults.py` in the [settings in config](settings-in-confi
 - **The con, explained:** two layers. The YAML could say 1 h while the app uses 2 h; debugging means checking two places; tests must ignore the overrides. Safeguards were offered (default shown beside each override, one-click reset, settings recorded per trace).
 - **Byron's call:** "I would rather not have live tuning and have to push up if that means no drift." Live tuning isn't worth the drift.
 - **Chosen:** A without overrides.
+- **Byron's follow-up: it fits the later Django admin, where settings become tunable.** Agreed, with one caveat:
+  - **Live tuning waits for the tool built for it.** Django admin brings change history per record, fine-grained permissions and a Spanish UI ([SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). SQLAdmin has no history page and no Spanish UI, so tuning built on it now would be a half-version that Django replaces.
+  - **YAML now doesn't block it.** The same Pydantic models keep validating, the YAML becomes the defaults Django's settings start from, and the agent is unchanged because it only reads settings ([agent logic](agent-logic-independent-of-framework.md)).
+  - **Nothing is thrown away:** no override table, edit forms or reset button built on SQLAdmin only to be replaced.
+  - **Caveat:** editable settings in Django bring the two layers, and so drift, back. That's a conscious trade at that stage: ops staff tuning without a developer is worth it then, and Django's history page and permissions make the drift visible.
 
 ## Chosen and why
 **A, changed only by a push.**

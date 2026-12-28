@@ -60,6 +60,7 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 | Part | Hand-in | Long-term product |
 |---|---|---|
 | Web and back office | FastAPI + SQLAdmin | Django + Django admin, if the back office grows |
+| Settings | YAML, changed only by a push | Tunable in Django admin with history and permissions, starting from the YAML defaults ([settings](settings-yaml-pydantic.md)) |
 | Recruiter portal | Jinja + HTMX | Same templates and HTMX, as Django views |
 | Agent | Plain Python modules | Unchanged |
 | Background turns | asyncio task | Queue and worker |

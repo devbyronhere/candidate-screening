@@ -422,9 +422,10 @@
   - Live tuning wasn't worth the drift. A change is a YAML edit and a push, a few minutes on Railway, and git history is the change log.
   - Each entry holds the value, the reason and a link to its decision, readable in git. Typos are caught at start-up.
   - Lists and tables like `stores` and `max_distance_km_by_vehicle` fit YAML naturally.
+  - It fits the planned Django move. Live tuning waits for Django admin, which has the change history, permissions and Spanish UI to do it well. The YAML becomes Django's starting defaults, so nothing built now is thrown away. Drift returns then, as a conscious trade once ops staff tune without a developer.
 - **Not:** database overrides, which let the live value differ from the repo. Not a Python defaults file, where reasons sit in comments. Not env vars for settings, which would be a hidden second layer (env holds secrets only).
-- **What to say:** "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on."
-- **Would change if:** a client needs non-developers to tune settings themselves.
+- **What to say:** "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on. Live tuning comes with the planned Django admin, which has the history and permissions to do it properly, and the YAML becomes its starting defaults."
+- **Would change if:** a client needs non-developers to tune settings themselves. That's the Django move.
 - **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)
 
 ### Evals in pytest from YAML scenarios · Proposed
