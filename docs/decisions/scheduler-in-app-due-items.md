@@ -29,5 +29,10 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - The tick reads "now" from the [injectable clock](sender-interface-and-simulated-templates.md), so evals can jump ahead.
 - One minute is fine because the shortest rule is about an hour of silence (Judgment, [journey](journey-order-booking-and-reprompts.md)).
 
+**Jobs added on 28 Dec** by the timeouts and webhook decisions:
+- Stalled-turn retries at 1, 5 and 15 minutes, suspected-stall flags, and the outage check ([timeouts](model-timeouts-and-fallback.md)).
+- The inbound catch-up, every `inbound_reconcile_minutes` (5) and on start-up ([webhook](twilio-webhook-ack-then-reply.md)).
+- Twilio send retries at 5 min, 30 min and 2 h. The 10 s and 1 min retries are too fine for a 60 s tick, so they run inside the background turn.
+
 ## Risks
 - Server restarted: the next tick catches up on overdue rows. A second instance would double-send, so keep one machine. See [risks](../risks.md).
