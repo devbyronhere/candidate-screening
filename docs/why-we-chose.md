@@ -349,13 +349,12 @@
 
 ### Host on one always-on Railway service · Agreed
 - **I chose:** one always-on Railway Hobby service in Amsterdam with a volume, deployed on git push. Fly.io in Frankfurt as the fallback.
-- **Because:**
-  - It runs the design unchanged: background turn, scheduler, SQLite on a volume, one instance.
-  - Railway and Fly were much of a muchness for us. Railway won on time: git-push deploys like Vercel, which I know, and about 30 minutes to set up against 1 to 2 hours on Fly, on a deadline day.
-  - $5 a month is nothing for a demo, and I can cancel after review.
-  - Its weak spot, outages (8 hours in May 2026), is covered: Twilio stores messages and our catch-up job processes them when we're back.
-- **Not:** Vercel, which I know best. It's serverless, so no disk, no scheduler, and replies could freeze after we answer Twilio: 3 to 5 days of redesign. Not Fly, by a hair: Frankfurt and a steadier record, but slower to set up.
-- **What to say:** "Railway and Fly were much of a muchness for this app. Both run it unchanged on one always-on server with a disk in the EU. I went with Railway because time was the scarcest thing I had: it deploys on git push like Vercel, which I already know, so setup was about half an hour instead of one to two. Its outage record is weaker, but the design already covers that, because Twilio keeps messages while we're down and a catch-up job processes them. Fly stays as a straight swap since there's no Railway-specific code."
+- **Not Vercel,** because it's serverless and our design needs a server that keeps running:
+  - no disk, so the SQLite file disappears
+  - no scheduler between requests, so no nudges or retries
+  - the turn can freeze after we answer Twilio, so no reply
+- **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
+- **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 

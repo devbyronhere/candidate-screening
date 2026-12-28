@@ -27,7 +27,7 @@ Status: agreed by Byron on 28 Dec 2026. This replaces the earlier proposal of Fl
 
 ## How we got here (28 Dec)
 - **Byron leaned to Vercel,** which he knows. The check showed Vercel Hobby breaks four parts of our design (SQLite, scheduler, lock, 10 MB uploads), so it moved to the pilot.
-- **Fly.io then looked like the winner,** until Railway was compared directly. With $5 a month not a concern ("it'll only be for the first month and I can disable it"), Railway's Vercel-like deploys and 30 minute setup won over Fly's Frankfurt region and steadier record.
+- **Fly.io then looked like the winner,** until Railway was compared directly. With $5 a month not a concern ("it'll only be for the first month and I can disable it"), Byron picked Railway because it deploys on git push, much like Vercel, which he likes.
 - **The outage risk is covered by our design:** while the app is unreachable Twilio stores inbound messages, and the catch-up job processes them when we're back ([inbound delivery](../investigations/twilio-inbound-delivery.md)). Late replies, not lost ones.
 
 ## Setup rules

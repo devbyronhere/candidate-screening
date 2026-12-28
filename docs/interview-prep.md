@@ -287,9 +287,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **"Why SQLite?"** See [curveballs](#curveball-questions). Short version: zero setup for a demo, SQLModel moves to Postgres. Decision: [SQLite and SQLModel](decisions/database-sqlite-sqlmodel.md).
 
 **"Why Railway? Why not Fly.io, or Vercel which you know?"** (agreed, 28 Dec)
-> "Railway and Fly were much of a muchness for this app. Both run it unchanged on one always-on server with a disk in the EU. I went with Railway because time was the scarcest thing I had: it deploys on git push like Vercel, which I already know, so setup was about half an hour instead of one to two. Its outage record is weaker, but the design already covers that, because Twilio keeps messages while we're down and a catch-up job processes them. Fly stays as a straight swap since there's no Railway-specific code."
-- **Vercel:** serverless, so no disk for SQLite, no in-process scheduler, a 4.5 MB upload limit, and the turn could freeze after we answer Twilio. About 3 to 5 days of redesign. A real option at the pilot, once Postgres and a queue exist.
-- **Amsterdam not Frankfurt:** both EU, so GDPR is the same.
+> "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
 - Links: [hosting](decisions/hosting-railway-always-on.md), research: [Railway vs Fly](investigations/hosting-railway-vs-fly.md), [Fly vs Vercel](investigations/hosting-fly-vs-vercel.md).
 
 **"How do you demo templates the sandbox can't send?"**
