@@ -124,14 +124,8 @@ def apply_extraction(
         if ex.licence_held is False:
             f.licence_class = None
     if ex.licence_years_held is not None:
-        years = ex.licence_years_held
-        _set_if_valid(
-            state,
-            applied,
-            "licence_years_held",
-            years if 0 <= years <= _MAX_LICENCE_YEARS else None,
-            "out_of_range",
-        )
+        years = _years_or_none(ex.licence_years_held, _MAX_LICENCE_YEARS)
+        _set_if_valid(state, applied, "licence_years_held", years, "out_of_range")
     if ex.insured_for_rider is not None:
         _set(state, applied, "insured_for_rider", ex.insured_for_rider)
     if ex.availability is not None:
@@ -145,9 +139,8 @@ def apply_extraction(
     if ex.start_date_text is not None and asked not in _PLAN_STEPS:
         _apply_start_date(state, ex.start_date_text, today, applied)
     if ex.experience_years is not None:
-        years = ex.experience_years
-        valid = years if 0 <= years <= _MAX_EXPERIENCE_YEARS else None
-        _set_if_valid(state, applied, "experience_years", valid, "out_of_range")
+        years = _years_or_none(ex.experience_years, _MAX_EXPERIENCE_YEARS)
+        _set_if_valid(state, applied, "experience_years", years, "out_of_range")
     if ex.experience_platforms is not None:
         known = set(settings.experience_platforms)
         platforms = [pl if pl in known else "other" for pl in ex.experience_platforms]
@@ -202,6 +195,10 @@ def _set_if_valid(
         return False
     _set(state, applied, name, value)
     return True
+
+
+def _years_or_none(years: float, most: int) -> float | None:
+    return years if 0 <= years <= most else None
 
 
 def _clean_name(raw: str) -> str | None:
