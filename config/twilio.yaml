@@ -74,5 +74,5 @@ max_request_body_bytes:
 
 shutdown_drain_seconds:
   value: 20
-  reason: On a redeploy, how long to let running turns finish, so a reply already sent is also saved and isn't sent again after the restart; kept under railway.json's drainingSeconds.
+  reason: On a redeploy, how long to let running turns finish, so a reply already sent is also saved and isn't sent again after the restart; kept under Railway's RAILWAY_DEPLOYMENT_DRAINING_SECONDS (30 in the setup checklist).
   decision: docs/decisions/twilio-webhook-ack-then-reply.md
