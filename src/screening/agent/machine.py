@@ -274,17 +274,20 @@ def _apply_button(
         _apply_confirmation(state, asked, button, applied)
 
 
-# Steps whose button ids are the answer itself, by the extraction field they fill. Store
-# choice, the commute offer and the confirm steps have their own handling in _apply_button.
-_TAP_FIELDS = {
-    "age_18_plus": "age_18_plus",
-    "own_vehicle": "own_vehicle",
-    "vehicle_type": "vehicle_type",
-    "insured_for_rider": "insured_for_rider",
-    "availability": "availability",
-    "preferred_schedule": "preferred_schedule",
-    "keep_me": "keep_me",
-}
+# Steps whose button ids are the answer itself, each named after the extraction field it fills.
+# Store choice, the commute offer and the confirm steps have their own handling in _apply_button.
+_TAP_FIELDS = frozenset(
+    {
+        "age_18_plus",
+        "own_vehicle",
+        "vehicle_type",
+        "insured_for_rider",
+        "availability",
+        "preferred_schedule",
+        "keep_me",
+    }
+)
+_BOOLEAN_TAP_FIELDS = frozenset({"age_18_plus", "own_vehicle"})
 _BOOLEAN_TAPS = {"yes": True, "no": False}
 
 
@@ -304,12 +307,10 @@ def with_tapped_answer(ex: Extraction, button: str | None, asked: str | None) ->
             else {"licence_held": True, "licence_class": button}
         )
     elif asked in _TAP_FIELDS:
-        name = _TAP_FIELDS[asked]
-        is_bool = name in ("age_18_plus", "own_vehicle")
-        value = _BOOLEAN_TAPS.get(button) if is_bool else button
+        value = _BOOLEAN_TAPS.get(button) if asked in _BOOLEAN_TAP_FIELDS else button
         if value is None:
             return ex
-        update = {name: value}
+        update = {asked: value}
     else:
         return ex
     try:
