@@ -273,13 +273,16 @@
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
 ### Model timeouts and fallback · Proposed
-- **I chose:** Haiku with a 5 s timeout and 1 retry, then Sonnet once, then a canned "give me a moment" with the turn saved for retry.
+- **I chose:** conservative timeouts (5 s to connect, 30 s per try, 60 s cap per turn, "Un segundo…" after 10 s), retries that depend on the kind of failure, then Sonnet, then pre-written or canned wording. Turns that can't be recovered are retried and, if still stuck, flagged for a recruiter.
 - **Because:**
-  - Gate 6 says no crash on an LLM timeout or bad output.
-  - The SDK default is a 10 minute timeout with 2 retries, far past anything a chat can wait.
-  - In live chat, silence is the worst outcome. If only the reply call fails, code already knows the step and sends pre-written wording.
-- **Not:** SDK defaults. A hung call can take minutes and the candidate sees nothing.
-- **Would change if:** eval timings show Haiku often needs more than 5 seconds.
+  - Gate 6 says no crash on an LLM timeout or bad output, and in live chat silence is the worst outcome.
+  - The aim is "never feels broken", not the tightest average. 5 s was a guess and could cut off a healthy answer, since Haiku's thinking counts toward its output budget.
+  - Different failures need different handling: a network blip is worth a retry, an overload goes straight to Sonnet, our own bug isn't retried at all.
+  - Every step is timed in the trace, so timeouts are tuned from data, not guesses.
+- **Not:** SDK defaults (a hung call can take minutes). Not one retry for everything (wastes the turn budget on failures a retry can't fix).
+- **Accepted trade-off:** Sonnet's first fallback call has no prompt cache, so it's a fraction of a second slower and a fraction of a cent dearer. Rare and tiny, so we build nothing for it.
+- **Would change if:** traces show slow-case latency near the timeout (raise it), or frequent fallbacks (warm Sonnet's cache on the first Haiku failure).
+- **How it evolved:** started at 5 s and one retry; Byron pushed for conservative timeouts, per-step timings, retries by failure type and a way to rescue stalled candidates.
 - **Detail:** [Model timeouts and fallback](decisions/model-timeouts-and-fallback.md)
 
 ### Answer Twilio's webhook at once, reply via REST · Proposed
