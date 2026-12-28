@@ -315,6 +315,8 @@
   - Messages are stored first, so a restart picks up anything unanswered.
   - It's what makes the holding message ("Un segundo…" at 10 s) possible, since the reply goes out separately.
   - Failed Twilio sends get staggered retries (10 s, 1 min, 5 min, 30 min, 2 h), so a Twilio outage doesn't lose the chat. Flagged for a recruiter after 5 minutes, retries carry on.
+- **Recovered messages keep their real time (29 Dec, Byron to review):** I chose the time Twilio got the message because the 24 hour window runs from then. Timed from when we found it, we'd send free text WhatsApp refuses. If the window has closed, a recruiter gets it instead.
+- **Redeploys wait for running turns (29 Dec, Byron to review):** I chose up to 20 seconds because a turn cut off after sending but before saving would send its reply twice.
 - **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit. Not one retry on send: any outage past a few seconds would lose the reply.
 - **Guard rails on retries:** if the candidate has written since, drop the old reply and run a fresh turn; never send after the 24 h window closes, hand over to the template nudge and recruiter instead.
 - **Note for questions:** the timeouts didn't create this problem. Even with 5 s timeouts a turn could pass Twilio's 15 s.
@@ -378,6 +380,7 @@
   - the turn can freeze after we answer Twilio, so no reply
 - **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
 - **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
+- **The container runs as root (29 Dec, Byron to review):** I chose to keep it because Railway mounts the volume as root, so another user can't write the database. For the pilot it should start as root, then drop to an app user.
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
@@ -398,6 +401,7 @@
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
   - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.
+- **Buttons leave nothing in Twilio's content store (29 Dec, Byron to review):** I chose to delete each content item a minute after its send because its text can hold a candidate's name, and Twilio keeps it until someone deletes it.
 - **Not:** interactive only. Breaks the demo if the sandbox refuses.
 - **Would change if:** the day-one test fails. Then the default flips to off.
 - **Detail:** [Buttons and lists with a text fallback](decisions/interactive-messages-with-text-fallback.md)
@@ -438,6 +442,7 @@
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
 - **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a copied cookie working for 7 days isn't acceptable, even on a demo, and a cookie alone can't be taken back. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
 - **Where the secrets live (29 Dec, agreed, Byron is reviewing it):** I chose to keep the demo account's argon2 hash in config because recruiters are seeded from there and the password is long and random, so the hash is no use to anyone. The signing key is always an environment variable. I dropped the local-dev switch because a switch that loosens security can end up on in a deploy.
+- **Two password checks at a time (29 Dec, Byron to review):** I chose a limit because each argon2 check takes 64 MB, so a flood of logins could run the server out of memory. The rest wait their turn.
 - **What to say about revoking:** "The cookie only carries a session id. The server keeps a hashed copy, so logging out, or logging out everywhere, kills even a stolen cookie, and a database leak gives no live sessions."
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
@@ -484,6 +489,7 @@
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
+- **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory.
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)

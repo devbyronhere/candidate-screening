@@ -55,7 +55,10 @@
 | Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
 | `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
 | The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
-| Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
+| Quick-reply content items (changed 29 Dec) | Default taken: made for each send and deleted 60 s later, since the text can hold a name. To check on the first live send: the buttons still arrive. Language is `default_language` | `twilio_api.py`, setting `quick_reply_keep_seconds` |
+| A message recovered after its 24 hour window (added 29 Dec) | Default taken: no reply, since WhatsApp refuses free text by then. The candidate is flagged for a recruiter | `inbound.py` (`start`) |
+| The container runs as root (added 29 Dec) | Default taken: kept, because Railway's volume is only writable by root ([hosting](decisions/hosting-railway-always-on.md)). The pilot should start as root, then drop to an app user | `Dockerfile` |
+| Switching traces off (added 29 Dec) | Default taken: `trace_enabled` is removed. Nothing read it, and an untraced message would be answered again at every restart | `config/defaults.yaml` |
 | `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
 | The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
