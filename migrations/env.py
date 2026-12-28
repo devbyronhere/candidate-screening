@@ -3,7 +3,6 @@ and batch mode, so ALTER TABLE works on SQLite."""
 
 from __future__ import annotations
 
-import os
 from typing import Any, Literal
 
 from alembic import context
@@ -19,7 +18,9 @@ target_metadata = SQLModel.metadata
 
 
 def _url() -> str:
-    return os.environ.get("DATABASE_URL") or load_settings().database_url
+    """The app's own database, or a scratch one from ``alembic -x url=sqlite:///...``. Never an
+    environment variable: the app wouldn't read it, so the two could use different files."""
+    return context.get_x_argument(as_dictionary=True).get("url") or load_settings().database_url
 
 
 def _render_item(type_: str, obj: Any, autogen_context: AutogenContext) -> str | Literal[False]:

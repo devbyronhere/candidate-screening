@@ -47,6 +47,10 @@ def _json(*, nullable: bool = False) -> Any:
     return Field(sa_column=sa.Column(sa.JSON(), nullable=nullable))
 
 
+# Longer than the name itself, since folding can add letters ("ß" becomes "ss").
+NAME_SEARCH_MAX_LENGTH = 240
+
+
 class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
@@ -58,6 +62,9 @@ class Candidate(SQLModel, table=True):
     ready_by: date | None = Field(default=None)
     keep_me: str | None = Field(default=None, max_length=3)
     full_name: str | None = Field(default=None, max_length=120)
+    # The name in lower case without accents, for the portal's search: SQLite and Postgres both
+    # treat "Álvaro" and "alvaro" as different words. Written on every save.
+    full_name_search: str | None = Field(default=None, max_length=NAME_SEARCH_MAX_LENGTH)
     postcode: str | None = Field(default=None, max_length=10)
     vehicle_type: str | None = Field(default=None, max_length=16)
     last_step: str | None = Field(default=None, max_length=48)

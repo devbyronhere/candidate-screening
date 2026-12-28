@@ -35,7 +35,7 @@
 | `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
 | The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
 | Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
-| `DATABASE_URL` | Alembic's env honours it, the app doesn't (it uses `database_url`). Don't set it on Railway, or migrations and the app would use different files | `migrations/env.py`, `db.py` |
+| `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
 | The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
 ## Build assumptions (28 Dec)
@@ -68,7 +68,7 @@
 | The recruiter summary is built by code, not the model | Can't invent or drop a field, costs nothing, always current | `agent/summary.py` |
 | Field evidence (source text and confidence) is a compact `evidence` list in the extraction, not three columns per field | Smaller schema for Haiku; the read-back confirm does the checking | `agent/extraction.py` |
 | The state is stored as one JSON column, with copies of the filter fields as columns. No separate `field_value` and `memory_item` tables yet | One source of truth for the agent; the portal filters on the columns. Tables can be split out later with a migration | `models.py` |
-| Phone numbers in logs and traces are HMAC-SHA256 with a key from `PHONE_HASH_KEY` | A plain hash of a phone number is easy to reverse by brute force | `store/candidates.py` |
+| Phone numbers in logs and traces are HMAC-SHA256 with a key from `PHONE_HASH_KEY`. The app won't start without one (29 Dec, it used to fall back to a key in the repo) | A plain hash of a phone number, or one with a public key, is easy to reverse by brute force | `store/candidates.py` |
 | No server-side `fallbacks` parameter on the Claude calls | Our own ladder already sends a refusal to Sonnet, and Haiku refusals have no server-side fallback | `llm/caller.py` |
 | A bare "yes" to the right to work, with no citizen or permit, leaves the upload rule unknown; the recruiter checks | Asking "citizen or permit?" every time is one more question | `agent/state.py` (`work_permit_upload_required`) |
 

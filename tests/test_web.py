@@ -27,6 +27,7 @@ from screening.store import candidates as store
 from screening.store.clock_offset import set_offset
 from screening.vocab import Reason, Status, VehicleType
 from screening.web.app import SESSION_COOKIE, create_app, session_secret_from_env
+from screening.web.app import main as app_main
 from screening.web.auth import LoginThrottle
 from screening.web.security import SECURITY_HEADERS
 
@@ -654,6 +655,15 @@ def test_pages_load_pinned_assets_with_integrity(client):
 def test_create_app_refuses_a_short_session_secret(engine, web_settings):
     with pytest.raises(ValueError, match="at least"):
         create_app(web_settings, engine, CLOCK, session_secret="short")
+
+
+def test_the_app_refuses_to_start_without_a_phone_hash_key(monkeypatch):
+    monkeypatch.setenv("PORTAL_LOCAL_DEV", "1")  # not even for a local run
+    monkeypatch.delenv("PHONE_HASH_KEY")
+    with pytest.raises(RuntimeError, match="PHONE_HASH_KEY"):
+        app_main()
+    with pytest.raises(RuntimeError, match="PHONE_HASH_KEY"):
+        store.hash_phone("whatsapp:+34600000001")
 
 
 def test_session_secret_must_be_set_unless_local_dev(monkeypatch):

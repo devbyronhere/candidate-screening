@@ -29,7 +29,9 @@ your phone ──WhatsApp──► Twilio sandbox ──POST──► https://<h
 | `TWILIO_AUTH_TOKEN` | Console home, Account Info |
 | `ANTHROPIC_API_KEY` | platform.claude.com, API keys. Every message costs a little |
 | `SESSION_SECRET` | Make one: `openssl rand -hex 32` |
-| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32` |
+| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32`. Keep the same one for a database: a new key gives the same phone a different hash |
+
+The app refuses to start if `SESSION_SECRET`, `PHONE_HASH_KEY` or a Twilio one is missing.
 
 - Locally: put them in `.env` (git ignores it) and `set -a; source .env; set +a` in the terminal you start the app from.
 - On Railway: the service's **Variables** tab.

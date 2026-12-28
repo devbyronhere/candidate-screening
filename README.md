@@ -63,6 +63,9 @@ Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY
 **TL;DR:** `uv run screening-serve` applies migrations, then starts the portal, the WhatsApp webhook, the scheduler and the inbound catch-up in one process, on port 8000.
 
 ```bash
+# Once per terminal: a throwaway key for hashing phone numbers
+export PHONE_HASH_KEY=$(openssl rand -hex 32)
+
 # Portal only, no Twilio: replies are recorded, not sent
 PORTAL_LOCAL_DEV=1 uv run screening-serve
 
@@ -79,7 +82,7 @@ To talk to it on WhatsApp, follow the [Twilio and deploy checklist](docs/setup-t
 | `SESSION_SECRET` | Signs the session cookie. Required: the app refuses to start without it (32 characters at least) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account: checks the webhook signature, sends replies, lists missed messages. Required unless `PORTAL_LOCAL_DEV=1` |
 | `ANTHROPIC_API_KEY` | Claude, for the turns the webhook runs |
-| `PHONE_HASH_KEY` | Key for hashing phone numbers in logs and traces. Any long random value |
+| `PHONE_HASH_KEY` | Key for hashing phone numbers in logs and traces. Any long random value. Required: the app refuses to start without it |
 | `PORT` | Set by Railway; wins over `server_port` (8000) |
 | `PORTAL_LOCAL_DEV=1` | Local runs only: a throwaway session key, and with no Twilio account the webhook is off and replies are only recorded |
 

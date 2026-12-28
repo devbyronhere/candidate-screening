@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session, select
 
@@ -18,7 +18,7 @@ from fakes import FakeGateway
 from screening.agent.machine import Inbound
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
-from screening.db import session_scope
+from screening.db import make_engine, session_scope
 from screening.models import Candidate, Event, TurnTrace
 from screening.settings import REPO_ROOT
 from screening.store import candidates as store
@@ -30,13 +30,18 @@ PHONE = "whatsapp:+34600000001"
 
 
 def test_migrations_build_the_same_schema_as_the_models(tmp_path: Path):
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'migrated.db'}"}
-    alembic = [sys.executable, "-m", "alembic"]
+    url = f"sqlite:///{tmp_path / 'migrated.db'}"
     for args in (["upgrade", "head"], ["check"], ["downgrade", "base"]):
-        done = subprocess.run(  # noqa: S603  (fixed arguments, our own tool)
-            [*alembic, *args], cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
-        )
-        assert done.returncode == 0, done.stderr
+        _alembic(url, *args)
+    assert (tmp_path / "migrated.db").exists()  # the scratch file, not the app's database
+
+
+def _alembic(url: str, *args: str) -> None:
+    done = subprocess.run(  # noqa: S603  (fixed arguments, our own tool)
+        [sys.executable, "-m", "alembic", "-x", f"url={url}", *args],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
 
 
 def test_sqlite_runs_in_wal_mode_with_foreign_keys(engine):
@@ -167,6 +172,43 @@ def test_recruiter_list_filters_by_status_country_and_name(engine, settings):
         assert [c.full_name for c in store.list_candidates(session, search="pérez")] == [
             "Andrés Pérez Mora"
         ]
+
+
+@pytest.mark.parametrize("query", ["Álvaro", "alvaro", "ALVARO", "peña", "pena", "álv", "o  pe"])
+def test_name_search_ignores_accents_and_case(engine, settings, query):
+    with session_scope(engine) as session:
+        for phone, name in [(PHONE, "Álvaro Peña Gil"), ("whatsapp:+34600000002", "Alba Pérez")]:
+            row, state = store.get_or_create(session, phone, settings, CLOCK)
+            state.fields.full_name = name
+            store.save_state(session, row, state, CLOCK)
+    with Session(engine) as session:
+        assert [c.full_name for c in store.list_candidates(session, search=query)] == [
+            "Álvaro Peña Gil"
+        ]
+        assert store.list_candidates(session, search="%") == []  # a wildcard is just a character
+
+
+def test_the_name_search_migration_fills_in_existing_candidates(tmp_path: Path, settings):
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    _alembic(url, "upgrade", "a9a85a1728a8")  # the schema before the search column
+    engine = make_engine(settings, url)
+    old_row = {
+        "phone_hash": "h", "country": "ES", "language": "es", "status": "in_progress",
+        "flags": "[]", "state": "{}", "created_at": "2027-01-13", "updated_at": "2027-01-13",
+    }  # fmt: skip
+    names = {"+34600000001": "Álvaro Peña Gil", "+34600000002": None}
+    with engine.begin() as connection:
+        for phone, name in names.items():
+            row = {**old_row, "phone": phone, "full_name": name}
+            columns = ", ".join(row)
+            values = ", ".join(f":{c}" for c in row)
+            sql = f"INSERT INTO candidate ({columns}) VALUES ({values})"  # noqa: S608
+            connection.execute(text(sql), row)
+    _alembic(url, "upgrade", "head")
+    with engine.connect() as connection:
+        found = connection.execute(text("SELECT full_name_search FROM candidate ORDER BY phone"))
+        assert found.scalars().all() == ["alvaro pena gil", None]
+    engine.dispose()
 
 
 def test_test_clock_offset_persists_and_only_moves_forward(engine):

@@ -47,6 +47,14 @@ Later:    the same Postgres under Django     (Django's preferred database)
 - **Supabase is the default host, not a fixed choice.** Under Django, Supabase is only a Postgres host (Django brings its own login and admin); Supabase Storage for uploads is the extra we'd still use. If the client already runs AWS, Azure or Google Cloud, use their managed Postgres in the EU instead. Our code doesn't care: it's standard Postgres behind one storage layer.
 - **Paid Supabase** removes the pause and adds backups. Price not checked today (Assumption: about $25 a month).
 
+## Name search ignores accents
+**Status:** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+
+- **Decision:** each candidate has a `full_name_search` column with the name in lower case and no accents, written on every save. The portal's search folds what the recruiter types the same way.
+- **Why:** half the names have an accent and recruiters won't type it. SQLite only lower-cases plain letters, so "álvaro" didn't even find "Álvaro", (Evidence, run on SQLite). Postgres lower-cases it but still keeps the accent (Judgment, not run).
+- **Not:** folding in Python after the query. It breaks the list limit, since the filter would run on an already cut list.
+- A migration adds the column and fills it for the candidates already there.
+
 ## Rules that keep the move cheap (enforced in the build)
 These go into [coding rules](../coding-rules.md), each with how it's enforced.
 1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests.

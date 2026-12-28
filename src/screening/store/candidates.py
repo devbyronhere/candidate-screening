@@ -23,6 +23,7 @@ from screening.agent.turn import HistoryMessage, TurnResult
 from screening.clock import Clock
 from screening.models import (
     BUTTON_ID_MAX_LENGTH,
+    NAME_SEARCH_MAX_LENGTH,
     Candidate,
     CandidateStore,
     Event,
@@ -31,16 +32,25 @@ from screening.models import (
     TurnTrace,
 )
 from screening.settings import Settings
+from screening.text import fold
 
-# The key for hashing phone numbers in logs and traces. Set it in the host's secrets; the
-# fallback is for local runs and tests with synthetic numbers only.
-_HASH_KEY_ENV = "PHONE_HASH_KEY"
-_DEV_HASH_KEY = "local-dev-only"
+# The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
+# a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
+HASH_KEY_ENV = "PHONE_HASH_KEY"
+
+
+def phone_hash_key() -> bytes:
+    """The key, or an error that says how to set it. The app calls this at start-up."""
+    key = os.environ.get(HASH_KEY_ENV)
+    if not key:
+        raise RuntimeError(
+            f"Set {HASH_KEY_ENV} to a long random value (for example `openssl rand -hex 32`)."
+        )
+    return key.encode()
 
 
 def hash_phone(phone: str) -> str:
-    key = os.environ.get(_HASH_KEY_ENV, _DEV_HASH_KEY).encode()
-    return hmac.new(key, phone.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(phone_hash_key(), phone.encode(), hashlib.sha256).hexdigest()
 
 
 def get_or_create(
@@ -92,6 +102,7 @@ def save_state(session: Session, row: Candidate, state: CandidateState, clock: C
     row.ready_by = state.ready_by
     row.keep_me = f.keep_me
     row.full_name = f.full_name
+    row.full_name_search = fold(f.full_name)[:NAME_SEARCH_MAX_LENGTH] if f.full_name else None
     row.postcode = f.postcode
     row.vehicle_type = f.vehicle_type
     row.last_step = state.last_step
@@ -382,7 +393,8 @@ def list_candidates(
     if country:
         query = query.where(Candidate.country == country)
     if search:
-        query = query.where(col(Candidate.full_name).icontains(search))
+        # Both sides folded the same way, so "alvaro" finds "Álvaro" and the other way round.
+        query = query.where(col(Candidate.full_name_search).contains(fold(search), autoescape=True))
     query = query.order_by(col(Candidate.updated_at).desc()).limit(limit)
     return list(session.exec(query).all())
 

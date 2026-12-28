@@ -355,6 +355,7 @@
   - SQLModel keeps the move to Postgres a connection string change plus copying data, and only `store/` touches the database.
   - Postgres is also what a later Django move wants.
 - **Not:** Supabase Free now (pauses if the app stops, no backups, more setup). Not Neon Free at all: our 60 s scheduler would use up its compute in about 16.7 days.
+- **Name search (agreed 29 Dec, Byron reviewing):** I chose a stored copy of the name with no accents or capitals because recruiters type "alvaro" for "Álvaro", and neither SQLite nor plain Postgres matches the two.
 - **Rules that keep the move cheap:** Alembic migrations from day one, no SQLite-only habits, a Postgres CI run before the pilot. Enforced through [coding rules](coding-rules.md).
 - **What to say:** "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
 - **Would change if:** the pilot, needing more than one server, or a client cloud (then their managed Postgres instead of Supabase).

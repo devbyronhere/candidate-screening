@@ -40,8 +40,6 @@ jobs:
         run: uv run pytest -q
 
       - name: Migrations match the models
-        env:
-          DATABASE_URL: sqlite:///${{ runner.temp }}/ci.db
         run: |
-          uv run alembic upgrade head
-          uv run alembic check
+          uv run alembic -x url="sqlite:///$RUNNER_TEMP/ci.db" upgrade head
+          uv run alembic -x url="sqlite:///$RUNNER_TEMP/ci.db" check

@@ -33,7 +33,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 ## Chosen and why
 **A.**
 - `log_message_bodies` is off. The transcript lives in the database, behind login, not in logs.
-- Phone numbers are hashed in logs. No document file names or ID numbers in logs, ever.
+- Phone numbers are hashed in logs, with the secret `PHONE_HASH_KEY`. The app won't start without it (29 Dec): the old fallback key was in the repo, so anyone could have reversed a hash. No document file names or ID numbers in logs, ever.
 - The signature is checked against the exact public URL (Evidence). A failed check returns 403 and stores nothing.
 - Prompt injection: candidate text goes inside a clearly marked data block, the model has no tools, and every field is validated in code (Evidence). Angle brackets in the message, the history and the memory are escaped, so nobody can type a closing tag and write outside the block (29 Dec).
 - No real candidate data anywhere in the repo, per the working rules.

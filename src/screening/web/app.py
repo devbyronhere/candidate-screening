@@ -8,12 +8,12 @@ The webhook path skips the login and the CSRF check; its route checks Twilio's s
 
 Run it with ``uv run screening-serve`` (screening/run.py), which applies migrations first.
 
-``main`` reads the session signing key from ``SESSION_SECRET`` and the Twilio account from
-``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``, and refuses to start without them, so a deploy
-can't come up half configured. For a quick local portal run only, set ``PORTAL_LOCAL_DEV=1``
-instead: a random session key is made for that process, and with no Twilio account the webhook
-is off and replies are only recorded. Secrets come from the environment, settings from config/
-(settings-yaml-pydantic.md).
+``main`` reads the session signing key from ``SESSION_SECRET``, the phone hashing key from
+``PHONE_HASH_KEY`` and the Twilio account from ``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``,
+and refuses to start without them, so a deploy can't come up half configured. For a quick local
+portal run only, set ``PHONE_HASH_KEY`` and ``PORTAL_LOCAL_DEV=1``: a random session key is made
+for that process, and with no Twilio account the webhook is off and replies are only recorded.
+Secrets come from the environment, settings from config/ (settings-yaml-pydantic.md).
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from screening.inbound import InboundProcessor, catch_up_lifespan
 from screening.llm.gateway import ClaudeGateway
 from screening.scheduler import make_senders, scheduler_lifespan
 from screening.settings import Settings, load_settings
+from screening.store.candidates import phone_hash_key
 from screening.store.clock_offset import database_clock
 from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
 from screening.web import clock_routes, pages, webhook
@@ -173,6 +174,7 @@ def twilio_credentials_from_env() -> TwilioCredentials | None:
 
 def main() -> FastAPI:
     """The uvicorn factory: ``uvicorn screening.web.app:main --factory``."""
+    phone_hash_key()  # fails here, at start-up, rather than on the first message
     settings = load_settings()
     engine = make_engine(settings)
     clock = database_clock(engine) if settings.test_clock_enabled else SystemClock()
