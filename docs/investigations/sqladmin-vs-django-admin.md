@@ -4,7 +4,7 @@ question: What would we give up by using SQLAdmin on FastAPI instead of switchin
 date: 2026-12-28
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/web-framework-fastapi.md, ../decisions/settings-in-config-admin-panel-after-gate.md, ../decisions/portal-login-password-session.md]
+feeds_decisions: [../decisions/web-framework-fastapi.md, ../decisions/settings-in-config-admin-panel-after-gate.md, ../decisions/portal-login-password-session.md, ../decisions/agent-logic-independent-of-framework.md]
 supersedes: none
 superseded_by: none
 ---

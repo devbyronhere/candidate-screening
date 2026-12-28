@@ -3,7 +3,7 @@ title: Answer Twilio's webhook at once, reply through the REST API
 status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
-backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
+backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md, ../investigations/hosting-fly-vs-vercel.md]
 settings: [send_min_interval_seconds, twilio_whatsapp_from, twilio_http_timeout_seconds, inbound_reconcile_enabled, inbound_reconcile_minutes, inbound_reconcile_overlap_minutes, inbound_reconcile_page_size]
 ---
 # Answer Twilio's webhook at once, reply through the REST API

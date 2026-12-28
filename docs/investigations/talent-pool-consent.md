@@ -4,7 +4,7 @@ question: Do we need consent to keep a candidate's details for future roles, and
 date: 2026-12-26
 strength: Moderate
 status: on-site needed
-feeds_decisions: [../decisions/talent-pool-keep-me-question.md]
+feeds_decisions: [../decisions/talent-pool-keep-me-question.md, ../decisions/outcomes-and-statuses.md]
 supersedes: none
 superseded_by: none
 ---

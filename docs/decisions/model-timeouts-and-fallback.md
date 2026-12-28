@@ -3,7 +3,7 @@ title: Model timeouts, one retry, Sonnet fallback, then a canned reply
 status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
-backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
+backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
 settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model, llm_fallback_budget_share, llm_retry_max_tokens, stalled_turn_retry_minutes]
 ---
 # Model timeouts, one retry, Sonnet fallback, then a canned reply

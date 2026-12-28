@@ -3,7 +3,7 @@ title: What the screening asks
 status: agreed
 date: 2026-12-26
 basis: Evidence + Judgment
-backed_by: [../investigations/vehicle-and-licence-rules.md, ../investigations/schedule-fit-claim-check.md, ../investigations/lead-scoring-and-city-supply.md]
+backed_by: [../investigations/vehicle-and-licence-rules.md, ../investigations/schedule-fit-claim-check.md, ../investigations/lead-scoring-and-city-supply.md, ../investigations/comparable-chains-rider-ops.md]
 settings: [insurance_reask_enabled, bicycles_allowed]
 ---
 # What the screening asks

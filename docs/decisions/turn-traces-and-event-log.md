@@ -3,7 +3,7 @@ title: A trace of every turn and an event log, for debugging, evals, reports and
 status: agreed
 date: 2026-12-28
 basis: Judgment
-backed_by: [../investigations/observability-tools.md]
+backed_by: [../investigations/observability-tools.md, ../investigations/observability-posthog.md]
 settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggregate_retention]
 ---
 # A trace of every turn and an event log, for debugging, evals, reports and improvement

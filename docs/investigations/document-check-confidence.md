@@ -4,7 +4,7 @@ question: How far can software be trusted to check a driving licence photo, and 
 date: 2026-12-26
 strength: Moderate
 status: on-site needed
-feeds_decisions: [../decisions/onboarding-document-checks.md, ../decisions/claim-now-prove-later.md]
+feeds_decisions: [../decisions/onboarding-document-checks.md, ../decisions/claim-now-prove-later.md, ../decisions/licence-upload-before-recruiter.md]
 supersedes: none
 superseded_by: none
 ---

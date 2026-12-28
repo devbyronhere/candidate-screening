@@ -4,7 +4,7 @@ question: Since Grupo Sazón is fictional, how do real own-fleet chains in Spain
 date: 2026-12-27
 strength: Moderate
 status: desk done
-feeds_decisions: [../decisions/store-matching-by-distance.md, ../decisions/screening-questions.md]
+feeds_decisions: [../decisions/store-matching-by-distance.md, ../decisions/screening-questions.md, ../decisions/right-to-work-and-age.md, ../decisions/vehicle-supply-per-store.md]
 supersedes: none
 superseded_by: none
 ---

@@ -4,7 +4,7 @@ question: How should a live recruiter queue estimate waits, and when should it o
 date: 2026-12-26
 strength: Weak
 status: on-site needed
-feeds_decisions: []
+feeds_decisions: [../decisions/whatsapp-first-24h-window.md]
 supersedes: none
 superseded_by: none
 ---

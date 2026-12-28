@@ -3,7 +3,7 @@ title: Redacted logs, signed webhooks, secrets in env, candidate text as data
 status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
-backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
+backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
 settings: [log_message_bodies, public_base_url]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data

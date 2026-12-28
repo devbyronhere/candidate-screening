@@ -4,7 +4,7 @@ question: Does the WhatsApp Business Policy let us ask candidates for licence or
 date: 2026-12-26
 strength: Strong
 status: on-site needed
-feeds_decisions: [../decisions/documents-via-upload-page.md, ../decisions/whatsapp-boundary.md, ../decisions/reply-checks-and-allowed-facts.md]
+feeds_decisions: [../decisions/documents-via-upload-page.md, ../decisions/whatsapp-boundary.md, ../decisions/reply-checks-and-allowed-facts.md, ../decisions/claim-now-prove-later.md, ../decisions/recruiter-portal-and-whatsapp.md]
 supersedes: none
 superseded_by: none
 ---

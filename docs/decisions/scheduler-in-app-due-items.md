@@ -3,7 +3,7 @@ title: In-app scheduler ticking over a due-items table
 status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
-backed_by: [../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
+backed_by: [../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md, ../investigations/hosting-fly-vs-vercel.md]
 settings: [scheduler_tick_seconds]
 ---
 # In-app scheduler ticking over a due-items table

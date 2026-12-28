@@ -4,7 +4,7 @@ question: What should the mobile recruiter portal, upload page and login be buil
 date: 2026-12-27
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/web-framework-fastapi.md, ../decisions/portal-ui-htmx.md, ../decisions/portal-login-password-session.md, ../decisions/document-upload-storage.md]
+feeds_decisions: [../decisions/web-framework-fastapi.md, ../decisions/portal-ui-htmx.md, ../decisions/portal-login-password-session.md, ../decisions/document-upload-storage.md, ../decisions/agent-logic-independent-of-framework.md]
 supersedes: none
 superseded_by: none
 ---

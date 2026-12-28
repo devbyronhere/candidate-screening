@@ -498,6 +498,19 @@
 - **Would change if:** the client already uses one of these tools, or won't sign a second data agreement. Then Sentry alone.
 - **Detail:** [observability tools](investigations/observability-tools.md), [evals in pytest](decisions/evals-pytest-yaml-scenarios.md)
 
+### ATS integration, design only · Proposed
+- **I'd choose:** Fountain, behind one small `AtsClient` interface, fed by an outbox table our scheduler already ticks over. Not built: the brief asks for the design.
+- **Because:**
+  - It's the only one of the seven I compared that's built for this hire: riders, high volume, a funnel per location.
+  - Its public API covers every write we need, and it sends signed webhooks for stage changes.
+  - The outbox row is saved with the status change, so a crash never loses a push. A nightly reconcile catches missed webhooks.
+  - Our tool owns the status until handoff and Fountain after, so the two never disagree about who decides.
+- **The catch:** it needs an email, which the chat never asks for, so the upload page asks and the push waits. There's no self-serve account and no confirmed sandbox.
+- **Not:** Workable, the easiest to connect to but not built for riders at volume. It's the pick if we need a working connection this week. Not SmartRecruiters, the runner-up on fit.
+- **What to say:** "I'd push verified candidates to Fountain through an outbox, so nothing is lost if either side is down. Photos and ID numbers never leave our system. The adapter is one file, so if you already have an ATS, we use yours."
+- **Would change if:** the client already has an ATS (use it), or needs EU hosting that Fountain can't confirm (SmartRecruiters).
+- **Detail:** [ATS integration](decisions/ats-integration.md)
+
 ### Python 3.14 with uv, ruff and pytest · Agreed
 - **I chose:** Python 3.14, uv, ruff, pytest and a `src/` layout.
 - **Because:**

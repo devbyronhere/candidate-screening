@@ -3,7 +3,7 @@ title: SQLite on a persistent volume, through SQLModel
 status: agreed
 date: 2026-12-28
 basis: Judgment
-backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
+backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md, ../investigations/hosting-fly-vs-vercel.md]
 settings: none
 ---
 # SQLite on a persistent volume, through SQLModel
