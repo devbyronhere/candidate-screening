@@ -4,7 +4,7 @@ question: For a WhatsApp screening agent on FastAPI and the Anthropic SDK, which
 date: 2026-12-28
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/logging-security-privacy.md, ../decisions/turn-traces-and-event-log.md, ../decisions/model-timeouts-and-fallback.md]
+feeds_decisions: [../decisions/logging-security-privacy.md, ../decisions/turn-traces-and-event-log.md, ../decisions/model-timeouts-and-fallback.md, ../decisions/evals-pytest-yaml-scenarios.md]
 supersedes: none
 superseded_by: none
 ---

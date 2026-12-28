@@ -428,13 +428,15 @@
 - **Would change if:** a client needs non-developers to tune settings themselves. That's the Django move.
 - **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)
 
-### Evals in pytest from YAML scenarios · Proposed
-- **I chose:** one pytest runner. Each YAML scenario drives the real agent with exact checks on fields and status. Simulated candidate behind a flag.
+### Evals in pytest from YAML scenarios · Agreed
+- **I chose:** one pytest runner now. Each YAML scenario drives the real agent with exact checks on fields and status. Simulated candidate behind a flag. Langfuse is planned for the pilot, beside it.
 - **Because:**
   - Gate 9 is the most convincing thing to show a reviewer. One command, repeatable checks.
   - The Batch API suits only single-turn tests, so multi-turn runs use the async client.
   - Recorded model calls replay, so CI runs without an API key.
-- **Not:** promptfoo or similar. Built for single prompts, not stateful multi-turn flows.
+  - It works well with adding Langfuse later. Langfuse traces and scores real conversations and compares eval runs, but it doesn't drive a multi-turn flow or check fields and statuses. So the scenarios stay, and Langfuse adds the reporting on top. Nothing is thrown away.
+- **Not:** promptfoo or similar, built for single prompts, not stateful multi-turn flows. Not Langfuse for the hand-in: a second hosted service (about $143 a month at pilot volume), heavy to self-host, and message text would leave our database unless turned off.
+- **What to say:** "I wrote the evals as pytest scenarios because our flow is multi-turn and stateful, and I want exact checks on fields, statuses and nudge timing. That's the part no off-the-shelf tool gives you. For the pilot I'd add Langfuse beside it, to trace and score real conversations and compare eval runs across prompt versions, with message text kept out."
 - **Would change if:** a client-supplied eval tool or labelled real conversations.
 - **Detail:** [Evals in pytest from YAML scenarios](decisions/evals-pytest-yaml-scenarios.md)
 
