@@ -36,7 +36,8 @@ This replaces `config/defaults.py` in the [settings in config](settings-in-confi
   - **Live tuning waits for the tool built for it.** Django admin brings change history per record, fine-grained permissions and a Spanish UI ([SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). SQLAdmin has no history page and no Spanish UI, so tuning built on it now would be a half-version that Django replaces.
   - **YAML now doesn't block it.** The same Pydantic models keep validating, the YAML becomes the defaults Django's settings start from, and the agent is unchanged because it only reads settings ([agent logic](agent-logic-independent-of-framework.md)).
   - **Nothing is thrown away:** no override table, edit forms or reset button built on SQLAdmin only to be replaced.
-  - **Caveat:** editable settings in Django bring the two layers, and so drift, back. That's a conscious trade at that stage: ops staff tuning without a developer is worth it then, and Django's history page and permissions make the drift visible.
+  - **No drift in Django either (Byron, 28 Dec):** at the move, a one-off migration imports the YAML into the database and the YAML files are deleted. The Django admin is then the single source of truth, so there's only one layer and nothing to drift from. Business settings live in database models edited in the admin, not in Django's `settings.py`, which still needs a deploy.
+  - **What we trade then:** settings are no longer reviewed in git pull requests. Django admin's history per record (or django-simple-history) becomes the change log, and an export command dumps the live settings to a file for tests, evals and backups.
 
 ## Chosen and why
 **A, changed only by a push.**

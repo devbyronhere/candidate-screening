@@ -92,4 +92,4 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Evals in pytest from YAML scenarios](evals-pytest-yaml-scenarios.md) | One runner, exact checks, simulated candidate behind a flag | Judgment + Evidence | Proposed |
 | [Turn traces and event log](turn-traces-and-event-log.md) | Every turn's reasoning and every event recorded in the database from day one; report command after the gate; reports and suggestions v2 | Judgment | Agreed |
 | [Redacted logs, signed webhooks, secrets in env](logging-security-privacy.md) | Hashed numbers, no bodies in logs, signature check, candidate text as data | Evidence + Judgment | Proposed |
-| [Python 3.13 with uv, ruff and pytest](python-tooling-uv-ruff.md) | One-command setup, src layout | Judgment | Proposed |
+| [Python 3.13 with uv, ruff and pytest](python-tooling-uv-ruff.md) | One-command setup, src layout | Judgment | Agreed |

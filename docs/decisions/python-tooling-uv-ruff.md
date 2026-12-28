@@ -1,14 +1,14 @@
 ---
 title: Python 3.13 with uv, ruff, pytest and a src layout
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Judgment
 backed_by: none
 settings: none
 ---
 # Python 3.13 with uv, ruff, pytest and a src layout
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026, as recommended, so the build could start. It was the only proposed decision the first build steps needed.
 
 ## At a glance
 - **Decision:** Python 3.13, uv for install and the lockfile, ruff for lint and format, pytest for tests, and a `src/` package with `tests/`, `evals/` and `config/` beside it.
