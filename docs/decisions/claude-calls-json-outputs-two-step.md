@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md]
-settings: [llm_max_tokens, llm_schema_in_prompt_calls]
+settings: [llm_max_tokens, llm_schema_in_prompt_calls, llm_price_usd_per_million_tokens, max_cost_per_screening_usd]
 ---
 # Call Claude with JSON outputs, in two steps per turn
 
@@ -69,6 +69,22 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 **How we got here:**
 - Planned fix: group the fields under the 16 limit. The live probe showed a second, size limit.
 - Shrinking the schema in other ways also failed, so the choice became "who enforces the shape": the API on Sonnet, or our code on Haiku.
+
+## Cost limit per screening
+
+Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+
+**TL;DR:** a screening may spend up to $1 on Claude calls (`max_cost_per_screening_usd`). Past that, evals fail the run, and a live chat carries on but logs `cost_limit_reached` and flags the candidate for a recruiter.
+
+- **I chose a $1 limit because** a screening measures about 1.5 cents (the table above), so $1 never touches a normal chat and only catches runaway retry loops or prompt growth. Byron's call. Basis: Judgment on Evidence (the measured cost).
+- **How spend is counted:** each attempt records input, output, cache read and cache write tokens. `agent/cost.py` turns them into dollars with `llm_price_usd_per_million_tokens` (Claude API list prices, Dec 2026: Haiku 5.5 $0.10 in, $0.50 out; Sonnet 5.6 $2.00 in, $10.00 out; cache reads 0.1 times input, cache writes 1.25 times). A model missing from the table pays the dearest listed price, so spend can only be overstated.
+- **In evals:** every scorecard line shows the run's spend, and a run over the limit fails even when every check passes. Replayed calls recorded without token counts count as zero.
+- **At runtime:** after each turn, spend is summed from the candidate's stored turn traces. The first time it passes the limit, the candidate gets the `cost_limit_reached` flag (shown in the portal) and a `cost_limit_reached` event with the spend and the limit, no message text. It fires once, never on later turns.
+- **Not:** stopping the conversation at the limit. A candidate must never hit a dead end because of our costs. A recruiter decides what to do.
+- **Would change if:** real traffic shows normal screenings near the limit (raise it), or a loop runs up real money before a recruiter looks (add an alert, or stop model calls and hand over to canned wording).
+
+**How we got here:**
+- Byron set the $1 limit. The runtime behaviour (flag, don't stop) started as a Judgment and he agreed it on 29 Dec, provisionally, while he reviews it on the decisions page.
 
 ## Risks
 - Haiku returns JSON that doesn't match (schema not enforced on the main model for extract): Pydantic check, one retry with feedback, then Sonnet enforced. The rate shows in each attempt's result code.

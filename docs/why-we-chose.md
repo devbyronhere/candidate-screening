@@ -275,6 +275,10 @@
   - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
 - **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay 23 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
 - **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
+- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.5 cents, so $1 never touches a normal chat and only catches runaway retry loops.
+  - Evals fail a run over the limit and every scorecard shows its spend.
+  - A live chat over it carries on, logs `cost_limit_reached` and flags the candidate for a recruiter, once. **Not** stopping the chat: a candidate must never hit a dead end because of our costs.
+  - Spend comes from each call's input, output and cache tokens at list prices, which are settings.
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
 ### Model timeouts and fallback · Agreed
