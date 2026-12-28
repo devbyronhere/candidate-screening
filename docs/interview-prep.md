@@ -48,7 +48,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Code owns the rules:** every gate and outcome is plain, testable code, so a bad model answer can only ever mean "ask again", never "reject" ([technical design](technical-design.md)).
 - **Compliance designed in, not bolted on:** no IDs in chat, a human on every rejection, separate consent for the talent pool.
 - **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so tuning one is a one-line YAML change and a push, never a code change. No live tuning, so the repo is always the truth ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
-- **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [ideas list](ideas.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](../README.md#built-to-extend)).
+- **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [roadmap](roadmap.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](../README.md#built-to-extend)).
 
 ---
 
@@ -376,11 +376,11 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **TL;DR:** finish the 9-point gate first. Then the live queue, then the pilot upgrades.
 
-- **After the gate, in order:** 1. peak-shift fit score (cheap because the availability grid exists, and it ties screening to the client's staffing need), 2. masked calls so recruiters don't expose their own number, 3. live queue and callbacks. See [ideas](ideas.md).
+- **After the gate, in order:** 1. peak-shift fit score (cheap because the availability grid exists, and it ties screening to the client's staffing need), 2. masked calls so recruiters don't expose their own number, 3. live queue and callbacks. See the [roadmap](roadmap.md#2-next-features).
 - **Then:** AI document pre-checks labelled "assistive, not proof", a full admin panel with a change log, weekly recruiter digest.
 - **For a pilot:** a production WhatsApp sender after Meta verification, Postgres in the EU, photos in a private bucket, a queue and worker, recruiter SSO, an EU-hosted model with a signed DPA.
 - **v2:** WhatsApp Flows for fixed-choice answers with a text fallback, mixed vehicle fleets, WhatsApp calls on the company number.
-- Links: [ideas](ideas.md), [core-first gate](decisions/core-first-gate.md), [technical design, pilot path](technical-design.md).
+- Links: [roadmap](roadmap.md), [core-first gate](decisions/core-first-gate.md), [technical design, pilot path](technical-design.md).
 
 ---
 
@@ -420,7 +420,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **"What did you cut, and why?"**
 - Cut until the gate passes: voice agent, RAG (no FAQ was provided), analytics, ATS spec, admin panel, AI document checks, masked calls, live queue, WhatsApp Flows.
 - Why: the build is 40% of the score and bonuses are 10%. A slick core beats a flaky feature list. Re-engagement, multi-language, guardrails and evals are done in the core because the client's problem makes them central.
-- Links: [core-first gate](decisions/core-first-gate.md), [ideas](ideas.md), [requirements](requirements.md).
+- Links: [core-first gate](decisions/core-first-gate.md), [roadmap](roadmap.md), [requirements](requirements.md).
 
 **"Did you over-engineer this for a take-home?"**
 - Fair question. The design is broad, the build is narrow: the 9-point gate is the build scope, everything else is documented so the reviewer sees I thought about it.

@@ -26,7 +26,7 @@ Status: agreed by Byron on 28 Dec 2026, as pytest scenarios now with Langfuse pl
 - Keep the scenarios and their exact checks as they are; Langfuse adds reports, not the checks.
 - Send each eval run's scorecard to Langfuse as scores on a dataset run, so prompt versions compare side by side.
 - In the pilot, trace live turns with content capture off (reason codes and timings only, as in our own `turn_trace`), and score a sample with the naturalness judge.
-- Decide then whether it replaces or joins the error tracker ([ideas](../ideas.md), pilot rows).
+- Decide then whether it replaces or joins the error tracker ([roadmap](../roadmap.md), production ready).
 
 The what of the evals (three layers, our own expected answers, Claude as baseline) is already agreed in [evals with Claude as the baseline](evals-with-claude-as-baseline.md). This decision covers only how they run.
 

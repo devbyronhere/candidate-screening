@@ -14,7 +14,7 @@ The candidate messages first on WhatsApp, the agent collects everything inside t
 The aim is to meet the client's need as fast as possible with a small, sound core, then add the rest on top without rebuilding it.
 - **The core** is what the [9-point gate](docs/decisions/core-first-gate.md) checks: screening on WhatsApp, the three outcomes, nudges, the recruiter portal and evals.
 - **The seams are built in from day one**, so later features plug in rather than force a rewrite: every tunable value is a setting, every turn is traced, there's one sender interface, the store and vehicle data model already allows mixed fleets, and hosted observability can be added on top of the traces.
-- **Everything else is on the [ideas list](docs/ideas.md)**, sorted by when (after the gate, v2, pilot), each with the client problem it solves and the decision it builds on.
+- **Everything else is on the [roadmap](docs/roadmap.md)**, in three tiers: production ready (before a pilot with real candidates), next features, and later options. Each item says why it matters, links the decision it builds on and has a rough size.
 
 ## Where to look
 | You want | Go to |
@@ -26,7 +26,7 @@ The aim is to meet the client's need as fast as possible with a small, sound cor
 | Why we chose what we chose | [docs/decisions/](docs/decisions/README.md) |
 | The research behind it | [docs/investigations/](docs/investigations/README.md) |
 | What we assumed, and how to check it | [docs/assumptions.md](docs/assumptions.md), [docs/on-site-checks.md](docs/on-site-checks.md) |
-| What's parked for later | [docs/ideas.md](docs/ideas.md) |
+| What's needed for production, and what comes next | [docs/roadmap.md](docs/roadmap.md) |
 | Which requirement is built where | [docs/requirements.md](docs/requirements.md) |
 | Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
 | Run it on WhatsApp: Twilio sandbox, tunnel or Railway | [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md) |
@@ -115,4 +115,4 @@ message ─► extract (Claude, JSON) ─► apply + decide (code) ─► reply 
 More in [docs/technical-design.md](docs/technical-design.md).
 
 ## Potential improvements
-See [docs/ideas.md](docs/ideas.md).
+See the [roadmap](docs/roadmap.md): what must exist before a pilot, the next features, and later options.

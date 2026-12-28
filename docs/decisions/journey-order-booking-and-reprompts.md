@@ -34,7 +34,7 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - The booking shows in the recruiter tool with the candidate's summary.
 - One reminder before the call (`call_reminder_enabled`), a paid utility template if outside the window.
 - This covers the brief's "interview scheduling" bonus.
-- **v2:** "a recruiter is free now, call?" is the live queue idea on [ideas](../ideas.md).
+- **v2:** "a recruiter is free now, call?" is the live queue on the [roadmap](../roadmap.md#2-next-features).
 
 ## Re-prompts
 **Default pattern:**

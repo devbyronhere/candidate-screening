@@ -1,7 +1,7 @@
 # Decisions
 
 One file per decision. Each starts with "At a glance", then the detail, then what would change it.
-Many decisions choose the simplest thing that meets the brief now and leave a clear path for later. Those later steps live on the [ideas list](../ideas.md), and each decision links to the ideas it makes possible.
+Many decisions choose the simplest thing that meets the brief now and leave a clear path for later. Those later steps live on the [roadmap](../roadmap.md), and each decision links to the ideas it makes possible.
 Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess with an on-site check). Research behind each decision is in [investigations](../investigations/).
 
 ## Process

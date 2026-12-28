@@ -27,7 +27,7 @@ Status: proposed, pending Byron's review. Likelihood and impact are Judgment. Th
 | Phone camera capture varies; some browsers ignore `capture` | Medium | Low | Falls back to the file picker; test on a real iPhone and Android | [Uploads](decisions/document-upload-storage.md) | Evidence, [portal stack](investigations/portal-stack.md) |
 | Licence photos leak (most sensitive data we hold) | Low | High | Single-use links, behind login, EXIF stripped, outside static, purge at retention end | [Uploads](decisions/document-upload-storage.md) | Judgment |
 | Portal looks plain to a reviewer | Medium | Medium | Design pass on the queue and candidate card | [Portal UI](decisions/portal-ui-htmx.md) | Judgment |
-| Running out of time before hand-in | Medium | High | Core-first gate; ideas list stays parked | [Architecture](decisions/agent-architecture-state-machine.md), [core first](decisions/core-first-gate.md) | Judgment |
+| Running out of time before hand-in | Medium | High | Core-first gate; the [roadmap](roadmap.md) stays parked | [Architecture](decisions/agent-architecture-state-machine.md), [core first](decisions/core-first-gate.md) | Judgment |
 | Demo video runs long or a live step fails on camera | Medium | Medium | Script it to about 5 min, record against the test clock, keep a backup recording | [Sender](decisions/sender-interface-and-simulated-templates.md) | Judgment |
 
 ## Day-one checks

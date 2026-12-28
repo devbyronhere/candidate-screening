@@ -28,7 +28,7 @@ The data model allows `vehicle_supplied = mixed` with a count per vehicle type, 
 - **Recruiter routing:** a recruiter needs to know which candidate to call for which store, given what's free, which turns the queue into a matching problem.
 - **What the candidate is told:** "this store may have a moto for you" is a softer promise that needs its own wording.
 
-Listed on [ideas](../ideas.md).
+Listed on the [roadmap](../roadmap.md#2-next-features).
 
 ## What would change it
 - One policy for every store: replace the per-store setting with one global setting.

@@ -38,7 +38,7 @@ How it's built (architecture, message flow, data model, layout) is in [technical
 | Guardrails and data privacy | ID data and AI hiring law | [WhatsApp boundary](decisions/whatsapp-boundary.md), [human sign-off](decisions/human-sign-off-on-outcomes.md) |
 | Tests and evals | How we prove the gate | [evals](decisions/evals-with-claude-as-baseline.md) |
 
-Other bonuses (voice, RAG, analytics, scheduling, ATS and deployment design) are on [ideas.md](ideas.md), after the gate.
+Other bonuses (voice, RAG, analytics, scheduling, ATS and deployment design) are on the [roadmap](roadmap.md), after the gate.
 
 ## Deliverables
 | Deliverable | Where | Status |

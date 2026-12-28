@@ -11,7 +11,7 @@ WhatsApp screening agent plus a recruiter tool for Grupo Sazón (fictional clien
 Don't read docs/investigations/ unless a task needs the evidence behind a decision. Start from its README.
 
 ## Working rules
-- **Core first.** Nothing from [docs/ideas.md](docs/ideas.md) gets built until every gate item below passes. New ideas go on that list, not into the code.
+- **Core first.** Nothing from the [roadmap](docs/roadmap.md)'s next features or later sections gets built until every gate item below passes. New ideas go on the roadmap, not into the code.
 - **Decisions live in docs/decisions/.** If the code needs a choice that isn't recorded, stop and ask. Don't decide silently.
 - **When Byron agrees or changes a decision** (in chat or on the review page, whose picks are in its `reviews` collection), in the same change: set the decision file's status and date, record the reason and any "How we got here" turning points, update the [decisions index](docs/decisions/README.md), and update its block in [why we chose it](docs/why-we-chose.md). The sheet is what he revises from before being questioned, so every block says "I chose X because Y".
 - **Every tunable value is a setting** in config/, with its default, a one-line reason and a link to its decision. No magic numbers in src/. Where a choice rests on an assumption or on how people will really behave, make it a setting rather than hard-coding it.
@@ -36,7 +36,7 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 in progress, qualified, verified, not now, not eligible. Defined in [docs/decisions/outcomes-and-statuses.md](docs/decisions/outcomes-and-statuses.md).
 
 ## Layout
-- docs/: brief, design, requirements map, decisions, investigations, assumptions, ideas, on-site checks
+- docs/: brief, design, requirements map, decisions, investigations, assumptions, roadmap, on-site checks
 - config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
 - src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
 - migrations/: Alembic. tests/: unit tests with a fake model

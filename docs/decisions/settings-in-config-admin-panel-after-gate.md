@@ -127,7 +127,7 @@ Every setting named so far:
 
 ## Why
 - Settings in one file are easy to test and easy to show in the video.
-- The admin panel, with an AI-readable change log, is on [the ideas list](../ideas.md).
+- The admin panel, with an AI-readable change log, is on [the roadmap](../roadmap.md), under production ready, read-only.
 
 ## What would change it
 - Time left after the gate. The panel is a strong extra for the demo.

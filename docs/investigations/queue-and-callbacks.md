@@ -13,7 +13,7 @@ superseded_by: none
 ## At a glance
 - **Question:** How do we show a fair wait time, and when do we offer a callback?
 - **Answer:** Estimate the wait as place in line times average call length divided by recruiters free, and offer a callback within about 30 seconds or when the wait passes 5 minutes.
-- **Changed in the build:** nothing yet. This supports the live queue on the [ideas list](../ideas.md), which comes after the core gate.
+- **Changed in the build:** nothing yet. This supports the live queue on the [roadmap](../roadmap.md#2-next-features), which comes after the core gate.
 - **Confidence:** Weak. The maths is standard, but patience data is a survey of call-centre staff, from phone queues, not chat.
 - **Open on site:** real screening call length and recruiter online hours.
 

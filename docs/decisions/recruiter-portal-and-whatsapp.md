@@ -9,7 +9,7 @@ settings: [recruiter_nudges, recruiter_nudge_recipients]
 # Recruiter portal first, WhatsApp for nudges, contact through the company number
 
 ## At a glance
-- **Decision:** every recruiter action happens in a mobile-friendly web portal. WhatsApp only nudges recruiters, with counts, times and links. Recruiters message candidates from the portal, sent from the company WhatsApp number. "Call" opens the phone dialler in v1. Masked calls are the second add-on after the gate, after the peak-shift fit score (order agreed 28 Dec, see [ideas](../ideas.md)).
+- **Decision:** every recruiter action happens in a mobile-friendly web portal. WhatsApp only nudges recruiters, with counts, times and links. Recruiters message candidates from the portal, sent from the company WhatsApp number. "Call" opens the phone dialler in v1. Masked calls are the second add-on after the gate, after the peak-shift fit score (order agreed 28 Dec, see the [roadmap](../roadmap.md#2-next-features)).
 - **Why:** recruiters use personal phones, and candidate chats on personal WhatsApp are a GDPR risk the AEPD has fined employers for. The market standard is a company number with a shared inbox ([recruiter phones](../investigations/recruiter-phones-and-whatsapp.md)).
 - **Basis:** Evidence for the WhatsApp rules and the legal risk, Judgment for the split between v1 and later.
 - **What would change it:** the client issuing work phones, or Meta business verification making WhatsApp calls easy.
@@ -56,4 +56,4 @@ Ruled out: names, answers or photos in recruiter messages; confirming rejections
 
 ## Later
 - **After the gate:** masked calls (option B), the weekly digest.
-- **v2:** candidates call the company WhatsApp number (free), ringing a recruiter in the browser; business-initiated WhatsApp calls after permission. Both need Meta business verification and a proof of concept. Read-only WhatsApp assistant. See [ideas](../ideas.md).
+- **v2:** candidates call the company WhatsApp number (free), ringing a recruiter in the browser; business-initiated WhatsApp calls after permission. Both need Meta business verification and a proof of concept. Read-only WhatsApp assistant. See the [roadmap](../roadmap.md).

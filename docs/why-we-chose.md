@@ -7,7 +7,7 @@
 ## Process
 
 ### Core first, behind a 9-point gate · Agreed
-- **I chose:** nothing outside the core gets built until all 9 gate points pass. Ideas go on the ideas list.
+- **I chose:** nothing outside the core gets built until all 9 gate points pass. Ideas go on the [roadmap](roadmap.md).
 - **Because:**
   - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.
   - A reviewer tries the demo first. If the core breaks, the docs don't save it.

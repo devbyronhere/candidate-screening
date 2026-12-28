@@ -57,7 +57,7 @@ send(reply, buttons=build_buttons(step))
 
 All modes live in one setting, `reply_checks`, one entry per check, with the defaults above.
 
-**Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([ideas](../ideas.md)).
+**Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([roadmap](../roadmap.md#2-next-features)).
 
 ## Allowed facts
 **What it is:** the set of facts the model may mention in this reply. Anything factual in the reply that isn't in the set counts as invented.
@@ -102,4 +102,4 @@ These are the questions that shaped this decision, kept so the reasoning can be 
 - Watch two numbers in a pilot: how often each check fires, and the fallback rate. Above about 2% means a check is too strict.
 
 ## Known limit
-Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered by the prompt, by only giving outcome wording once code has a confirmed outcome, and by the judge in evals. A small model-based checker for risky stages is a [v2 idea](../ideas.md), only if evals show leaks.
+Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered by the prompt, by only giving outcome wording once code has a confirmed outcome, and by the judge in evals. A small model-based checker for risky stages is a [next feature](../roadmap.md#2-next-features), only if evals show leaks.
