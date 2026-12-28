@@ -36,15 +36,18 @@ build-backend = "hatchling.build"
 packages = ["src/screening"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "evals"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -p screening.evals.pytest_plugin"
+markers = [
+    "live: real Claude calls, skipped unless --live (costs money)",
+]
 
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["src", "tests"]
+src = ["src", "tests", "evals"]
 # Docs keep their code samples as written; ruff only owns the Python files.
 extend-exclude = ["docs", "*.md"]
 

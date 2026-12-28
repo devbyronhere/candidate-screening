@@ -189,6 +189,9 @@ class Settings(_Frozen):
     session_cookie_days: float = Field(gt=0)
     portal_list_limit: int = Field(gt=0)
 
+    # Scenario evals
+    eval_turn_gap_seconds: float = Field(ge=0)
+
     @model_validator(mode="after")
     def _cross_checks(self) -> Settings:
         ids = [s.id for s in self.stores]

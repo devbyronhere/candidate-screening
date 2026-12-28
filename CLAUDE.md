@@ -40,13 +40,15 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 - config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
 - src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
 - migrations/: Alembic. tests/: unit tests with a fake model
-- evals/scenarios/, samples/: scenario evals, exported conversations (runner not built yet)
+- evals/scenarios/, evals/cassettes/, samples/: scenario evals, recorded model calls, exported conversations. Runner in src/screening/evals/
 
 ## Commands
 - Install: `uv sync`
 - Test: `uv run pytest` (no network; the model is faked)
 - Lint and format: `uv run ruff check .` and `uv run ruff format --check .`
 - Migrations: `uv run alembic upgrade head`, `uv run alembic check`; new one with `uv run alembic revision --autogenerate -m "<what>"`
-- Run and eval commands: add when the webhook and eval runner exist.
+- Evals (replay, offline): `uv run pytest evals`; one file with `-k <scenario>`
+- Evals live (real Claude calls, costs money, never in CI): `uv run pytest evals --live -k <scenario>`; add `--record-cassettes` to save them for replay, `--export-samples` to write samples/
+- Run command: add when the webhook exists.
 
 Coding rules and how each is checked: [docs/coding-rules.md](docs/coding-rules.md).

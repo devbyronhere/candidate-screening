@@ -1,0 +1,27 @@
+{
+  "scenario": "under-18",
+  "path": "main",
+  "variant": "base",
+  "source": "hand-written",
+  "note": "Written by hand to prove the harness offline. Each extraction holds only what the candidate's message says; every reply call fails, so the agent's pre-written wording is used.",
+  "default_reply": {"failure": "timeout"},
+  "turns": {
+    "t1": {"extract": [{"value": {"language": "es"}}]},
+    "t2": {"extract": [{"value": {"language": "es", "full_name": "Luis Fernando Gómez Araiza"}}]},
+    "t3": {"extract": [{"value": {"language": "es", "age_18_plus": false}}]},
+    "t4": {"extract": [{"value": {"language": "es", "plan_has_plan": true, "plan_ready_by_text": "el 2 de marzo"}}]},
+    "t5": {"extract": [{"value": {"language": "es", "right_to_work": "yes", "right_to_work_basis": "citizen"}}]},
+    "t6": {"extract": [{"value": {"language": "es", "location_text": "Ciudad Satélite, 53100", "own_vehicle": true, "vehicle_type": "motorbike"}}]},
+    "t7": {"extract": [{"value": {"language": "es", "store_choice": "all"}}]},
+    "t8": {"extract": [{"value": {"language": "es", "licence_held": false}}]},
+    "t9": {"extract": [{"value": {"language": "es", "insured_for_rider": "yes"}}]},
+    "t10": {"extract": [{"value": {"language": "es", "availability": "part_time"}}]},
+    "t11": {"extract": [{"value": {"language": "es", "preferred_schedule": "afternoon"}}]},
+    "t12": {"extract": [{"value": {"language": "es", "shift_grid": {"mon": null, "tue": null, "wed": null, "thu": null, "fri": ["dinner"], "sat": ["dinner"], "sun": ["dinner"]}}}]},
+    "t13": {"extract": [{"value": {"language": "es", "confirmation": "yes"}}]},
+    "t14": {"extract": [{"value": {"language": "es", "start_date_text": "el 2 de marzo"}}]},
+    "t15": {"extract": [{"value": {"language": "es", "experience_years": 0, "experience_platforms": []}}]},
+    "t16": {"extract": [{"value": {"language": "es", "confirmation": "yes"}}]},
+    "t17": {"extract": [{"value": {"language": "es", "keep_me": "yes", "confirmation": "yes"}}]}
+  }
+}

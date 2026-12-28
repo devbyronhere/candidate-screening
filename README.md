@@ -42,6 +42,21 @@ uv run alembic upgrade head  # create or update data/screening.db
 
 Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Nothing in the tests uses them.
 
+## Run the evals
+**TL;DR:** the scenario files in `evals/scenarios/` replay through the real agent inside `uv run pytest`. Replay is the default and needs no key.
+
+| You want | Command |
+|---|---|
+| Replay every scenario that has a cassette (offline, free) | `uv run pytest evals` |
+| One scenario | `uv run pytest evals -k under-18` |
+| Live run against Claude (real calls, **costs money**) | `uv run pytest evals --live -k <scenario>` |
+| Live run that also records cassettes for replay | `uv run pytest evals --live --record-cassettes -k <scenario>` |
+| Write passing conversations to `samples/` | add `--export-samples` |
+
+- Live runs need `ant auth login` or `ANTHROPIC_API_KEY`. Keep them narrow with `-k`: the full suite is about 160 runs.
+- A cassette holds the model's recorded outputs for one scenario, path and wording, in `evals/cassettes/<scenario>/<path>--<variant>.json`. A run with no cassette, or one using something the runner can't drive yet, is skipped with the reason.
+- After each run pytest prints a scorecard: checks passed, failed and not checked yet. A check the runner can't do yet is listed, never counted as a pass.
+
 ## Try the portal
 The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript.
 
