@@ -29,4 +29,5 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
 ### When the code starts
+- [ ] Day-one Twilio test: stop the server, send a sandbox message, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
 - [ ] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)).

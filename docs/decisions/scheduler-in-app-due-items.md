@@ -3,7 +3,7 @@ title: In-app scheduler ticking over a due-items table
 status: proposed
 date: 2026-12-27
 basis: Judgment + Evidence
-backed_by: [../investigations/hosting.md]
+backed_by: [../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
 settings: [scheduler_tick_seconds]
 ---
 # In-app scheduler ticking over a due-items table

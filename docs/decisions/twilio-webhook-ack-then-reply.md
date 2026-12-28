@@ -3,7 +3,7 @@ title: Answer Twilio's webhook at once, reply through the REST API
 status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment
-backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md]
+backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
 settings: [send_min_interval_seconds]
 ---
 # Answer Twilio's webhook at once, reply through the REST API
@@ -42,7 +42,12 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
   - **Stale reply rule:** if the candidate has written since the failed send, the old reply is dropped and a fresh turn runs with everything they've said.
   - **Closing window rule:** a retry never lands after the 24 hour window closes, because free-form messages aren't allowed then. Retries stop and the candidate moves to the template nudge (simulated in the sandbox) and the recruiter.
   - Every attempt is an event row and timed in the trace.
-  - **Why we don't worry about inbound messages during a Twilio outage (Byron, 28 Dec):** if Twilio is down, we stop receiving candidates' messages too. Those are expected to arrive once Twilio is back, and any that arrive are stored at once. A new message then supersedes the failed reply under the stale reply rule: the old reply is dropped and a fresh turn answers everything. Basis: Assumption, that Twilio or Meta hold and redeliver inbound messages after an outage; not checked against their docs ([assumptions](../assumptions.md)).
+  - **Why we don't worry about inbound messages during a Twilio outage (Byron, 28 Dec):** if Twilio is down, we stop receiving candidates' messages too. They arrive once Twilio is back, and a new message supersedes the failed reply under the stale reply rule: the old reply is dropped and a fresh turn answers everything. Checked on 28 Dec ([inbound delivery](../investigations/twilio-inbound-delivery.md)): Meta retries delivery to the provider for up to 7 days and Twilio describes such outages as delays, so this holds, though no Twilio doc promises it (Evidence for Meta, Assumption for Twilio).
+- **New, proposed: catching up on messages missed while our server is down.** The same check found Twilio does not redeliver to us later: its retries fit inside 15 seconds, and by default only a connect failure gets one retry. But Twilio stores every inbound message, listable for 400 days.
+  - **Catch-up job:** on start-up and every `inbound_reconcile_minutes` (5), list inbound messages to our WhatsApp number since the last checkpoint and process any `MessageSid` we haven't stored. This is the real safety net.
+  - **No duplicates:** handling is keyed on `MessageSid` (already unique in the data model), because Twilio retries, a fallback URL, Meta's redelivery and the catch-up job can all deliver the same message twice.
+  - **Webhook retries tuned** with Twilio's URL settings, as a setting (`twilio_webhook_overrides`, for example retry up to 3 times on connect failure, timeout or 5xx, within 15 s). Which combinations Twilio accepts is checked on day one.
+  - **Production only:** a fallback URL on separate hosting that just stores the payload. The sandbox doesn't offer one.
 - **New, proposed: delivery status.** Twilio's status callback (sent, delivered, read, failed) goes to a second small webhook and into the event log. A failed delivery is treated like a failed send.
 - **Every send is timed** in the [turn trace](turn-traces-and-event-log.md). In a pilot, the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
 
