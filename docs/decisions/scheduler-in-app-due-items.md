@@ -1,14 +1,14 @@
 ---
 title: In-app scheduler ticking over a due-items table
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
 settings: [scheduler_tick_seconds]
 ---
 # In-app scheduler ticking over a due-items table
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026. A for the hand-in, C (a worker with a queue) for the pilot.
 
 ## At a glance
 - **Decision:** APScheduler inside the app ticks every minute (`scheduler_tick_seconds`, 60). Each nudge, reminder, batch job and retention clean-up is a row with a due time. Each tick sends what is due and marks it done.
@@ -16,12 +16,33 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - **Basis:** Judgment for the design, Evidence that platform cron on Vercel Hobby runs only once a day ([hosting](../investigations/hosting.md)).
 - **What would change it:** more than one app instance. Then option C.
 
+## How we got here (28 Dec)
+- **Byron's question:** does A mean things only happen every 60 seconds? Only timed jobs wait for the tick (nudges, reminders, the 5 min, 30 min and 2 h send retries, catch-up, retention), so at most about a minute late. Replies, the holding message and the 10 s and 1 min send retries run inside the turn and don't wait. A test clock jump runs a tick at once.
+- **Restart safety comes from the table, not the scheduler.** A and B both survive a restart because due items are database rows. B only moves the trigger outside the app; if the app is down when the cron fires, the call fails and the next one catches up. So B adds nothing for us.
+- **What C adds:** more than one server without double sends (A's real ceiling: two servers would both tick), slow jobs kept off the web process, built-in retries and job visibility.
+- **Byron's justification:** "A for now, C later for scaling. For this demo A is perfect."
+
+## Moving to C later
+About 1 to 2 days (Judgment), best done together with the [webhook](twilio-webhook-ack-then-reply.md)'s move to a queue and after the [move to Postgres](database-sqlite-sqlmodel.md).
+1. Add a queue: Redis on Railway with RQ or Celery, or a Postgres-backed queue (such as Procrastinate) to avoid Redis.
+2. Wrap each job function as a task. The logic doesn't change.
+3. The tick enqueues due rows instead of running them; workers send.
+4. Workers claim rows with `FOR UPDATE SKIP LOCKED`, so two workers never send the same nudge. Needs Postgres.
+5. Deploy a worker service on Railway from the same image with a different start command.
+6. Tasks run inline in tests, so scenarios don't change.
+
+**Rules from day one that keep this cheap** (in the [coding rules](../coding-rules.md)):
+1. Each job is a plain function that takes a row id and keeps no in-memory state.
+2. Jobs are idempotent: marked done in the same transaction as the send, so a rerun sends nothing.
+3. Due items live in the database, never only in APScheduler's memory.
+4. Time comes from the `Clock`, so workers see the same test clock.
+
 ## Options
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
 | **A. APScheduler in the app, one-minute tick over a due-items table** | One service; restart-safe; works with the test clock | Single instance only (fine for the demo) | Single-instance apps |
-| B. External cron hitting an endpoint | Survives app restarts | Another thing to configure; Vercel Hobby only daily | Serverless hosting |
-| C. Separate worker with a queue (Celery beat or RQ) | Scales, robust | Extra services | The pilot at volume |
+| B. External cron hitting an endpoint | Trigger lives outside the app | Restart safety is no better than A (both rely on the table); another thing to configure; Vercel Hobby only daily | Serverless hosting |
+| C. Separate worker with a queue (Celery beat or RQ) | Several servers without double sends; slow jobs off the web process; retries and job visibility | Extra services; needs Postgres | The pilot |
 
 ## Chosen and why
 **A.** Gate 4 needs nudges that fire on time, and settings define many timed rules: `in_window_nudges`, `outside_window_nudges`, `upload_reminder_hours`, `recruiter_nudges`, `start_date_auto_promote` and the `retention_months` purge.

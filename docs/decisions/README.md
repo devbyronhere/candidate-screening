@@ -85,7 +85,7 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Host on one always-on Railway service](hosting-railway-always-on.md) | Railway Hobby in Amsterdam, never sleeps, volume for data, git-push deploys; Fly.io in Frankfurt as fallback | Evidence + Judgment | Agreed |
 | [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock | Evidence + Judgment | Proposed |
 | [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one | Evidence + Assumption | Proposed |
-| [In-app scheduler over a due-items table](scheduler-in-app-due-items.md) | One-minute tick, restart-safe because state is in the database | Judgment + Evidence | Proposed |
+| [In-app scheduler over a due-items table](scheduler-in-app-due-items.md) | One-minute tick, restart-safe because state is in the database; a worker with a queue for the pilot | Judgment + Evidence | Agreed |
 | [Store document uploads on our own volume](document-upload-storage.md) | Behind login, type and size checks, EXIF stripped, purged at retention end | Judgment + Evidence | Proposed |
 | [Portal login with password and session cookie](portal-login-password-session.md) | argon2 hashes, Secure HttpOnly cookie, CSRF tokens; SSO for the pilot | Evidence + Judgment | Proposed |
 | [Settings as YAML, validated with Pydantic](settings-yaml-pydantic.md) | Defaults and reasons in `config/*.yaml`, database overrides later; would replace `config/defaults.py` | Judgment | Proposed |

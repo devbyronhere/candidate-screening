@@ -378,13 +378,13 @@
 - **Would change if:** the day-one test fails. Then the default flips to off.
 - **Detail:** [Buttons and lists with a text fallback](decisions/interactive-messages-with-text-fallback.md)
 
-### In-app scheduler over a due-items table · Proposed
-- **I chose:** APScheduler in the app ticks every minute over a table of rows with due times.
+### In-app scheduler over a due-items table · Agreed
+- **I chose:** APScheduler in the app ticks every minute over a table of rows with due times. A worker with a queue for the pilot.
 - **Because:**
   - Nothing extra to host, and state lives in the database, so a restart loses nothing.
-  - One minute is fine because the shortest rule is about an hour of silence.
-  - Vercel Hobby cron runs only once a day.
-- **Not:** a separate worker with a queue. Scales, but extra services.
+  - One minute is fine because the shortest rule is about an hour of silence. Replies don't wait for the tick.
+- **Not:** external cron, which is no more restart-safe than the table. Not a worker with a queue yet: it's for more than one server, which the demo doesn't have.
+- **What to say:** "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Jobs are plain, idempotent functions, so moving them onto a queue is a day or two."
 - **Would change if:** more than one app instance, which would double-send.
 - **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
 
