@@ -72,7 +72,7 @@ Waiting on Byron's review in the technical decisions review page.
 
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
-| [Agent architecture, a state machine in code](agent-architecture-state-machine.md) | Code owns stages, gates and outcomes; the model only extracts fields and words replies | Judgment | Proposed |
+| [Agent architecture, a state machine in code](agent-architecture-state-machine.md) | Code owns stages, gates and outcomes; the model extracts fields and memory and words replies; add-ons for natural replies; candidate memory with typed fields and a model-kept list | Judgment | Agreed |
 | [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Proposed |
 | [Model timeouts and fallback](model-timeouts-and-fallback.md) | Haiku 5 s with 1 retry, then Sonnet once, then a canned reply | Evidence + Judgment | Proposed |
 | [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Proposed |

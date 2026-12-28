@@ -65,6 +65,10 @@ Every setting named so far:
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
 | `llm_timeout_seconds` | 5 | Judgment | Timeout per model call; the SDK default of 10 minutes is far too long for chat (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_max_retries` | 1 | Judgment | Retries on the main model before `llm_fallback_model` takes over (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
+| `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
+| `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
+| `reply_max_chars` | 300 | Judgment | Length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
 | `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
 | `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
