@@ -68,7 +68,10 @@ Every setting named so far:
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
-| `reply_max_chars` | 300 | Judgment | Length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
+| `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
+| `reply_max_chars_by_step` | Read-back 600, store list 500, outcome 500, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts only the model's text ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs. Shadow: step words, language, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
 | `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |

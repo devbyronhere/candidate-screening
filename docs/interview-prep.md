@@ -283,6 +283,31 @@ ad link ─► WhatsApp chat (24 h window open)
 - Uploads: single-use signed links, type and size checks, EXIF stripped, stored outside the static folder, behind login, deleted at retention end.
 - Links: [logging, security and privacy](decisions/logging-security-privacy.md), [upload storage](decisions/document-upload-storage.md), [risks](risks.md).
 
+**"Doesn't a state machine make the chat feel scripted?"**
+- That's option A's one weak spot, and it's in the wording, not the logic. Six add-ons fix it: the whole chat goes to the reply call, a candidate memory, side remarks acknowledged, a tone guide with varied examples, a light naturalness judge in evals, and a check on every reply.
+- Links: [agent architecture](decisions/agent-architecture-state-machine.md).
+
+**"What if the candidate said something important 12 messages ago?"**
+- A candidate memory that never drops. Four typed fields code acts on (language and Spain or Mexico wording, contact time, preferred name, deferred questions), plus a list for everything else.
+- Why the mix: typed fields for the few things that change behaviour, so they can't contradict. A list for the rest, because a field for every possible remark is over-engineered. The extraction call keeps the list up to date, so there's no extra model call.
+- Each item keeps the exact words and an interpretation that makes sense on its own, because "tengo una 125 pedida" on its own is easy to misread. The agent confirms before acting on an interpretation.
+- Links: [agent architecture](decisions/agent-architecture-state-machine.md).
+
+**"Couldn't a candidate inject instructions into the memory?"**
+- Only the four typed fields change behaviour, with checked values. Status never comes from memory. Orders to the system become a flag for the recruiter, not something we obey. The reply check blocks forbidden content whatever memory says.
+
+**"How do you stop the model inventing pay or shifts?"**
+- Code checks every reply against `allowed_facts`, a set rebuilt each turn from stored data. Money, times, dates or URLs not in it are blocked and the reply is regenerated, then a pre-written message is used.
+- Pay is only ever sayable from `public_job_facts`, which is empty until the client approves wording. Candidate-quoted money is never echoed, since it would sound like we're confirming it.
+- Rebuilt, not maintained, because a kept list drifts: a corrected date or cancelled booking would leave a stale fact behind.
+- Links: [reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md).
+
+**"Aren't all these guards going to make replies stiff?"**
+- I swept for that. Three checks were dropped as too strict or not worth it (question-mark count, Spain or Mexico word lists, the acknowledgement keyword check). Three run in shadow mode, logging what they'd block without blocking. Only eight that protect against real harm are enforced.
+- The worst catch: the ID-photo block would have stopped us asking for the driving licence upload, because "carnet" means both.
+- A must-pass eval set of about 30 natural replies tests the guards themselves. Shadow mode, not A/B tests, for guards, because an A/B test sends bad replies to half the candidates.
+- Links: [reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md).
+
 ---
 
 ## Cost

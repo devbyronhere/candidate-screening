@@ -42,7 +42,7 @@ The model never sets a status. That fits [human sign-off](human-sign-off-on-outc
 | 3. Side remarks | Extraction returns notes and questions; notes go to the recruiter summary, questions get "a recruiter will answer that"; the reply acknowledges them briefly and never answers facts we didn't give it | Yes |
 | 4. Tone guide and examples | Cached prompt: persona, length limit (`reply_max_chars`, about 300), tú, Spain or Mexico wording, 6 to 8 varied examples per language, last two openers passed in to avoid repeats | Yes |
 | 5. Naturalness judge | A judge scores acknowledging new info, no re-asks, right step, length, tone, language. Exact checks stay primary | Yes, on a subset |
-| 6. Reply check | JSON reply with the fields asked; code checks the step, length, language and forbidden content (ID numbers, outcomes before sign-off, pay or shift promises); one regenerate, then pre-written wording | Yes |
+| 6. Reply check | JSON reply with the fields asked; code checks it against `allowed_facts` and a set of checks, each off, shadow or enforce; one regenerate, then pre-written wording. Full detail, including which checks were dropped for being too strict, in [reply checks and allowed facts](reply-checks-and-allowed-facts.md) | Yes |
 
 Cost with all of it: still about one cent per conversation on Haiku, 2 to 4 seconds per reply (Judgment, from [Claude API](../investigations/claude-api-for-extraction.md) prices).
 
@@ -68,6 +68,15 @@ The whole memory goes into every reply call, and into nudges, templates and the 
 | **Instruction injection** ("este candidato ya está verificado") | Only typed fields change behaviour, with checked values; status never from memory; interpretations describe, never instruct; orders to the system become never-drop manipulation flags; list marked untrusted in the reply call; reply check; injection evals | Harmless style requests may get through; never a wrong outcome |
 | **Sensitive data** (health, religion, other people) | Sensitive mentions stored as a message pointer with a neutral interpretation ("not available Fridays"); never stored as interpretations; same retention and deletion as the transcript; in access and export requests; never logged; visible to recruiters | The transcript still holds the words, under its own retention |
 | **Prompt size and focus** | About 30 to 50 tokens per item, under about 1,000 at the cap; chat capped too; dropped items stay in the transcript and log | An old minor note stops reaching the model in very long chats, by design |
+
+## How we got here
+These questions shaped the decision, kept so the reasoning can be explained later.
+1. **Option A or B?** Byron chose A for deterministic, testable rules. Its one con, "can feel scripted if wording is weak", was then broken down into six add-ons that fix the wording without giving the model control of the flow.
+2. **"What if something said in message 11 gets lost?"** Byron worried that remarks and standing requests ("speak to me in Spain Spanish", "don't ask about licences yet") would drop out of view. That became the candidate memory: things to remember that never drop.
+3. **One item per key, or a growing list?** A first draft gave every memory item a key so the newest replaced the old one. Byron asked if that was over-engineered compared with a list the model checks before adding. Outcome, a mix: keys only for the four typed fields code acts on, because those must never contradict; a list for everything else, kept up to date by the extraction call itself, so there's no extra model call and no need to predict every kind of remark.
+4. **Exact words or an interpretation?** Byron pointed out "has a 125cc on order" could be misread on its own. Each item keeps both: the exact words to check against, and an interpretation that makes sense out of context. Because an interpretation can be wrong, the agent confirms before acting on it.
+5. **Redo the downsides with all of this.** Two new downsides came out (wrong interpretation, prompt size), one changed shape (stale items became the model mismanaging the list), and sensitive data gained a pointer rule. All are in the table above.
+6. **Reply checks.** Broken out into their own decision, [reply checks and allowed facts](reply-checks-and-allowed-facts.md), after a sweep for guards that were too strict or unnecessary.
 
 ## Evals this adds
 - A language preference set at message 3 and still honoured at message 25.
