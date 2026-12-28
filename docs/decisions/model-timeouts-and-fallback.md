@@ -1,14 +1,14 @@
 ---
 title: Model timeouts, one retry, Sonnet fallback, then a canned reply
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
 settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model]
 ---
 # Model timeouts, one retry, Sonnet fallback, then a canned reply
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative timeouts, per-step timings, retries by failure type, stall rescue, cold cache accepted). The original 5 second version is kept for the history.
 
 ## At a glance
 - **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, the candidate gets a canned "give me a moment" and the turn is saved for retry and flagged for review.

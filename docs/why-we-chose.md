@@ -272,7 +272,7 @@
 - **Would change if:** eval latency is too high for chat. Then try one call as a speed tweak.
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
-### Model timeouts and fallback · Proposed
+### Model timeouts and fallback · Agreed
 - **I chose:** conservative timeouts (5 s to connect, 30 s per try, 60 s cap per turn, "Un segundo…" after 10 s), retries that depend on the kind of failure, then Sonnet, then pre-written or canned wording. Turns that can't be recovered are retried and, if still stuck, flagged for a recruiter.
 - **Because:**
   - Gate 6 says no crash on an LLM timeout or bad output, and in live chat silence is the worst outcome.

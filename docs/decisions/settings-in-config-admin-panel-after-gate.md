@@ -81,6 +81,7 @@ Every setting named so far:
 | `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `twilio_send_retries` | 1 | Judgment | Retries for a Twilio 429 or 5xx on send; 4xx not retried; a reply that can't be sent flags the candidate for a recruiter (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
 | `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_enabled` | On in evals and the demo, off in production | Judgment | Lets the 24 h window and nudges be fast-forwarded (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails (proposed, [buttons and lists](interactive-messages-with-text-fallback.md)) |

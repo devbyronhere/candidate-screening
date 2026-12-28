@@ -31,5 +31,13 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - A Twilio fallback URL is set as well ([hosting](../investigations/hosting.md)).
 - Signature check details are in [logging and privacy](logging-security-privacy.md).
 
+**Updated after the timeouts, traces and agent architecture decisions (28 Dec):**
+- **A turn can now last up to `turn_budget_seconds` (60).** The lock per candidate is held for the whole turn, so it matters more: each turn also updates the candidate memory, and two turns at once could edit the same item.
+- **A slow turn sends two messages:** "Un segundo…" at `holding_message_after_seconds` (10), then the reply. Both are far more than 3 seconds apart, so the sandbox limit isn't hit.
+- **Restart recovery uses the traces.** On start-up, any stored message whose turn has no finished trace is run again. Turns that failed extraction are retried by the scheduler on `stalled_turn_retry_minutes`, not by the webhook.
+- **New, proposed: Twilio send failures.** The ladder above covers model calls only. For the send itself: a 429 or 5xx from Twilio is retried once after `send_min_interval_seconds`; a 4xx (for example outside the 24 hour window, or a bad number) isn't retried. Either way it's an event row, and a reply that can't be sent flags the candidate `system_stalled` so a recruiter sees it (`twilio_send_retries`, default 1).
+- **New, proposed: delivery status.** Twilio's status callback (sent, delivered, read, failed) goes to a second small webhook and into the event log. A failed delivery is treated like a failed send.
+- **Every send is timed** in the [turn trace](turn-traces-and-event-log.md). In a pilot, the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
+
 ## Risks
 - Model call slower than 15 s: removed by this design. Restart mid-turn: recovered from stored messages. See [risks](../risks.md).
