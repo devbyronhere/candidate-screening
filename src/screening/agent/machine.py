@@ -22,7 +22,7 @@ from screening.agent import gates
 from screening.agent.dates import resolve_date
 from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
-from screening.agent.reach import in_area, nearest_store, refresh_reach, uses_own_vehicle
+from screening.agent.reach import in_area, nearest_store, refresh_reach
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import (
     AVAILABILITY,
@@ -724,5 +724,4 @@ __all__ = [
     "mark_asked",
     "next_step",
     "readback_facts",
-    "uses_own_vehicle",
 ]
