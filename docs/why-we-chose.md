@@ -363,7 +363,8 @@
 - **Because:**
   - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
   - A production sender needs Meta business verification, which "can take several weeks".
-  - The test clock lets "25 hours later" run in seconds in evals and the demo.
+  - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
+- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is real. After 24 hours only Meta-approved templates are allowed, and the sandbox can't send ours, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
 - **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
 - **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
 - **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)

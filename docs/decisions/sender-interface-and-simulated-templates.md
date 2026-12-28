@@ -4,7 +4,7 @@ status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md]
-settings: [simulated_templates, test_clock_enabled]
+settings: [simulated_templates, test_clock_enabled, test_clock_presets]
 ---
 # One sender interface, simulated templates on the sandbox, and a test clock
 
@@ -27,6 +27,21 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 **A.**
 - `simulated_templates` is on while on the sandbox. Every simulated send shows in the portal transcript with a clear "simulated template" label, the category and the cost.
 - `test_clock_enabled` is on in evals and the demo, off in production. "25 hours later" then runs in seconds.
+
+**How the test clock works (agreed with Byron, 28 Dec):**
+- Every part of the code asks a `Clock` for "now", never the system time: the window check, the scheduler tick, nudges, retries and upload link expiry.
+- The test clock is system time plus an offset stored in the database, so the webhook and scheduler agree and it survives a restart. One offset for everyone (Judgment: synthetic data, and simpler than an offset per candidate).
+- `test_clock_enabled` is set once in the demo deploy's config (a Railway variable). Nobody toggles it during the demo. When on, the portal shows admins a **Test clock** panel:
+  - **Next event:** jumps to the next due item and fires it (nudge, window closing, 72 h reminder). The main demo button: no maths, and it follows the nudge settings if they change.
+  - **Presets** from `test_clock_presets` (+1 h, +24 h, +25 h).
+  - **Custom:** any amount, such as +3 h.
+  - **Reset:** back to zero, for a fresh run on reseeded data.
+- After each jump, a scheduler tick runs at once so anything due fires straight away. Forward only, since going back would break message order.
+- A banner on every portal page shows the offset ("Test clock: +25 h").
+- Twilio's real window doesn't move. Our code picks the sender from our clock, so after a jump it routes to the simulated sender. That's the logic we want to show.
+
+**Demo flow:** chat on WhatsApp and stop replying; **Next event** sends the real in-window nudge to the phone; **Next event** again closes the window, so the template nudge is simulated, shown in the transcript with its text, category and cost; reply on WhatsApp and a new window opens and the chat resumes; optionally **Next event** again for the 72 h reminder and "not now".
+
 - For the demo, the recruiter joins the sandbox too, so [recruiter nudges](recruiter-portal-and-whatsapp.md) go as free text inside an open window.
 - Sandbox sessions expire 3 days after joining: rejoin before the demo and script the join step in the README.
 
