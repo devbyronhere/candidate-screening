@@ -29,6 +29,10 @@ settings: [upload_reminder_hours]
 - The candidate hears "a recruiter will review your application", never that they were rejected. The recruiter can ask the missing question and decide.
 - A missing answer that isn't a gate (name, availability, experience) is only flagged. A one-word name is kept and flagged `incomplete:full_name`.
 
+**An answer that changes after the outcome.** Build default 29 Dec 2026, Byron to decide.
+- If it would change the outcome, the status stays as the candidate was told, and the recruiter sees the flag `answers_changed_after_outcome`. Correcting it back clears the flag.
+- Why: a person signs off outcomes, so code shouldn't quietly undo one.
+
 Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
 
 How the three outcomes compare:

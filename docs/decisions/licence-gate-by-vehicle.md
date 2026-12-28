@@ -28,7 +28,9 @@ Rules:
 - A car licence doesn't cover motorbikes in CDMX.
 - Years held is asked only when a Spain B holder says motorbike.
 - Bicycles are out by default, controlled by `bicycles_allowed` (default off). A bicycle rider goes to "not now" and gets the keep-me question for the talent pool.
-- A mismatch gets one plan-to-fix follow-up (see [screening questions](screening-questions.md)).
+- A mismatch gets one plan-to-fix follow-up (see [screening questions](screening-questions.md)). It names the licences that cover their vehicle, and a bicycle rider hears why a bicycle isn't enough (29 Dec).
+- In Spain we say "ciclomotor (50cc)", never "scooter": a scooter there is a body shape, and many are 125cc. Someone who says "scooter" is asked which it is (29 Dec).
+- A licence is asked again when the country changes, because the same letter means something else there (29 Dec).
 
 ## Why
 - Delivering on the wrong licence is a legal and insurance risk for Grupo Sazón.

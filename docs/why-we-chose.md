@@ -70,6 +70,7 @@
   - "Has a licence" isn't enough. A car licence doesn't cover a motorbike in Mexico City.
   - 125cc in Spain needs A1, or B held 3+ years.
   - Delivering on the wrong licence is a legal and insurance risk for the client, and the table is small enough to unit test.
+- **"Ciclomotor", not "scooter", in Spain (29 Dec, Byron to review):** I chose to ask which one it is because many Spanish scooters are 125cc, and reading one as a 50cc moped would pass a licence that doesn't cover it.
 - **Would change if:** DGT or SEMOVI rules change, or Grupo Sazón allows bicycles.
 - **Detail:** [Licence class must match the vehicle, per country](decisions/licence-gate-by-vehicle.md)
 
@@ -80,6 +81,7 @@
   - Splitting qualified from verified shows who still owes an upload.
   - A human confirms every rejection, as GDPR art. 22 expects.
 - **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
+- **An answer changed after the outcome (29 Dec, Byron to decide):** I chose to keep the status and flag it because a person signs off outcomes, so code shouldn't quietly undo what the candidate was told.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -109,7 +111,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
-- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18".
+- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -139,6 +141,7 @@
   - Licence rules and everyday words (coche vs carro, móvil vs celular) differ by country.
   - The number is free, early information.
   - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
+- **A bare postcode doesn't switch the country (29 Dec, Byron to review):** I chose to ask again because Spain and Mexico both use five digits, so one typo would have moved someone and wiped their answers. Naming a city or country still switches.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
 
@@ -210,6 +213,7 @@
   - Asking at the end means they already know their outcome, so the choice is fairer.
   - Asking everyone gives the biggest legal pool for a later "message everyone" campaign.
 - **Not:** asking up front (feels bundled, lower trust) or only "not now" (loses qualified people who later drop out).
+- **Code writes it, not the model (29 Dec, Byron to review):** I chose to add the agreed words in code because the model kept rewording them, and a yes to "shall we keep you in mind?" isn't consent to keep data for 12 months.
 - **Would change if:** the client's DPO sets a different retention period (default 12 months) or wording.
 - **Detail:** [Ask everyone the keep-me question at the end](decisions/talent-pool-keep-me-question.md)
 
@@ -259,6 +263,7 @@
 - **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
 - **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
+- **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 
@@ -300,6 +305,7 @@
   - Every step is timed in the trace, so timeouts are tuned from data, not guesses.
 - **Retries in our own code (agreed 29 Dec, Byron reviewing):** I chose to switch the SDK's retry off because it got a fresh 30 seconds each time, so two slow Haiku tries used the whole minute and Sonnet never ran. Now half the time left is always kept for Sonnet, which gets one try.
 - **More output tokens:** I chose 2,048 over 1,024 because 5.6% of our recorded extraction tries were cut off, and the limit itself costs nothing.
+- **Any error ends in a reply (29 Dec, Byron to review):** I chose to send unexpected errors and a missing API key down the same ladder, and to time each whole try, because both used to leave the candidate with silence.
 - **Tell the candidate when we give up (Byron's call, final):** after the last retry fails I send one short "a recruiter will message you" line, because they were told "give me a moment" and silence after that is worse. Only inside the free 24 hours, and never twice.
 - **Not:** SDK defaults (a hung call can take minutes). Not one retry for everything (wastes the turn budget on failures a retry can't fix).
 - **Accepted trade-off:** Sonnet's first fallback call has no prompt cache, so it's a fraction of a second slower and a fraction of a cent dearer. Rare and tiny, so we build nothing for it.

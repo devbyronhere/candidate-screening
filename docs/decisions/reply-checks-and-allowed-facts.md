@@ -68,6 +68,8 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 | No placeholder reaches a candidate | The model is offered only the placeholders this step can fill. **The last line:** `send_safely`, the one way out, looks for `{like_this}` in every message, nudges included. If it finds one it sends safe pre-written wording, logs an error and flags the candidate `message_blocked`, since that wording says a recruiter will write |
 | Emoji only in the hello and the outcome, one at most | Code takes out any other. The words are fine without it, so there's no second model call |
 | Lists start on their own line | Code adds the line break when the model writes `{stores}` or `{readback}` mid-sentence |
+| Consent is asked in the agreed words | The [keep-me question](talent-pool-keep-me-question.md) goes after the model's text, word for word. Goodbyes and the reply to STOP are pre-written too, so nobody is promised a call |
+| Buttons aren't typed out as well | Choices that go out as buttons aren't handed to the model, except the two in "do you mean A or B?" |
 | No upload link yet, no promise of one | With no link configured, the step says so. Both the model and the pre-written wording say a recruiter will send a secure link |
 
 **Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([roadmap](../roadmap.md#2-next-features)).
@@ -90,6 +92,8 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 | Client-approved job facts | `public_job_facts`: pay range, contract hours, shift times. Empty by default |
 
 **Why candidate money is excluded:** if a candidate says "me dijeron que pagan 10 €/h", echoing "10 €" sounds like we're confirming the pay. Money only ever comes from `public_job_facts`.
+
+**An approved pay fact allows its own amount, nothing else (29 Dec, build default, Byron to review).** With "9 €/hora" approved, "25 €" is still blocked. The facts also go to the model word for word, so it can say them.
 
 **Why `public_job_facts` is empty by default:** the client gave us no approved pay or shift wording. Until they do, the agent says a recruiter will tell them. It's also a clear demo point: the agent can't promise pay until the client approves the words.
 

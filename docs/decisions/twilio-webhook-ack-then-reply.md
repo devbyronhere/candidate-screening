@@ -28,7 +28,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 **Not built yet** (listed in [open questions](../open-questions.md)):
 - `twilio_send_retry_schedule`: a failed send is stored as failed, with Twilio's error code, and not retried.
-- Two quick messages are answered as two turns, in order, not read together in one turn.
+- Two quick messages are answered as two turns, in order, not read together in one turn. The later one can't answer a gate, consent or yes or no question that went out after it was sent (29 Dec), so a "sí" to the first question never passes the second.
 - The status callback webhook and `twilio_webhook_overrides`.
 
 ## At a glance

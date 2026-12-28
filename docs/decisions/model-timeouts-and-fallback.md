@@ -24,6 +24,14 @@ Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative tim
 - **Not:** keeping the SDK retry with a shorter timeout. The retry would still be missing from the trace and ignore the budget.
 - **How we got here:** the code review added up the timeouts and found Sonnet could never run after two slow Haiku tries, which broke the ladder agreed the day before.
 
+## Nothing gets past the ladder (29 Dec)
+**Status:** build default, Byron to review.
+
+- **The 30 seconds are for the whole try.** The SDK's timeout starts again with every piece that arrives, so a reply that trickled in could run far past it.
+- **No API key** counts as a client error: alert at once, no retry, and the candidate gets the pre-written line. The SDK raises its own plain error for this, which used to crash the turn.
+- **Any other error we didn't expect** counts as bad output and goes down the ladder. Only its type is logged, never its text.
+- **A turn that still crashes** goes on the stalled-turn retry schedule, so the message is answered without waiting for a restart.
+
 ## What was built (29 Dec)
 **TL;DR:** the ladder, the holding message and now the stalled-turn retries. The suspected-stall flag and the outage check are not built yet.
 
