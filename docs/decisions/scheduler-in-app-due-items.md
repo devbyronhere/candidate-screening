@@ -33,6 +33,16 @@ Status: agreed by Byron on 28 Dec 2026. A for the hand-in, C (a worker with a qu
 - **Agreed:** A now for the demo, C later. Not much to port over when we need to scale.
 
 ## Moving to C later
+
+**Blocked by two earlier moves.** A worker is a second Railway service, and a Railway volume attaches to one service only, so the worker can't reach anything on the web app's volume:
+
+| Blocker | Why it blocks the worker | Unblocked by |
+|---|---|---|
+| The SQLite file is on the volume | The worker can't read or claim due items; safe row claiming also needs Postgres | Moving to Postgres ([database](database-sqlite-sqlmodel.md)) |
+| Licence photos are on the volume | The retention purge, which deletes them, would run in the worker and can't reach them | Moving photos to a private bucket ([uploads](document-upload-storage.md#blocker-the-bucket-move-must-happen-before-any-worker-agreed-with-byron-28-dec)) |
+
+Pilot order: 1. Postgres, 2. photos to the bucket, 3. the worker.
+
 About 1 to 2 days (Judgment), best done together with the [webhook](twilio-webhook-ack-then-reply.md)'s move to a queue and after the [move to Postgres](database-sqlite-sqlmodel.md).
 1. Add a queue: Redis on Railway with RQ or Celery, or a Postgres-backed queue (such as Procrastinate) to avoid Redis.
 2. Wrap each job function as a task. The logic doesn't change.

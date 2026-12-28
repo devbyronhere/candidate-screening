@@ -19,7 +19,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 ## Options
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
-| **A. Files on the volume, behind login, signed upload links** | No extra service; strong controls; simple to demo | Tied to one machine; back up with the database | Demo and single-instance apps |
+| **A. Files on the volume, behind login, signed upload links** | No extra service; strong controls; simple to demo | Only this server can reach the files, so a second server or a worker needs the bucket first; not copied elsewhere, so back up together with the database | Demo and single-instance apps |
 | B. Private bucket (Cloudflare R2 or S3) with signed URLs | Production pattern, durable | More setup | The pilot |
 | C. Supabase Storage | One vendor with the database | Free projects pause if inactive and have no backups ([free tiers](../investigations/hosted-postgres-free-tiers.md)) | The pilot, since Supabase is the default pilot database ([database](database-sqlite-sqlmodel.md)) |
 
@@ -33,7 +33,22 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 
 **Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo) and are in the volume backups. Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
 
-**Since the scheduler decision (28 Dec):** the retention purge deletes these files, so once purge jobs run in a separate worker, the files must already be in the private bucket. A worker on another Railway service can't reach this volume. So the bucket move comes before the worker move.
+## Blocker: the bucket move must happen before any worker (agreed with Byron, 28 Dec)
+```
+Railway volume ──attaches to──▶ one service only (the web app)
+        │
+        ▼
+Worker = a second service ──cannot reach──▶ photos (and the SQLite file)
+        │
+        ▼
+So: move photos to a bucket  ──unblocks──▶  add the worker
+```
+- **What a worker is:** a separate background program, such as a Celery or RQ worker, that takes jobs off a queue: chat turns, nudges, the retention purge. It comes with the pilot ([scheduler](scheduler-in-app-due-items.md#moving-to-c-later), [webhook](twilio-webhook-ack-then-reply.md)).
+- **Why it's blocked:** on Railway the worker runs as its own service, and a volume attaches to one service only. The retention purge deletes these photos, and recruiters view them, so they must be reachable from both services. Evidence: [Railway volumes](https://docs.railway.com/reference/volumes), via [Railway vs Fly](../investigations/hosting-railway-vs-fly.md).
+- **Where they go:** a private EU bucket with signed links. Supabase Storage if Supabase is the pilot database, the client's own bucket if they have a cloud, otherwise Cloudflare R2.
+- **The move:** swap the storage module from local disk to bucket, copy existing files across once with a script, and serve photos to recruiters through short-lived signed links.
+- **Kept cheap from day one:** every file read and write goes through one storage module, never direct file paths ([coding rules](../coding-rules.md)).
+- **Pilot order:** 1. Postgres, 2. photos to the bucket, 3. the worker. Steps 1 and 2 both block step 3.
 
 **For production:** suggest the client's own EU bucket if they have a cloud, Cloudflare R2 if not ([hosting](../investigations/hosting.md)). We assumed no stated cloud, so we chose the volume for the demo.
 

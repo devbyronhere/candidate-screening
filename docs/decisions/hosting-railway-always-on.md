@@ -38,7 +38,7 @@ Status: agreed by Byron on 28 Dec 2026. This replaces the earlier proposal of Fl
 - **Volume mounted** for the SQLite file and uploads. Turn on scheduled backups if Hobby allows, and take a manual backup before hand-in.
 - **No Railway-specific code:** the Dockerfile and settings work anywhere, so Fly is a straight swap.
 - **Don't deploy on hand-in day** if it can be avoided: each redeploy has a short downtime.
-- **A worker later is a second Railway service** from the same image. Volumes attach to one service only, so Postgres and the private bucket must be in place first ([scheduler](scheduler-in-app-due-items.md)).
+- **A worker later is a second Railway service** from the same image. Volumes attach to one service only, so the volume blocks the worker: Postgres and the private photo bucket must be in place first ([scheduler](scheduler-in-app-due-items.md#moving-to-c-later), [uploads](document-upload-storage.md)).
 - **Cancel after review if wanted:** deployments stop; volume data is deleted 60 days later.
 
 ## For production

@@ -385,6 +385,7 @@
   - One minute is fine because the shortest rule is about an hour of silence. Replies don't wait for the tick.
   - Not much to port when we need to scale. Job logic, the due-items table, the clock and the tests all carry over; only the ~50-line tick is replaced. The rest of the move is infrastructure a worker needs whenever it's built.
   - Starting with a worker would force Postgres, a queue and a second service on hand-in day (a Railway volume can't be shared by two services), about 1 to 1.5 extra days for one server that doesn't need it.
+  - **Blocked later by two moves:** the worker can't reach the web app's volume, so Postgres and the photo bucket must come first. Order: Postgres, then the bucket, then the worker.
 - **Not:** external cron, which is no more restart-safe than the table. Not a worker with a queue yet: it's for more than one server, which the demo doesn't have.
 - **What to say:** "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Jobs are plain, idempotent functions, so moving them onto a queue is a day or two. Starting with a worker would have meant Postgres, a queue and a second service on day one, for a single server that doesn't need them. I wrote the jobs queue-ready instead, so the later move is setting up infrastructure, not rewriting logic."
 - **Would change if:** more than one app instance, which would double-send.
@@ -398,6 +399,7 @@
   - The link lasts 7 days, which covers the 24 h and 72 h reminders.
 - **Not:** Supabase Storage now. On the free plan the project can pause, with no backups, and we're not using Supabase for the hand-in database.
 - **Would change if:** the pilot. Then a private EU bucket with signed links: Supabase Storage if Supabase is the pilot database (one vendor), otherwise S3 or R2.
+- **Blocks the pilot worker:** a Railway volume attaches to one service only, so a worker (a second service) can't reach the photos, and the retention purge would break. So the photos move to the bucket before any worker is added. All file access goes through one storage module, so the move is one module swap.
 - **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)
 
 ### Portal login with password and session cookie · Proposed

@@ -171,6 +171,13 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 ## Pilot upgrade path
 **Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for monitoring. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).
 
+**The order is fixed, because the first two block the third:**
+```mermaid
+flowchart LR
+  P[1. Postgres in the EU] --> W[3. Queue and worker]
+  B[2. Photos to a private bucket] --> W
+  V[Railway volume attaches to one service only] -.blocks.-> W
+```
 - Postgres in the EU, photos in a private bucket with signed links. **These come first:** a worker is a second Railway service, and a Railway volume attaches to one service only, so the worker can't reach the SQLite file or the uploaded photos on the web service's volume.
 - Then a queue and worker for turns and nudges, so a web restart drops nothing. Both moves happen together, about 1 to 2 days for the scheduler side: job logic, the due-items table, the clock and tests carry over, only the in-app tick is replaced ([scheduler](decisions/scheduler-in-app-due-items.md#moving-to-c-later)).
 - Then consider Django for the web and back office (admin, auth, Spanish UI), with turns in the worker. The agent logic has no framework imports, so only routes and admin change ([web framework](decisions/web-framework-fastapi.md#long-term-path-django-becomes-the-likely-pick-byron-28-dec)). Step by step: Django alongside FastAPI on the same database, Django admin replaces SQLAdmin, the portal's templates and HTMX port to Django views, then the webhook, then the storage functions ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).
