@@ -29,8 +29,8 @@ from screening.clock import FixedClock
 from screening.conversation import run_stored_turn, store_inbound
 from screening.db import session_scope
 from screening.inbound import CATCH_UP_JOB, InboundProcessor, catch_up, parse_webhook
-from screening.models import Message, TurnTrace
-from screening.scheduler import make_senders
+from screening.models import Candidate, DueItem, Message, TurnTrace
+from screening.scheduler import make_senders, run_tick
 from screening.sending import Button, Outbound, RecordingSender, Senders, SimulatedTemplateSender
 from screening.settings import Settings
 from screening.store import candidates as store
@@ -387,16 +387,21 @@ async def test_text_send_posts_from_to_and_body_with_basic_auth():
     assert request.headers["authorization"].startswith("Basic ")
 
 
-async def test_buttons_go_as_a_quick_reply_and_the_content_is_reused():
+async def test_buttons_go_as_a_quick_reply_whose_content_is_deleted_after_the_send():
+    """The final read-back has buttons and the candidate's name in it."""
     fake = FakeTwilio({
         ("POST", "/v1/Content"): lambda _r: httpx.Response(201, json={"sid": "HX1"}),
         ("POST", MESSAGES_PATH): sent_ok(),
+        ("DELETE", "/v1/Content/HX1"): lambda _r: httpx.Response(204),
     })  # fmt: skip
-    sender = sender_with(fake)
+    sender = sender_with(fake, quick_reply_keep_seconds=0)
     message = Outbound(to=PHONE, text="¿Tienes 18 años o más?",
                        buttons=(Button("yes", "Sí"), Button("no", "No")))  # fmt: skip
     assert (await sender.send(message)).status == "sent"
-    assert (await sender.send(message)).status == "sent"
+    await asyncio.sleep(0.05)
+    assert [(r.method, r.url.path) for r in fake.requests] == [
+        ("POST", "/v1/Content"), ("POST", MESSAGES_PATH), ("DELETE", "/v1/Content/HX1"),
+    ]  # fmt: skip
 
     [create] = fake.to("POST", "content.twilio.com")
     body = json.loads(create.content)
@@ -406,7 +411,7 @@ async def test_buttons_go_as_a_quick_reply_and_the_content_is_reused():
     }
     assert body["types"]["twilio/text"] == {"body": "¿Tienes 18 años o más?"}
     sends = [form(r) for r in fake.to("POST", "api.twilio.com")]
-    assert sends == [{"From": SANDBOX, "To": PHONE, "ContentSid": "HX1"}] * 2
+    assert sends == [{"From": SANDBOX, "To": PHONE, "ContentSid": "HX1"}]
 
 
 async def test_a_refused_quick_reply_falls_back_to_text_with_the_labels():
@@ -545,6 +550,129 @@ async def test_catch_up_skips_stored_messages_and_answers_missed_ones(world: Wor
     assert query.url.params["To"] == SANDBOX
     overlap = timedelta(minutes=world.settings.inbound_reconcile_overlap_minutes)
     assert query.url.params["DateSent>"] == (T0 - overlap).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def _recover(world: World, *messages: dict[str, Any], now: datetime = T0) -> None:
+    """Run the catch-up at ``now`` (real time) on what Twilio lists, newest first."""
+    with session_scope(world.engine) as session:
+        checkpoints.put(session, CATCH_UP_JOB, now - timedelta(days=2))
+    page = {"messages": list(messages), "next_page_uri": None}
+    world.twilio.routes[("GET", MESSAGES_PATH)] = lambda _r: httpx.Response(200, json=page)
+    await catch_up(world.processor, world.twilio.client(world.settings), now=now)
+    await world.processor.drain()
+
+
+def _candidate(world: World) -> Candidate:
+    with Session(world.engine) as session:
+        return session.exec(select(Candidate)).one()
+
+
+def _due(world: World, kind: str) -> list[DueItem]:
+    with Session(world.engine) as session:
+        rows = session.exec(select(DueItem).where(DueItem.kind == kind)).all()
+    return sorted(rows, key=lambda item: item.due_at)
+
+
+async def test_a_recovered_message_keeps_the_time_it_was_sent(world: World):
+    sent = T0 - timedelta(hours=3)
+    await _recover(world, listed("SM1", "hola", sent))
+    assert _candidate(world).last_inbound_at == sent
+    assert world.messages("in")[0].created_at == sent
+    assert len(world.sender.sent) == 1
+    # The window closes 24 h after they wrote, not after we found it, and no nudge is due yet.
+    assert [item.due_at - sent for item in _due(world, "nudge")] == [
+        timedelta(hours=4), timedelta(hours=22), timedelta(hours=25),
+    ]  # fmt: skip
+
+
+async def test_a_message_recovered_after_the_window_goes_to_a_recruiter(world: World):
+    await _recover(world, listed("SM1", "hola", T0 - timedelta(hours=30)))
+    assert world.sender.sent == []  # WhatsApp would refuse free text
+    assert _due(world, "nudge") == []
+    senders = world.processor.senders
+    await run_tick(world.engine, world.settings, world.clock, senders, world.gateway)
+    assert world.sender.sent == []
+    assert _candidate(world).flags == ["system_stalled"]
+
+
+async def test_an_old_recovered_message_never_moves_the_window_back(world: World):
+    await world.post(inbound("SM2", "hola"))
+    await _recover(world, listed("SM1", "¿hay trabajo?", T0 - timedelta(hours=1)))
+    assert _candidate(world).last_inbound_at == T0
+
+
+async def test_a_recovered_message_is_timed_on_the_test_clock(world: World):
+    real_now = T0 - timedelta(hours=25)  # the demo clock runs 25 h ahead
+    await _recover(world, listed("SM1", "hola", real_now - timedelta(minutes=2)), now=real_now)
+    assert _candidate(world).last_inbound_at == T0 - timedelta(minutes=2)
+    assert len(world.sender.sent) == 1
+
+
+async def test_two_messages_in_the_same_second_keep_their_order(world: World):
+    await _recover(world, listed("SM2", "segundo", T0), listed("SM1", "primero", T0))
+    assert [m.body for m in world.messages("in")] == ["primero", "segundo"]
+
+
+async def test_a_turn_that_raises_is_tried_again(world: World, monkeypatch):
+    async def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("database is locked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("screening.inbound.run_stored_turn", broken)
+        await world.post(inbound())
+    assert world.sender.sent == []
+    world.clock.advance(timedelta(minutes=world.settings.stalled_turn_retry_minutes[0]))
+    senders = world.processor.senders
+    await run_tick(world.engine, world.settings, world.clock, senders, world.gateway)
+    assert len(world.sender.sent) == 1
+
+
+async def test_shutdown_waits_for_a_running_turn_but_not_for_ever(engine, settings):
+    world = World(engine, settings, gateway=BlockingGateway())
+    assert isinstance(world.gateway, BlockingGateway)
+    async with world.processor.lifespan():
+        await world.post(inbound(), drain=False)
+        asyncio.get_running_loop().call_later(0.05, world.gateway.release.set)
+    assert len(world.messages("out")) == 1  # sent and saved, so a restart won't send it again
+
+    hurried = make_settings(shutdown_drain_seconds=0.05)
+    stuck = World(engine, hurried, gateway=BlockingGateway())
+    async with stuck.processor.lifespan():
+        await stuck.post(inbound("SM2", "¿sigues ahí?"), drain=False)
+    assert len(stuck.messages("out")) == 1  # left for the next start
+
+
+async def test_media_twilio_failed_to_delete_is_tried_again(world: World):
+    media_path = "/2010-04-01/Accounts/ACtest/Messages/SM5/Media"
+    healthy = False
+
+    def media(request: httpx.Request) -> httpx.Response:
+        if not healthy:
+            return httpx.Response(503, json={"code": 20503})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(200, json={"media_list": [{"sid": "ME1"}]})
+
+    world.twilio.routes[("GET", media_path + ".json")] = media
+    world.twilio.routes[("DELETE", media_path + "/ME1.json")] = media
+    await world.post(inbound("SM5", "", NumMedia="1", MediaContentType0="image/jpeg"))
+    assert world.messages("in")[0].media_deleted_at is None
+
+    healthy = True
+    await world.processor.delete_leftover_media()
+    assert [r.url.path for r in world.twilio.requests if r.method == "DELETE"] == [
+        media_path + "/ME1.json"
+    ]
+    assert world.messages("in")[0].media_deleted_at == T0
+
+    calls = len(world.twilio.requests)
+    await world.processor.delete_leftover_media()  # done, so nothing is asked again
+    assert len(world.twilio.requests) == calls
+
+
+async def test_media_already_gone_from_twilio_counts_as_deleted(world: World):
+    await world.post(inbound("SM5", "", NumMedia="1"))  # the fake answers 404 to unknown paths
+    assert world.messages("in")[0].media_deleted_at == T0
 
 
 def _whole_database(engine) -> str:
