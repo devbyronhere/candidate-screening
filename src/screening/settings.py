@@ -134,6 +134,7 @@ class Settings(_Frozen):
 
     # Storage
     database_url: str
+    sqlite_busy_timeout_ms: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _cross_checks(self) -> Settings:

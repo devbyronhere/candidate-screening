@@ -256,3 +256,8 @@ database_url:
   value: sqlite:///data/screening.db
   reason: One SQLite file on the volume; tests and the Postgres CI job pass their own URL.
   decision: docs/decisions/database-sqlite-sqlmodel.md
+
+sqlite_busy_timeout_ms:
+  value: 5000
+  reason: SQLite allows one writer at a time; a second writer waits this long instead of failing at once.
+  decision: docs/decisions/database-sqlite-sqlmodel.md

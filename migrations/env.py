@@ -1,0 +1,59 @@
+"""Alembic environment. Uses the app's own engine, so SQLite gets the same pragmas as at runtime,
+and batch mode, so ALTER TABLE works on SQLite."""
+
+from __future__ import annotations
+
+import os
+
+from alembic import context
+from sqlmodel import SQLModel
+
+import screening.models  # noqa: F401  (registers the tables on SQLModel.metadata)
+from screening.db import make_engine
+from screening.models import UTCDateTime
+from screening.settings import load_settings
+
+target_metadata = SQLModel.metadata
+
+
+def _url() -> str:
+    return os.environ.get("DATABASE_URL") or load_settings().database_url
+
+
+def _render_item(type_: str, obj: object, autogen_context: object) -> str | bool:
+    """Write our UTC column type as a plain timezone-aware DateTime in migrations."""
+    if type_ == "type" and isinstance(obj, UTCDateTime):
+        return "sa.DateTime(timezone=True)"
+    return False
+
+
+def run_migrations_offline() -> None:
+    context.configure(
+        url=_url(),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        render_as_batch=True,
+        render_item=_render_item,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    engine = make_engine(load_settings(), _url())
+    with engine.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=True,
+            render_item=_render_item,
+            compare_type=True,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

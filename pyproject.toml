@@ -38,6 +38,8 @@ addopts = "-ra --strict-markers"
 line-length = 100
 target-version = "py313"
 src = ["src", "tests"]
+# Docs keep their code samples as written; ruff only owns the Python files.
+extend-exclude = ["docs", "*.md"]
 
 [tool.ruff.lint]
 select = [

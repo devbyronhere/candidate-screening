@@ -1,0 +1,158 @@
+"""Database tables (docs/decisions/database-sqlite-sqlmodel.md).
+
+Portability rules from that decision, so the move to Postgres is a connection string plus a
+migration: every column has a declared type and length, times are timezone-aware UTC, JSON
+uses SQLAlchemy's JSON type, every table has a real primary key, and Alembic owns the schema.
+
+The candidate's full ``CandidateState`` is stored as JSON and is the agent's source of truth.
+The columns beside it are copies kept for the portal's lists and filters, written on every save.
+Only ``screening.store`` imports this module.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.engine import Dialect
+from sqlalchemy.types import TypeDecorator
+from sqlmodel import Field, SQLModel
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Timezone-aware UTC in and out. SQLite drops the zone, so it is put back on load."""
+
+    impl = sa.DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("naive datetime; use screening.clock for the time")
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def _time(*, nullable: bool = False, index: bool = False) -> Any:
+    return Field(sa_column=sa.Column(UTCDateTime(), nullable=nullable, index=index))
+
+
+def _json(*, nullable: bool = False) -> Any:
+    return Field(sa_column=sa.Column(sa.JSON(), nullable=nullable))
+
+
+class Candidate(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
+    phone_hash: str = Field(max_length=64, index=True)  # what logs and traces carry
+    country: str = Field(max_length=2, index=True)
+    language: str = Field(max_length=2)
+    status: str = Field(max_length=16, index=True)
+    reason: str | None = Field(default=None, max_length=32)
+    ready_by: date | None = Field(default=None)
+    keep_me: str | None = Field(default=None, max_length=3)
+    full_name: str | None = Field(default=None, max_length=120)
+    postcode: str | None = Field(default=None, max_length=10)
+    vehicle_type: str | None = Field(default=None, max_length=16)
+    last_step: str | None = Field(default=None, max_length=48)
+    flags: list[str] = _json()
+    state: dict[str, Any] = _json()
+    last_inbound_at: datetime | None = _time(nullable=True)
+    created_at: datetime = _time()
+    updated_at: datetime = _time(index=True)
+
+
+class Message(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id", index=True)
+    direction: str = Field(max_length=8)  # "in" or "out"
+    body: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
+    button_id: str | None = Field(default=None, max_length=48)
+    # Unique, so a retried Twilio webhook is stored once
+    # (docs/decisions/twilio-webhook-ack-then-reply.md).
+    twilio_sid: str | None = Field(default=None, max_length=64, unique=True)
+    status: str = Field(max_length=16)
+    sent_via: str | None = Field(default=None, max_length=16)
+    created_at: datetime = _time(index=True)
+
+
+class CandidateStore(SQLModel, table=True):
+    __tablename__ = "candidate_store"
+
+    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
+    store_id: str = Field(max_length=32, primary_key=True)
+    distance_km: float
+    chosen: bool = Field(default=False)
+    commute: bool = Field(default=False)
+
+
+class TurnTrace(SQLModel, table=True):
+    """One row per turn, reason codes and timings only
+    (docs/decisions/turn-traces-and-event-log.md)."""
+
+    __tablename__ = "turn_trace"
+
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id", index=True)
+    message_id: int | None = Field(default=None, foreign_key="message.id")
+    step_before: str | None = Field(default=None, max_length=48)
+    step_after: str | None = Field(default=None, max_length=48)
+    prompt_version: str = Field(max_length=32)
+    stalled: bool = Field(default=False)
+    used_fallback: bool = Field(default=False)
+    alert: bool = Field(default=False)
+    problems: list[str] = _json()
+    shadow: list[str] = _json()
+    attempts: list[dict[str, Any]] = _json()
+    steps: list[dict[str, Any]] = _json()
+    learned: list[str] = _json()
+    allowed_facts: dict[str, Any] | None = _json(nullable=True)
+    created_at: datetime = _time(index=True)
+
+
+class Event(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    actor: str = Field(max_length=32)
+    kind: str = Field(max_length=32, index=True)
+    candidate_id: int | None = Field(default=None, foreign_key="candidate.id", index=True)
+    detail: dict[str, Any] = _json()
+    created_at: datetime = _time(index=True)
+
+
+class Summary(SQLModel, table=True):
+    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
+    text: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
+    data: dict[str, Any] = _json()
+    generated_at: datetime = _time()
+
+
+class DueItem(SQLModel, table=True):
+    """Nudges and reminders, picked up by the scheduler tick
+    (docs/decisions/scheduler-in-app-due-items.md)."""
+
+    __tablename__ = "due_item"
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: str = Field(max_length=32)
+    candidate_id: int | None = Field(default=None, foreign_key="candidate.id", index=True)
+    due_at: datetime = _time(index=True)
+    payload: dict[str, Any] = _json()
+    done_at: datetime | None = _time(nullable=True)
+
+
+class TestClockOffset(SQLModel, table=True):
+    """One row: the demo's test clock offset, so the webhook and scheduler share one time
+    (docs/decisions/sender-interface-and-simulated-templates.md)."""
+
+    __tablename__ = "test_clock"
+    __test__ = False  # not a pytest test class
+
+    id: int = Field(default=1, primary_key=True)
+    offset_seconds: float = Field(default=0.0)
+    updated_at: datetime = _time()
