@@ -29,12 +29,7 @@ from screening.evals.samples import export
 # Runs that fail because the agent and the scenario disagree, each logged as an open question.
 # Strict xfail: the scorecard still shows FAIL, and the test turns red the day it passes, so the
 # entry can't outlive the fix. Never add a run here to hide a harness bug.
-KNOWN_FINDINGS = {
-    "under-18/main/base": (
-        "After 'no licence yet' the agent asks plan_to_fix.licence; the scenario expects the age "
-        "plan's date to cover the licence and the insurance question next (t8, t9)"
-    ),
-}
+KNOWN_FINDINGS: dict[str, str] = {}
 
 
 def _params() -> list[object]:

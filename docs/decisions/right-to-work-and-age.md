@@ -26,6 +26,11 @@ settings: [min_age, require_work_permit_upload]
 - **Ask about authorisation, never nationality alone.**
 - **"Not sure"** goes to the recruiter with a flag, no knockout.
 - **Plan-to-fix applies:** "No" to right to work gets "Is a work permit on the way? Roughly when?" (for example an asylum card renewal after 6 months). "No" to age gets "When do you turn 18?". A date means not now with that ready-by date; no date means not eligible.
+- **Several blockers, each asked (agreed 28 Dec):** an under 18 with no licence gets the age question and then its own licence plan question ("Roughly when will you have your licence?"). Turning 18 isn't having a licence, and in Spain lessons and the test can take months after that (Judgment, wait times not checked). The ready-by date is the latest of all the plan dates, so a recruiter never calls back too early.
+
+## How we got here (28 Dec)
+- The under-18 scenario expected the birthday to cover the licence too, so the agent would skip the licence plan and ask about insurance next. The agent already asked the licence plan separately, and the eval runner flagged the clash.
+- **Byron's call:** keep the agent's behaviour and ask separately. The scenario now has a licence plan turn, and its ready-by is the later date.
 - **Never in the chat:** no card numbers or card photos. Proof goes through the [upload page](documents-via-upload-page.md) only.
 - Proof is a photo, the norm in both countries. Database checks (Mexico CURP and INE) are a later idea.
 

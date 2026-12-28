@@ -14,6 +14,7 @@
     "t6": {"extract": [{"value": {"language": "es", "location_text": "Ciudad Satélite, 53100", "own_vehicle": true, "vehicle_type": "motorbike"}}]},
     "t7": {"extract": [{"value": {"language": "es", "store_choice": "all"}}]},
     "t8": {"extract": [{"value": {"language": "es", "licence_held": false}}]},
+    "t8b": {"extract": [{"value": {"language": "es", "plan_has_plan": true, "plan_ready_by_text": "el 30 de marzo"}}]},
     "t9": {"extract": [{"value": {"language": "es", "insured_for_rider": "yes"}}]},
     "t10": {"extract": [{"value": {"language": "es", "availability": "part_time"}}]},
     "t11": {"extract": [{"value": {"language": "es", "preferred_schedule": "afternoon"}}]},

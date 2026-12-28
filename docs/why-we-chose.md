@@ -112,7 +112,8 @@
   - In Spain a missing permit carries fines of EUR 10,001 to 100,000 per worker.
   - About 3 in 10 platform riders in Mexico are migrants, and under 18s can't legally drive for work there.
   - The step only reaches non-citizens, so it costs citizens nothing.
-- **Not:** proof in Spain only (the first draft). The idea that Mexico sees fewer had no evidence.
+  - An under 18 with no licence is asked about each separately, and the ready date is the later one. Turning 18 isn't having a licence, so one date would have the recruiter call back too early.
+- **Not:** proof in Spain only (the first draft). Letting the birthday stand in for the licence date. The idea that Mexico sees fewer had no evidence.
 - **Would change if:** a lawyer's view, or pilot data showing heavy drop-off (then "checked at contract").
 - **Detail:** [Ask about right to work and age](decisions/right-to-work-and-age.md)
 
