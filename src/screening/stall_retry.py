@@ -3,6 +3,7 @@ docs/decisions/twilio-webhook-ack-then-reply.md).
 
     turn stalls ──────────► "give me a moment" goes out, the state isn't saved, no nudges, and a
                             stall_retry row is due at stalled_at + stalled_turn_retry_minutes[0]
+    turn raises ──────────► the same retries, though nothing goes out yet
     app starts ───────────► a message stored but never answered (the app stopped mid-turn) gets
                             a stall_retry row due now
     tick ─► run_stored_turn(message id, retry row id)
@@ -14,6 +15,7 @@ docs/decisions/twilio-webhook-ack-then-reply.md).
                        gets a row. After the last, the candidate is flagged system_stalled for
                        a recruiter, with nothing more scheduled, and gets one line saying a
                        recruiter will message them
+        error          the turn raised; the same as stalled from there
 
 The rows hold everything: the job takes a row id and keeps no state of its own. The row is
 closed in the turn's save transaction, beside its trace, so running it twice sends once.
@@ -30,7 +32,7 @@ from sqlalchemy.engine import Engine
 
 from screening.agent.nudges import window_open
 from screening.agent.state import CandidateState
-from screening.agent.turn import TurnResult
+from screening.agent.turn import TurnResult, on_its_own
 from screening.agent.wording import Wording
 from screening.clock import Clock
 from screening.db import Session, session_scope
@@ -53,7 +55,8 @@ def resume_text(result: TurnResult, text: str) -> str:
 
 
 def gave_up_text(state: CandidateState) -> str:
-    return Wording.default().text("stall_gave_up", state.language, state.country)
+    """Can be the first whole message they get from us, so it says it's an AI then too."""
+    return on_its_own("stall_gave_up", state)
 
 
 def retry_wanted(
@@ -111,11 +114,47 @@ def before_save(
             store.log_event(session, clock, "agent", "stall_cleared", candidate.id)
         return False
 
+    return _next_try(session, candidate, message_id, retry, "stalled", settings, clock)
+
+
+def after_crash(
+    session: Session, message_id: int, retry_item_id: int | None, settings: Settings, clock: Clock
+) -> bool:
+    """Call when a turn raised, so the message isn't lost: nothing else would answer it before the
+    next restart. It gets the same retries as a stalled turn. Returns whether to send the give-up
+    line, as ``before_save`` does. A crash after the turn was saved changes nothing."""
+    message = store.get_message(session, message_id)
+    candidate = store.get_candidate(session, message.candidate_id)
+    assert candidate.id is not None
+    retry = None
+    if retry_item_id is not None:
+        if (retry := due.get_open(session, retry_item_id)) is None:
+            return False
+    elif store.turn_ran(session, message_id) or any(
+        int(i.payload["message_id"]) == message_id
+        for i in due.pending_stall_retries(session, candidate.id)
+    ):
+        return False
+    store.log_event(session, clock, "agent", "turn_failed", candidate.id)
+    return _next_try(session, candidate, message_id, retry, "error", settings, clock)
+
+
+def _next_try(
+    session: Session,
+    candidate: Candidate,
+    message_id: int,
+    retry: DueItem | None,
+    outcome: str,
+    settings: Settings,
+    clock: Clock,
+) -> bool:
+    """Close this try and add the next one, or flag the candidate when they have run out. Returns
+    whether to tell them so."""
     attempt, stalled_at = 0, clock.now()
     if retry is not None:
         attempt = int(retry.payload["attempt"])
         stalled_at = datetime.fromisoformat(retry.payload["stalled_at"])
-        _close(session, retry, "stalled", clock)
+        _close(session, retry, outcome, clock)
     if _schedule(session, candidate, message_id, attempt + 1, stalled_at, settings, clock):
         return False
     message = store.get_message(session, message_id)
@@ -136,8 +175,9 @@ def queue_interrupted(engine: Engine, settings: Settings, clock: Clock) -> list[
     with session_scope(engine) as session:
         for message in store.unanswered_inbound(session, since):
             assert message.id is not None
-            if due.pending_stall_retries(session, message.candidate_id):
-                continue
+            waiting = due.pending_stall_retries(session, message.candidate_id)
+            if any(int(item.payload["message_id"]) == message.id for item in waiting):
+                continue  # a row for an older message is closed as superseded when it falls due
             due.add_stall_retry(session, message.candidate_id, message_id=message.id,
                                 attempt=1, stalled_at=now, due_at=now)  # fmt: skip
             store.log_event(session, clock, "scheduler", "turn_interrupted",
@@ -176,7 +216,7 @@ def _give_up(session: Session, candidate: Candidate, clock: Clock) -> None:
 
 def _close(session: Session, item: DueItem, outcome: str, clock: Clock) -> None:
     due.mark_done(session, item, clock.now(), outcome)
-    if outcome != "stalled":  # this message won't be read again
+    if outcome not in ("stalled", "error"):  # this message won't be read again
         store.forget_pins(session, store.get_message(session, int(item.payload["message_id"])))
     detail = {"attempt": item.payload.get("attempt"), "outcome": outcome}
     store.log_event(session, clock, "scheduler", "stall_retry", item.candidate_id, detail)

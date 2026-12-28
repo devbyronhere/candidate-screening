@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from sqlmodel import Session, select
 
 from conftest import ex, make_settings
+from fakes import FakeGateway
 from screening.agent.machine import Inbound
 from screening.agent.wording import Wording
 from screening.conversation import run_stored_turn, store_inbound
@@ -261,6 +263,69 @@ async def test_a_turn_cut_off_by_a_restart_runs_at_start_up(engine, settings):
         assert store.load_state(session, world.candidate_id).fields.full_name == NAME
         assert store.turn_ran(session, message_id)
     assert queue_interrupted(engine, settings, world.clock) == []
+
+
+async def test_a_restart_answers_the_newest_message_past_a_waiting_retry(engine, settings):
+    """An older message was waiting for its retry when the newer one was cut off."""
+    world = World(engine, settings)
+    await _stall(world)
+    newest = store_inbound(engine, phone=PHONE, inbound=Inbound(text=NAME), twilio_sid="SM-cut",
+                           settings=settings, clock=world.clock)  # fmt: skip
+    assert queue_interrupted(engine, settings, world.clock) == [newest]
+    world.gateway.extractions.append(ex(full_name=NAME))
+    await world.wait(timedelta(minutes=20))
+
+    assert sorted(r.payload["outcome"] for r in _retry_rows(world)) == ["sent", "superseded"]
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.full_name == NAME
+
+
+class _BrokenGateway(FakeGateway):
+    async def extract(self, request, budget_seconds):
+        raise RuntimeError("database is locked")
+
+
+async def test_a_turn_that_raises_is_retried(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    working = world.gateway
+    world.gateway = _BrokenGateway()
+    with pytest.raises(RuntimeError):
+        await world.inbound(NAME, "SM-crash")
+    world.gateway = working
+    working.extractions.append(ex(full_name=NAME))
+    await world.wait(timedelta(minutes=2))
+
+    assert world.outbound()[-1].body.startswith(SORRY)
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.full_name == NAME
+
+
+async def test_a_turn_that_keeps_raising_ends_with_a_flag_and_one_line(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    world.gateway = _BrokenGateway()
+    with pytest.raises(RuntimeError):
+        await world.inbound(NAME, "SM-crash")
+    await world.wait(timedelta(minutes=max(settings.stalled_turn_retry_minutes) + 1))
+
+    tries = len(settings.stalled_turn_retry_minutes)
+    assert [r.payload["outcome"] for r in _retry_rows(world)] == ["error"] * tries
+    assert STALL_FLAG in _flags(world)
+    assert world.outbound()[-1].body == GAVE_UP
+
+
+async def test_a_give_up_line_that_is_the_first_message_says_it_is_an_ai(engine, settings):
+    world = World(engine, settings)
+    world.gateway = _BrokenGateway()
+    with pytest.raises(RuntimeError):
+        await world.inbound("hola", "SM-crash")
+    with Session(engine) as session:
+        world._candidate_id = session.exec(select(DueItem.candidate_id)).one()
+    await world.wait(timedelta(minutes=max(settings.stalled_turn_retry_minutes) + 1))
+    (only,) = world.outbound()
+    assert "(IA)" in only.body
+    assert only.body.endswith(GAVE_UP)
 
 
 async def test_a_tick_without_the_model_leaves_the_retry_waiting(engine, settings):

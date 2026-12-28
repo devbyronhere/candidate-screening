@@ -13,6 +13,7 @@ when it no longer applies:
     stale          the candidate wrote since it was planned; their message made a new plan
     not_wanted     they reached an outcome or opted out
     window_closed  a free nudge whose window has closed; free text can't go any more
+    overtaken      a later free nudge is due too (the app was down), so only that one goes
 
 A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
 model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
@@ -156,16 +157,30 @@ async def _send_nudge(
             return skip("stale")
         if not still_wanted(state, phase, settings):
             return skip("not_wanted")
+        still_open = window_open(row.last_inbound_at, now, settings)
+        if (
+            phase == "in_window"
+            and still_open
+            and any(
+                other.kind == due.NUDGE
+                and other.payload["phase"] == "in_window"
+                and other.payload.get("based_on") == last_inbound
+                and item.due_at < other.due_at <= now
+                for other in due.pending_for(session, item.candidate_id)
+            )
+        ):
+            return skip("overtaken")
 
+        today = local_date(clock, settings.country_timezones[state.country])
+        pending = pending_step(state, settings, today)
         if phase == "in_window":
-            today = local_date(clock, settings.country_timezones[state.country])
-            pending = pending_step(state, settings, today)
             outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state, pending))
         else:
             template = payload["template"]
-            outbound = Outbound(to=row.phone, text=nudge_text(f"template.{template}", state),
-                                template=template, category=payload["category"])  # fmt: skip
-        sender = senders.pick(outbound, window_open(row.last_inbound_at, now, settings))
+            text = nudge_text(f"template.{template}", state, pending)
+            outbound = Outbound(to=row.phone, text=text, template=template,
+                                category=payload["category"])  # fmt: skip
+        sender = senders.pick(outbound, still_open)
         if sender is None:
             return skip("window_closed")
 

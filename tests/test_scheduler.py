@@ -26,7 +26,7 @@ from screening.clock_control import (
     jump_to_next_event,
     reset,
 )
-from screening.conversation import InboundResult, handle_inbound
+from screening.conversation import InboundResult, handle_inbound, run_stored_turn, store_inbound
 from screening.db import session_scope
 from screening.models import DueItem, Event, Message, TurnTrace
 from screening.scheduler import (
@@ -212,6 +212,59 @@ async def test_free_nudges_skip_once_the_window_has_closed(engine, settings):
     assert [(o.rule_id, o.outcome) for o in outcomes] == [
         ("silence", "window_closed"), ("before_close", "window_closed"), ("resume", "sent"),
     ]  # fmt: skip
+
+
+async def test_two_overdue_nudges_send_only_the_later_one(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sent_before = len(world.outbound())
+    world.advance(timedelta(hours=23))  # the app was down for both
+    outcomes = await world.tick()
+    assert [(o.rule_id, o.outcome) for o in outcomes] == [
+        ("silence", "overtaken"), ("before_close", "sent"),
+    ]  # fmt: skip
+    assert len(world.outbound()) == sent_before + 1
+
+
+async def test_a_message_sent_before_the_question_is_not_its_answer(engine, settings):
+    """ "Sí" and "sí, todo bien" sent together: the second arrives before our next question."""
+    world = World(engine, settings)
+    await world.start()  # asked their age
+    ids = [
+        store_inbound(engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=sid,
+                      settings=settings, clock=world.clock)
+        for text, sid in (("Sí", "SM-a"), ("Sí, claro", "SM-b"))
+    ]  # fmt: skip
+    world.gateway.extractions += [ex(age_18_plus=True), ex(right_to_work="yes")]
+    for message_id in ids:
+        assert message_id is not None
+        await run_stored_turn(engine, message_id, gateway=world.gateway, senders=world.senders,
+                              settings=settings, clock=world.clock)  # fmt: skip
+    asked = [r.asked and r.asked["id"] for r in world.gateway.extract_requests[-2:]]
+    assert asked == ["age_18_plus", None]
+
+
+async def test_a_late_tap_on_an_older_button_changes_nothing(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sender = world.text_sender
+    assert [b.id for b in sender.sent[-1].buttons] == ["age_18_plus:yes", "age_18_plus:no"]
+
+    async def tap(sid: str) -> InboundResult:
+        result = await handle_inbound(
+            engine, phone=PHONE, inbound=Inbound(text="Sí", button_id="age_18_plus:yes"),
+            twilio_sid=sid, gateway=world.gateway, senders=world.senders, settings=settings,
+            clock=world.clock,
+        )  # fmt: skip
+        assert result is not None
+        return result
+
+    assert (await tap("SM-1st")).step_id == "right_to_work"
+    calls = len(world.gateway.extract_requests)
+    assert (await tap("SM-2nd")).step_id == "right_to_work"
+    assert len(world.gateway.extract_requests) == calls
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.right_to_work is None
 
 
 async def test_a_candidate_with_an_outcome_is_not_nudged(engine, settings):

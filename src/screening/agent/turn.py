@@ -36,6 +36,7 @@ from screening.agent.machine import (
     finalise_outcome,
     mark_asked,
     next_step,
+    step_answered,
 )
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
@@ -130,10 +131,12 @@ async def _run(
     def mark(name: str, started: float, result: str) -> None:
         trace.append(TraceStep(name, int((stopwatch.elapsed() - started) * 1000), result))
 
-    # 1. Read the message. A tap with no text needs no model.
+    # 1. Read the message. A tap with no text needs no model, and nor does one on an older
+    # question: its label is no answer to this one.
     started = stopwatch.elapsed()
     extraction: Extraction
-    if inbound.text.strip():
+    old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
+    if inbound.text.strip() and not (old_tap and state.last_step):
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -143,7 +146,7 @@ async def _run(
             mark("extract", started, result.failure or "failed")
             return TurnResult(
                 state=state,
-                text=_on_its_own("hold", state),
+                text=on_its_own("hold", state),
                 stalled=True,
                 alert=result.alert,
                 attempts=attempts,
@@ -282,7 +285,7 @@ def _without_stray_emoji(text: str, state: CandidateState, step: Step) -> str:
     return _EMOJI_RE.sub(swap, text).strip()
 
 
-def _on_its_own(key: str, state: CandidateState) -> str:
+def on_its_own(key: str, state: CandidateState) -> str:
     """A pre-written line sent as a whole message, which can be the first one they ever get."""
     return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
 
@@ -318,7 +321,7 @@ def _start_holding(
 ) -> asyncio.Task[None] | None:
     if on_slow is None:
         return None
-    text = _on_its_own("holding", state)
+    text = on_its_own("holding", state)
 
     async def send_later() -> None:
         await asyncio.sleep(settings.holding_message_after_seconds)
@@ -331,10 +334,10 @@ def _extract_request(
     state: CandidateState, inbound: Inbound, chat: list[dict[str, str]], today: Any
 ) -> ExtractRequest:
     asked = None
-    if state.last_step:
+    if step_id := step_answered(state, inbound):
         p = state.progress
-        options = p.clarify_availability if state.last_step == "availability" else p.clarify_options
-        asked = {"id": state.last_step, "options": options or []}
+        options = p.clarify_availability if step_id == "availability" else p.clarify_options
+        asked = {"id": step_id, "options": options or []}
     known = state.fields.model_dump(mode="json", exclude={"stores_in_reach", "commute_to"})
     return ExtractRequest(
         message=inbound.text,

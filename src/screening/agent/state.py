@@ -96,7 +96,9 @@ class Progress(_Model):
     confirmed: list[str] = Field(default_factory=list)
     refused: dict[str, str] = Field(default_factory=dict)  # the value a "no" turned down, per step
     readback_refused: bool = False  # "no" to the read-back, and not yet what to change
-    question_sent_at: datetime | None = None  # when the last question went out
+    # The newest stored message when the last question went out. Ids, not times: the test clock can
+    # be reset to before the question.
+    asked_after_message: int | None = None
     plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
     insurance_reasked: bool = False
     commute_answer: bool | None = None

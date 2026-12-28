@@ -21,6 +21,7 @@ has a trace) is skipped, so running the same stored id twice sends nothing twice
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import cast
@@ -43,6 +44,8 @@ from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
 from screening.vocab import MediaKind
+
+log = logging.getLogger(__name__)
 
 # One lock per phone, dropped once nobody holds or waits on it. In-process only: the app runs
 # as a single instance (docs/decisions/scheduler-in-app-due-items.md), and the webhook
@@ -146,7 +149,53 @@ async def run_stored_turn(
 
     ``retry_item_id`` is a stall_retry row (see ``screening.stall_retry``): no holding message,
     the reply opens with "perdona la espera", and a retry that stalls again sends nothing, except
-    one "a recruiter will message you" line when it was the last."""
+    one "a recruiter will message you" line when it was the last.
+
+    A turn that raises is retried like a stalled one, then the error carries on to the caller."""
+    try:
+        return await _run_locked(
+            engine, message_id, gateway=gateway, senders=senders, settings=settings, clock=clock,
+            retry_item_id=retry_item_id,
+        )  # fmt: skip
+    except Exception:
+        await _retry_later(engine, message_id, senders, settings, clock, retry_item_id)
+        raise
+
+
+async def _retry_later(
+    engine: Engine,
+    message_id: int,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+    retry_item_id: int | None,
+) -> None:
+    try:
+        with session_scope(engine) as session:
+            message = store.get_message(session, message_id)
+            tell = stall_retry.after_crash(session, message_id, retry_item_id, settings, clock)
+            row = store.get_candidate(session, message.candidate_id)
+            assert row.id is not None
+            candidate_id, phone = row.id, row.phone
+            state = CandidateState.model_validate(row.state)
+        if tell:
+            text = stall_retry.gave_up_text(state)
+            await _send_and_record(engine, candidate_id, phone, state, text, senders, clock)
+    except Exception as exc:
+        # The database itself may be what's broken. The caller raises the first error.
+        log.error("could not queue a retry for message %s: %s", message_id, type(exc).__name__)
+
+
+async def _run_locked(
+    engine: Engine,
+    message_id: int,
+    *,
+    gateway: ModelGateway,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+    retry_item_id: int | None,
+) -> InboundResult | None:
     with session_scope(engine) as session:
         message = store.get_message(session, message_id)
         phone = store.get_candidate(session, message.candidate_id).phone
@@ -159,7 +208,8 @@ async def run_stored_turn(
         async def on_slow(text: str) -> None:
             nonlocal holding_sent
             holding_sent = True
-            await _send_and_record(engine, loaded, text, senders, clock)
+            await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, text, senders,
+                                   clock)  # fmt: skip
 
         result = await run_turn(
             loaded.state,
@@ -191,6 +241,9 @@ async def run_stored_turn(
                 send_status=sent.result.status if sent else None, settings=settings, clock=clock,
             )  # fmt: skip
             if not result.stalled:
+                # Anything stored by now was written before they could read this question.
+                stored = store.transcript(session, loaded.candidate_id)
+                result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
                 store.save_state(session, row, result.state, clock)
                 store.forget_pins(session, message)
             if sent is not None:
@@ -209,7 +262,8 @@ async def run_stored_turn(
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
             gave_up = stall_retry.gave_up_text(loaded.state)
-            await _send_and_record(engine, loaded, gave_up, senders, clock)
+            await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, gave_up,
+                                   senders, clock)  # fmt: skip
         if sent is None:
             return None
         return InboundResult(
@@ -245,35 +299,46 @@ def _load(
             else None
         )
         media_kind = message.attachment if message.media_count else None
+        state = CandidateState.model_validate(row.state)
         inbound = Inbound(text=message.body, button_id=message.button_id, pin=pin,
                           media_count=message.media_count,
-                          media_kind=cast("MediaKind | None", media_kind))  # fmt: skip
+                          media_kind=cast("MediaKind | None", media_kind),
+                          before_question=message_id <= (state.progress.asked_after_message or 0),
+                          )  # fmt: skip
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
             inbound=inbound,
-            state=CandidateState.model_validate(row.state),
+            state=state,
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
         )
 
 
 def _buttons(result: TurnResult) -> tuple[Button, ...]:
-    """Pair each label with its option id, which comes back as the tap's ButtonPayload."""
+    """Pair each label with its step and option id ("confirm:yes"), which comes back as the tap's
+    ButtonPayload. The step is there because old buttons stay on screen: a late tap on one mustn't
+    answer whatever we asked since."""
     if not result.buttons or result.step is None:
         return ()
     options = result.step.options
     if len(options) != len(result.buttons):
         return ()
     pairs = zip(options, result.buttons, strict=True)
-    return tuple(Button(id=option, label=label) for option, label in pairs)
+    return tuple(Button(id=f"{result.step.id}:{option}", label=label) for option, label in pairs)
 
 
 async def _send_and_record(
-    engine: Engine, loaded: _Loaded, text: str, senders: Senders, clock: Clock
+    engine: Engine,
+    candidate_id: int,
+    phone: str,
+    state: CandidateState,
+    text: str,
+    senders: Senders,
+    clock: Clock,
 ) -> None:
-    outbound = Outbound(to=loaded.phone, text=text)
-    sent = await send_safely(senders.text, outbound, safe_text=safe_text(loaded.state))
+    outbound = Outbound(to=phone, text=text)
+    sent = await send_safely(senders.text, outbound, safe_text=safe_text(state))
     with session_scope(engine) as session:
-        row = store.get_candidate(session, loaded.candidate_id)
+        row = store.get_candidate(session, candidate_id)
         store.record_delivery(session, row, sent, clock)
