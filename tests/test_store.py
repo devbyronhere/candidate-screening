@@ -55,6 +55,18 @@ def test_new_candidate_gets_country_from_the_phone_and_a_hashed_phone(engine, se
         assert again.id == row.id
 
 
+def test_a_pin_or_a_file_shows_as_a_label_never_blank_or_as_coordinates(engine, settings):
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        assert row.id is not None
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SM1", pin=(40.4188, -3.7074))
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SM2", media_count=1)
+        store.record_inbound(session, row, "28010", CLOCK, twilio_sid="SM3")
+        texts = [m.text for m in store.history(session, row.id, 10)]
+        assert texts == ["[location pin]", "[photo, voice note or file]", "28010"]
+        assert [store.shown(m) for m in store.transcript(session, row.id)] == texts
+
+
 def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, settings):
     chat = Chat(settings)
     chat.say(full_name="Lucía Ferrer Gil")

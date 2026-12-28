@@ -265,6 +265,6 @@ class _Player:
         with Session(self.engine) as session:
             self.result.cost_usd = store.spend_usd(session, self.candidate_id, self.settings)
             self.result.transcript = [
-                TranscriptLine(m.created_at, m.direction, m.body, m.sent_via, m.template)
+                TranscriptLine(m.created_at, m.direction, store.shown(m), m.sent_via, m.template)
                 for m in store.transcript(session, self.candidate_id)
             ]

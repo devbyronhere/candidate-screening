@@ -18,6 +18,7 @@ from screening.agent.steps import Step
 from screening.agent.turn import HistoryMessage, apply_memory_ops, run_turn
 from screening.agent.wording import Wording, fallback_text
 from screening.clock import FixedClock
+from screening.llm.prompts import reply_user_message
 from screening.vocab import Status
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
@@ -108,6 +109,37 @@ async def test_a_button_tap_needs_no_extraction_call(settings):
     assert result.state.fields.age_18_plus is True  # the tap is the answer, read by code
     assert result.step is not None
     assert result.step.id == "right_to_work"
+
+
+async def test_the_reply_call_sees_a_pin_not_a_blank_message(settings):
+    state = _state(last_step="location")
+    state.fields.full_name = "Lucía Ferrer Gil"
+    state.fields.age_18_plus = True
+    state.fields.right_to_work = "yes"
+    gateway = FakeGateway()
+    pin = Inbound(pin=(40.4188, -3.7074))
+    await run_turn(state, pin, [], gateway, settings, CLOCK, upload_link=LINK)
+    assert gateway.reply_requests[0].history[-1] == {"role": "candidate", "text": "[location pin]"}
+
+
+async def test_the_reply_prompt_ends_by_naming_the_language(settings):
+    state = _state(last_step="full_name")
+    gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil", language="en")])
+    await _turn(state, "I'm Lucía Ferrer Gil", gateway, settings)
+    prompt = reply_user_message(gateway.reply_requests[0])
+    assert prompt.endswith("Write the whole message in English.")
+
+
+async def test_a_reply_in_the_wrong_language_is_regenerated(settings):
+    drifted = _reply("¿Tienes 18 años o más?", "age_18_plus")
+    english = Reply(text="Thanks, Lucía! Are you 18 or over?", asks=["age_18_plus"],
+                    language="en", acknowledges=[])  # fmt: skip
+    gateway = FakeGateway(
+        extractions=[ex(full_name="Lucía Ferrer Gil", language="en")], replies=[drifted, english]
+    )
+    result = await _turn(_state(last_step="full_name"), "I'm Lucía Ferrer Gil", gateway, settings)
+    assert result.text == english.text
+    assert not result.used_fallback
 
 
 async def test_holding_message_is_sent_when_a_turn_is_slow():

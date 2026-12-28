@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from screening.agent.cost import cost_usd, over_limit
+from screening.agent.machine import message_shown
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
 from screening.agent.summary import summary_data, summary_text
@@ -184,6 +185,12 @@ def record_outbound(
     return message
 
 
+def shown(message: Message) -> str:
+    """The message as a transcript shows it, with a stand-in for a pin or a file."""
+    has_pin = message.latitude is not None and message.longitude is not None
+    return message_shown(message.body, has_pin=has_pin, media_count=message.media_count)
+
+
 def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMessage]:
     """The last ``limit`` messages, oldest first, as the agent sees them."""
     rows = session.exec(
@@ -193,7 +200,7 @@ def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMess
         .limit(limit)
     ).all()
     return [
-        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        HistoryMessage("candidate" if m.direction == "in" else "agent", shown(m))
         for m in reversed(rows)
     ]
 
@@ -224,7 +231,7 @@ def history_before(session: Session, message: Message, limit: int) -> list[Histo
         .limit(limit)
     ).all()
     return [
-        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        HistoryMessage("candidate" if m.direction == "in" else "agent", shown(m))
         for m in reversed(rows)
     ]
 
