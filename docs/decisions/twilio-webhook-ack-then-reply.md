@@ -1,14 +1,14 @@
 ---
 title: Answer Twilio's webhook at once, reply through the REST API
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
 settings: [send_min_interval_seconds]
 ---
 # Answer Twilio's webhook at once, reply through the REST API
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. The conversation service already built does the inside of this; the webhook route waits on a working Twilio sandbox.
 
 ## At a glance
 - **Decision:** the webhook checks the signature, stores the message and returns 200 straight away. A background task then runs the turn and sends the reply with the Twilio API.

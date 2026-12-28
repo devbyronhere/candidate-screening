@@ -1,14 +1,19 @@
 ---
 title: Redacted logs, signed webhooks, secrets in env, candidate text as data
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
 settings: [log_message_bodies]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended.
+
+## How we got here (28 Dec)
+- **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?
+- **Answer:** no need. Everything worth debugging is already in the database: the transcript, each turn's trace and every event, all readable in the portal. Logs only add timing and errors. For local debugging with synthetic data, the `log_message_bodies` setting turns message text on in logs; it stays off everywhere else.
+- **Agreed:** A from the start, so there's never a moment where personal data sits in logs.
 
 ## At a glance
 - **Decision:** structured JSON logs with hashed phone numbers and no message bodies at info level. Twilio's `RequestValidator` on every webhook. Secrets in Railway variables and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.

@@ -285,7 +285,7 @@
 - **How it evolved:** started at 5 s and one retry; Byron pushed for conservative timeouts, per-step timings, retries by failure type and a way to rescue stalled candidates.
 - **Detail:** [Model timeouts and fallback](decisions/model-timeouts-and-fallback.md)
 
-### Answer Twilio's webhook at once, reply via REST · Proposed
+### Answer Twilio's webhook at once, reply via REST · Agreed
 - **I chose:** check the signature, store the message, return 200. A background task runs the turn and replies via the Twilio API.
 - **Because:**
   - Twilio gives up after 15 seconds total and retries only on connect failures.
@@ -358,7 +358,7 @@
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
-### One sender interface, simulated templates, test clock · Proposed
+### One sender interface, simulated templates, test clock · Agreed
 - **I chose:** all outbound messages go through one interface. Real in-window sends, labelled simulated templates on the sandbox, and a clock that fast-forwards the 24 h window.
 - **Because:**
   - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
@@ -369,7 +369,7 @@
 - **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
 - **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)
 
-### Buttons and lists with a text fallback · Proposed
+### Buttons and lists with a text fallback · Agreed
 - **I chose:** quick replies (up to 3 buttons) and list pickers (up to 10 rows), with a setting that switches to numbered text.
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
@@ -391,7 +391,7 @@
 - **Would change if:** more than one app instance, which would double-send.
 - **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
 
-### Store uploads on our own volume · Proposed
+### Store uploads on our own volume · Agreed
 - **I chose:** licence and permit photos as files on the volume, served only to logged-in recruiters, purged at retention end.
 - **Because:**
   - These are the most sensitive data we hold.
@@ -450,7 +450,7 @@
 - **Would change if:** the client's DPO refuses service-improvement use. Then traces are for debugging only.
 - **Detail:** [Turn traces and event log](decisions/turn-traces-and-event-log.md)
 
-### Redacted logs, signed webhooks, secrets in env · Proposed
+### Redacted logs, signed webhooks, secrets in env · Agreed
 - **I chose:** JSON logs with hashed phone numbers and no message bodies, Twilio signature check on every webhook, secrets in env, candidate text wrapped as untrusted data.
 - **Because:**
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
