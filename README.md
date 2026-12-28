@@ -31,12 +31,16 @@ uv sync                  # install
 uv run pytest            # unit tests and eval replay: no key, no network
 uv run pytest evals      # just the evals, with a scorecard
 
+# Six made-up candidates, so the portal has something to show
+PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-seed
+
 # The portal, with throwaway keys. Open http://localhost:8000
 SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-serve
 ```
 
 - **Log in as `demo`.** The password comes with the hand-in notes, never in the repo. Use Chrome or Firefox: Safari may refuse the secure cookie on plain `http://localhost`.
-- **The list starts empty.** Candidates appear once someone chats, which needs Twilio and Claude: follow the [setup checklist](docs/setup-twilio-and-deploy.md) (about 15 minutes). To see chats without it, open the [samples](samples/README.md).
+- **The six candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
+- **To chat with it yourself** you need Twilio and Claude: follow the [setup checklist](docs/setup-twilio-and-deploy.md) (about 15 minutes).
 
 | Variable | What it's for |
 |---|---|
