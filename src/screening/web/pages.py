@@ -85,7 +85,22 @@ def login(
     username: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
 ) -> Response:
+    if portal.throttle.locked(username):
+        # Refused before the password is checked, so guessing stops working entirely.
+        with session_scope(portal.engine) as session:
+            portal_store.log_portal_event(session, portal.clock, "anonymous", "login_locked")
+        log.info("portal login locked")
+        minutes = f"{portal.settings.login_lockout_minutes:g}"
+        context = {
+            "error": f"Too many wrong passwords. Try again in {minutes} minutes.",
+            "username": username,
+        }
+        return render(request, portal, "login.html", context, status_code=429)
     recruiter = portal.authenticator.check(username, password)
+    if recruiter is None:
+        portal.throttle.failed(username)
+    else:
+        portal.throttle.succeeded(username)
     with session_scope(portal.engine) as session:
         if recruiter is None:
             portal_store.log_portal_event(

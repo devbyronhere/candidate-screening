@@ -37,6 +37,7 @@ Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
 uv sync                      # install
 uv run pytest                # tests (no network, the model is faked)
 uv run ruff check . && uv run ruff format --check .
+uv run pyright               # type check
 uv run alembic upgrade head  # create or update data/screening.db
 ```
 

@@ -72,10 +72,10 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
 | CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
 | No body size cap before the CSRF check reads a form | Fine for the demo; worth a cap behind a proxy | `web/csrf.py` |
-| Cookie sessions can't be revoked on the server: a copied cookie works until it expires (`session_cookie_days`). Removing a recruiter from config cuts them off on their next click | Signed cookies need no session table | `web/auth.py` |
-| Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | Found by the build; small fix | `store/portal.py`, `models.py` |
+| Cookie sessions can't be revoked on the server: a copied cookie works until it expires (`session_cookie_days`). Removing a recruiter from config cuts them off on their next click | **Agreed 28 Dec:** leave for the pilot, with SSO and real data | [portal login](decisions/portal-login-password-session.md) |
+| Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | **Done 28 Dec:** widened to 64 with a migration | `models.py`, `migrations/` |
 | A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |
-| No HSTS header and no rate limit or lockout on login yet | Need a setting and the logging and security decision | `web/security.py` |
+| No HSTS header and no rate limit or lockout on login yet | **Done 28 Dec:** HSTS on every response, a username locks for 15 minutes after 5 wrong passwords | [portal login](decisions/portal-login-password-session.md) |
 | Times show in the candidate's country timezone; the test clock banner shows app time in UTC | Recruiters think in local time | `web/context.py` |
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |

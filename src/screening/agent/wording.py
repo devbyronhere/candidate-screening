@@ -144,7 +144,7 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
         parts["stores"] = format_store_list(f["stores"])
     if "chosen" in f:
         by_id = {d.store_id: d.name for d in state.fields.stores_in_reach}
-        parts["chosen"] = ", ".join(by_id.get(c, c) for c in f["chosen"])
+        parts["chosen"] = ", ".join(by_id[c] if c in by_id else str(c) for c in f["chosen"])
     if "nearest" in f:
         parts["nearest_name"] = f["nearest"]["name"]
         parts["nearest_km"] = f"{f['nearest']['km']:g}"

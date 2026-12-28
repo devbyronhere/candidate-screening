@@ -73,13 +73,19 @@ class World:
         self.text_sender = RecordingSender()
         self.senders = Senders(text=self.text_sender, template=SimulatedTemplateSender(settings))
         self._sids = itertools.count(1)
-        self.candidate_id: int | None = None
+        self._candidate_id: int | None = None
+
+    @property
+    def candidate_id(self) -> int:
+        """The candidate's id. Only known once they have sent a first message."""
+        assert self._candidate_id is not None
+        return self._candidate_id
 
     async def say(self, text: str = "hola", sid: str | None = None, **fields) -> InboundResult:
         self.gateway.extractions.append(ex(**fields))
         result = await self.inbound(text, sid or f"SM{next(self._sids)}")
         assert result is not None
-        self.candidate_id = result.candidate_id
+        self._candidate_id = result.candidate_id
         return result
 
     async def inbound(self, text: str, sid: str | None) -> InboundResult | None:
@@ -116,17 +122,14 @@ class World:
             return next_due(session)
 
     def pending(self) -> list[DueItem]:
-        assert self.candidate_id is not None
         with Session(self.engine) as session:
             return pending_for(session, self.candidate_id)
 
     def outbound(self) -> list[Message]:
-        assert self.candidate_id is not None
         with Session(self.engine) as session:
             return [m for m in store.transcript(session, self.candidate_id) if m.direction == "out"]
 
     def last_inbound_at(self) -> datetime:
-        assert self.candidate_id is not None
         with Session(self.engine) as session:
             at = store.get_candidate(session, self.candidate_id).last_inbound_at
         assert at is not None
@@ -346,6 +349,7 @@ async def test_start_scheduler_adds_one_interval_job(engine, settings):
     scheduler = start_scheduler(engine, settings, FixedClock(T0), make_senders(settings))
     try:
         job = scheduler.get_job("due_items_tick")
+        assert job is not None
         assert job.trigger.interval == timedelta(seconds=settings.scheduler_tick_seconds)
         assert (job.max_instances, job.coalesce) == (1, True)
     finally:

@@ -22,3 +22,18 @@ portal_list_limit:
   value: 200
   reason: Most candidates the list shows at once, newest activity first; filters narrow it further.
   decision: docs/decisions/recruiter-portal-and-whatsapp.md
+
+login_max_failures:
+  value: 5
+  reason: Wrong passwords in a row before a username is locked; enough for typos, far too few to guess a password.
+  decision: docs/decisions/portal-login-password-session.md
+
+login_lockout_minutes:
+  value: 15
+  reason: How long a locked username waits, and how far back failures count; short enough that a recruiter who fat-fingers it isn't stuck for long.
+  decision: docs/decisions/portal-login-password-session.md
+
+hsts_max_age_days:
+  value: 365
+  reason: How long browsers remember to use HTTPS only for the portal; a year is the common recommendation.
+  decision: docs/decisions/portal-login-password-session.md

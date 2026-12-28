@@ -46,6 +46,7 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 - Install: `uv sync`
 - Test: `uv run pytest` (no network; the model is faked)
 - Lint and format: `uv run ruff check .` and `uv run ruff format --check .`
+- Types: `uv run pyright` (standard mode, covers src, tests, evals and migrations)
 - Migrations: `uv run alembic upgrade head`, `uv run alembic check`; new one with `uv run alembic revision --autogenerate -m "<what>"`
 - Evals (replay, offline): `uv run pytest evals`; one file with `-k <scenario>`
 - Evals live (real Claude calls, costs money, never in CI): `uv run pytest evals --live -k <scenario>`; add `--record-cassettes` to save them for replay, `--export-samples` to write samples/

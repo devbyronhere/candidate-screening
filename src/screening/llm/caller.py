@@ -13,6 +13,7 @@ stays inside the budget the turn hands it.
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 import anthropic
@@ -32,7 +33,10 @@ _MIN_TRY_SECONDS = 1.0  # Below this a call can't finish, so don't start one.
 
 
 class MessagesAPI(Protocol):
-    async def parse(self, **kwargs: Any) -> Any: ...
+    # A read-only callable rather than a method, so the SDK's parse (explicit keyword
+    # parameters) and the test fakes (**kwargs) both fit.
+    @property
+    def parse(self) -> Callable[..., Awaitable[Any]]: ...
 
 
 class AnthropicLike(Protocol):

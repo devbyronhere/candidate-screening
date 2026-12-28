@@ -19,7 +19,7 @@ from screening.settings import Settings
 from screening.store.clock_offset import get_offset
 from screening.web import labels
 from screening.web.assets import HTMX_JS, PICO_CSS
-from screening.web.auth import Authenticator, current_recruiter
+from screening.web.auth import Authenticator, LoginThrottle, current_recruiter
 from screening.web.clock_panel import ClockPanel
 from screening.web.csrf import csrf_token
 
@@ -49,6 +49,7 @@ class Portal:
     engine: Engine
     clock: Clock
     authenticator: Authenticator
+    throttle: LoginThrottle
     templates: Jinja2Templates
     clock_panel: ClockPanel | None
 

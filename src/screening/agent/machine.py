@@ -632,7 +632,7 @@ def _min_age(state: CandidateState, settings: Settings) -> int:
 def _vehicle_options(settings: Settings) -> list[str]:
     vehicles: list[VehicleType] = ["moped", "motorbike", "car"]
     if settings.bicycles_allowed:
-        vehicles += ["bicycle", "e_bike"]
+        vehicles.extend(["bicycle", "e_bike"])
     return list(vehicles)
 
 

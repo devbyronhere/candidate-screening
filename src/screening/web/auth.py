@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Iterable
+from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -19,6 +20,7 @@ from starlette.requests import HTTPConnection
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from screening.clock import Clock
 from screening.settings import RecruiterConfig
 from screening.web.csrf import new_csrf_token
 
@@ -49,6 +51,40 @@ class Authenticator:
         except VerificationError, InvalidHashError:
             return None
         return recruiter
+
+
+class LoginThrottle:
+    """Locks a username after too many wrong passwords in a row, for a while.
+
+    Counted per username, not per IP address: behind Railway's proxy many recruiters can share
+    one address, and locking by address could lock out a whole office. Kept in memory, which
+    is enough for the single always-on service; a restart clears it. A lockout applies to
+    unknown usernames too, so it doesn't reveal which ones exist.
+    """
+
+    def __init__(self, clock: Clock, max_failures: int, lockout: timedelta) -> None:
+        self._clock = clock
+        self._max_failures = max_failures
+        self._lockout = lockout
+        self._failures: dict[str, list[datetime]] = {}
+
+    def _recent(self, username: str) -> list[datetime]:
+        cutoff = self._clock.now() - self._lockout
+        recent = [t for t in self._failures.get(username, []) if t > cutoff]
+        if recent:
+            self._failures[username] = recent
+        else:
+            self._failures.pop(username, None)
+        return recent
+
+    def locked(self, username: str) -> bool:
+        return len(self._recent(username)) >= self._max_failures
+
+    def failed(self, username: str) -> None:
+        self._failures[username] = [*self._recent(username), self._clock.now()]
+
+    def succeeded(self, username: str) -> None:
+        self._failures.pop(username, None)
 
 
 def log_in(conn: HTTPConnection, recruiter: RecruiterConfig) -> None:

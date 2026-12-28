@@ -21,6 +21,18 @@ Status: agreed by Byron on 28 Dec 2026. First agreed as Python 3.13 so the build
 - **Byron's question:** what's the latest Python, and is 3.13 about stability? The latest is 3.15 (final on 9 Oct 2026, 3.15.3 on 8 Dec). Stability is a fair reason against 3.15: it's about 2.5 months old, and several of our libraries have compiled parts (pydantic, uvloop, argon2) whose ready-built packages can lag a new Python by a few months (Judgment, not checked library by library). It isn't a good reason against 3.14, out since Oct 2025.
 - **Tested before switching:** the full suite, ruff and `alembic check` all pass on 3.14.7 with no code changes. The only diff is ruff's formatter using 3.14's new `except A, B:` form (no brackets).
 - **Agreed:** 3.14. The reason to give: the newest Python with a year of library support behind it.
+- **Type checker gap:** the code had type hints throughout but nothing checked them. A trial run on 28 Dec found 13 issues in src with pyright and 17 with mypy, mostly loose types rather than live bugs (the tests passed). **Byron chose pyright** in standard mode and asked for every finding fixed and the check added to CI.
+
+## Type checking: pyright (agreed 28 Dec)
+| Option | Pros | Cons | Best for |
+|---|---|---|---|
+| **Pyright, standard mode** | Checks code with or without hints; no stub packages; same engine as VS Code, so editor and CI agree; fast | No plugins; SQLModel's `__tablename__` needs a named ignore | New projects. Ours |
+| mypy | The original; plugins (Django) | Skips unhinted functions by default; wants stub packages per library; slower | Large codebases already on it, heavy Django use |
+| None | No setup | Type hints go unchecked, like TypeScript without `tsc` | Never for code others review |
+
+- Covers src, tests, evals and migrations. Configured in `pyproject.toml`, run by `uv run pyright` and in CI.
+- An ignore must name its rule and give a reason. The only ones are SQLModel's table names, which it types as `declared_attr`.
+- **What would change it:** the Django move, if pyright with the Django type packages proves weaker than mypy's plugin (Judgment).
 
 ## Options
 | Option | Pros | Cons | Best for |

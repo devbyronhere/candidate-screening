@@ -107,6 +107,9 @@ Every setting named so far:
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (agreed, [portal login](portal-login-password-session.md)) |
+| `login_max_failures` | 5 | Judgment | Wrong passwords in a row before a username is locked (agreed, [portal login](portal-login-password-session.md)) |
+| `login_lockout_minutes` | 15 | Judgment | How long the lockout lasts, and how far back failures count (agreed, [portal login](portal-login-password-session.md)) |
+| `hsts_max_age_days` | 365 | Evidence (common recommendation) | How long browsers keep to HTTPS only (agreed, [portal login](portal-login-password-session.md)) |
 | `recruiters` | One synthetic admin, `demo` | Judgment | Portal logins: username, name, argon2id hash and admin flag. Hashes made with `uv run python -m screening.web.hash_password`; passwords never in the repo (added in the build, [portal login](portal-login-password-session.md)) |
 | `portal_list_limit` | 200 | Judgment | Most candidates the list shows at once, latest activity first; the page says when the cap is hit (added in the build, [recruiter portal](recruiter-portal-and-whatsapp.md)) |
 | `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (agreed, [eval runner](evals-pytest-yaml-scenarios.md)) |

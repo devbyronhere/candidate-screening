@@ -36,7 +36,7 @@ from screening.scheduler import make_senders, scheduler_lifespan
 from screening.settings import Settings, load_settings
 from screening.store.clock_offset import database_clock
 from screening.web import clock_routes, pages
-from screening.web.auth import Authenticator, LoginRequiredMiddleware
+from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
 from screening.web.csrf import CSRFMiddleware
@@ -88,6 +88,11 @@ def create_app(
         engine=engine,
         clock=clock,
         authenticator=authenticator,
+        throttle=LoginThrottle(
+            clock,
+            max_failures=settings.login_max_failures,
+            lockout=timedelta(minutes=settings.login_lockout_minutes),
+        ),
         templates=make_templates(),
         clock_panel=clock_panel,
     )
@@ -114,7 +119,10 @@ def create_app(
         same_site="lax",
         https_only=True,
     )
-    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts_max_age_seconds=int(timedelta(days=settings.hsts_max_age_days).total_seconds()),
+    )
     return app
 
 

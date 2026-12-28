@@ -480,8 +480,9 @@
   - I tested before switching: the whole suite passed on 3.14 with no code changes.
   - uv is like pnpm plus nvm in one: it installs Python itself, makes the environment and keeps a lockfile, so setup is one command.
   - ruff is linter and formatter in one, and its rules do real work here: they ban `datetime.now()` outside the clock module and flag security and timezone mistakes.
+  - pyright checks the types in CI, in standard mode. It's stricter out of the box than mypy (it checks functions even without type hints), needs less setup (no extra type packages per library), and it's the engine VS Code runs, so the editor and CI agree. Its first run found 13 loose types, all fixed.
   - Reviewers judge a repo in its first minute.
-- **Not:** Poetry, well known but slower. pip with requirements.txt, no lockfile by default. Python 3.15, too new. Python 3.13, no gain over 3.14.
-- **What to say:** "I'm on Python 3.14: the newest version with a year of library support. 3.15 is only a couple of months old, and libraries with compiled code can lag. I ran the suite on 3.14 before switching. uv gives one-command setup with a lockfile, and ruff enforces rules that matter here, like no system clock outside the clock module."
+- **Not:** Poetry, well known but slower. pip with requirements.txt, no lockfile by default. Python 3.15, too new. Python 3.13, no gain over 3.14. mypy, more setup and it skips unhinted code by default.
+- **What to say:** "I'm on Python 3.14: the newest version with a year of library support. 3.15 is only a couple of months old, and libraries with compiled code can lag. I ran the suite on 3.14 before switching. uv gives one-command setup with a lockfile, and ruff enforces rules that matter here, like no system clock outside the clock module. Pyright checks the types in CI: stricter out of the box than mypy, less setup, and the same engine as my editor."
 - **Would change if:** the client's own Python standard.
 - **Detail:** [Python 3.14 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)

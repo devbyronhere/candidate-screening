@@ -188,6 +188,9 @@ class Settings(_Frozen):
     recruiters: tuple[RecruiterConfig, ...]
     session_cookie_days: float = Field(gt=0)
     portal_list_limit: int = Field(gt=0)
+    login_max_failures: int = Field(gt=0)
+    login_lockout_minutes: float = Field(gt=0)
+    hsts_max_age_days: float = Field(ge=0)
 
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)

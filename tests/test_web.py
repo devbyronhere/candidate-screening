@@ -22,8 +22,9 @@ from screening.models import Event
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
 from screening.store.clock_offset import set_offset
-from screening.vocab import Reason, Status
+from screening.vocab import Reason, Status, VehicleType
 from screening.web.app import SESSION_COOKIE, create_app, session_secret_from_env
+from screening.web.auth import LoginThrottle
 from screening.web.security import SECURITY_HEADERS
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
@@ -118,7 +119,7 @@ def seed(
     reason: Reason | None = None,
     flags: tuple[str, ...] = (),
     postcode: str | None = None,
-    vehicle: str | None = None,
+    vehicle: VehicleType | None = None,
     ready_by: date | None = None,
 ) -> int:
     """A synthetic candidate saved the way the agent saves one."""
@@ -194,6 +195,53 @@ def test_wrong_login_is_refused_and_logged_without_the_password(client, engine, 
         event = session.exec(select(Event).where(Event.kind == "login_failed")).one()
     assert event.actor == "anonymous"
     assert password not in str(event.detail)
+
+
+def _try_login(client: TestClient, username: str, password: str) -> int:
+    token = token_from(client.get("/login").text)
+    data = {"username": username, "password": password, "csrf_token": token}
+    return client.post("/login", data=data, follow_redirects=False).status_code
+
+
+def test_too_many_wrong_passwords_lock_the_username(client, engine, web_settings):
+    for _ in range(web_settings.login_max_failures):
+        assert _try_login(client, ADMIN, "wrong-password") == 401
+    # Locked now, so even the right password is refused without being checked.
+    assert _try_login(client, ADMIN, ADMIN_PW) == 429
+    # Another username is unaffected.
+    assert _try_login(client, RECRUITER, RECRUITER_PW) == 303
+    with Session(engine) as session:
+        locked = session.exec(select(Event).where(Event.kind == "login_locked")).one()
+    assert locked.actor == "anonymous"
+
+
+def test_a_good_login_clears_the_failure_count(client, web_settings):
+    for _ in range(web_settings.login_max_failures - 1):
+        assert _try_login(client, ADMIN, "wrong-password") == 401
+    assert _try_login(client, ADMIN, ADMIN_PW) == 303
+    client.post("/logout", data={"csrf_token": token_from(client.get("/").text)})
+    assert _try_login(client, ADMIN, "wrong-password") == 401
+    assert _try_login(client, ADMIN, ADMIN_PW) == 303
+
+
+class _MovingClock:
+    def __init__(self) -> None:
+        self.moment = datetime(2027, 1, 13, 9, 0, tzinfo=UTC)
+
+    def now(self) -> datetime:
+        return self.moment
+
+
+def test_a_lockout_ends_after_its_minutes():
+    clock = _MovingClock()
+    throttle = LoginThrottle(clock, max_failures=2, lockout=timedelta(minutes=15))
+    throttle.failed("ana")
+    throttle.failed("ana")
+    assert throttle.locked("ana")
+    clock.moment += timedelta(minutes=14)
+    assert throttle.locked("ana")
+    clock.moment += timedelta(minutes=2)
+    assert not throttle.locked("ana")
 
 
 def test_good_login_opens_the_list_and_is_logged(client, engine):
@@ -499,10 +547,12 @@ def test_panel_hidden_without_a_test_clock(engine, web_settings):
 
 
 @pytest.mark.parametrize("path", ["/healthz", "/login", "/"])
-def test_security_headers_on_every_response(client, path):
+def test_security_headers_on_every_response(client, path, web_settings):
     response = client.get(path, follow_redirects=False)
     for name, value in SECURITY_HEADERS.items():
         assert response.headers[name] == value
+    days = web_settings.hsts_max_age_days
+    assert response.headers["Strict-Transport-Security"] == f"max-age={int(days * 86400)}"
     csp = response.headers["Content-Security-Policy"]
     assert "frame-ancestors 'none'" in csp
     assert "'unsafe-inline'" not in csp

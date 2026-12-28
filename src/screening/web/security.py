@@ -33,9 +33,19 @@ SECURITY_HEADERS = {
 }
 
 
+def hsts_header(max_age_seconds: int) -> str:
+    """Tells browsers to use HTTPS only for this host. Browsers ignore it on plain HTTP, so it
+    is harmless on localhost. No includeSubDomains: the host is a subdomain we don't own."""
+    return f"max-age={max_age_seconds}"
+
+
 class SecurityHeadersMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, *, hsts_max_age_seconds: int) -> None:
         self.app = app
+        self.headers = {
+            **SECURITY_HEADERS,
+            "Strict-Transport-Security": hsts_header(hsts_max_age_seconds),
+        }
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -45,7 +55,7 @@ class SecurityHeadersMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in self.headers.items():
                     headers.setdefault(name, value)
             await send(message)
 
