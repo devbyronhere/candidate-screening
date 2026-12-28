@@ -386,6 +386,7 @@
   - Secure enough for synthetic data, with no email provider.
   - Reviewers can log in with a demo account.
 - **Not:** magic links. Need an email provider and are awkward for reviewers.
+- **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
 

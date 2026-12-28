@@ -25,7 +25,7 @@ superseded_by: none
 | Store with its zones and vehicle rules on one page | No inlines (upstream requests open); related rows via select fields, children in their own view | Tabular and stacked inlines | Some: more clicks for ops |
 | Quick edits on many rows | No list-page editing; bulk `@action` yes | `list_editable` | Minor |
 | Search, filters, sort, export, import | All present (CSV and JSON export, CSV import; change hooks don't run on import) | All present | No |
-| CSRF | No token; relies on SameSite=Lax cookies | Built in, on by default | Needs a choice: add Starlette CSRF middleware |
+| CSRF | No token; relies on SameSite=Lax cookies | Built in, on by default | Covered: one CSRF middleware for the admin and portal (agreed 28 Dec, [portal login](../decisions/portal-login-password-session.md)) |
 | Spanish UI | Ships az, de, en, fr, ja, ru, tr only | es and es_MX ship | Only if client staff run the admin |
 | Maturity | 0.x, breaking notes each release | Very mature | Pin the version |
 

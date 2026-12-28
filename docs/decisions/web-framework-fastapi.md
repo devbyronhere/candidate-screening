@@ -37,7 +37,7 @@ Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin p
 - **What we give up against Django admin** (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)):
   - no inline editing of a store's zones and vehicle rules on one page, and no editing straight from the list
   - no Spanish admin UI
-  - no CSRF token, so we add Starlette CSRF middleware (proposed)
+  - no CSRF token, so one CSRF middleware covers the admin and the portal (agreed 28 Dec, [portal login](portal-login-password-session.md))
   - no user model or password reset, which our plan hand-built anyway
   - no history page; we turn on its audit backend into our own table and add a read-only view
 - **Not lost, which surprised us:** roles and groups, audit hooks, form errors from our Pydantic checks, search, filters, export, bulk actions, SQLModel and async. Pin the version, since it's still 0.x.

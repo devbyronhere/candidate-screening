@@ -33,5 +33,11 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - Suggest keeping passwords plus a second factor if recruiters have no company accounts.
 - We assumed no identity provider is known, so we chose passwords for the demo with SSO as the stated upgrade.
 
+## Update: one CSRF layer covers the portal and the admin (agreed by Byron, 28 Dec)
+- **Why it came up:** the admin panel is SQLAdmin ([web framework](web-framework-fastapi.md)), and SQLAdmin adds no CSRF token. It relies on SameSite=Lax cookies only (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). The admin changes how the bot behaves, so it needs the same protection as the portal.
+- **Chosen:** one CSRF middleware for the whole FastAPI app, so the portal and the admin are covered the same way. The admin uses the same login and session cookie as the portal. Library picked when the code starts (Judgment).
+- **Left out on purpose:** the Twilio webhooks. They're checked by Twilio's signature instead ([logging and privacy](logging-security-privacy.md)), and CSRF doesn't apply to server-to-server calls.
+- **Tests:** a form post without the token is refused, on a portal page and on an admin page.
+
 ## Risks
 - Low with synthetic data. Hand-rolled login must not reach real candidate data without SSO or a review. See [risks](../risks.md).
