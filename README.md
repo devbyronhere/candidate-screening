@@ -42,6 +42,26 @@ uv run alembic upgrade head  # create or update data/screening.db
 
 Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Nothing in the tests uses them.
 
+## Try the portal
+The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript.
+
+```bash
+uv run alembic upgrade head
+SESSION_SECRET=$(openssl rand -hex 32) uv run uvicorn screening.web.app:main --factory --port 8000
+```
+
+Then open http://localhost:8000 and log in as `demo`. The demo password is given separately, in the hand-in notes, never in the repo.
+
+| Variable | What it does |
+|---|---|
+| `SESSION_SECRET` | Signs the session cookie. Required: the app refuses to start without it (32 characters at least) |
+| `PORTAL_LOCAL_DEV=1` | Local runs only: use a throwaway key instead of `SESSION_SECRET`, so logins end when the app stops |
+
+- The cookie is Secure, so use HTTPS in any deploy. Chrome and Firefox accept it on plain `http://localhost`; Safari may not, so use one of those locally.
+- The `demo` account is an admin, so it also sees the **Test clock panel** while `test_clock_enabled` is on.
+- To add a recruiter: `uv run python -m screening.web.hash_password`, then paste the hash into `recruiters` in `config/portal.yaml`.
+- Login is demo-grade (password plus signed cookie). SSO is the upgrade for a real client ([portal login](docs/decisions/portal-login-password-session.md)).
+
 ## Architecture
 **TL;DR:** code runs the conversation; Claude reads each message and words each reply.
 

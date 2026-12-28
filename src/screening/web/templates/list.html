@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Candidates</h1>
+{# Works without JavaScript as a plain GET form; with HTMX only the table is swapped. #}
+<form class="filters" method="get" action="/"
+      hx-get="/candidates/table" hx-target="#candidate-table" hx-swap="outerHTML"
+      hx-trigger="change, submit, keyup delay:300ms from:input[name='q']" hx-sync="this:replace">
+  <fieldset class="statuses">
+    <legend>Status</legend>
+    {% for value, label in STATUS_LABELS.items() %}
+    <label class="status-option">
+      <input type="checkbox" name="status" value="{{ value }}"{% if value in filters.statuses %} checked{% endif %}>
+      {{ label }}
+    </label>
+    {% endfor %}
+  </fieldset>
+  <div class="grid">
+    <label>Country
+      <select name="country">
+        <option value="">All</option>
+        {% for code, name in COUNTRY_LABELS.items() %}
+        <option value="{{ code }}"{% if filters.country == code %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Name
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name" autocomplete="off">
+    </label>
+  </div>
+  <noscript><button type="submit">Apply filters</button></noscript>
+</form>
+{% include "_table.html" %}
+{% endblock %}

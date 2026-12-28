@@ -43,6 +43,45 @@
 
 New settings this added, each in `config/defaults.yaml` with its reason and decision: `llm_effort`, `llm_bad_output_retries`, `llm_retry_max_tokens`, `country_timezones`, `max_field_attempts`, `experience_platforms`, `sqlite_busy_timeout_ms`.
 
+### Scheduler and conversation service (28 Dec, second build)
+**TL;DR:** nudges, the scheduler tick and the test clock needed a few more drafts. Same deal: assumptions, easy to change.
+
+| Rule the code assumes | Why this draft | Where it lives |
+|---|---|---|
+| The after-window template goes 1 hour after the window closes (`outside_window_nudges`) | The decision gives no time; the scenario only checks it lands between 24 h and 30 h | `config/nudges.yaml` |
+| Nudge and template wording is pre-written, not model-written | Can't invent anything, costs nothing; templates need fixed wording for Meta approval anyway | `config/messages/fallbacks.yaml` (`nudge.*`, `template.*`) |
+| Only the required-questions stage is chased for now; candidates with an outcome or who opted out get no nudges | Upload, booking and optional stages don't exist yet; `reprompt_enabled_by_stage` gains them with their steps | `agent/nudges.py` (`stage`) |
+| A candidate back after `recap_after_silence_minutes` (60) gets a one-line recap before the next question | Gate 4 says "resumes where they stopped"; the scenario expects a recap | `agent/turn.py`, `llm/prompts.py` |
+| The reply goes out just before the save, not inside it. If the save then fails, the message went but isn't stored | Keeps a slow send from holding the SQLite write lock. The scheduler does the opposite: it sends inside its transaction | `conversation.py` |
+| A stalled turn still replans nudges, since the candidate did write. The 1, 5 and 15 minute stalled-turn retries aren't built | Waits on the catch-up job decision | `conversation.py` |
+| Turns and nudges share one in-process lock per phone, and one tick runs at a time, so a nudge never lands mid-turn | Single instance by the hosting decision; more instances need the queue move | `conversation.py`, `scheduler.py` |
+| A failed send or a due row that errors is marked done and logged, not retried | Send retries come with the webhook and catch-up work | `scheduler.py`, `sending.py` (`send_safely`) |
+| A skipped nudge (stale, not wanted, window closed) logs a `nudge_skipped` event; other skipped rows log `due_item_skipped` | So the transcript and events explain why nothing went | `scheduler.py` |
+| Next event refuses an item further away than `test_clock_max_jump_hours`, and says "nothing is due" when the queue is empty. Reset runs a tick too | Same cap as a custom jump, so a typo or a far item can't set off clean-up on demo data | `clock_control.py` |
+| The first scheduler tick runs at start-up, on real time, so anything due while the app was down goes at once | Restart safety from the due-items table | `scheduler.py` (`start_scheduler`) |
+| The holding message skips the window check and goes through the text sender | The candidate just wrote, so the window is open | `conversation.py` |
+| Buttons are returned with the reply but not sent yet; the sender is text only | Waits on the buttons decision and the Twilio sender | `conversation.py` |
+| Until Twilio is wired in, in-window messages go through a recording sender and show as `recorded` in the transcript | No sandbox yet (see the Twilio row above) | `scheduler.py` (`make_senders`), `sending.py` |
+
+### Recruiter portal (28 Dec, second build)
+**TL;DR:** the portal follows the agreed login decision. These are the gaps and small calls it made on top.
+
+| Rule the code assumes | Why this draft | Where it lives |
+|---|---|---|
+| Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
+| The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
+| CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
+| No body size cap before the CSRF check reads a form | Fine for the demo; worth a cap behind a proxy | `web/csrf.py` |
+| Cookie sessions can't be revoked on the server: a copied cookie works until it expires (`session_cookie_days`). Removing a recruiter from config cuts them off on their next click | Signed cookies need no session table | `web/auth.py` |
+| Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | Found by the build; small fix | `store/portal.py`, `models.py` |
+| A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |
+| No HSTS header and no rate limit or lockout on login yet | Need a setting and the logging and security decision | `web/security.py` |
+| Times show in the candidate's country timezone; the test clock banner shows app time in UTC | Recruiters think in local time | `web/context.py` |
+| No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
+| The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
+
+New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window_hours`, `in_window_nudges`, `outside_window_nudges`, `reprompt_enabled_by_stage`, `recap_after_silence_minutes`, `scheduler_tick_seconds`, `simulated_templates`, `template_cost_usd`, `test_clock_enabled`, `test_clock_presets`, `test_clock_max_jump_hours`, `recruiters`, `session_cookie_days`, `portal_list_limit`.
+
 ## To-dos
 
 ### Before we build (after all technical decisions are reviewed)

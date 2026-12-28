@@ -71,6 +71,15 @@ class SimulatedTemplateSender:
         return SendResult(status="simulated", sent_via=self.name, cost_usd=cost)
 
 
+async def send_safely(sender: Sender, message: Outbound) -> SendResult:
+    """Send, turning any error into a failed result so one bad send never stops a turn or a
+    tick. The error is kept as its type name only, never the message text."""
+    try:
+        return await sender.send(message)
+    except Exception as exc:
+        return SendResult(status="failed", sent_via=sender.name, error=type(exc).__name__)
+
+
 @dataclass
 class Senders:
     """The senders the app runs with, and the rule for picking one."""

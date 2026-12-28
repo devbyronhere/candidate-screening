@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  {# No inline styles or eval, so the Content-Security-Policy can forbid both. #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <title>{% block title %}Candidates{% endblock %} · Grupo Sazón recruiting</title>
+  <link rel="stylesheet" href="{{ PICO_CSS.url }}" integrity="{{ PICO_CSS.integrity }}" crossorigin="anonymous">
+  <link rel="stylesheet" href="/static/portal.css">
+  <script src="{{ HTMX_JS.url }}" integrity="{{ HTMX_JS.integrity }}" crossorigin="anonymous" defer></script>
+</head>
+<body hx-headers='{{ {"X-CSRF-Token": csrf_token} | tojson }}'>
+  {% include "_clock.html" %}
+  <header class="container">
+    <nav>
+      <ul><li><a href="/" class="brand"><strong>Grupo Sazón</strong> recruiting</a></li></ul>
+      {% if recruiter %}
+      <ul>
+        <li class="who">{{ recruiter.name }}</li>
+        <li>
+          <form method="post" action="/logout" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary outline small">Log out</button>
+          </form>
+        </li>
+      </ul>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

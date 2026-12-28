@@ -3,7 +3,8 @@
 
 recruiters:
   value:
-    # Synthetic demo account. The password is in the README's "Try the portal" section.
+    # Synthetic demo account, an admin so it sees the test clock panel. Its password is
+    # handed to reviewers separately, never committed.
     # Add a recruiter with: uv run python -m screening.web.hash_password
     - username: demo
       name: Demo Recruiter

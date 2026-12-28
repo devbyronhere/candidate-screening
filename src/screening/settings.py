@@ -181,7 +181,7 @@ class Settings(_Frozen):
     simulated_templates: bool
     template_cost_usd: dict[str, float]
     test_clock_enabled: bool
-    test_clock_presets_hours: tuple[float, ...]
+    test_clock_presets: tuple[float, ...]  # hours
     test_clock_max_jump_hours: float = Field(gt=0)
 
     # Recruiter portal
@@ -209,7 +209,7 @@ class Settings(_Frozen):
         names = [r.username for r in self.recruiters]
         if len(names) != len(set(names)):
             raise ValueError("recruiter usernames must be unique")
-        if any(h > self.test_clock_max_jump_hours for h in self.test_clock_presets_hours):
+        if any(h > self.test_clock_max_jump_hours for h in self.test_clock_presets):
             raise ValueError("a test clock preset is longer than test_clock_max_jump_hours")
         for prefix in self.prefix_country_map:
             if not prefix.isdigit():

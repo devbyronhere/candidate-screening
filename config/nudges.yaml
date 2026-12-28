@@ -50,9 +50,9 @@ test_clock_enabled:
   reason: On for the demo and evals so "25 hours later" runs in seconds; set it to false in production.
   decision: docs/decisions/sender-interface-and-simulated-templates.md
 
-test_clock_presets_hours:
+test_clock_presets:
   value: [1, 24, 25]
-  reason: The jumps the demo needs most, one tap each in the portal's test clock panel.
+  reason: The jumps in hours that the demo needs most, one tap each in the portal's test clock panel.
   decision: docs/decisions/sender-interface-and-simulated-templates.md
 
 test_clock_max_jump_hours:
