@@ -169,5 +169,6 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)).
 ## Pilot upgrade path
 - Postgres in the EU, photos in a private bucket with signed links.
 - A queue and worker for turns and nudges, so a web restart drops nothing.
+- Then consider Django for the web and back office (admin, auth, Spanish UI), with turns in the worker. The agent logic has no framework imports, so only routes and admin change ([web framework](decisions/web-framework-fastapi.md#long-term-path-django-becomes-the-likely-pick-byron-28-dec)).
 - A production WhatsApp sender with real templates, after Meta business verification.
 - SSO for recruiters.

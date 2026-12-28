@@ -43,5 +43,17 @@ Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin p
 - **Not lost, which surprised us:** roles and groups, audit hooks, form errors from our Pydantic checks, search, filters, export, bulk actions, SQLModel and async. Pin the version, since it's still 0.x.
 - **Would switch to Django if:** the client wants many admin users with fine-grained roles, or a self-serve Spanish back office run by their own staff.
 
+## Long-term path: Django becomes the likely pick (Byron, 28 Dec)
+**TL;DR:** FastAPI is right for a one-day MVP. For a long-term product, Django for the web and back office is the likely pick, because the reason for FastAPI goes away.
+
+- **Why FastAPI now:** the riskiest part is the async chat turn, and in FastAPI it's a plain asyncio task inside the web app.
+- **Why that fades:** a long-term product moves turns to a queue and worker anyway (option C in the [webhook decision](twilio-webhook-ack-then-reply.md), and the [pilot upgrade path](../technical-design.md#pilot-upgrade-path)). Once turns run in a worker, the web app only stores the message and queues the job, so Django's weaker async stops mattering.
+- **What then pays off:** the back office is what grows (stores, recruiters, client staff in Spain and Mexico, roles, audit, password resets). Django's admin, auth, CSRF, inline editing and Spanish UI give that for free.
+- **Would keep FastAPI long term if:** the product stays mostly the agent with a small back office, the team is already a FastAPI and Pydantic shop, or the client wants an API-first back end with its own front end.
+- **Design rule that keeps the switch cheap:** the agent logic (extraction, state machine, reply checks, memory, matching) lives in plain Python modules with no framework imports. Routes and admin call them. Switching framework rewrites the routes and admin, not the agent.
+
+**How Byron frames it in the interview** (agreed wording):
+> "For a one-day MVP I picked FastAPI because the risky part is the async chat turn. If this became a long-term product, I'd expect to move turns to a queue and worker anyway. At that point Django's admin, auth and Spanish UI would pay for themselves, so I'd seriously consider Django for the web and back office, with the agent logic in plain Python modules that either framework can call."
+
 ## Risks
 - Low. One process does everything, so a crash takes all of it down. The always-on [host](hosting-fly-always-on.md) restarts it. See [risks](../risks.md).

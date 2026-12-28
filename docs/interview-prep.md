@@ -236,6 +236,13 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **TL;DR:** one FastAPI service on one always-on machine. Code runs a state machine. Claude extracts and words replies. Twilio gets a 200 at once and the reply goes out later via REST.
 
+**"Why FastAPI and not Django? Would you still pick it long term?"** (agreed wording, 28 Dec)
+> "For a one-day MVP I picked FastAPI because the risky part is the async chat turn. If this became a long-term product, I'd expect to move turns to a queue and worker anyway. At that point Django's admin, auth and Spanish UI would pay for themselves, so I'd seriously consider Django for the web and back office, with the agent logic in plain Python modules that either framework can call."
+- **Today:** the background turn (two Claude calls, up to 60 s, holding message) is a plain asyncio task in FastAPI. SQLAdmin gives the admin panel over our own tables, with roles and an audit log.
+- **What I gave up:** inline editing of a store's child rows, a Spanish admin UI, a CSRF token and password reset. Fine for the MVP.
+- **Would keep FastAPI long term if:** the back office stays small, the team is a FastAPI shop, or the client wants an API-first back end.
+- Links: [web framework](decisions/web-framework-fastapi.md), research: [SQLAdmin vs Django admin](investigations/sqladmin-vs-django-admin.md).
+
 **"Who runs the conversation, your code or the model?"**
 - Our code. A state machine holds the required fields and gates. Each turn: the model extracts fields, code validates and picks the next step, the model words the reply for that step.
 - So every rule is testable code, and bad model output is caught by validation and becomes a re-ask, never an action.

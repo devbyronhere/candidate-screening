@@ -309,6 +309,8 @@
 - **Not:** Django. I looked at it seriously because its admin and login would help with tuning settings. But it makes the async turn harder, and switching a day before hand-in meant reworking three decisions.
 - **What I gave up (checked against SQLAdmin's docs):** inline editing of a store's child rows, editing from the list page, a Spanish admin UI, a CSRF token (we add middleware) and password reset. SQLAdmin now has roles, groups and an audit log of its own, so those weren't lost.
 - **Would change if:** the client wants many admin users with fine-grained roles, a Spanish self-serve back office, or mandates another stack.
+- **Long term, I'd likely go Django:** "For a one-day MVP I picked FastAPI because the risky part is the async chat turn. If this became a long-term product, I'd expect to move turns to a queue and worker anyway. At that point Django's admin, auth and Spanish UI would pay for themselves, so I'd seriously consider Django for the web and back office, with the agent logic in plain Python modules that either framework can call."
+- **What keeps that switch cheap:** the agent logic has no framework imports, so a switch rewrites routes and admin, not the agent.
 - **Detail:** [One FastAPI service](decisions/web-framework-fastapi.md)
 
 ### Recruiter portal in Jinja and HTMX · Proposed
