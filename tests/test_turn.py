@@ -595,15 +595,19 @@ async def test_code_adds_the_consent_question_after_the_models_words(settings):
 
 
 async def test_a_not_eligible_draft_is_never_worded_by_the_model(settings):
-    state = _state(last_step="confirm")
-    state.fields.right_to_work = "no"
-    state.progress.plans["right_to_work"] = PlanAnswer(has_plan=False)
-    state.progress.outcome_told = True
-    state.status = Status.NOT_ELIGIBLE
-    gateway = FakeGateway(replies=[_reply("Por ahora no podemos avanzar.", "keep_me")])
-    result = await _turn(state, "hola", gateway, settings)
-    assert result.step is not None
-    assert result.step.outcome == Status.NOT_ELIGIBLE
+    from test_machine import _finish_work_fit, _through_location
+
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="AM")
+    chat.say(insured_for_rider="yes")
+    _finish_work_fit(chat)
+    chat.state.fields.right_to_work = "no"
+    chat.state.progress.plans["right_to_work"] = PlanAnswer(has_plan=False)
+    refusal = _reply("Por ahora no podemos avanzar.", "keep_me")
+    gateway = FakeGateway([ex(confirmation="yes")], [refusal, refusal])
+    result = await _turn(chat.state, "sí, todo bien", gateway, settings)
+    assert result.state.status == Status.NOT_ELIGIBLE
     assert "Un reclutador revisará tu solicitud" in result.text
     assert "¿Guardamos tus datos" in result.text
     assert gateway.reply_requests == []
