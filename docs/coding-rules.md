@@ -11,7 +11,11 @@
 | No `datetime.now()`, `utcnow()`, `today()` or `time.time()` outside `clock.py` | ruff banned-API rule (TID251) in CI |
 | Naive datetimes can't reach the database | `UTCDateTime` column type refuses them; `tests/test_store.py` |
 | Migrations match the models | `alembic check` in CI and in `tests/test_store.py` |
-| Inbound stored once per Twilio `MessageSid` | unique column plus `tests/test_store.py` |
+| Inbound stored once per Twilio `MessageSid`, so a webhook retry or the catch-up job never runs a turn twice | unique column plus `tests/test_store.py`, `tests/test_twilio.py` ([webhook](decisions/twilio-webhook-ack-then-reply.md)) |
+| The webhook checks Twilio's signature against the public URL; a bad one gets 403, stores nothing and logs no body | `tests/test_twilio.py` ([logging and privacy](decisions/logging-security-privacy.md)) |
+| The webhook answers before the turn runs; the turn is a plain function on a stored message id that does nothing the second time | `tests/test_twilio.py` ([webhook](decisions/twilio-webhook-ack-then-reply.md)) |
+| Media sent in chat is counted, never stored, and deleted from Twilio | `tests/test_twilio.py` ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
+| Twilio's account SID and auth token come only from env vars; tests always use the recording sender | `tests/test_twilio.py` ([sender](decisions/sender-interface-and-simulated-templates.md)) |
 | Lists, labels and links built by code; candidate text wrapped as data in prompts | `agent/wording.py`, `llm/prompts.py`, reply checks in `tests/test_checks.py` |
 | Lint and format | `ruff check` and `ruff format --check` in CI |
 | Types add up, in src, tests, evals and migrations. An ignore names its rule and says why | `pyright` in standard mode, in CI ([tooling](decisions/python-tooling-uv-ruff.md)) |
@@ -30,7 +34,6 @@
 | Only `store/` touches SQLModel | Same check | [agent logic](decisions/agent-logic-independent-of-framework.md) |
 | Scheduled jobs are plain functions that take a row id, keep no in-memory state, and mark the row done in the same transaction as the send, so a rerun sends nothing. Due items live in the database, never only in APScheduler | A test that runs each job twice and checks one send | [scheduler](decisions/scheduler-in-app-due-items.md) |
 | Every upload read, write and delete goes through one storage module, never direct file paths, so moving photos from the volume to a bucket is swapping one module. This move blocks the pilot worker | Code review; a test that the module is the only code touching the uploads folder | [uploads](decisions/document-upload-storage.md) |
-| The background turn is a plain function on a stored message id, so it can become a queue task later | Code review | [webhook](decisions/twilio-webhook-ack-then-reply.md) |
 
 ## To collect before the build (from other agreed decisions)
 Listed here so nothing is missed when the stub is finished:
@@ -38,7 +41,6 @@ Listed here so nothing is missed when the stub is finished:
 - Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
 - Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key and demo passwords come from Railway variables, never the repo. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
-- Inbound handling keyed on `MessageSid`, so retries and the catch-up job never process a message twice ([webhook](decisions/twilio-webhook-ack-then-reply.md)).
 - No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).
 - Buttons, lists and links built by code, never by the model ([reply checks](decisions/reply-checks-and-allowed-facts.md)).
 - No ID numbers or document photos in WhatsApp ([WhatsApp boundary](decisions/whatsapp-boundary.md)).

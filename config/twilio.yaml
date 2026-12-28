@@ -1,0 +1,63 @@
+# Twilio: the inbound webhook, the real sender, the catch-up job, and how the app is served.
+# Each setting has a value, a one-line reason and the decision it comes from.
+# Secrets (account SID, auth token) are never here: they come from environment variables only.
+
+text_sender:
+  value: twilio
+  reason: Free text goes out through Twilio for real; tests set recorded so nothing ever leaves the machine.
+  decision: docs/decisions/sender-interface-and-simulated-templates.md
+
+twilio_whatsapp_from:
+  value: "whatsapp:+14155238886"
+  reason: The Twilio WhatsApp sandbox number every sandbox account shares; swap for our own sender in production.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+public_base_url:
+  value: null
+  reason: Twilio signs the exact URL it called; null rebuilds it from the proxy's forwarded headers, set it only if a proxy rewrites the host.
+  decision: docs/decisions/logging-security-privacy.md
+
+send_min_interval_seconds:
+  value: 3
+  reason: The sandbox sends at most one message every 3 seconds, so sends closer than this wait their turn.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+twilio_http_timeout_seconds:
+  value: 10
+  reason: A Twilio API call slower than this is treated as failed, so one hung call can't hold a candidate's turn.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+delete_inbound_media:
+  value: true
+  reason: Photos and voice notes sent in chat are deleted from Twilio unread, since an ID photo must never be kept from WhatsApp.
+  decision: docs/decisions/whatsapp-boundary.md
+
+inbound_reconcile_enabled:
+  value: true
+  reason: The catch-up job recovers messages Twilio couldn't deliver while we were down; turn off if two copies of the app share one Twilio account.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+inbound_reconcile_minutes:
+  value: 5
+  reason: How often the catch-up job lists recent inbound messages from Twilio, besides once at start-up.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+inbound_reconcile_overlap_minutes:
+  value: 10
+  reason: Each catch-up looks this far behind its last run, to cover clock skew; messages already stored are skipped by their MessageSid.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+inbound_reconcile_page_size:
+  value: 100
+  reason: Messages asked for per page when listing from Twilio; more pages are followed until none are left.
+  decision: docs/decisions/twilio-webhook-ack-then-reply.md
+
+server_host:
+  value: 0.0.0.0
+  reason: Listen on every interface, so the container's port is reachable from Railway's proxy or a tunnel.
+  decision: docs/decisions/hosting-railway-always-on.md
+
+server_port:
+  value: 8000
+  reason: The port used when the host doesn't give one; Railway sets PORT, which wins.
+  decision: docs/decisions/hosting-railway-always-on.md

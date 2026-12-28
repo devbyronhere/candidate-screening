@@ -4,11 +4,13 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [log_message_bodies]
+settings: [log_message_bodies, public_base_url]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data
 
 Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended.
+
+**Signature check built (29 Dec):** Twilio's documented HMAC-SHA1 over the full URL plus the sorted POST fields, in `twilio_api.py`, tested against Twilio's own published example. Written out rather than taken from the `twilio` package's `RequestValidator`: it's a few lines, and the package was only needed for this. The URL is the one the proxy forwarded (uvicorn's proxy headers), or `public_base_url` when set. A failed check returns 403, stores nothing and logs only the URL without its query, never the fields. The account SID and auth token come only from `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?

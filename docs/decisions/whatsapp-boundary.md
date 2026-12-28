@@ -4,9 +4,11 @@ status: agreed
 date: 2026-12-26
 basis: Evidence
 backed_by: [../investigations/whatsapp-id-document-policy.md, ../investigations/whatsapp-document-intake.md]
-settings: none
+settings: [delete_inbound_media]
 ---
 # What stays in WhatsApp and what leaves it
+
+**Built (29 Dec):** the webhook never reads or stores a photo or voice note sent in chat. It keeps only how many came (`media_count`) and, with `delete_inbound_media` on, deletes them from Twilio unread. All media is deleted, not only ID photos, since code can't tell them apart without opening them. Replying with the upload link is still the agent's job and not built yet ([open questions](../open-questions.md)).
 
 ## At a glance
 - **Decision:** The conversation stays in WhatsApp. Document photos and ID numbers never go through it.
