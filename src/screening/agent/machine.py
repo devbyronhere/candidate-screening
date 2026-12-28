@@ -437,7 +437,8 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
             key = f"plan_to_fix.{gate_name}"
             plan = p.plans.get(gate_name)
             if (plan is None or plan.has_plan is None) and key not in p.gave_up:
-                return _ask(state, key, kind="plan", facts={"reason": result.reason})
+                facts = {"reason": result.reason, "min_age": _min_age(state, settings)}
+                return _ask(state, key, kind="plan", facts=facts)
         return None
 
     # Plan-to-fix comes straight after a gate fails, so nobody answers ten more questions first.

@@ -1,0 +1,185 @@
+"""A whole turn with a fake model: the happy path and every rung of the failure ladder."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import UTC, datetime
+
+import pytest
+
+from conftest import ex, make_settings
+from fakes import FakeGateway
+from screening.agent.extraction import MemoryOp
+from screening.agent.machine import Inbound
+from screening.agent.reply import Reply
+from screening.agent.state import CandidateState
+from screening.agent.steps import Step
+from screening.agent.turn import HistoryMessage, apply_memory_ops, run_turn
+from screening.agent.wording import Wording, fallback_text
+from screening.clock import FixedClock
+from screening.vocab import Status
+
+CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
+LINK = "https://upload.example.test/u/abc"
+
+
+def _state(**kw) -> CandidateState:
+    return CandidateState(phone="+34600000001", country="ES", language="es", **kw)
+
+
+def _reply(text: str, asks: str) -> Reply:
+    return Reply(text=text, asks=[asks], language="es", acknowledges=[])
+
+
+async def _turn(state, text="", gateway=None, settings=None, **kw):
+    return await run_turn(
+        state,
+        Inbound(text=text, button_id=kw.pop("button", None)),
+        kw.pop("history", []),
+        gateway or FakeGateway(),
+        settings or make_settings(),
+        CLOCK,
+        upload_link=LINK,
+        **kw,
+    )
+
+
+async def test_first_turn_asks_for_the_name_and_says_it_is_an_ai(settings):
+    gateway = FakeGateway(replies=[_reply("¡Hola! Soy el asistente virtual (IA). ¿Cómo te llamas?",
+                                          "full_name")])  # fmt: skip
+    result = await _turn(_state(), "hola", gateway, settings)
+    assert result.step.id == "full_name"
+    assert gateway.reply_requests[0].step["first_message"] is True
+    assert result.text.startswith("¡Hola!")
+    assert not result.used_fallback
+    assert result.state.last_step == "full_name"
+
+
+async def test_failed_extraction_sends_hold_and_keeps_the_state(settings):
+    state = _state(last_step="full_name")
+    result = await _turn(state, "Lucía Ferrer", FakeGateway(extractions=[None]), settings)
+    assert result.stalled
+    assert result.text == "Dame un momento, enseguida te respondo."
+    assert result.state is state
+    assert state.fields.full_name is None
+
+
+async def test_failed_reply_uses_the_pre_written_wording(settings):
+    gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[None])
+    result = await _turn(_state(last_step="full_name"), "Lucía Ferrer Gil", gateway, settings)
+    assert result.used_fallback
+    assert result.step.id == "age_18_plus"
+    assert result.text == "¿Tienes 18 años o más?"
+    assert result.buttons == ["Sí", "No"]
+
+
+async def test_reply_failing_a_check_twice_regenerates_once_then_falls_back(settings):
+    bad = _reply("¿Tienes 18 años? Pagamos 9 €/hora.", "age_18_plus")
+    gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[bad, bad])
+    result = await _turn(_state(last_step="full_name"), "Lucía Ferrer Gil", gateway, settings)
+    assert len(gateway.reply_requests) == 2
+    assert gateway.reply_requests[1].fix == ["Don't mention pay or money."]
+    assert result.used_fallback
+    assert result.problems == ["invented_money"]
+
+
+async def test_store_list_placeholder_is_filled_by_code(settings):
+    state = _state(last_step="location")
+    state.fields.full_name = "Lucía Ferrer Gil"
+    state.fields.age_18_plus = True
+    state.fields.right_to_work = "yes"
+    reply = _reply("Estas tiendas te quedan cerca:\n{stores}\n¿Te valen todas?", "store_choice")
+    gateway = FakeGateway(extractions=[ex(location_text="28010")], replies=[reply])
+    result = await _turn(state, "28010", gateway, settings)
+    assert "1. Sazón Chamberí (0 km)" in result.text
+    assert "7. Sazón Carabanchel (6.4 km)" in result.text
+    assert result.buttons == ["Todas", "Prefiero elegir"]
+
+
+async def test_a_button_tap_needs_no_extraction_call(settings):
+    state = _state(last_step="age_18_plus")
+    state.fields.full_name = "Lucía Ferrer Gil"
+    gateway = FakeGateway()
+    result = await _turn(state, "", gateway, settings, button="yes")
+    assert gateway.extract_requests == []
+    assert result.state.fields.age_18_plus is None  # a yes button on age is read as text only
+    assert result.step.id == "age_18_plus"
+
+
+async def test_holding_message_is_sent_when_a_turn_is_slow():
+    settings = make_settings(holding_message_after_seconds=0.01)
+    sent: list[str] = []
+
+    class SlowGateway(FakeGateway):
+        async def extract(self, request, budget_seconds):
+            await asyncio.sleep(0.05)
+            return await super().extract(request, budget_seconds)
+
+    async def on_slow(text: str) -> None:
+        sent.append(text)
+
+    await _turn(_state(), "hola", SlowGateway(), settings, on_slow=on_slow)
+    assert sent == ["Un segundo…"]
+
+
+async def test_qualified_outcome_puts_the_upload_link_in(settings):
+    from conftest import Chat
+    from test_machine import _finish_work_fit, _through_location
+
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="AM")
+    chat.say(insured_for_rider="yes")
+    _finish_work_fit(chat)
+    gateway = FakeGateway(extractions=[ex(confirmation="yes")], replies=[None])
+    result = await _turn(chat.state, "sí, todo bien", gateway, settings)
+    assert result.state.status == Status.QUALIFIED
+    assert LINK in result.text
+    assert result.state.progress.upload_link_sent
+    assert isinstance(chat, Chat)
+
+
+def test_history_is_trimmed_to_the_setting():
+    history = [HistoryMessage("candidate", f"m{i}") for i in range(50)]
+    settings = make_settings(chat_history_max_messages=5)
+    gateway = FakeGateway()
+    asyncio.run(_turn(_state(), "hola", gateway, settings, history=history))
+    assert [m["text"] for m in gateway.extract_requests[0].history] == [
+        "m45", "m46", "m47", "m48", "m49",
+    ]  # fmt: skip
+
+
+def test_memory_ops_add_resolve_and_trim():
+    state = _state(last_step="start_date")
+    settings = make_settings(memory_max_items=2)
+    now = CLOCK.now()
+    add = MemoryOp(op="add", id=None, words="me voy de viaje en marzo",
+                   interpretation="Away for a trip in March", field="start_date",
+                   time_frame="March 2027", flag=None)  # fmt: skip
+    apply_memory_ops(state, [add, add, add], now, settings)
+    assert [i.id for i in state.memory.items] == ["m2", "m3"]
+    resolve = MemoryOp(op="resolve", id="m2", words=None, interpretation=None, field=None,
+                       time_frame=None, flag=None)  # fmt: skip
+    apply_memory_ops(state, [resolve], now, settings)
+    assert state.memory.items[0].status == "resolved"
+
+
+STEP_IDS = [
+    "full_name", "age_18_plus", "right_to_work", "location", "own_vehicle", "vehicle_type",
+    "licence_years_held", "insured_for_rider", "availability", "preferred_schedule",
+    "shift_grid", "start_date", "experience", "keep_me", "done", "upload",
+    "plan_to_fix.age", "plan_to_fix.right_to_work", "plan_to_fix.vehicle",
+    "plan_to_fix.licence", "plan_to_fix.insurance",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("language", "country"), [("es", "ES"), ("es", "MX"), ("en", "ES")])
+@pytest.mark.parametrize("step_id", STEP_IDS)
+def test_every_fallback_renders_with_no_leftover_placeholders(step_id, language, country):
+    state = CandidateState(phone="+34600000001", country=country, language=language)
+    state.fields.full_name = "Lucía Ferrer Gil"
+    step = Step(id=step_id, kind="ask", facts={"min_age": 18}, upload_link=step_id == "upload")
+    text = fallback_text(step, state)
+    assert re.findall(r"\{(\w+)\}", text) in ([], ["upload_link"])
+    assert Wording.default().has(step_id)

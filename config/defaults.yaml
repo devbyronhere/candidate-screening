@@ -40,6 +40,16 @@ llm_max_retries:
   reason: One SDK retry for network, timeout, 429 and 5xx errors before the fallback model.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
+llm_bad_output_retries:
+  value: 1
+  reason: Bad JSON or a schema miss gets one retry on the same model, told what was wrong, before the fallback.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_retry_max_tokens:
+  value: 2048
+  reason: When a call runs out of output tokens, the one retry gets this larger budget, since thinking counts toward it.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
 turn_budget_seconds:
   value: 60
   reason: Hard cap on the whole fallback ladder for one turn, so retries never reach minutes.

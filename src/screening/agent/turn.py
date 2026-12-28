@@ -1,0 +1,330 @@
+"""One turn: read the message, update the state, pick the step, word it, check it, send it.
+
+    extract ─fail─► "give me a moment", state unchanged, turn saved for retry (stalled)
+       │ok
+    apply + decide (code) ─► reply ─fail─► pre-written wording for the step
+                               │ok
+                             checks ─fail─► regenerate once ─fail─► pre-written wording
+
+The whole turn shares ``turn_budget_seconds`` (docs/decisions/model-timeouts-and-fallback.md).
+The input state is never changed in place: a failed turn leaves the stored state as it was.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Literal
+
+from screening.agent.checks import FIX_HINTS, PLACEHOLDERS, build_allowed_facts, check_reply
+from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
+from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
+from screening.agent.machine import (
+    Applied,
+    Inbound,
+    apply_extraction,
+    finalise_outcome,
+    mark_asked,
+    next_step,
+)
+from screening.agent.reply import Reply
+from screening.agent.state import CandidateState, MemoryItem
+from screening.agent.steps import Step
+from screening.agent.wording import Wording, code_parts, fallback_text
+from screening.clock import Clock, Stopwatch, local_date
+from screening.settings import Settings
+
+# WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
+WHATSAPP_MAX_BUTTONS = 3
+
+
+@dataclass(frozen=True)
+class HistoryMessage:
+    role: Literal["candidate", "agent"]
+    text: str
+
+
+@dataclass
+class TraceStep:
+    name: str
+    ms: int
+    result: str
+
+
+@dataclass
+class TurnResult:
+    state: CandidateState
+    text: str
+    buttons: list[str] = field(default_factory=list)
+    step: Step | None = None
+    stalled: bool = False  # extraction failed all the way; retry this turn later
+    alert: bool = False
+    used_fallback: bool = False
+    shadow: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+    attempts: list[Attempt] = field(default_factory=list)
+    trace: list[TraceStep] = field(default_factory=list)
+    allowed_facts: dict[str, list[str]] | None = None
+    applied: Applied | None = None
+
+
+async def run_turn(
+    state: CandidateState,
+    inbound: Inbound,
+    history: Sequence[HistoryMessage],
+    gateway: ModelGateway,
+    settings: Settings,
+    clock: Clock,
+    *,
+    upload_link: str | None = None,
+    on_slow: Callable[[str], Awaitable[None]] | None = None,
+) -> TurnResult:
+    """Run one turn. ``on_slow`` sends the holding message if the turn runs long."""
+    stopwatch = Stopwatch()
+    holding = _start_holding(state, settings, on_slow)
+    try:
+        return await _run(state, inbound, history, gateway, settings, clock, stopwatch, upload_link)
+    finally:
+        if holding is not None:
+            holding.cancel()
+
+
+async def _run(
+    state: CandidateState,
+    inbound: Inbound,
+    history: Sequence[HistoryMessage],
+    gateway: ModelGateway,
+    settings: Settings,
+    clock: Clock,
+    stopwatch: Stopwatch,
+    upload_link: str | None,
+) -> TurnResult:
+    trace: list[TraceStep] = []
+    attempts: list[Attempt] = []
+    today = local_date(clock, settings.country_timezones[state.country])
+    recent = list(history)[-settings.chat_history_max_messages :]
+    chat = [{"role": m.role, "text": m.text} for m in recent]
+
+    def mark(name: str, started: float, result: str) -> None:
+        trace.append(TraceStep(name, int((stopwatch.elapsed() - started) * 1000), result))
+
+    # 1. Read the message. A tap with no text needs no model.
+    started = stopwatch.elapsed()
+    extraction: Extraction
+    if inbound.text.strip():
+        result = await gateway.extract(
+            _extract_request(state, inbound, chat, today),
+            stopwatch.remaining(settings.turn_budget_seconds),
+        )
+        attempts += result.attempts
+        if result.value is None:
+            mark("extract", started, result.failure or "failed")
+            wording = Wording.default()
+            return TurnResult(
+                state=state,
+                text=wording.text("hold", state.language, state.country),
+                stalled=True,
+                alert=result.alert,
+                attempts=attempts,
+                trace=trace,
+            )
+        extraction = result.value
+    else:
+        extraction = empty_extraction()
+    mark("extract", started, "ok")
+
+    # 2. Update the state and decide, all in code.
+    started = stopwatch.elapsed()
+    new_state = state.model_copy(deep=True)
+    applied = apply_extraction(new_state, extraction, inbound, settings, today)
+    apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
+    today = local_date(clock, settings.country_timezones[new_state.country])
+    step = next_step(new_state, settings, today)
+    if step.kind == "outcome":
+        finalise_outcome(new_state, settings, today)
+    mark("decide", started, step.id)
+
+    # 3. Word the reply, check it, regenerate once, then fall back.
+    candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
+    facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
+    parts = code_parts(step, new_state)
+    request = _reply_request(new_state, step, parts, facts.snapshot(), chat, inbound, settings)
+    reply: Reply | None = None
+    problems: list[str] = []
+    shadow: list[str] = []
+    alert = False
+    for round_ in (1, 2):
+        started = stopwatch.elapsed()
+        result = await gateway.reply(request, stopwatch.remaining(settings.turn_budget_seconds))
+        attempts += result.attempts
+        alert = alert or result.alert
+        if result.value is None:
+            mark(f"reply_{round_}", started, result.failure or "failed")
+            break
+        checked = check_reply(result.value, step, new_state, facts, settings, today)
+        shadow += checked.shadow
+        mark(f"checks_{round_}", started, "ok" if checked.ok else ",".join(checked.problems))
+        if checked.ok:
+            reply = result.value
+            problems = []
+            break
+        problems = checked.problems
+        request = _with_fix(request, problems)
+
+    used_fallback = reply is None
+    raw = fallback_text(step, new_state) if reply is None else reply.text
+    text = _fill(raw, parts, upload_link)
+    if step.upload_link and upload_link:
+        new_state.progress.upload_link_sent = True
+    mark_asked(new_state, step)
+    return TurnResult(
+        state=new_state,
+        text=text,
+        buttons=_buttons(step, new_state, settings),
+        step=step,
+        alert=alert,
+        used_fallback=used_fallback,
+        shadow=shadow,
+        problems=problems,
+        attempts=attempts,
+        trace=trace,
+        allowed_facts=facts.snapshot() if settings.trace_store_allowed_facts else None,
+        applied=applied,
+    )
+
+
+def _start_holding(
+    state: CandidateState,
+    settings: Settings,
+    on_slow: Callable[[str], Awaitable[None]] | None,
+) -> asyncio.Task[None] | None:
+    if on_slow is None:
+        return None
+    text = Wording.default().text("holding", state.language, state.country)
+
+    async def send_later() -> None:
+        await asyncio.sleep(settings.holding_message_after_seconds)
+        await on_slow(text)
+
+    return asyncio.create_task(send_later())
+
+
+def _extract_request(
+    state: CandidateState, inbound: Inbound, chat: list[dict[str, str]], today: Any
+) -> ExtractRequest:
+    asked = None
+    if state.last_step:
+        asked = {"id": state.last_step, "options": state.progress.clarify_options or []}
+    known = state.fields.model_dump(mode="json", exclude={"stores_in_reach", "commute_to"})
+    return ExtractRequest(
+        message=inbound.text,
+        asked=asked,
+        known={k: v for k, v in known.items() if v is not None},
+        history=chat,
+        today=today.isoformat(),
+        country=state.country,
+        language=state.language,
+    )
+
+
+def _reply_request(
+    state: CandidateState,
+    step: Step,
+    parts: dict[str, str],
+    facts: dict[str, list[str]],
+    chat: list[dict[str, str]],
+    inbound: Inbound,
+    settings: Settings,
+) -> ReplyRequest:
+    placeholders = sorted(
+        PLACEHOLDERS & set(parts) | ({"upload_link"} if step.upload_link else set())
+    )
+    memory = state.memory.model_dump(mode="json", exclude={"next_item_number"})
+    memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
+    return ReplyRequest(
+        step=json.loads(step.model_dump_json(exclude={"facts"}))
+        | {
+            "facts": json.loads(json.dumps(step.facts, default=str)),
+            "first_message": state.last_step is None,
+        },
+        parts=parts,
+        placeholders=placeholders,
+        allowed_facts=facts,
+        memory=memory,
+        history=[*chat, {"role": "candidate", "text": inbound.text}],
+        language=state.language,
+        country=state.country,
+        max_chars=settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars),
+    )
+
+
+def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:
+    hints = [FIX_HINTS.get(p, p) for p in problems]
+    return ReplyRequest(**{**request.__dict__, "fix": hints})
+
+
+def _fill(text: str, parts: dict[str, str], upload_link: str | None) -> str:
+    """Swap placeholders for code-built text, after the checks (so links can't trip them)."""
+    values = {k: parts[k] for k in PLACEHOLDERS if k in parts}
+    if upload_link:
+        values["upload_link"] = upload_link
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", value)
+    return text
+
+
+def _buttons(step: Step, state: CandidateState, settings: Settings) -> list[str]:
+    if not settings.interactive_messages_enabled or not step.options:
+        return []
+    if len(step.options) > WHATSAPP_MAX_BUTTONS:
+        return []
+    wording = Wording.default()
+    return [wording.option(o, state.language, state.country) for o in step.options]
+
+
+def apply_memory_ops(
+    state: CandidateState, ops: Sequence[MemoryOp], now: datetime, settings: Settings
+) -> None:
+    """Add, update or resolve memory items by id. Ids are given by code, never the model."""
+    memory = state.memory
+    by_id = {item.id: item for item in memory.items}
+    for op in ops:
+        if op.op == "add" and op.interpretation:
+            item = MemoryItem(
+                id=f"m{memory.next_item_number}",
+                words=None if op.flag == "sensitive" else op.words,
+                interpretation=op.interpretation[:300],
+                field=op.field,
+                time_frame=op.time_frame,
+                flag=op.flag,
+                asked=state.last_step,
+                created_at=now,
+                updated_at=now,
+            )
+            memory.next_item_number += 1
+            memory.items.append(item)
+            by_id[item.id] = item
+        elif op.id in by_id:
+            item = by_id[op.id]
+            if op.op == "resolve":
+                item.status = "resolved"
+            elif op.interpretation:
+                item.interpretation = op.interpretation[:300]
+                item.time_frame = op.time_frame or item.time_frame
+            item.updated_at = now
+    _trim_memory(state, settings.memory_max_items)
+
+
+def _trim_memory(state: CandidateState, limit: int) -> None:
+    """Over the limit, drop the oldest resolved items first, then the oldest open ones that
+    aren't pinned. Pinned and never-drop items stay."""
+    items = state.memory.items
+    while len(items) > limit:
+        droppable = [i for i in items if not i.pinned and not i.never_drop]
+        if not droppable:
+            return
+        resolved = [i for i in droppable if i.status == "resolved"]
+        items.remove((resolved or droppable)[0])
