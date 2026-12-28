@@ -291,7 +291,11 @@
   - Twilio gives up after 15 seconds total and retries only on connect failures.
   - Two model calls plus a fallback can pass that, and then the reply is lost.
   - Messages are stored first, so a restart picks up anything unanswered.
-- **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit.
+  - It's what makes the holding message ("Un segundo…" at 10 s) possible, since the reply goes out separately.
+  - Failed Twilio sends get staggered retries (10 s, 1 min, 5 min, 30 min, 2 h), so a Twilio outage doesn't lose the chat. Flagged for a recruiter after 5 minutes, retries carry on.
+- **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit. Not one retry on send: any outage past a few seconds would lose the reply.
+- **Guard rails on retries:** if the candidate has written since, drop the old reply and run a fresh turn; never send after the 24 h window closes, hand over to the template nudge and recruiter instead.
+- **Note for questions:** the timeouts didn't create this problem. Even with 5 s timeouts a turn could pass Twilio's 15 s.
 - **Would change if:** pilot volume, or restarts mid-turn becoming common. Then a separate queue and worker.
 - **Detail:** [Answer Twilio's webhook at once, reply via REST](decisions/twilio-webhook-ack-then-reply.md)
 
