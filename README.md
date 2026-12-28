@@ -19,7 +19,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
 | **Recruiter portal** | Login, list, filters, name search, summary, transcript | Sign-off button for drafts, ranked queue |
-| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key | Tone judge, simulated candidates |
+| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 can run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
 Results: [eval scorecard](docs/eval-scorecard.md).
 

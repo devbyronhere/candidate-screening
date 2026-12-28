@@ -63,7 +63,7 @@
 | **AI document pre-checks,** labelled assistive, not proof | Recruiters spend time on blurry, expired or wrong-class licences | [document checks](decisions/onboarding-document-checks.md), [check confidence](investigations/document-check-confidence.md) | M |
 | **Upload to jump the queue** | Recruiters want ready people first; candidates want to be seen sooner | [verification in ranking](decisions/verification-in-ranking.md) | S |
 | **WhatsApp Flows for fixed choices** (vehicle, licence class, availability), never the only path, rolled out as an A/B test | Tapping is faster than typing; needs a full WhatsApp Business account first | [Flows reliability](investigations/whatsapp-flows-reliability.md), [screening questions](decisions/screening-questions.md) | M |
-| **Ask availability against each store's real shift needs** | Answers match real demand, so recruiters can book straight away | [screening questions](decisions/screening-questions.md) | M |
+| **Match availability to each store's real shifts,** with a gate when nothing overlaps. We already collect and confirm days and shifts. Needs the client's shift data | Answers match real demand, so recruiters can book straight away | [screening questions](decisions/screening-questions.md) | M |
 
 ## 3. Later, optional
 

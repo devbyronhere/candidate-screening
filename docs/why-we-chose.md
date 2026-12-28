@@ -59,6 +59,7 @@
   - Insurance that only covers the owner, or excludes delivery work, is a known hidden blocker.
   - Availability goes into a days-by-shifts grid, read back to confirm, so it can be matched to real shifts.
 - **An answer that fits two options (agreed 29 Dec, Byron reviewing):** I chose to ask "part time or weekends?" because "part-time, only weekends" is both, and a guess goes unnoticed until the recruiter's call. The read-back at the end is the confirmation, so nobody gets an extra question.
+- **Checking shifts against the store (agreed 29 Dec, Byron reviewing):** I chose to collect days and shifts but not reject on them because we have no real store shifts, and made-up ones would turn good people away.
 - **Not:** the brief's availability categories alone (too coarse to match shifts), or a button per day or shift (7 to 14 taps).
 - **Would change if:** every store supplies vehicles (drop "in your name" and insurance), or a fleet policy covers all riders.
 - **Detail:** [What the screening asks](decisions/screening-questions.md)

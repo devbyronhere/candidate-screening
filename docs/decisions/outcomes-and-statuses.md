@@ -24,7 +24,7 @@ settings: [upload_reminder_hours]
 | Not now | Fails a gate but could fix it: plans to get the right licence, vehicle or insurance, is moving into a zone, hours may change, or start date too far. Also no vehicle, bicycle only, and uploads unfinished. Has a ready-by date where given. |
 | Not eligible | Fails a gate and says they have no plan to fix it (for example no licence and not planning to get one, or not insured and can't get cover). Also when a gate question never got a clear answer, see below |
 
-**Unanswered gates.** Status: agreed 29 Dec 2026 (Byron going over it on the review page; may change).
+**Unanswered gates and one-word names.** Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
 - If a gate question still has no usable answer after `max_field_attempts` tries, it counts as not passed. The outcome is a not eligible **draft**, reason `incomplete_answers`, flagged `incomplete:<field>`.
 - The candidate hears "a recruiter will review your application", never that they were rejected. The recruiter can ask the missing question and decide.
 - A missing answer that isn't a gate (name, availability, experience) is only flagged. A one-word name is kept and flagged `incomplete:full_name`.
@@ -48,6 +48,7 @@ How the three outcomes compare:
 
 ## How we got here
 - **"What if they never answer a gate?" (29 Dec)** The first build only looked for failed gates, so someone who never gave their age came out qualified. We compared "qualified plus a flag" with "draft for a recruiter" and took the draft, since a person already signs off every not eligible.
+- **"What if they only give one name?" (29 Dec)** The eval scenario expected the one word to be kept and flagged, but the code threw it away, so its live runs failed. We kept the scenario's version: the name is for contact, not identity checks, and a recruiter can ask for the rest.
 
 ## What would change it
 - If recruiters want to call qualified people before upload, add a toggle to show them in the queue.

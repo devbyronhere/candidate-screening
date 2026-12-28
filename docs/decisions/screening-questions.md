@@ -26,7 +26,12 @@ Questions, roughly in order:
 | Years held | Only when a Spain B holder says motorbike (125cc needs B held 3+ years) | Gate, only in that case |
 | Is the vehicle in your name? | Context for the recruiter. Skipped when only vehicle supplied stores are in play | Recorded, not a gate |
 | Is it insured for you to drive? | Uninsured or wrong cover blocks the first shift. Skipped for vehicle supplied stores, whose vehicle carries the store's insurance | Gate, own vehicle stores only |
-| Concrete days and hours, on top of the brief's availability and schedule categories | Matched against real shifts | Gate if no overlap |
+| Concrete days and hours, on top of the brief's availability and schedule categories | Read back to confirm, and shown to the recruiter | Recorded today. Gate if no overlap once it's built, see below |
+
+**The shift overlap gate isn't built.** Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+- We collect and confirm the days and shifts, but nothing compares them with a store's real shifts. Nobody is turned away over shifts today.
+- **Why:** there's no store shift data. The client is fictional, and invented shifts would reject people for made-up reasons.
+- **How we got here:** the design listed it as a gate, and the code review found nothing testing it, because there's no shift data to test with. We marked it as not built and moved it to the [roadmap](../roadmap.md#2-next-features).
 
 Details:
 - **Insurance re-ask.** If they say no or aren't sure, ask once more, explicitly: "Some policies only cover the owner, or don't cover delivery work. Does your policy cover you, personally, driving it for deliveries?" Controlled by `insurance_reask_enabled`, on by default.
