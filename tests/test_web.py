@@ -101,15 +101,16 @@ def token_from(html: str) -> str:
     return match.group(1)
 
 
+def _try_login(client: TestClient, username: str, password: str) -> int:
+    """Post the login form with a fresh CSRF token and return the status code."""
+    token = token_from(client.get("/login").text)
+    data = {"username": username, "password": password, "csrf_token": token}
+    return client.post("/login", data=data, follow_redirects=False).status_code
+
+
 def log_in(client: TestClient, username: str = ADMIN, password: str = ADMIN_PW) -> str:
     """Log in and return the new session's CSRF token."""
-    token = token_from(client.get("/login").text)
-    response = client.post(
-        "/login",
-        data={"username": username, "password": password, "csrf_token": token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303, response.text
+    assert _try_login(client, username, password) == 303
     return token_from(client.get("/").text)
 
 
@@ -199,12 +200,6 @@ def test_wrong_login_is_refused_and_logged_without_the_password(client, engine, 
         event = session.exec(select(Event).where(Event.kind == "login_failed")).one()
     assert event.actor == "anonymous"
     assert password not in str(event.detail)
-
-
-def _try_login(client: TestClient, username: str, password: str) -> int:
-    token = token_from(client.get("/login").text)
-    data = {"username": username, "password": password, "csrf_token": token}
-    return client.post("/login", data=data, follow_redirects=False).status_code
 
 
 def test_too_many_wrong_passwords_lock_the_username(client, engine, web_settings):
