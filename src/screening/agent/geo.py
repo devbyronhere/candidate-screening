@@ -48,10 +48,12 @@ class StoreDistance(BaseModel):
 @dataclass(frozen=True)
 class LocationLookup:
     """The result of reading a location. ``place`` is None when it couldn't be pinned down;
-    ``ambiguous`` is True when a name matched several distinct postcodes."""
+    ``ambiguous`` is True when a name matched several distinct postcodes. ``country`` is set when
+    they named only the city or country: too wide for a store, but it says where they are."""
 
     place: Place | None
     ambiguous: bool = False
+    country: Country | None = None
 
 
 def _normalise(text: str) -> str:
@@ -62,13 +64,20 @@ def _normalise(text: str) -> str:
 class Gazetteer:
     """Postcode centroids and place names for the two metro areas."""
 
-    def __init__(self, rows: list[Place], names: dict[str, set[tuple[Country, str]]]) -> None:
+    def __init__(
+        self,
+        rows: list[Place],
+        names: dict[str, set[tuple[Country, str]]],
+        cities: dict[str, Country],
+    ) -> None:
         by_code: dict[tuple[Country, str], Place] = {}
         for row in rows:
             # GeoNames repeats a postcode once per place; the centroid is the same, keep the first.
             by_code.setdefault((row.country, row.postcode), row)
         self._by_code = by_code
-        self._names = names
+        self._cities = cities
+        # A colonia called "Ciudad de México" must never catch someone who just named the city.
+        self._names = {name: hits for name, hits in names.items() if name not in cities}
 
     @classmethod
     @cache
@@ -87,7 +96,11 @@ class Gazetteer:
         with data.joinpath("madrid_places.tsv").open(encoding="utf-8") as fh:
             for rec in csv.DictReader(fh, delimiter="\t"):
                 names[_normalise(rec["name"])].add(("ES", rec["postcode"]))
-        return cls(rows, dict(names))
+        cities: dict[str, Country] = {}
+        with data.joinpath("city_names.tsv").open(encoding="utf-8") as fh:
+            for rec in csv.DictReader(fh, delimiter="\t"):
+                cities[_normalise(rec["name"])] = "ES" if rec["country"] == "ES" else "MX"
+        return cls(rows, dict(names), cities)
 
     def by_postcode(self, postcode: str, country: Country | None = None) -> Place | None:
         if country is not None:
@@ -104,6 +117,8 @@ class Gazetteer:
         key = _normalise(text)
         if not key:
             return LocationLookup(None)
+        if key in self._cities:
+            return LocationLookup(None, country=self._cities[key])
         hits = self._names.get(key)
         if hits is None:
             close = difflib.get_close_matches(key, self._names.keys(), n=1, cutoff=_FUZZY_CUTOFF)
@@ -114,7 +129,9 @@ class Gazetteer:
             contained = [n for n in self._names if len(n) >= 4 and f" {n} " in padded]
             hits = self._names[max(contained, key=len)] if contained else None
         if not hits:
-            return LocationLookup(None)
+            # "Vivo en Madrid": the city inside a sentence, when it names only one country.
+            named: list[Country] = [c for n, c in self._cities.items() if f" {n} " in f" {key} "]
+            return LocationLookup(None, country=named[0] if len(set(named)) == 1 else None)
         if country_hint is not None and any(c == country_hint for c, _ in hits):
             hits = {h for h in hits if h[0] == country_hint}
         if len(hits) > 1:

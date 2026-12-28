@@ -91,9 +91,31 @@ def test_known_dates_and_the_candidates_numbers_are_allowed(settings):
 
 
 def test_shadow_checks_record_but_never_block(settings):
-    result = _check(settings, "Ok. Which licence do you have, and how do you plan to get there?")
+    result = _check(settings, "Vale, hay 47 motos. ¿Qué carnet tienes?")
     assert result.ok
-    assert "wrong_language" in result.shadow
+    assert "unknown_number" in result.shadow
+
+
+def test_a_reply_in_the_other_language_is_blocked(settings):
+    text = "Ok. Which licence do you have, and how do you plan to get there?"
+    assert "wrong_language" in _check(settings, text).problems
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["¿Tienes vehículo propio?", "Thanks, Ana! ¿Todo correcto?", "Gracias, Ana. Do you drive?"],
+)
+def test_an_english_candidate_never_gets_a_spanish_question(settings, text):
+    chat = _chat(settings)
+    chat.state.language = "en"
+    facts = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+
+    def check(text, language):
+        reply = Reply(text=text, asks=[chat.step.id], language=language, acknowledges=[])
+        return check_reply(reply, chat.step, chat.state, facts, settings, TODAY)
+
+    assert "wrong_language" in check(text, "es").problems
+    assert check("Thanks, Ana! Which licence do you have?", "en").ok
 
 
 def test_money_is_allowed_when_the_client_approved_a_pay_fact():

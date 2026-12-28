@@ -144,7 +144,13 @@ async def _run(
     # 2. Update the state and decide, all in code.
     started = stopwatch.elapsed()
     new_state = state.model_copy(deep=True)
-    applied = apply_extraction(new_state, extraction, inbound, settings, today)
+    applied = apply_extraction(
+        new_state,
+        extraction,
+        inbound,
+        settings,
+        lambda country: local_date(clock, settings.country_timezones[country]),
+    )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
     step = next_step(new_state, settings, today)
@@ -269,7 +275,7 @@ def _reply_request(
         placeholders=placeholders,
         allowed_facts=facts,
         memory=memory,
-        history=[*chat, {"role": "candidate", "text": inbound.text}],
+        history=[*chat, {"role": "candidate", "text": inbound.shown}],
         language=state.language,
         country=state.country,
         max_chars=settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars),

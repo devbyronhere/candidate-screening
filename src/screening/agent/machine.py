@@ -13,6 +13,8 @@ Step order follows the scenario files (evals/scenarios/), which are the source o
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -22,7 +24,7 @@ from screening.agent import gates
 from screening.agent.dates import resolve_date
 from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
-from screening.agent.reach import in_area, nearest_store, refresh_reach
+from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import (
     AVAILABILITY,
@@ -34,9 +36,10 @@ from screening.agent.steps import (
     Step,
 )
 from screening.settings import Settings
-from screening.vocab import WEEKDAYS, Status, VehicleType
+from screening.vocab import WEEKDAYS, Country, Status, VehicleType
 
 _NAME_WORD = re.compile(r"^[^\W\d_]{2,}(?:[-'][^\W\d_]+)*$", re.UNICODE)
+_NAME_MAX_LENGTH = 120  # The database column's length.
 _MAX_EXPERIENCE_YEARS = 60  # A sanity bound on input, not a tunable choice.
 _MAX_LICENCE_YEARS = 70
 
@@ -50,6 +53,20 @@ class Inbound:
     pin: tuple[float, float] | None = None
     media_count: int = 0
 
+    @property
+    def shown(self) -> str:
+        return message_shown(self.text, has_pin=self.pin is not None, media_count=self.media_count)
+
+
+def message_shown(text: str, *, has_pin: bool, media_count: int) -> str:
+    """A candidate's message as the chat history and transcripts show it. A pin or a file has no
+    text of its own, and a blank line reads as if they said nothing."""
+    if text.strip():
+        return text
+    if has_pin:
+        return "[location pin]"
+    return "[photo, voice note or file]" if media_count else text
+
 
 @dataclass
 class Applied:
@@ -59,6 +76,7 @@ class Applied:
     rejected: dict[str, str] = field(default_factory=dict)
     language_changed: bool = False
     country_changed: bool = False
+    clarifying: bool = False  # an ambiguous answer we haven't offered the choices for yet
 
 
 # --- Applying the extraction ----------------------------------------------------------------------
@@ -69,26 +87,37 @@ def apply_extraction(
     ex: Extraction,
     inbound: Inbound,
     settings: Settings,
-    today: date,
+    today: date | Callable[[Country], date],
 ) -> Applied:
-    """Fold one message into the state. Values are checked here, never trusted from the model."""
+    """Fold one message into the state. Values are checked here, never trusted from the model.
+
+    ``today`` can be a function of the country, since the same message can move the candidate to
+    the other one, where "mañana" may be a different day."""
     applied = Applied()
     f, p = state.fields, state.progress
     asked = state.last_step
 
     if ex.opt_out:
         p.opted_out = True
+        f.keep_me = "no"  # STOP withdraws consent too (talent-pool-keep-me-question.md)
+        p.keep_me_pending = False
         return applied
     if ex.language is not None and ex.language != state.language:
         state.language = ex.language
         applied.language_changed = True
 
     _apply_location(state, ex, inbound, settings, applied)
+    if callable(today):
+        today = today(state.country)
     _apply_button(state, inbound, asked, applied, settings)
-    ex = with_tapped_answer(ex, inbound.button_id, asked)
+    ex = _without_planned(with_tapped_answer(ex, inbound.button_id, asked), state, asked)
 
     if ex.full_name is not None:
-        _set_if_valid(state, applied, "full_name", _clean_name(ex.full_name), "one_word_or_junk")
+        name = _clean_name(ex.full_name)
+        if name is None and _NAME_WORD.match(ex.full_name.strip()):
+            p.one_word_name = ex.full_name.strip()[:_NAME_MAX_LENGTH]
+        if _set_if_valid(state, applied, "full_name", name, "one_word_or_junk"):
+            state.set_flag("incomplete:full_name", False)
     if ex.age_18_plus is not None:
         _set(state, applied, "age_18_plus", ex.age_18_plus)
     if ex.right_to_work is not None:
@@ -108,11 +137,17 @@ def apply_extraction(
     elif ex.vehicle_options and asked in ("own_vehicle", "vehicle_type"):
         options = [v for v in dict.fromkeys(ex.vehicle_options)]
         if len(options) >= 2:
+            # Offering the choices is free. Still ambiguous after that is a failed try.
+            applied.clarifying = p.clarify_options is None
             p.clarify_options = list(options)
+            if f.own_vehicle is None:
+                _set(state, applied, "own_vehicle", True)
     if ex.own_vehicle is not None:
         _set(state, applied, "own_vehicle", ex.own_vehicle)
         if ex.own_vehicle is False and ex.vehicle_type is None:
             f.vehicle_type = None
+    if f.own_vehicle is False:
+        p.clarify_options = None
     if (f.own_vehicle, f.vehicle_type) != vehicle_before:
         refresh_reach(state, settings)
 
@@ -134,29 +169,35 @@ def apply_extraction(
         _set(state, applied, "preferred_schedule", ex.preferred_schedule)
     if ex.shift_grid is not None:
         grid = _clean_grid(ex.shift_grid.model_dump(), settings)
-        if _set_if_valid(state, applied, "shift_grid", grid, "no_days_or_shifts"):
-            state.unconfirm("shift_grid")
+        grid_before = f.shift_grid
+        if (
+            _set_if_valid(state, applied, "shift_grid", grid, "no_days_or_shifts")
+            and f.shift_grid != grid_before
+        ):
+            _reconfirm(state, "shift_grid", asked)
     if ex.start_date_text is not None and asked not in _PLAN_STEPS:
-        _apply_start_date(state, ex.start_date_text, today, applied)
+        _apply_start_date(state, ex.start_date_text, today, applied, settings)
     if ex.experience_years is not None:
         years = _years_or_none(ex.experience_years, _MAX_EXPERIENCE_YEARS)
         _set_if_valid(state, applied, "experience_years", years, "out_of_range")
     if ex.experience_platforms is not None:
-        known = set(settings.experience_platforms)
-        platforms = [pl if pl in known else "other" for pl in ex.experience_platforms]
+        platforms = [_platform_id(name, settings) for name in ex.experience_platforms]
         f.experience_platforms = list(dict.fromkeys(platforms))
     if asked == "experience" and f.experience_years is None and f.experience_platforms == []:
         # "None" or "never": no platforms and no years means no experience.
         _set(state, applied, "experience_years", 0.0)
+    if f.experience_years == 0 and f.experience_platforms is None:
+        f.experience_platforms = []
 
     if asked is not None and asked.startswith("plan_to_fix."):
-        _apply_plan(state, asked.removeprefix("plan_to_fix."), ex, today)
+        _apply_plan(state, asked.removeprefix("plan_to_fix."), ex, today, settings)
     if asked == "commute_offer" and ex.confirmation is not None and inbound.button_id is None:
         _apply_commute(state, ex.confirmation == "yes", settings)
     if asked == "keep_me":
         answer = ex.keep_me or ex.confirmation
         if answer is not None:
             f.keep_me = answer
+            p.keep_me_pending = False
     if asked in CONFIRM_STEPS and inbound.button_id is None:
         _apply_confirmation(state, asked, ex.confirmation, applied)
 
@@ -171,13 +212,78 @@ def apply_extraction(
         if question.strip():
             state.memory.deferred_questions.append(question.strip()[:300])
 
-    _count_attempt(state, asked, applied, settings)
+    _count_attempt(state, ex, asked, applied, settings)
+    if "vehicle_type" in p.gave_up:
+        p.clarify_options = None
+    _flag_not_sure(state, settings)
     return applied
 
 
-_PLAN_STEPS = {
-    f"plan_to_fix.{g}" for g in ("age", "right_to_work", "vehicle", "licence", "insurance")
+# The fields each plan-to-fix question is about, by step id.
+_PLAN_STEPS: dict[str, tuple[str, ...]] = {
+    "plan_to_fix.age": ("age_18_plus",),
+    "plan_to_fix.right_to_work": ("right_to_work", "right_to_work_basis"),
+    "plan_to_fix.vehicle": ("own_vehicle", "vehicle_type", "vehicle_options"),
+    "plan_to_fix.licence": ("licence_held", "licence_class", "licence_years_held"),
+    "plan_to_fix.insurance": ("insured_for_rider",),
 }
+
+
+def _without_planned(ex: Extraction, state: CandidateState, asked: str | None) -> Extraction:
+    """Drop what they plan to have, which isn't what they have now.
+
+    "I'm buying a 125 in February" answers the vehicle plan; it doesn't give them a motorbike
+    today. The same goes for a motor vehicle mentioned later by someone who said they have none,
+    unless they now say they do."""
+    drop: set[str] = set()
+    if asked in _PLAN_STEPS and (ex.plan_has_plan or ex.plan_ready_by_text):
+        drop.update(_PLAN_STEPS[asked])
+    if (
+        state.fields.own_vehicle is False
+        and not ex.own_vehicle
+        and ex.vehicle_type in MOTOR_VEHICLES
+        and asked not in ("own_vehicle", "vehicle_type")
+    ):
+        drop.add("vehicle_type")
+    return ex.model_copy(update=dict.fromkeys(drop)) if drop else ex
+
+
+def _platform_id(name: str, settings: Settings) -> str:
+    """The platform id for a name as the model wrote it: "Uber Eats" and "ubereats" are both
+    ``uber_eats``."""
+    wanted = _squash(name)
+    for platform, names in settings.experience_platforms.items():
+        if wanted in {_squash(n) for n in (platform, *names)}:
+            return platform
+    return "other"
+
+
+def _squash(text: str) -> str:
+    """Letters and digits only, no accents, lower case."""
+    decomposed = unicodedata.normalize("NFKD", text).casefold()
+    return "".join(c for c in decomposed if c.isalnum())
+
+
+def _reconfirm(state: CandidateState, what: str, asked: str | None) -> None:
+    """A changed value needs saying back. At the final read-back the next read-back does that,
+    so it doesn't get a confirm step of its own as well."""
+    if asked == "confirm":
+        state.confirm(what)
+    else:
+        state.unconfirm(what)
+
+
+def _flag_not_sure(state: CandidateState, settings: Settings) -> None:
+    """Flag "not sure" as soon as it is the answer we go with, and unflag it if they later find
+    out, so a chat that stops halfway still shows it."""
+    f = state.fields
+    state.set_flag("right_to_work_not_sure", f.right_to_work == "not_sure")
+    state.set_flag(
+        "insurance_not_sure",
+        f.insured_for_rider == "not_sure"
+        and gates.insurance_applies(state, settings)
+        and not gates.insurance_reask_due(state, settings),
+    )
 
 
 def _set(state: CandidateState, applied: Applied, name: str, value: object) -> None:
@@ -205,7 +311,7 @@ def _clean_name(raw: str) -> str | None:
     words = raw.split()
     if len(words) < 2 or not all(_NAME_WORD.match(w) for w in words):
         return None
-    return " ".join(words)[:120]
+    return " ".join(words)[:_NAME_MAX_LENGTH]
 
 
 def _clean_grid(raw: dict[str, list[str] | None], settings: Settings) -> dict | None:
@@ -229,15 +335,17 @@ def _apply_location(
         lookup = gazetteer.lookup(ex.location_text, state.country)
     if lookup is None:
         return
+    named = lookup.place.country if lookup.place else lookup.country
+    if named is not None and named != state.country:
+        _switch_country(state, named, applied)
     if lookup.place is None:
-        state.progress.location_unresolved = "ambiguous" if lookup.ambiguous else "unknown"
-        applied.rejected["postcode"] = state.progress.location_unresolved
+        if named is None or state.fields.postcode is None:
+            # Naming only the city they already gave a postcode in changes nothing.
+            too_wide = lookup.ambiguous or named is not None
+            state.progress.location_unresolved = "ambiguous" if too_wide else "unknown"
+            applied.rejected["postcode"] = state.progress.location_unresolved
         return
     state.progress.location_unresolved = None
-    if lookup.place.country != state.country:
-        # What they say wins over the guess from the phone number.
-        state.country = lookup.place.country
-        applied.country_changed = True
     if state.fields.postcode != lookup.place.postcode:
         state.fields.stores_chosen = None
         state.fields.commute_to = None
@@ -246,6 +354,30 @@ def _apply_location(
         state.unconfirm("store_choice")
     _set(state, applied, "postcode", lookup.place.postcode)
     refresh_reach(state, settings)
+
+
+def _switch_country(state: CandidateState, country: Country, applied: Applied) -> None:
+    """What they say wins over the guess from the phone number.
+
+    Answers about the old country go: a postcode there, and the right to work, which was asked
+    about the other country ("the right to work in Mexico" says nothing about Spain)."""
+    state.country = country
+    applied.country_changed = True
+    f, p = state.fields, state.progress
+    f.postcode = None
+    f.stores_in_reach = []
+    f.stores_chosen = None
+    f.commute_to = None
+    p.commute_answer = None
+    p.store_choice_mode = None
+    state.unconfirm("store_choice")
+    f.right_to_work = None
+    f.right_to_work_basis = None
+    p.plans.pop("right_to_work", None)
+    for key in ("postcode", "stores_chosen", "right_to_work", "plan_to_fix.right_to_work"):
+        p.attempts.pop(key, None)
+        if key in p.gave_up:
+            p.gave_up.remove(key)
 
 
 def _apply_button(
@@ -343,8 +475,10 @@ def _apply_commute(state: CandidateState, yes: bool, settings: Settings) -> None
             state.add_flag(f"commute_distance:{nearest.store_id}:{nearest.km}")
 
 
-def _apply_start_date(state: CandidateState, text: str, today: date, applied: Applied) -> None:
-    resolved = resolve_date(text, today)
+def _apply_start_date(
+    state: CandidateState, text: str, today: date, applied: Applied, settings: Settings
+) -> None:
+    resolved = resolve_date(text, today, settings)
     if resolved is None:
         applied.rejected["start_date"] = "not_a_date"
         return
@@ -352,15 +486,17 @@ def _apply_start_date(state: CandidateState, text: str, today: date, applied: Ap
         applied.rejected["start_date"] = "in_the_past"
         return
     if state.fields.start_date != resolved.value:
-        state.unconfirm("start_date")
+        _reconfirm(state, "start_date", state.last_step)
     state.progress.start_date_relative = resolved.relative
     _set(state, applied, "start_date", resolved.value)
 
 
-def _apply_plan(state: CandidateState, gate: str, ex: Extraction, today: date) -> None:
+def _apply_plan(
+    state: CandidateState, gate: str, ex: Extraction, today: date, settings: Settings
+) -> None:
     answer = state.progress.plans.get(gate) or PlanAnswer()  # type: ignore[call-overload]
     if ex.plan_ready_by_text:
-        resolved = resolve_date(ex.plan_ready_by_text, today)
+        resolved = resolve_date(ex.plan_ready_by_text, today, settings)
         if resolved is not None and resolved.value >= today:
             answer.ready_by = resolved.value
             answer.has_plan = True
@@ -388,14 +524,34 @@ def _apply_confirmation(
             state.fields.stores_chosen = None
 
 
+def _is_not_an_attempt(state: CandidateState, ex: Extraction, key: str, settings: Settings) -> bool:
+    """Whether an unanswered question wasn't even tried, so it mustn't use up a try
+    (docs/design.md sections 2 and 4). A question to us never counts: a recruiter answers it and
+    we ask again. Off-topic or rude input gets ``max_redirects_per_field`` polite redirects, then
+    counts, so the chat can't go round in circles."""
+    if any(q.strip() for q in ex.questions):
+        return True
+    if not ex.off_topic:
+        return False
+    redirects = state.progress.redirects
+    redirects[key] = redirects.get(key, 0) + 1
+    return redirects[key] <= settings.max_redirects_per_field
+
+
 def _count_attempt(
-    state: CandidateState, asked: str | None, applied: Applied, settings: Settings
+    state: CandidateState,
+    ex: Extraction,
+    asked: str | None,
+    applied: Applied,
+    settings: Settings,
 ) -> None:
     """A failed try is a question we asked that still has no usable answer."""
-    if asked is None or state.progress.clarify_options:
+    if asked is None or applied.clarifying or applied.country_changed:
         return
-    key = _attempt_key(state, asked)
+    key = _attempt_key(asked)
     if key is None or _answered(state, asked, applied):
+        return
+    if _is_not_an_attempt(state, ex, key, settings):
         return
     p = state.progress
     p.attempts[key] = p.attempts.get(key, 0) + 1
@@ -404,9 +560,13 @@ def _count_attempt(
     if p.attempts[key] >= settings.max_field_attempts and key not in p.gave_up:
         p.gave_up.append(key)
         state.add_flag(f"failed_twice:{key}")
+        if key == "full_name":
+            # A first name is better than none: the recruiter gets the rest on the call.
+            state.fields.full_name = p.one_word_name
+            state.add_flag("incomplete:full_name")
 
 
-def _attempt_key(state: CandidateState, asked: str) -> str | None:
+def _attempt_key(asked: str) -> str | None:
     if asked in FIELD_OF_STEP:
         return FIELD_OF_STEP[asked]
     if asked in CONFIRM_STEPS or asked.startswith("plan_to_fix.") or asked == "commute_offer":
@@ -442,7 +602,7 @@ def _answered(state: CandidateState, asked: str, applied: Applied) -> bool:
     if asked == "commute_offer":
         return p.commute_answer is not None
     if asked == "keep_me":
-        return f.keep_me is not None
+        return not p.keep_me_pending
     return True
 
 
@@ -589,7 +749,8 @@ def _after_outcome(state: CandidateState) -> Step:
         # Booking, optional questions and the keep-me question follow the upload (journey order);
         # until the upload page exists we wait here, resending the link if they write.
         return Step(id="upload", kind="waiting", upload_link=True)
-    if state.fields.keep_me is None and "keep_me" not in state.progress.gave_up:
+    p = state.progress
+    if (state.fields.keep_me is None or p.keep_me_pending) and "keep_me" not in p.gave_up:
         return Step(id="keep_me", kind="ask", options=YES_NO)
     return Step(id="done", kind="waiting")
 
@@ -623,17 +784,19 @@ def finalise_outcome(state: CandidateState, settings: Settings, today: date) -> 
     state.reasons = outcome.reasons
     state.ready_by = outcome.ready_by
     state.progress.outcome_told = True
-    for name in ("full_name", "postcode", "start_date", "experience_years"):
-        if name in state.progress.gave_up:
+    # Every question we gave up on that still has no answer, so the recruiter knows what to ask.
+    for name in dict.fromkeys(FIELD_OF_STEP.values()):
+        if name in state.progress.gave_up and getattr(state.fields, name) is None:
             state.add_flag(f"incomplete:{name}")
-    if state.fields.right_to_work == "not_sure":
-        state.add_flag("right_to_work_not_sure")
-    if state.fields.insured_for_rider == "not_sure" and gates.insurance_applies(state, settings):
-        state.add_flag("insurance_not_sure")
+    if "commute_offer" in state.progress.gave_up and state.progress.commute_answer is None:
+        state.add_flag("incomplete:commute_to")
 
 
 def mark_asked(state: CandidateState, step: Step) -> None:
     """Record that a step was sent, so the next message is read against it."""
+    if step.id == "keep_me" and state.fields.keep_me is None:
+        state.fields.keep_me = "no"  # silence counts as no; only a yes changes it
+        state.progress.keep_me_pending = True
     if step.id == "insured_for_rider" and step.reask_reason == "insurance_explicit":
         state.progress.insurance_reasked = True
         state.add_flag("reasked:insured_for_rider")

@@ -87,7 +87,10 @@ class Progress(_Model):
     """What the conversation has done so far, beyond the field values."""
 
     attempts: dict[str, int] = Field(default_factory=dict)
+    redirects: dict[str, int] = Field(default_factory=dict)  # off-topic replies, per field asked
     gave_up: list[str] = Field(default_factory=list)
+    one_word_name: str | None = None  # kept in case they never give a surname
+    keep_me_pending: bool = False  # asked, no answer yet: ``keep_me`` is "no", as silence means no
     confirmed: list[str] = Field(default_factory=list)
     plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
     insurance_reasked: bool = False
@@ -152,6 +155,12 @@ class CandidateState(_Model):
     def add_flag(self, flag: str) -> None:
         if flag not in self.flags:
             self.flags.append(flag)
+
+    def set_flag(self, flag: str, on: bool) -> None:
+        if on:
+            self.add_flag(flag)
+        elif flag in self.flags:
+            self.flags.remove(flag)
 
     def is_confirmed(self, what: str) -> bool:
         return what in self.progress.confirmed

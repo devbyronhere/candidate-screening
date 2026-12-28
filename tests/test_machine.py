@@ -6,10 +6,13 @@ outcome. The model is replaced by the values it should have read, so these test 
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
-from conftest import Chat, make_settings
+import pytest
+
+from conftest import TODAY, Chat, ex, make_settings
 from screening.agent.extraction import ShiftGrid
+from screening.agent.machine import Inbound, apply_extraction
 from screening.vocab import Reason, Status
 
 GRID = ShiftGrid(
@@ -222,9 +225,190 @@ def test_invalid_answer_twice_moves_on_and_flags(settings):
     assert "failed_twice:start_date" in chat.state.flags
     chat.say(experience_years=1, experience_platforms=["glovo"])
     chat.say(confirmation="yes")
-    # Nothing failed, so qualified, with the gap flagged (scenario assumption).
-    assert chat.state.status == Status.QUALIFIED
+    # The start date is a gate, and an unanswered gate counts as not passed.
+    assert chat.state.status == Status.NOT_ELIGIBLE
+    assert chat.state.reason == Reason.INCOMPLETE_ANSWERS
     assert "incomplete:start_date" in chat.state.flags
+
+
+def test_an_unanswered_question_that_isnt_a_gate_still_qualifies(settings):
+    chat = _to_experience(settings)
+    chat.say()
+    assert chat.say().id == "confirm"
+    chat.say(confirmation="yes")
+    assert chat.state.status == Status.QUALIFIED
+    assert "incomplete:experience_years" in chat.state.flags
+
+
+def test_a_definite_no_is_listed_before_an_unanswered_gate(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Ana López Ruiz")
+    chat.say(age_18_plus=False)
+    chat.say(plan_has_plan=False)
+    for _ in range(40):
+        if chat.step.kind == "outcome":
+            break
+        chat.say(confirmation="yes" if chat.asks == "confirm" else None)
+    assert chat.state.status == Status.NOT_ELIGIBLE
+    assert chat.state.reasons == [Reason.UNDER_AGE, Reason.INCOMPLETE_ANSWERS]
+
+
+def test_not_eligible_beats_not_now_and_the_latest_ready_by_wins(settings):
+    def outcome(licence_plan):
+        chat = _through_location(settings)
+        chat.say(own_vehicle=True, vehicle_type="motorbike")
+        chat.say(licence_class="AM")
+        chat.say(**licence_plan)
+        chat.say(insured_for_rider="yes")
+        chat.say(availability="weekends", preferred_schedule="flexible", shift_grid=GRID)
+        chat.say(confirmation="yes")
+        chat.say(start_date_text="1 de diciembre")
+        chat.say(experience_years=1, experience_platforms=["glovo"])
+        chat.say(confirmation="yes")
+        return chat.state
+
+    no_plan = outcome({"plan_has_plan": False})
+    assert no_plan.status == Status.NOT_ELIGIBLE
+    assert no_plan.reasons == [Reason.LICENCE_MISMATCH, Reason.START_DATE_TOO_FAR]
+
+    planned = outcome({"plan_ready_by_text": "1 de febrero"})
+    assert planned.status == Status.NOT_NOW
+    max_days = timedelta(days=settings.start_date_max_days)
+    assert planned.ready_by == date(2027, 12, 1) - max_days
+
+
+# --- how the model's words map to stored values ---------------------------------------------------
+
+
+def _to_experience(settings) -> Chat:
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="AM")
+    chat.say(insured_for_rider="yes")
+    chat.say(availability="weekends", preferred_schedule="flexible", shift_grid=GRID)
+    chat.say(confirmation="yes")
+    assert chat.say(start_date_text="1 de febrero").id == "experience"
+    return chat
+
+
+def test_platform_names_map_to_ids_however_they_are_written(settings):
+    chat = _to_experience(settings)
+    names = [
+        "Glovo",
+        "Just Eat",
+        "UberEats",
+        "uber-eats",
+        "RAPPI",
+        "DiDi Food",
+        "DiDi",
+        "Deliveroo",
+    ]
+    chat.say(experience_years=2, experience_platforms=names)
+    assert chat.state.fields.experience_platforms == [
+        "glovo", "just_eat", "uber_eats", "rappi", "didi_food", "deliveroo",
+    ]  # fmt: skip
+
+
+def test_an_unknown_platform_is_other_and_no_experience_has_none(settings):
+    chat = _to_experience(settings)
+    chat.say(experience_years=2, experience_platforms=["Pidelo Ya", "La pizzería de mi tío"])
+    assert chat.state.fields.experience_platforms == ["other"]
+    chat = _to_experience(settings)
+    assert chat.say(experience_years=0).id == "confirm"
+    assert chat.state.fields.experience_platforms == []
+
+
+@pytest.mark.parametrize("text", ["ya", "right away", "el 18", "1 de febrero"])
+def test_a_named_start_date_needs_no_confirm(settings, text):
+    chat = _to_experience(settings)
+    chat.state.fields.start_date = None
+    chat.state.last_step = "start_date"
+    assert chat.say(start_date_text=text).id == "experience"
+
+
+def test_a_start_date_worked_out_by_code_is_confirmed(settings):
+    chat = _to_experience(settings)
+    chat.state.fields.start_date = None
+    chat.state.last_step = "start_date"
+    assert chat.say(start_date_text="el lunes que viene").id == "start_date_confirm"
+    assert chat.say(confirmation="yes").id == "experience"
+
+
+def test_a_correction_at_the_readback_is_only_read_back(settings):
+    chat = _to_experience(settings)
+    assert chat.say(experience_years=1, experience_platforms=["glovo"]).id == "confirm"
+    chat.say(confirmation="no", start_date_text="el lunes que viene")
+    assert chat.asks == "confirm"
+    friday = ShiftGrid(mon=None, tue=None, wed=None, thu=None, fri=["dinner"], sat=None, sun=None)
+    chat.say(confirmation="no", shift_grid=friday)
+    assert chat.asks == "confirm"
+    assert chat.state.fields.start_date == date(2027, 1, 18)
+    assert chat.state.fields.shift_grid == {"fri": ["dinner"]}
+
+
+def test_repeating_the_same_shifts_keeps_the_confirmation(settings):
+    chat = _to_experience(settings)
+    assert chat.say(experience_years=1, experience_platforms=[], shift_grid=GRID).id == "confirm"
+
+
+# --- not sure, off topic, unclear -----------------------------------------------------------------
+
+
+def test_not_sure_is_flagged_at_once_and_cleared_when_they_find_out(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Ana López Ruiz")
+    chat.say(age_18_plus=True)
+    chat.say(right_to_work="not_sure")
+    assert "right_to_work_not_sure" in chat.state.flags
+    chat.say(right_to_work="yes")
+    assert "right_to_work_not_sure" not in chat.state.flags
+
+
+def test_insurance_not_sure_is_flagged_once_the_explicit_reask_is_used(settings):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="AM")
+    assert chat.say(insured_for_rider="not_sure").id == "insured_for_rider"
+    assert "insurance_not_sure" not in chat.state.flags
+    assert chat.say(insured_for_rider="not_sure").id == "availability"
+    assert "insurance_not_sure" in chat.state.flags
+
+
+def test_a_question_to_us_is_never_a_failed_try(settings):
+    chat = Chat(settings)
+    for _ in range(3):
+        assert chat.say(questions=["¿Cuánto se cobra?"]).id == "full_name"
+    assert chat.state.flags == []
+    assert len(chat.state.memory.deferred_questions) == 3
+
+
+def test_off_topic_gets_one_free_redirect_then_counts(settings):
+    chat = Chat(settings)
+    chat.say(off_topic=True)
+    assert chat.state.progress.attempts == {}
+    chat.say(off_topic=True)
+    assert chat.state.progress.attempts == {"full_name": 1}
+    assert chat.say(off_topic=True).id == "age_18_plus"
+    assert "failed_twice:full_name" in chat.state.flags
+
+
+def test_a_vehicle_still_ambiguous_after_the_choices_moves_on(settings):
+    chat = _through_location(settings)
+    options = ["motorbike", "bicycle"]
+    assert chat.say(vehicle_options=options).kind == "clarify"
+    assert chat.say(vehicle_options=options).kind == "clarify"
+    assert chat.say(vehicle_options=options).id == "availability"
+    assert "failed_twice:vehicle_type" in chat.state.flags
+    assert chat.state.progress.clarify_options is None
+
+
+def test_a_planned_vehicle_isnt_one_they_have(settings):
+    chat = _through_location(settings)
+    assert chat.say(own_vehicle=False).id == "plan_to_fix.vehicle"
+    chat.say(vehicle_type="motorbike", plan_ready_by_text="a finales de febrero")
+    assert chat.state.fields.own_vehicle is False
+    assert chat.state.fields.vehicle_type is None
+    assert chat.state.progress.plans["vehicle"].ready_by == date(2027, 2, 25)
 
 
 def test_ambiguous_bike_asks_a_choice_and_does_not_count_as_a_failed_try(settings):
@@ -331,11 +515,68 @@ def test_postcode_in_the_other_country_switches_country(settings):
     assert chat.state.country == "ES"
 
 
-def test_one_word_name_is_reasked(settings):
+@pytest.mark.parametrize("text", ["Madrid", "España"])
+def test_naming_the_city_switches_country_and_asks_the_right_to_work_again(settings, text):
+    chat = Chat(settings, country="MX")
+    chat.say(full_name="Andrés Pérez Linares")
+    assert chat.say(age_18_plus=True).id == "right_to_work"
+    step = chat.say(location_text=text)
+    assert (step.id, step.kind, step.facts) == ("right_to_work", "ask", {"country": "ES"})
+    assert chat.state.flags == []
+    # The city is too wide to match a store, so the postcode is still asked for.
+    assert chat.say(right_to_work="yes", right_to_work_basis="permit").id == "location"
+
+
+def test_an_answer_about_the_old_country_is_asked_again(settings):
+    chat = Chat(settings, country="MX")
+    chat.say(full_name="Andrés Pérez Linares", age_18_plus=True, right_to_work="yes")
+    chat.say(location_text="28010")
+    assert chat.asks == "right_to_work"
+    assert chat.state.fields.postcode == "28010"
+    # Said in the same message as the move, it's about the new country and stands.
+    chat = Chat(settings, country="MX")
+    chat.say(full_name="Andrés Pérez Linares", age_18_plus=True)
+    assert chat.say(location_text="28010", right_to_work="yes").id == "store_choice"
+
+
+def test_today_is_the_new_countrys_date_when_the_message_moves_them(settings):
+    chat = Chat(settings, country="MX")
+    days = {"MX": TODAY, "ES": TODAY + timedelta(days=1)}
+    apply_extraction(
+        chat.state, ex(location_text="28010", start_date_text="mañana"), Inbound(), settings,
+        days.__getitem__,
+    )  # fmt: skip
+    assert chat.state.fields.start_date == TODAY + timedelta(days=2)
+
+
+def test_one_word_name_is_reasked_then_kept_and_flagged(settings):
     chat = Chat(settings)
     step = chat.say(full_name="Lucía")
     assert (step.id, step.kind) == ("full_name", "reask")
-    assert "reasked:full_name" in chat.state.flags
+    assert chat.state.flags == ["reasked:full_name"]
+    assert chat.say(full_name="Lucía").id == "age_18_plus"
+    assert chat.state.fields.full_name == "Lucía"
+    assert chat.state.flags == [
+        "reasked:full_name", "failed_twice:full_name", "incomplete:full_name",
+    ]  # fmt: skip
+    chat.say(full_name="Lucía Ferrer Gil")
+    assert chat.state.fields.full_name == "Lucía Ferrer Gil"
+    assert "incomplete:full_name" not in chat.state.flags
+
+
+def test_silence_after_the_keep_me_question_counts_as_no(settings):
+    chat = _to_keep_me(settings)
+    assert chat.state.fields.keep_me == "no"
+    assert chat.say(text="hmm").id == "keep_me"  # unclear, so asked again
+    assert chat.say(keep_me="yes").id == "done"
+    assert chat.state.fields.keep_me == "yes"
+
+
+def test_stop_after_a_yes_withdraws_it(settings):
+    chat = _to_keep_me(settings)
+    chat.say(keep_me="yes")
+    chat.say(opt_out=True)
+    assert chat.state.fields.keep_me == "no"
 
 
 def test_readback_correction_reads_back_again(settings):
@@ -372,6 +613,16 @@ def _through_location(settings):
     chat = _through_basics(settings)
     chat.say(location_text="28010")
     chat.say(button="store_all")
+    return chat
+
+
+def _to_keep_me(settings) -> Chat:
+    """A chat that ended not now, with the keep-me question just asked."""
+    chat = _to_experience(settings)
+    chat.state.fields.start_date = TODAY + timedelta(days=settings.start_date_max_days + 30)
+    chat.say(experience_years=1, experience_platforms=["glovo"])
+    assert chat.say(confirmation="yes").id == "keep_me"
+    assert chat.state.status == Status.NOT_NOW
     return chat
 
 

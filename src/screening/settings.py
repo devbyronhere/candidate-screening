@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -29,6 +29,8 @@ from screening.vocab import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
+
+MonthPart = Literal["start", "middle", "end"]
 
 
 class SettingsError(Exception):
@@ -151,7 +153,9 @@ class Settings(_Frozen):
     bicycles_allowed: bool
     insurance_reask_enabled: bool
     start_date_max_days: int = Field(gt=0)
+    month_part_days: dict[MonthPart, Annotated[int, Field(ge=1, le=28)]]
     max_field_attempts: int = Field(ge=1)
+    max_redirects_per_field: int = Field(ge=0)
 
     # Stores and distance
     stores: tuple[StoreConfig, ...]
@@ -165,7 +169,7 @@ class Settings(_Frozen):
 
     # Work fit
     shift_slots: tuple[str, ...]
-    experience_platforms: tuple[str, ...]
+    experience_platforms: dict[str, tuple[str, ...]]
 
     # Conversation and replies
     chat_history_max_messages: int = Field(gt=0)
@@ -238,6 +242,8 @@ class Settings(_Frozen):
             ):
                 if country not in table:
                     raise ValueError(f"{name} has no entry for {country}")
+        if set(self.month_part_days) != set(get_args(MonthPart)):
+            raise ValueError("month_part_days needs exactly start, middle and end")
         for nudge in self.outside_window_nudges:
             if nudge.category not in self.template_cost_usd:
                 raise ValueError(f"template_cost_usd has no price for {nudge.category!r}")

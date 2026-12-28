@@ -94,12 +94,15 @@ _STEP_WORDS: dict[str, tuple[str, ...]] = {
 }
 _ES_WORDS = frozenset(
     ["el", "la", "de", "que", "y", "en", "los", "las", "por", "para", "con", "una", "tu", "tus",
-     "es", "te", "qué", "cómo"]
+     "es", "te", "qué", "cómo", "o", "más", "si", "sí", "gracias", "tienes", "puedes", "quieres",
+     "cuándo", "dónde", "años", "correcto", "trabajar", "responde"]
 )  # fmt: skip
 _EN_WORDS = frozenset(
     ["the", "and", "you", "your", "to", "of", "for", "with", "is", "are", "what", "how", "do",
-     "have"]
+     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work"]
 )  # fmt: skip
+# Only Spanish opens a question or an exclamation, so one of these settles it at any length.
+_ES_MARKS = ("¿", "¡")
 _LANGUAGE_MIN_CHARS = 40  # Below this a word count says nothing.
 
 
@@ -254,9 +257,11 @@ def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str 
     return None
 
 
-def check_invented_dates(reply: Reply, facts: AllowedFacts, today: date, **_: object) -> str | None:
+def check_invented_dates(
+    reply: Reply, facts: AllowedFacts, today: date, settings: Settings, **_: object
+) -> str | None:
     for match in _DATE_RE.finditer(_without_placeholders(reply.text)):
-        resolved = resolve_date(match.group(0), today)
+        resolved = resolve_date(match.group(0), today, settings)
         if resolved is None or resolved.value not in facts.dates:
             return "invented_date"
     return None
@@ -280,9 +285,13 @@ def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: objec
 def check_language(
     reply: Reply, state: CandidateState, facts: AllowedFacts, **_: object
 ) -> str | None:
+    if reply.language != state.language:
+        return "wrong_language"
     text = _without_placeholders(reply.text)
     for name in facts.words:
         text = text.replace(name, " ")
+    if state.language == "en" and any(mark in text for mark in _ES_MARKS):
+        return "wrong_language"
     if len(text) < _LANGUAGE_MIN_CHARS:
         return None
     tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
@@ -349,4 +358,6 @@ FIX_HINTS = {
     "invented_time": "Don't mention times that weren't given to you.",
     "invented_date": "Only mention dates from the allowed facts.",
     "invented_url": "Never write a URL; use {upload_link} only where given.",
+    "wrong_language": "Write the whole message in the given language, whatever the chat so far "
+    "or the candidate's name looks like.",
 }

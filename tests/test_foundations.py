@@ -109,6 +109,17 @@ def test_an_ambiguous_place_is_not_guessed(text):
     assert lookup.ambiguous
 
 
+@pytest.mark.parametrize(
+    ("text", "country"),
+    [("Madrid", "ES"), ("vivo en Madrid", "ES"), ("España", "ES"), ("CDMX", "MX"),
+     ("Ciudad de México", "MX"), ("Mexico City", "MX"), ("Madrid o México", None)],
+)  # fmt: skip
+def test_a_city_name_gives_the_country_but_never_a_place(text, country):
+    for hint in ("ES", "MX"):
+        lookup = Gazetteer.default().lookup(text, hint)
+        assert (lookup.place, lookup.country) == (None, country)
+
+
 # --- dates ------------------------------------------------------------------------------
 
 
@@ -116,18 +127,47 @@ def test_an_ambiguous_place_is_not_guessed(text):
     ("text", "expected", "relative"),
     [("el lunes que viene", date(2027, 1, 18), True), ("next Monday", date(2027, 1, 18), True),
      ("el 1 de febrero", date(2027, 2, 1), False), ("en marzo", date(2027, 3, 1), True),
-     ("ya", TODAY, True), ("en dos semanas", date(2027, 1, 27), True),
-     ("in two weeks", date(2027, 1, 27), True), ("mañana", date(2027, 1, 14), True)],
+     ("en dos semanas", date(2027, 1, 27), True),
+     ("in two weeks", date(2027, 1, 27), True), ("mañana", date(2027, 1, 14), True),
+     # "Now" is an answer in itself (design.md field table), not a day we worked out.
+     ("ya", TODAY, False), ("Ya mismo!", TODAY, False), ("right away", TODAY, False),
+     ("cuanto antes", TODAY, False), ("now", TODAY, False),
+     # Today by name is today, not a year from now.
+     ("13 de enero", TODAY, False), ("13/1", TODAY, False),
+     ("12 de enero", date(2028, 1, 12), False),
+     # The day comes first in both countries.
+     ("5/3", date(2027, 3, 5), False), ("05/03/2027", date(2027, 3, 5), False),
+     ("2027-02-01", date(2027, 2, 1), False),
+     # A day with no month is the next one.
+     ("el 18", date(2027, 1, 18), False), ("el 5", date(2027, 2, 5), False),
+     ("Monday the 25th", date(2027, 1, 25), False),
+     ("el martes 25", date(2027, 1, 25), True),  # the 25th is a Monday, so check
+     # The day survives typos and word order.
+     ("2 d marzo", date(2027, 3, 2), False), ("abril, el día 10", date(2027, 4, 10), False),
+     ("the 2nd of March", date(2027, 3, 2), False), ("March 2", date(2027, 3, 2), False),
+     # A guess at a day is said back.
+     ("a principios de marzo", date(2027, 3, 1), True), ("mid March", date(2027, 3, 15), True),
+     ("a finales de febrero", date(2027, 2, 25), True), ("fin de mes", date(2027, 1, 25), True),
+     ("en enero", TODAY, True)],
 )  # fmt: skip
-def test_dates_resolve(text, expected, relative):
-    resolved = resolve_date(text, TODAY)
+def test_dates_resolve(settings, text, expected, relative):
+    resolved = resolve_date(text, TODAY, settings)
     assert resolved is not None
     assert (resolved.value, resolved.relative) == (expected, relative)
 
 
-@pytest.mark.parametrize("text", ["cuando sea jaja", "whenever lol", "", "🤷"])
-def test_non_dates_return_none(text):
-    assert resolve_date(text, TODAY) is None
+@pytest.mark.parametrize(
+    "text", ["cuando sea jaja", "whenever lol", "", "🤷", "12/31", "31/2/2027"]
+)
+def test_non_dates_return_none(settings, text):
+    assert resolve_date(text, TODAY, settings) is None
+
+
+def test_the_day_a_vague_month_stands_for_is_a_setting():
+    settings = make_settings(month_part_days={"start": 5, "middle": 10, "end": 28})
+    resolved = resolve_date("a finales de febrero", TODAY, settings)
+    assert resolved is not None
+    assert resolved.value == date(2027, 2, 28)
 
 
 # --- junk input (gate item 6) -----------------------------------------------------------

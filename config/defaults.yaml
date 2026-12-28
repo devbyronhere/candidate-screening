@@ -151,9 +151,22 @@ start_date_max_days:
   reason: A start date later than this means not now, with a ready-by date.
   decision: docs/decisions/start-date-and-ready-soon.md
 
+month_part_days:
+  value:
+    start: 1
+    middle: 15
+    end: 25
+  reason: The day a month with no day stands for. "En marzo" and "early March" are the 1st, "end of February" the 25th. Early in each part, so a ready-by date isn't later than they meant; a start date is said back to confirm.
+  decision: docs/decisions/start-date-and-ready-soon.md
+
 max_field_attempts:
   value: 2
   reason: After this many failed tries on the same field, move on and flag it for the recruiter.
+  decision: docs/design.md
+
+max_redirects_per_field:
+  value: 1
+  reason: Off-topic or rude input gets one polite redirect that isn't a failed try. After that it counts, so the chat never loops on one question.
   decision: docs/design.md
 
 # --- Stores and distance -----------------------------------------------------------------------
@@ -196,8 +209,14 @@ shift_slots:
   decision: docs/decisions/screening-questions.md
 
 experience_platforms:
-  value: [glovo, uber_eats, just_eat, rappi, didi_food, deliveroo]
-  reason: Platform ids the experience answer is mapped to; anything else is kept as "other".
+  value:
+    glovo: [glovo]
+    uber_eats: [uber eats, uber]
+    just_eat: [just eat]
+    rappi: [rappi]
+    didi_food: [didi food, didi]
+    deliveroo: [deliveroo]
+  reason: Platform ids and the names candidates use for them, matched ignoring case, accents, spaces and hyphens. Anything else is kept as "other".
   decision: docs/decisions/screening-questions.md
 
 # --- Conversation and replies ------------------------------------------------------------------
@@ -243,9 +262,9 @@ reply_checks:
     invented_dates: enforce
     invented_urls: enforce
     step_words: shadow
-    language: shadow
+    language: enforce
     other_numbers: shadow
-  reason: Enforce only the checks that protect against real harm; shadow logs without blocking.
+  reason: Enforce only the checks that protect against real harm; shadow logs without blocking. Language moved to enforce on 29 Dec after recorded chats sent Spanish questions to an English candidate.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 public_job_facts:

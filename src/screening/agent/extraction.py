@@ -89,8 +89,14 @@ class Extraction(_Strict):
         description="The start date in the candidate's words, e.g. 'el lunes que viene' or 'now'."
     )
     experience_years: float | None
-    experience_platforms: list[str] | None
+    experience_platforms: list[str] | None = Field(
+        description="Delivery apps by their usual name. An empty list if they have no experience."
+    )
 
+    off_topic: bool | None = Field(
+        description="True when the message doesn't try to answer: rude, a joke about something "
+        "else, or off topic. An unusable answer to the question is not off topic."
+    )
     confirmation: Literal["yes", "no"] | None = Field(
         description="Answer to a yes or no question we just asked (read-back, commute, confirm)."
     )

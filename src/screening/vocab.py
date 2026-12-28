@@ -46,3 +46,4 @@ class Reason(StrEnum):
     LICENCE_MISMATCH = "licence_mismatch"
     NOT_INSURED = "not_insured"
     START_DATE_TOO_FAR = "start_date_too_far"
+    INCOMPLETE_ANSWERS = "incomplete_answers"  # a gate question they never answered clearly

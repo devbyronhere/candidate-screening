@@ -11,7 +11,9 @@ docs/open-questions.md):
 - **No vehicle and bicycle only** are not now even without a plan (the outcomes table).
 - **A plan-to-fix answer we couldn't read** counts as not now with no date, never not eligible,
   since a rejection needs a clear "no plan".
-- **Missing fields after too many tries** don't block qualifying; they are flagged.
+- **A gate still pending at the end** (they never gave a clear answer) counts as not passed, so
+  the outcome is a not eligible draft a recruiter signs off, flagged ``incomplete:<field>``
+  (docs/decisions/outcomes-and-statuses.md). A missing answer that isn't a gate is only flagged.
 """
 
 from __future__ import annotations
@@ -175,8 +177,10 @@ class Outcome:
 def decide_outcome(state: CandidateState, settings: Settings, today: date) -> Outcome:
     """The outcome once the read-back is confirmed. Not eligible is only ever a draft that a
     recruiter confirms (docs/decisions/human-sign-off-on-outcomes.md)."""
-    fails = [r for r in evaluate(state, settings, today).values() if r.status == "fail"]
-    if not fails:
+    results = evaluate(state, settings, today).values()
+    fails = [r for r in results if r.status == "fail"]
+    pending = any(r.status == "pending" for r in results)
+    if not fails and not pending:
         return Outcome(Status.QUALIFIED, None, [], None)
     not_eligible: list[Reason] = []
     not_now: list[Reason] = []
@@ -193,6 +197,8 @@ def decide_outcome(state: CandidateState, settings: Settings, today: date) -> Ou
             not_eligible.append(result.reason)
         else:
             not_now.append(result.reason)
+    if pending:
+        not_eligible.append(Reason.INCOMPLETE_ANSWERS)
     reasons = not_eligible + not_now
     if not_eligible:
         return Outcome(Status.NOT_ELIGIBLE, not_eligible[0], reasons, None)

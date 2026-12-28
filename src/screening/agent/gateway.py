@@ -10,6 +10,7 @@ from typing import Any, Literal, Protocol
 
 from screening.agent.extraction import Extraction
 from screening.agent.reply import Reply
+from screening.vocab import Language
 
 FailureKind = Literal[
     "connection",
@@ -66,7 +67,7 @@ class ReplyRequest:
     allowed_facts: dict[str, list[str]]
     memory: dict[str, Any]
     history: list[dict[str, str]]
-    language: str
+    language: Language
     country: str
     max_chars: int
     fix: list[str] = field(default_factory=list)  # hints after a failed check
