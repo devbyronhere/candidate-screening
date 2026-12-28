@@ -104,6 +104,17 @@ def test_asks_must_match_the_step(settings):
     assert "asks_mismatch" in result.problems
 
 
+@pytest.mark.parametrize(("asks", "ok"), [([], True), (["upload"], True), (["location"], False)])
+def test_the_upload_message_may_ask_nothing(settings, asks, ok):
+    chat = _chat(settings)
+    step = Step(id="upload", kind="outcome", upload_link=True)
+    reply = Reply(text="Sube tu carnet en {upload_link}", asks=asks, language="es",
+                  acknowledges=[])  # fmt: skip
+    facts = build_allowed_facts(chat.state, step, settings, TODAY, [])
+    result = check_reply(reply, step, chat.state, facts, settings, TODAY)
+    assert ("asks_mismatch" not in result.problems) is ok
+
+
 def test_known_dates_and_the_candidates_numbers_are_allowed(settings):
     chat = _chat(settings)
     chat.state.fields.start_date = date(2027, 1, 18)

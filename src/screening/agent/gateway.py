@@ -72,6 +72,7 @@ class ReplyRequest:
     language: Language
     country: str
     max_chars: int
+    they_asked: list[str] = field(default_factory=list)  # questions in their latest message
     fix: list[str] = field(default_factory=list)  # hints after a failed check
 
 

@@ -190,12 +190,41 @@ async def test_the_model_sees_the_choices_it_offered_for_availability(settings):
     }
 
 
+async def test_the_reply_is_told_what_they_asked(settings):
+    gateway = FakeGateway([ex(questions=["¿Cuánto pagan la hora?", " "])])
+    await _turn(_state(last_step="full_name"), "¿cuánto pagan la hora?", gateway, settings)
+    request = gateway.reply_requests[0]
+    assert request.they_asked == ["¿Cuánto pagan la hora?"]
+    assert '"they_asked"' in reply_user_message(request)
+
+
+@pytest.mark.parametrize(
+    ("language", "said"),
+    [("es", "Eso te lo dirá un reclutador."), ("en", "A recruiter will answer that for you.")],
+)
+async def test_the_pre_written_reply_does_not_ignore_a_question(settings, language, said):
+    bad = _reply("Pagamos 9 €/hora. ¿Tu nombre?", "full_name")
+    asked = ex(questions=["¿cuánto pagan?"], language=language)
+    result = await _turn(
+        _state(last_step="full_name"), "¿cuánto pagan?", FakeGateway([asked], [bad, bad]), settings
+    )
+    assert result.used_fallback
+    assert result.text.startswith(said)
+    assert "9" not in result.text
+
+
+async def test_the_ai_notice_still_comes_first_when_they_open_with_a_question(settings):
+    gateway = FakeGateway([ex(questions=["¿cuánto pagan?"])], [None])
+    result = await _turn(_state(), "¿cuánto pagan?", gateway, settings)
+    assert result.text.index("IA") < result.text.index("Eso te lo dirá un reclutador.")
+
+
 async def test_reply_failing_a_check_twice_regenerates_once_then_falls_back(settings):
     bad = _reply("¿Tienes 18 años? Pagamos 9 €/hora.", "age_18_plus")
     gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[bad, bad])
     result = await _turn(_state(last_step="full_name"), "Lucía Ferrer Gil", gateway, settings)
     assert len(gateway.reply_requests) == 2
-    assert gateway.reply_requests[1].fix == ["Don't mention pay or money."]
+    assert "say a recruiter will answer that" in gateway.reply_requests[1].fix[0]
     assert result.used_fallback
     assert result.problems == ["invented_money"]
 

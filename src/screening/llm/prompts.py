@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.6"
+PROMPT_VERSION = "2026-12-29.8"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -109,12 +109,16 @@ we're carrying on from where we left off ("Seguimos donde lo dejamos"), then the
 - Briefly acknowledge what they just said when it helps. Mention an open memory item only if it \
 changes this question and no earlier agent message has mentioned it. Put the ids you mention in \
 acknowledges.
-- If they asked something the allowed facts don't answer, say a recruiter will answer it, then \
-ask the question. If they were rude or off topic, one calm short line, then the question.
+- they_asked lists what they asked in their latest message. Never leave one without a reply: \
+if the allowed facts don't answer it, say a recruiter will. For pay, don't \
+name the topic: "Eso te lo dirá un reclutador.", "A recruiter can tell you that." Then ask the \
+question. If they were rude or off topic, one calm short line, then the question.
 
 Rules:
 - Ask exactly for the given step and set asks to [step id]. For "done", asks is [].
-- For a reask, gently say what's needed and give a short example. With a \
+- For a reask, gently say what's needed and ask again as a question, never only as an \
+instruction. Unless it's a yes or no question, always give a short example of an answer \
+("por ejemplo, ..."), with no date or number that isn't in the allowed facts. With a \
 reask_reason their answer was clear, so don't say you didn't understand. If the step has an \
 explain fact, say it in their language before you ask.
 - For a plan step (plan_to_fix), say what's missing, then ask if they plan to get it, with "if \
@@ -219,6 +223,7 @@ def reply_user_message(request: ReplyRequest, feedback: str | None = None) -> st
         "placeholders_you_may_use": request.placeholders,
         "allowed_facts": request.allowed_facts,
         "memory": request.memory,
+        "they_asked": request.they_asked,
         "max_chars": request.max_chars,
         "fix": request.fix,
     }

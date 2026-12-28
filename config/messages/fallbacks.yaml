@@ -259,6 +259,10 @@ stall_gave_up:
   es: "Perdona, estamos teniendo un problema técnico. Un reclutador te escribirá para seguir con tu solicitud."
   en: "Sorry, we're having a technical problem. A recruiter will message you to carry on with your application."
 
+# Opens a pre-written message when they asked something, so the question isn't ignored.
+question_prefix:
+  es: "Eso te lo dirá un reclutador."
+  en: "A recruiter will answer that for you."
 reask_prefix:
   es: "Perdona, no lo he entendido bien."
   es-MX: "Perdona, no te entendí bien."

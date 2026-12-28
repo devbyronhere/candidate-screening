@@ -261,13 +261,16 @@ def question_text(step: Step, state: CandidateState) -> str:
     return w.text(key, state.language, state.country, **parts)
 
 
-def fallback_text(step: Step, state: CandidateState) -> str:
-    """The pre-written message for a step, with a link placeholder left for code to fill."""
+def fallback_text(step: Step, state: CandidateState, they_asked: bool = False) -> str:
+    """The pre-written message for a step, with a link placeholder left for code to fill. When
+    they asked something it says a recruiter will answer, since pre-written words can't."""
     w = Wording.default()
     opening: list[str] = []
     if state.last_step is None and step.kind != "waiting":
         opening.append("ai_notice")
-    elif step.kind == "reask" and step.reask_reason is None:
+    if they_asked and step.kind not in ("outcome", "waiting") and step.id != "done":
+        opening.append("question_prefix")
+    elif state.last_step is not None and step.kind == "reask" and step.reask_reason is None:
         # With a reason, their answer was understood: the question itself says why we ask again.
         opening.append("reask_prefix")
     if step.kind == "plan":

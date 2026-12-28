@@ -196,10 +196,20 @@ async def _run(
     max_chars = limit - len(opening) - inserted - len(consent)
     # Nothing left to ask, so there's nothing for the model to word, and left to itself it
     # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
-    goodbye = step.id == "done" and (new_state.progress.opted_out or not extraction.questions)
+    they_asked = [q.strip() for q in extraction.questions if q.strip()]
+    goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
     pre_written = goodbye or max_chars <= 0
     request = _reply_request(
-        new_state, step, parts, facts.snapshot(), chat, inbound, max_chars, returning, settings
+        new_state,
+        step,
+        parts,
+        facts.snapshot(),
+        chat,
+        inbound,
+        max_chars,
+        returning,
+        settings,
+        they_asked=they_asked,
     )
     reply: Reply | None = None
     problems: list[str] = []
@@ -229,12 +239,12 @@ async def _run(
     if reply is not None:
         raw = _with_ai_notice(_without_stray_emoji(reply.text, new_state, step), new_state)
         if len(raw) > max(max_chars, len(reply.text)):  # too long with the notice added
-            raw = fallback_text(step, new_state)  # which opens with it too
+            raw = fallback_text(step, new_state, bool(they_asked))  # which opens with it too
             used_fallback = True
         else:
             raw += consent
     else:
-        raw = fallback_text(step, new_state)
+        raw = fallback_text(step, new_state, bool(they_asked))
         if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
@@ -375,6 +385,7 @@ def _reply_request(
     max_chars: int,
     returning: bool,
     settings: Settings,
+    they_asked: list[str],
 ) -> ReplyRequest:
     memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
@@ -393,6 +404,7 @@ def _reply_request(
         language=state.language,
         country=state.country,
         max_chars=max_chars,
+        they_asked=redact_all(they_asked),
     )
 
 
