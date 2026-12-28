@@ -658,6 +658,17 @@ def test_start_date_too_far_is_not_now_with_ready_by_minus_max_days(settings):
     assert chat.state.ready_by == date(2027, 2, 13)
 
 
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [("lucia ferrer gil.", "en"), ("Me llamo Lucía Ferrer Gil", "es")],
+)
+def test_a_name_on_its_own_does_not_switch_the_language(settings, text, language):
+    chat = Chat(settings)
+    chat.state.language = "en"
+    chat.say(text=text, full_name="Lucía Ferrer Gil", language="es")
+    assert chat.state.language == language
+
+
 def test_language_follows_the_latest_message(settings):
     chat = Chat(settings)
     chat.say(full_name="Lucía Ferrer Gil", language="es")

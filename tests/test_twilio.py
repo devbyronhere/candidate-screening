@@ -281,7 +281,7 @@ async def test_a_photo_or_voice_note_always_gets_a_reply(
 ):
     await world.post(inbound("SM1", "hola" if language == "es" else "hello there"))
     world.gateway.extractions.append(ex(full_name=NAME, language=language))
-    await world.post(inbound("SM2", NAME))
+    await world.post(inbound("SM2", f"Soy {NAME}" if language == "es" else f"I'm {NAME}"))
     kind = {"MediaContentType0": content_type} if content_type else {}
     for n in range(4):  # as often as they send one: it's never a failed try
         await world.post(inbound(f"SMmedia{n}", "", NumMedia="1", MediaUrl0="https://x/ME1",

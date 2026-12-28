@@ -39,6 +39,7 @@ from screening.agent.steps import (
     Step,
 )
 from screening.settings import Settings
+from screening.text import fold
 from screening.vocab import (
     WEEKDAYS,
     Attachment,
@@ -158,7 +159,10 @@ def apply_extraction(
         f.keep_me = "no"  # STOP withdraws consent too (talent-pool-keep-me-question.md)
         p.keep_me_pending = False
         return applied
-    if ex.language is not None and ex.language != state.language:
+    # A message that's only a name says nothing about the language: an English speaker called
+    # "Lucía Ferrer Gil" would get the next question in Spanish.
+    only_name = ex.full_name is not None and fold(inbound.text).strip(" .,!") == fold(ex.full_name)
+    if ex.language is not None and ex.language != state.language and not only_name:
         state.language = ex.language
         applied.language_changed = True
 
