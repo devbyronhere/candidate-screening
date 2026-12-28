@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -191,6 +191,20 @@ class Settings(_Frozen):
     login_max_failures: int = Field(gt=0)
     login_lockout_minutes: float = Field(gt=0)
     hsts_max_age_days: float = Field(ge=0)
+
+    # Twilio, the webhook and serving
+    text_sender: Literal["twilio", "recorded"]
+    twilio_whatsapp_from: str = Field(pattern=r"^whatsapp:\+\d+$")
+    public_base_url: str | None = Field(pattern=r"^https://[^/]+$")
+    send_min_interval_seconds: float = Field(ge=0)
+    twilio_http_timeout_seconds: float = Field(gt=0)
+    delete_inbound_media: bool
+    inbound_reconcile_enabled: bool
+    inbound_reconcile_minutes: float = Field(gt=0)
+    inbound_reconcile_overlap_minutes: float = Field(ge=0)
+    inbound_reconcile_page_size: int = Field(gt=0, le=1000)
+    server_host: str
+    server_port: int = Field(gt=0, lt=65536)
 
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)

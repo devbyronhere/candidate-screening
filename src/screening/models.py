@@ -68,12 +68,21 @@ class Candidate(SQLModel, table=True):
     updated_at: datetime = _time(index=True)
 
 
+BUTTON_ID_MAX_LENGTH = 48  # a tapped button's id, as Twilio's ButtonPayload sends it back
+
+
 class Message(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     candidate_id: int = Field(foreign_key="candidate.id", index=True)
     direction: str = Field(max_length=8)  # "in" or "out"
     body: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
-    button_id: str | None = Field(default=None, max_length=48)
+    button_id: str | None = Field(default=None, max_length=BUTTON_ID_MAX_LENGTH)
+    # A shared location pin, so a turn can run again from the stored message alone.
+    latitude: float | None = Field(default=None)
+    longitude: float | None = Field(default=None)
+    # How many photos or voice notes came with it. Never their links or contents: anything sent
+    # in chat could be an ID photo (docs/decisions/whatsapp-boundary.md).
+    media_count: int = Field(default=0)
     # Unique, so a retried Twilio webhook is stored once
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)
@@ -161,6 +170,17 @@ class DueItem(SQLModel, table=True):
     due_at: datetime = _time(index=True)
     payload: dict[str, Any] = _json()
     done_at: datetime | None = _time(nullable=True)
+
+
+class JobCheckpoint(SQLModel, table=True):
+    """When a background job last ran, by job name, such as the inbound catch-up
+    (docs/decisions/twilio-webhook-ack-then-reply.md). Real time, never the test clock, since it
+    is compared with Twilio's own timestamps."""
+
+    __tablename__ = "job_checkpoint"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+
+    name: str = Field(max_length=48, primary_key=True)
+    at: datetime = _time()
 
 
 class TestClockOffset(SQLModel, table=True):

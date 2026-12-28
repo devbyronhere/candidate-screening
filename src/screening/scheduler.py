@@ -45,6 +45,7 @@ from screening.sending import (
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
+from screening.twilio_api import TwilioClient, TwilioSender
 
 log = logging.getLogger(__name__)
 
@@ -188,15 +189,23 @@ def _finish(
         return TickOutcome(item_id, item.kind, item.candidate_id, outcome)
 
 
-def make_senders(settings: Settings) -> Senders:
-    """The senders the app runs with. Free text is recorded until the Twilio sender lands with
-    the webhook; templates are simulated, since no real template sender exists yet."""
+def make_senders(
+    settings: Settings, client: TwilioClient | None = None, *, allow_recording: bool = False
+) -> Senders:
+    """The senders the app runs with, picked by ``text_sender``. Free text goes through Twilio,
+    or is only recorded (tests, evals, and a local run with ``allow_recording`` and no Twilio
+    account). Templates are simulated, since the sandbox can't send ours."""
     if not settings.simulated_templates:
         raise RuntimeError(
             "simulated_templates is off but no real template sender exists yet; turn it on "
             "(docs/decisions/sender-interface-and-simulated-templates.md)"
         )
-    return Senders(text=RecordingSender(), template=SimulatedTemplateSender(settings))
+    template = SimulatedTemplateSender(settings)
+    if settings.text_sender == "recorded" or (client is None and allow_recording):
+        return Senders(text=RecordingSender(), template=template)
+    if client is None:
+        raise RuntimeError("text_sender is twilio but no Twilio account is set")
+    return Senders(text=TwilioSender(client, settings), template=template)
 
 
 def start_scheduler(

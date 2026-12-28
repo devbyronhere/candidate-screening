@@ -7,6 +7,7 @@ import hmac
 import os
 from collections.abc import Sequence
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -17,7 +18,15 @@ from screening.agent.state import CandidateState
 from screening.agent.summary import summary_data, summary_text
 from screening.agent.turn import HistoryMessage, TurnResult
 from screening.clock import Clock
-from screening.models import Candidate, CandidateStore, Event, Message, Summary, TurnTrace
+from screening.models import (
+    BUTTON_ID_MAX_LENGTH,
+    Candidate,
+    CandidateStore,
+    Event,
+    Message,
+    Summary,
+    TurnTrace,
+)
 from screening.settings import Settings
 
 # The key for hashing phone numbers in logs and traces. Set it in the host's secrets; the
@@ -129,16 +138,20 @@ def record_inbound(
     *,
     twilio_sid: str | None,
     button_id: str | None = None,
+    pin: tuple[float, float] | None = None,
+    media_count: int = 0,
 ) -> Message | None:
     """Store an incoming message. Returns None when this Twilio message was already stored, so
     a retried webhook never runs a turn twice."""
     assert row.id is not None
-    if twilio_sid is not None:
-        seen = session.exec(select(Message).where(Message.twilio_sid == twilio_sid)).first()
-        if seen is not None:
-            return None
+    if twilio_sid is not None and sid_stored(session, twilio_sid):
+        return None
     now = clock.now()
+    latitude, longitude = pin if pin is not None else (None, None)
+    if button_id is not None:
+        button_id = button_id[:BUTTON_ID_MAX_LENGTH]  # our ids are short; anything longer is junk
     message = Message(candidate_id=row.id, direction="in", body=body, button_id=button_id,
+                      latitude=latitude, longitude=longitude, media_count=media_count,
                       twilio_sid=twilio_sid, status="received", created_at=now)  # fmt: skip
     try:
         with session.begin_nested():
@@ -182,6 +195,55 @@ def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMess
         HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
         for m in reversed(rows)
     ]
+
+
+def sid_stored(session: Session, twilio_sid: str) -> bool:
+    query = select(Message.id).where(Message.twilio_sid == twilio_sid)
+    return session.exec(query).first() is not None
+
+
+def get_message(session: Session, message_id: int) -> Message:
+    message = session.get(Message, message_id)
+    if message is None:
+        raise LookupError(f"no message {message_id}")
+    return message
+
+
+def history_before(session: Session, message: Message, limit: int) -> list[HistoryMessage]:
+    """What the agent sees when it answers ``message``: the last ``limit`` messages, oldest
+    first, leaving out the message itself and any candidate message that came after it, which
+    its own turn answers. Replies sent after it stay in, since they were said before this turn."""
+    later_inbound = (col(Message.direction) == "in") & (col(Message.id) > message.id)
+    rows = session.exec(
+        select(Message)
+        .where(Message.candidate_id == message.candidate_id)
+        .where(col(Message.id) != message.id)
+        .where(~later_inbound)
+        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .limit(limit)
+    ).all()
+    return [
+        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        for m in reversed(rows)
+    ]
+
+
+def inbound_before(session: Session, message: Message) -> datetime | None:
+    """When the candidate last wrote before ``message``, for the welcome-back recap."""
+    earlier = session.exec(
+        select(Message.created_at)
+        .where(Message.candidate_id == message.candidate_id)
+        .where(Message.direction == "in")
+        .where(col(Message.id) < message.id)
+        .order_by(col(Message.id).desc())
+    ).first()
+    return earlier
+
+
+def turn_ran(session: Session, message_id: int) -> bool:
+    """True once a turn has answered this message, so running it again does nothing."""
+    query = select(TurnTrace.id).where(TurnTrace.message_id == message_id)
+    return session.exec(query).first() is not None
 
 
 def save_trace(
