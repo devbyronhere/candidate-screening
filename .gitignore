@@ -7,4 +7,5 @@ __pycache__/
 *.db-shm
 .pytest_cache/
 .ruff_cache/
-data/
+# The local database folder only, not src/screening/data (the postcode tables).
+/data/

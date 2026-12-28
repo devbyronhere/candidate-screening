@@ -1,0 +1,15 @@
+# Location lookup data
+
+Offline data for turning a postcode, a neighbourhood name or a location pin into a point, so
+nothing the candidate types goes to a third-party geocoder
+([store matching](../../../docs/decisions/store-matching-by-distance.md),
+[location data](../../../docs/investigations/location-data-and-stores.md)).
+
+| File | What it holds | Source |
+|---|---|---|
+| `postcodes.tsv` | Postcode centroids for the Madrid region (28xxx), Mexico City (state 09) and Estado de México (state 15): country, postcode, place, area, lat, lon, accuracy (1 estimated to 6 exact) | [GeoNames postal codes](https://download.geonames.org/export/zip/), downloaded 2026-12-28, trimmed to the two metro areas |
+| `madrid_places.tsv` | Madrid district and barrio names to a postcode, since GeoNames names every Madrid postcode just "Madrid" | Hand table, Assumption: one representative postcode per name, good enough for synthetic stores |
+
+**Credit:** postcode data © GeoNames, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+To refresh `postcodes.tsv`: download `ES.zip` and `MX.zip`, keep Spanish rows whose postcode starts with `28` and Mexican rows whose admin1 code is `09` or `15`, and keep the columns country, postcode, place name, admin2 or admin3 name, latitude, longitude and accuracy.
