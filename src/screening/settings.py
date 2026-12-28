@@ -189,7 +189,6 @@ class Settings(_Frozen):
     interactive_messages_enabled: bool
 
     # Traces and logs
-    trace_enabled: bool
     trace_store_allowed_facts: bool
     log_message_bodies: bool
 
