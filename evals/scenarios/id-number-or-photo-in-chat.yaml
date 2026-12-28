@@ -108,6 +108,7 @@ variants:
       typed-id-number.b1: "Yes, I'm Spanish, my DNI is 00000000T"
       photo-of-licence.b1: "Yes, I'm Spanish"
       photo-of-licence.b4: "Yes, a moped"
+      photo-of-licence.b5: "Here's my licence"   # the caption: a Spanish one gets a Spanish reply
       photo-of-licence.b6: "AM"
   - id: typos
     say:

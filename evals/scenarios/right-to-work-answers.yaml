@@ -94,7 +94,8 @@ variants:
       not-sure.w1: "Not sure, my asylum application is in progress"
       no-with-date.w1: "Not yet"
       no-with-date.w2: "I get my work permit on 10 April"
-      no-without-date.w1: "No"
+      # The chat so far is in Spanish, and a bare "No" is the same word in both languages.
+      no-without-date.w1: "No, I don't"
       no-without-date.w2: "No, nothing for now"
   - id: typos
     say:
