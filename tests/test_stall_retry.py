@@ -20,6 +20,7 @@ from test_scheduler import NAME, PHONE, World
 
 HOLD = Wording.default().text("hold", "es", "ES")
 SORRY = Wording.default().text("stall_resume_prefix", "es", "ES")
+GAVE_UP = Wording.default().text("stall_gave_up", "es", "ES")
 
 
 async def _stall(world: World) -> None:
@@ -71,7 +72,8 @@ async def test_retries_that_keep_failing_give_up_and_flag(engine, settings):
 
     assert [r.payload["outcome"] for r in _retry_rows(world)] == ["stalled"] * len(delays)
     assert [r.payload["attempt"] for r in _retry_rows(world)] == list(range(1, len(delays) + 1))
-    assert len(world.outbound()) == sent_before  # a failed retry sends nothing
+    # A failed retry sends nothing, until the last: then one line, once.
+    assert [m.body for m in world.outbound()[sent_before:]] == [GAVE_UP]
     assert STALL_FLAG in _flags(world)
     assert world.pending() == []  # no more retries and no nudges; a recruiter takes over
     with Session(engine) as session:
@@ -91,8 +93,76 @@ async def test_a_stalled_turn_gets_no_silence_nudge(engine, settings):
     outcomes = await world.wait(timedelta(hours=3))  # past the silence nudge's time
 
     assert not [o for o in outcomes if o.kind == "nudge"]
-    assert len(world.outbound()) == sent_before
+    assert [m.body for m in world.outbound()[sent_before:]] == [GAVE_UP]
     assert world.pending() == []
+
+
+async def _fail_every_retry(world: World) -> None:
+    delays = world.settings.stalled_turn_retry_minutes
+    world.gateway.extractions.extend([None] * len(delays))
+    await world.wait(timedelta(minutes=max(delays) + 1))
+
+
+async def test_the_give_up_line_is_in_the_candidates_language(engine, settings):
+    world = World(engine, settings)
+    await world.say("hello", language="en")
+    world.gateway.extractions.append(None)
+    await world.inbound(NAME, "SM-stall")
+    await _fail_every_retry(world)
+    assert world.outbound()[-1].body == Wording.default().text("stall_gave_up", "en", "ES")
+
+
+async def test_running_the_last_retry_again_does_not_send_the_line_twice(engine, settings):
+    world = World(engine, settings)
+    await _stall(world)
+    await _fail_every_retry(world)
+    last = _retry_rows(world)[-1]
+    sent_before = len(world.outbound())
+    await run_stored_turn(engine, int(last.payload["message_id"]), gateway=world.gateway,
+                          senders=world.senders, settings=settings, clock=world.clock,
+                          retry_item_id=last.id)  # fmt: skip
+    await world.tick()
+    assert len(world.outbound()) == sent_before
+
+
+async def test_a_crash_after_the_save_loses_the_line_rather_than_doubling_it(
+    engine, settings, monkeypatch
+):
+    world = World(engine, settings)
+    await _stall(world)
+    world.gateway.extractions.extend([None] * len(settings.stalled_turn_retry_minutes))
+
+    async def crash(*args, **kwargs):
+        raise RuntimeError("the app stopped here")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("screening.conversation._send_and_record", crash)
+        await world.wait(timedelta(minutes=20))
+    assert STALL_FLAG in _flags(world)
+    await world.wait(timedelta(minutes=20))
+    assert GAVE_UP not in [m.body for m in world.outbound()]
+
+
+async def test_a_second_give_up_while_still_flagged_says_nothing_new(engine, settings):
+    world = World(engine, settings)
+    await _stall(world)
+    await _fail_every_retry(world)
+    world.gateway.extractions.append(None)
+    await world.inbound("¿hola?", "SM-again")
+    await _fail_every_retry(world)
+    assert [m.body for m in world.outbound()].count(GAVE_UP) == 1
+
+
+async def test_no_give_up_line_once_the_window_has_closed(engine):
+    """Free text can't go after 24 h. The flag is kept, so a recruiter still sees them."""
+    settings = make_settings(stalled_turn_retry_minutes=[25 * 60])
+    world = World(engine, settings)
+    await _stall(world)
+    sent_before = len(world.outbound())
+    await world.wait(timedelta(hours=26))
+    assert [r.payload["outcome"] for r in _retry_rows(world)] == ["window_closed"]
+    assert len(world.outbound()) == sent_before
+    assert STALL_FLAG in _flags(world)
 
 
 async def test_a_retry_that_works_plans_nudges_from_its_reply(engine, settings):
@@ -109,7 +179,8 @@ async def test_a_later_message_that_works_clears_the_flag(engine):
     settings = make_settings(stalled_turn_retry_minutes=[])
     world = World(engine, settings)
     await _stall(world)
-    assert STALL_FLAG in _flags(world)  # no retries configured: flagged at once
+    assert STALL_FLAG in _flags(world)  # no retries configured: flagged and told at once
+    assert [m.body for m in world.outbound()[-2:]] == [HOLD, GAVE_UP]
     await world.say(NAME, full_name=NAME)
     assert STALL_FLAG not in _flags(world)
 

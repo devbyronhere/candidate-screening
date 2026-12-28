@@ -75,7 +75,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | **Sends a photo or ID number in chat** | Doesn't read it or store it. Replies with the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
 | **Asks a question the agent can't answer** | Says a recruiter will answer, and notes it in the summary |
 | **Junk, emoji, voice notes** | Voice note: asks for text (for now). Junk: one redirect. Never crashes |
-| **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and the turn is saved for retry ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)) |
+| **LLM times out or returns bad JSON** | Retries once. After 2 failed validations, falls back to `llm_fallback_model`. If that fails too, sends "give me a moment" and the turn is saved for retry. If the last retry fails, one line says a recruiter will message them ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)) |
 
 ## 5. Outcomes
 

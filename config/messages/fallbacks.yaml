@@ -149,6 +149,11 @@ recap_prefix:
 stall_resume_prefix:
   es: "Perdona la espera."
   en: "Sorry for the wait."
+# Sent once, when the last retry has failed too. They were told "give me a moment", so don't
+# leave them waiting for a reply that isn't coming.
+stall_gave_up:
+  es: "Perdona, estamos teniendo un problema técnico. Un recruiter te escribirá para seguir con tu solicitud."
+  en: "Sorry, we're having a technical problem. A recruiter will message you to carry on with your application."
 
 reask_prefix:
   es: "Perdona, no lo he entendido bien."

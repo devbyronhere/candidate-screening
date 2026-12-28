@@ -139,7 +139,8 @@ async def run_stored_turn(
     task later. None means its turn already ran.
 
     ``retry_item_id`` is a stall_retry row (see ``screening.stall_retry``): no holding message,
-    the reply opens with "perdona la espera", and a retry that stalls again sends nothing."""
+    the reply opens with "perdona la espera", and a retry that stalls again sends nothing, except
+    one "a recruiter will message you" line when it was the last."""
     with session_scope(engine) as session:
         message = store.get_message(session, message_id)
         phone = store.get_candidate(session, message.candidate_id).phone
@@ -178,10 +179,10 @@ async def run_stored_turn(
 
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
-            stall_retry.before_save(session, row, result, message_id=message_id,
-                                    retry_item_id=retry_item_id,
-                                    send_status=sent.status if sent else None,
-                                    settings=settings, clock=clock)  # fmt: skip
+            tell_we_gave_up = stall_retry.before_save(
+                session, row, result, message_id=message_id, retry_item_id=retry_item_id,
+                send_status=sent.status if sent else None, settings=settings, clock=clock,
+            )  # fmt: skip
             if not result.stalled:
                 store.save_state(session, row, result.state, clock)
             if sent is not None:
@@ -199,6 +200,10 @@ async def run_stored_turn(
                                                          settings)  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
+        if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
+            await _send_and_record(engine, loaded.candidate_id, phone,
+                                   stall_retry.gave_up_text(loaded.state), senders,
+                                   clock)  # fmt: skip
         if sent is None:
             return None
         return InboundResult(

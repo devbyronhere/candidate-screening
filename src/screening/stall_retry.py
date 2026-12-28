@@ -11,11 +11,15 @@ docs/decisions/twilio-webhook-ack-then-reply.md).
         sent           the reply opens with "perdona la espera", the state is saved, nudges are
                        planned again and the system_stalled flag is cleared
         stalled        nothing is sent (they already have "give me a moment"); the next delay
-                       gets a row, and after the last the candidate is flagged system_stalled
-                       for a recruiter, with nothing more scheduled
+                       gets a row. After the last, the candidate is flagged system_stalled for
+                       a recruiter, with nothing more scheduled, and gets one line saying a
+                       recruiter will message them
 
 The rows hold everything: the job takes a row id and keeps no state of its own. The row is
 closed in the turn's save transaction, beside its trace, so running it twice sends once.
+
+The give-up line goes out after that transaction, never before: a crash between the two loses
+the line, but can't send it twice. While the flag stays on they aren't told again.
 """
 
 from __future__ import annotations
@@ -47,6 +51,10 @@ def resume_text(result: TurnResult, text: str) -> str:
         "stall_resume_prefix", result.state.language, result.state.country
     )
     return f"{prefix} {text}"
+
+
+def gave_up_text(state: CandidateState) -> str:
+    return Wording.default().text("stall_gave_up", state.language, state.country)
 
 
 def retry_wanted(
@@ -82,8 +90,9 @@ def before_save(
     send_status: str | None,
     settings: Settings,
     clock: Clock,
-) -> None:
-    """Call in a turn's save transaction, before its state is saved.
+) -> bool:
+    """Call in a turn's save transaction, before its state is saved. Returns whether to send
+    the give-up line once that transaction is committed.
 
     A turn that worked closes any retry still waiting (its own as sent, older ones as
     superseded) and clears system_stalled. A stalled turn closes them and schedules the next
@@ -101,15 +110,20 @@ def before_save(
         if STALL_FLAG in result.state.flags:
             result.state.flags.remove(STALL_FLAG)
             store.log_event(session, clock, "agent", "stall_cleared", candidate.id)
-        return
+        return False
 
-    if retry is None:
-        _schedule(session, candidate, message_id, 1, clock.now(), settings, clock)
-        return
-    attempt = int(retry.payload["attempt"])
-    stalled_at = datetime.fromisoformat(retry.payload["stalled_at"])
-    _close(session, retry, "stalled", clock)
-    _schedule(session, candidate, message_id, attempt + 1, stalled_at, settings, clock)
+    attempt, stalled_at = 0, clock.now()
+    if retry is not None:
+        attempt = int(retry.payload["attempt"])
+        stalled_at = datetime.fromisoformat(retry.payload["stalled_at"])
+        _close(session, retry, "stalled", clock)
+    if _schedule(session, candidate, message_id, attempt + 1, stalled_at, settings, clock):
+        return False
+    if store.has_newer_inbound(session, store.get_message(session, message_id)):
+        return False  # they wrote again while this ran: that message's own turn answers them
+    newly_flagged = STALL_FLAG not in CandidateState.model_validate(candidate.state).flags
+    _give_up(session, candidate, clock)
+    return newly_flagged and window_open(candidate.last_inbound_at, clock.now(), settings)
 
 
 def queue_interrupted(engine: Engine, settings: Settings, clock: Clock) -> list[int]:
@@ -139,16 +153,16 @@ def _schedule(
     stalled_at: datetime,
     settings: Settings,
     clock: Clock,
-) -> None:
-    """Add try number ``attempt``, or flag the candidate when the delays have run out."""
+) -> bool:
+    """Add try number ``attempt``. False when the delays have run out."""
     assert candidate.id is not None
     delays = settings.stalled_turn_retry_minutes
     if attempt > len(delays):
-        _give_up(session, candidate, clock)
-        return
+        return False
     due_at = stalled_at + timedelta(minutes=delays[attempt - 1])
     due.add_stall_retry(session, candidate.id, message_id=message_id, attempt=attempt,
                         stalled_at=stalled_at, due_at=due_at)  # fmt: skip
+    return True
 
 
 def _give_up(session: Session, candidate: Candidate, clock: Clock) -> None:
