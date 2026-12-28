@@ -74,4 +74,4 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 > "Long term I'd expect Django on managed Postgres in the EU. Supabase is my default host, but if the client already runs AWS or Azure I'd use their Postgres. The code doesn't care, because it's standard Postgres behind one storage layer."
 
 ## Risks
-- Volume lost: one volume is one machine with no replication. Back up the database and uploads before hand-in. See [risks](../risks.md).
+- Volume lost: one volume with no replication. Low impact for the hand-in, since it holds only synthetic test data and production moves to managed Postgres and a bucket (Byron, 28 Dec). Railway's volume backups are on, and reseeding restores the demo. See [risks](../risks.md).

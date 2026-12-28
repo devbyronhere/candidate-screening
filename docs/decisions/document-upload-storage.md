@@ -19,7 +19,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 ## Options
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
-| **A. Files on the volume, behind login, signed upload links** | No extra service; strong controls; simple to demo | Only this server can reach the files, so a second server or a worker needs the bucket first; not copied elsewhere, so back up together with the database | Demo and single-instance apps |
+| **A. Files on the volume, behind login, signed upload links** | No extra service; strong controls; simple to demo | Only this server can reach the files, so a second server or a worker needs the bucket first; not copied elsewhere, so back up together with the database (low worry: test data only, and production moves off the volume) | Demo and single-instance apps |
 | B. Private bucket (Cloudflare R2 or S3) with signed URLs | Production pattern, durable | More setup | The pilot |
 | C. Supabase Storage | One vendor with the database | Free projects pause if inactive and have no backups ([free tiers](../investigations/hosted-postgres-free-tiers.md)) | The pilot, since Supabase is the default pilot database ([database](database-sqlite-sqlmodel.md)) |
 
@@ -53,4 +53,4 @@ So: move photos to a bucket  ──unblocks──▶  add the worker
 **For production:** suggest the client's own EU bucket if they have a cloud, Cloudflare R2 if not ([hosting](../investigations/hosting.md)). We assumed no stated cloud, so we chose the volume for the demo.
 
 ## Risks
-- Volume lost: back up uploads with the database before hand-in. See [risks](../risks.md).
+- Volume lost: low impact. Byron, 28 Dec: "not too much of a worry for now", because only synthetic test data lives on the volume, and production moves off Railway's volume to managed storage (Postgres such as Supabase, and a bucket). Railway's volume backups are on anyway, and reseeding restores the demo. See [risks](../risks.md).
