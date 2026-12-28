@@ -113,7 +113,12 @@ upload_token   token_hash, candidate_id, expires_at, used_at
 due_item       id, kind, candidate_id or recruiter_id, due_at, payload, done_at
 recruiter      id, name, email, password_hash, phone, muted
 setting_override key, value, changed_by, changed_at   (empty until the admin panel)
-audit          id, actor, action, candidate_id, detail, created_at
+memory_item    id, candidate_id, words or message_id, asked, interpretation, field, time_frame,
+               status, pinned, flag, created_at, updated_at
+turn_trace     id, candidate_id, message_id, step_before, step_after, prompt_version, model,
+               fallback, extraction, validation, memory_changes, allowed_facts, reply,
+               checks, regenerated, fallback_text, tokens, cost, ms, created_at
+event          id, actor, kind, candidate_id, detail, created_at   (replaces audit)
 summary        candidate_id, text, flags, generated_at
 ```
 SQLModel tables, so the same models move to Postgres for the pilot ([database](decisions/database-sqlite-sqlmodel.md)). Basis: Judgment.

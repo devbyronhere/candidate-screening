@@ -86,6 +86,10 @@ Every setting named so far:
 | `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (proposed, [eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
+| `trace_enabled` | On | Judgment | Record a trace of every turn in the database ([turn traces](turn-traces-and-event-log.md)) |
+| `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |
+| `report_default_days` | 7 | Judgment | Date range for the report command when none is given ([turn traces](turn-traces-and-event-log.md)) |
+| `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion; personal rows don't ([turn traces](turn-traces-and-event-log.md)) |
 | `log_message_bodies` | Off | Judgment | Message text in logs at info level; the transcript lives in the database (proposed, [logging and privacy](logging-security-privacy.md)) |
 
 ## Why

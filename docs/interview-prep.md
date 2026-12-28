@@ -308,6 +308,12 @@ ad link ─► WhatsApp chat (24 h window open)
 - A must-pass eval set of about 30 natural replies tests the guards themselves. Shadow mode, not A/B tests, for guards, because an A/B test sends bad replies to half the candidates.
 - Links: [reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md).
 
+**"How would you know if the agent is getting worse, or what to improve?"**
+- Every turn is traced in the database from day one: step chosen, model output, checks fired, facts used, cost and time. Every other event is logged too. Built in the core, because an untraced conversation can't be analysed later.
+- A report command turns traces into a funnel, check fire rates, fallback rate and cost. v2 adds a report page and model-written improvement suggestions that a person approves and evals test.
+- Privacy: in the database, not logs; messages pointed to, not copied; only anonymised totals outlive retention.
+- Links: [turn traces and event log](decisions/turn-traces-and-event-log.md).
+
 ---
 
 ## Cost

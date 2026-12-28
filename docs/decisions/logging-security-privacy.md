@@ -33,5 +33,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 
 **For production:** suggest an observability service only if the client signs a data agreement with it and it processes in the EU. We assumed no agreement, so we chose logs only.
 
+**Analysis lives in the database, not logs:** per-turn reasoning and every event are recorded in `turn_trace` and `event`, under the transcript's login and retention. See [turn traces and event log](turn-traces-and-event-log.md) (agreed 28 Dec).
+
 ## Risks
 - Low. A missed redaction is caught by a unit test that scans log output for phone-number patterns. See [risks](../risks.md).
