@@ -33,6 +33,11 @@ login_lockout_minutes:
   reason: How long a locked username waits, and how far back failures count; short enough that a recruiter who fat-fingers it isn't stuck for long.
   decision: docs/decisions/portal-login-password-session.md
 
+login_max_parallel_checks:
+  value: 2
+  reason: Logins checked at the same time, the rest wait; each check takes 64 MiB of memory, so a flood of made-up logins can't use it all and stop the bot too.
+  decision: docs/decisions/portal-login-password-session.md
+
 hsts_max_age_days:
   value: 365
   reason: How long browsers remember to use HTTPS only for the portal; a year is the common recommendation.

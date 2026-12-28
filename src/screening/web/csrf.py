@@ -16,7 +16,9 @@ from collections.abc import Sequence
 
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import PlainTextResponse
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from screening.web.security import replay_body
 
 SESSION_KEY = "csrf_token"
 FORM_FIELD = "csrf_token"
@@ -76,18 +78,4 @@ class CSRFMiddleware:
             await response(scope, receive, send)
             return
 
-        await self.app(scope, receive if body is None else _replay(body, receive), send)
-
-
-def _replay(body: bytes, receive: Receive) -> Receive:
-    """Hand the already-read body to the app, then pass through to the real channel."""
-    sent = False
-
-    async def replay() -> Message:
-        nonlocal sent
-        if not sent:
-            sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return await receive()
-
-    return replay
+        await self.app(scope, receive if body is None else replay_body(body, receive), send)

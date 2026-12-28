@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/portal-stack.md, ../investigations/sqladmin-vs-django-admin.md]
-settings: [session_cookie_days, login_max_failures, login_lockout_minutes, hsts_max_age_days]
+settings: [session_cookie_days, login_max_failures, login_lockout_minutes, login_max_parallel_checks, hsts_max_age_days]
 ---
 # Portal login with a password and a signed session cookie
 
@@ -63,6 +63,16 @@ Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may c
 - **Login lockout:** after `login_max_failures` (5) wrong passwords for one username within `login_lockout_minutes` (15), that username is refused for 15 minutes without the password being checked. A good login clears the count. Counted per username, not per IP, because many recruiters behind one office or proxy address could share an IP. Kept in memory, which suits the single always-on service; a restart clears it (Judgment). Each try counts before its password is checked, so a burst sent at once gets no extra guesses, and it runs on real time, so a test clock jump can't end a lockout.
 - **HSTS:** every response tells the browser to use HTTPS only for this host for `hsts_max_age_days` (365). No `includeSubDomains`, since the Railway host is a subdomain we don't own.
 - **Built 28 Dec (Byron's call):** revoking a session on the server. It was first left for the pilot, since the session lived entirely in the signed cookie and a copied cookie worked until it expired. Byron asked for it now. How it works is in the next section.
+
+### Only a few password checks at once (added 29 Dec, default taken)
+An argon2 check uses 64 MiB, and the lockout is per username, so a flood of made-up usernames ran about 40 checks at once and took 3.3 GB in a local test. The bot shares that memory. Now `login_max_parallel_checks` (2) run at a time and the rest wait their turn, without holding up the rest of the portal.
+
+### Known cost: anyone can keep the demo account locked
+**Accepted for the demo (29 Dec, default taken, Byron to review).**
+- **The problem:** the demo username is public, in `config/portal.yaml`. Five wrong passwords every 15 minutes keep it locked, even for someone with the right password. It's the only account, so reviewers couldn't log in.
+- **Why we live with it:** the other choice is unlimited guesses. Someone would have to target a demo with synthetic data, and it opens nothing to them.
+- **If it happens:** restart the service, which clears the count, or add a second recruiter to the config.
+- **For a real client:** SSO, where the identity provider handles this.
 
 ## Update: sessions can be revoked on the server (Byron's call, 28 Dec)
 **TL;DR:** a login now stores a row in a `portal_session` table and the cookie holds only its random id. Every click looks the row up, so logout, "Log out everywhere" and expiry really end a session, even for a copied cookie. No new settings.
