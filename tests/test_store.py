@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 from conftest import Chat, ex
 from fakes import FakeGateway
 from screening.agent.machine import Inbound
+from screening.agent.steps import FIELD_OF_STEP
 from screening.agent.summary import summary_text
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
@@ -115,20 +116,43 @@ def test_the_summary_has_every_line_a_recruiter_needs(settings):
     f.experience_platforms, f.keep_me = ["glovo"], "yes"
     state.status, state.reason = Status.NOT_NOW, Reason.START_DATE_TOO_FAR
     state.ready_by = date(2027, 3, 6)
-    state.flags = ["reasked:full_name"]
+    state.flags = ["reasked:full_name", "insurance_not_sure", "incomplete:shift_grid"]
     state.memory.deferred_questions = ["¿Cuánto se cobra?"]
     assert summary_text(state, settings).splitlines() == [
-        "Lucía Ferrer Gil (ES, es)",
-        "Status: not now, start date too far, ready by 2027-03-06",
-        "Vehicle: moped, licence AM",
-        "Area: 28010, stores: es-chamberi",
-        "Availability: part_time, evening",
-        "Start: 2027-04-05",
-        "Experience: 2 years (glovo)",
-        "Flags: reasked:full_name",
+        "Lucía Ferrer Gil (Spain, speaks Spanish)",
+        "Status: not now, start date too far, ready by 6 Mar 2027",
+        "Vehicle: Moped, licence AM (moped)",
+        "Area: 28010, stores: Sazón Chamberí",
+        "Availability: Part time, evening",
+        "Start: 5 Apr 2027",
+        "Experience: 2 years (Glovo)",
+        "Still missing, ask on the call: days and shifts",
+        "They aren't sure their insurance covers deliveries. Check the policy.",
         "Questions: ¿Cuánto se cobra?",
         "Keep for future openings: yes",
     ]
+
+
+def test_the_summary_never_shows_a_stored_id(settings):
+    state = Chat(settings).state
+    f = state.fields
+    f.own_vehicle, f.vehicle_type = False, "bicycle"
+    f.experience_years, f.experience_platforms = 1, ["other", "uber_eats"]
+    f.availability = "full_time"
+    state.language = "en"
+    state.flags = [f"incomplete:{name}" for name in FIELD_OF_STEP.values()]
+    text = summary_text(state, settings)
+    assert "Experience: 1 year (another app, Uber Eats)" in text
+    assert "Vehicle: Bicycle, not one they can deliver with" in text
+    assert "Spain, speaks English" in text
+    assert "_" not in text
+
+
+def test_the_summary_is_plain_with_nothing_answered_or_no_experience(settings):
+    state = Chat(settings).state
+    assert summary_text(state, settings).splitlines()[1] == "Status: in progress"
+    state.fields.experience_years = 0
+    assert "Experience: None" in summary_text(state, settings)
 
 
 def test_a_retried_webhook_is_stored_once(engine, settings):

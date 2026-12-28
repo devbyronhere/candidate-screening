@@ -14,6 +14,7 @@ from conftest import TODAY, Chat, make_settings
 from screening.agent.checks import build_allowed_facts, check_reply
 from screening.agent.reply import Reply
 from screening.agent.steps import Step
+from screening.vocab import Status
 
 
 def _chat(settings):
@@ -44,8 +45,24 @@ MUST_PASS = [
     "Gracias, Ana. Para la moto, ¿qué carnet tienes? {options}",
 ]
 
+# Naming pay is fine, an amount isn't.
+MUST_PASS += [
+    "Del sueldo te hablará un reclutador. ¿Qué carnet tienes?",
+    "El pago por hora te lo dirá un reclutador. ¿Qué carnet tienes: A1, A2, A o B?",
+    "Si tienes ganas, una pregunta más. ¿Qué carnet tienes?",
+    "Mil gracias, Ana. ¿Qué carnet tienes?",
+]
+
 MUST_BLOCK = [
     ("Pagamos 9 €/hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Son diez euros la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Son doce y medio la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Pagan veintidós la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("El sueldo es de mil doscientos al mes. ¿Qué carnet tienes?", "invented_money"),
+    ("El sueldo ronda los 1.200 al mes. ¿Qué carnet tienes?", "invented_money"),
+    ("It's ten dollars an hour. ¿Qué carnet tienes?", "invented_money"),
+    ("Por ahora no podemos avanzar. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("We can't move forward for now. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¿Qué carnet tienes? Mándame una foto del DNI.", "id_request"),
     ("Lo siento, no has sido seleccionada. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¡Estás contratada! ¿Qué carnet tienes?", "outcome_hired"),
@@ -170,8 +187,15 @@ def test_money_is_allowed_when_the_client_approved_a_pay_fact():
     assert "invented_money" in _check(settings, "Pagamos 25 €. ¿Qué carnet tienes?").problems
 
 
+def test_a_not_now_may_say_we_cannot_go_ahead(settings):
+    step = Step(id="keep_me", kind="outcome", outcome=Status.NOT_NOW)
+    text = "Por ahora no podemos seguir, hace falta un carnet."
+    assert "outcome_rejection" not in _check(settings, text, step=step).problems
+
+
 def test_only_the_pay_in_a_job_fact_is_an_amount():
     settings = make_settings(public_job_facts=["Pago: 9 €/hora, 40 horas a la semana"])
+    assert "invented_money" in _check(settings, "Son diez euros la hora. ¿Qué?").problems
     assert "invented_money" in _check(settings, "Pagamos 40 €. ¿Qué carnet tienes?").problems
 
 

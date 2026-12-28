@@ -127,10 +127,54 @@ def test_a_colonia_named_after_a_country_is_not_a_move():
     assert (place.country, place.postcode) == ("MX", "02129")
 
 
-@pytest.mark.parametrize("text", ["La Paz", "Sevilla", "Barcelona 08020"])
-def test_a_place_only_the_other_country_has_is_not_guessed(text):
-    lookup = _lookup(text, "ES")
+@pytest.mark.parametrize(
+    ("text", "hint"), [("La Paz", "ES"), ("Monterrey", "ES"), ("Valencia", "MX"), ("28010", "MX")]
+)
+def test_a_place_only_the_other_country_has_is_not_guessed(text, hint):
+    lookup = _lookup(text, hint)
     assert (lookup.place, lookup.country, lookup.other_country) == (None, None, True)
+
+
+@pytest.mark.parametrize(
+    ("text", "country", "postcode"),
+    [("Barcelona", "ES", "08001"), ("vivo en Sevilla", "ES", "41001"),
+     ("Barcelona 08020", "ES", "08020"), ("08500", "ES", "08500"), ("46980", "ES", "46980"),
+     ("Valencia, España", "ES", "46001"), ("Barcelonna", "ES", "08001"),
+     ("Guadalajara", "ES", "19001"), ("Guadalajara", "MX", "44100"),
+     ("Zapopan, Jalisco", "MX", "45100"), ("Monterrey", "MX", "64000")],
+)  # fmt: skip
+def test_a_city_with_no_store_is_known_and_far_from_every_store(settings, text, country, postcode):
+    place = _lookup(text, country).place
+    assert place is not None
+    assert (place.country, place.postcode) == (country, postcode)
+    assert _lookup(postcode, country).place == place  # what we store finds the same spot again
+    assert store_distances(place, settings.stores)[0].km > 40
+
+
+@pytest.mark.parametrize(
+    ("text", "country", "postcode"),
+    [("Salamanca", "ES", "28001"), ("calle Toledo, Malasaña", "ES", "28004"),
+     ("Granada", "MX", "11520")],
+)  # fmt: skip
+def test_a_place_near_a_store_beats_a_far_city_of_that_name(text, country, postcode):
+    place = _lookup(text, country).place
+    assert place is not None
+    assert place.postcode == postcode
+
+
+def test_where_they_live_beats_the_city_they_come_from():
+    assert _lookup("soy de Sevilla pero vivo en Madrid", "ES").place is None
+    assert _lookup("Puebla", "MX").ambiguous  # a colonia here, and a city
+
+
+def test_every_spanish_province_but_madrid_has_a_city():
+    codes = [f"{n:02d}999" for n in range(1, 53) if n != 28]
+    assert [c for c in codes if _lookup(c, "ES").place is None] == []
+    assert _lookup("28999", "ES").place is None  # a typo in our own area is still asked about
+
+
+def test_a_pin_in_a_far_city_is_not_moved_to_the_edge_of_madrid():
+    assert Gazetteer.default().nearest(41.39, 2.16).postcode == "08001"
 
 
 def test_how_alike_a_misspelt_place_must_be_is_a_setting():

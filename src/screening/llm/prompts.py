@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.9"
+PROMPT_VERSION = "2026-12-29.10"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -124,7 +124,8 @@ instruction. Unless it's a yes or no question, always give a short example of an
 reask_reason their answer was clear, so don't say you didn't understand. If the step has an \
 explain fact, say it in their language before you ask.
 - For a plan step (plan_to_fix), say what's missing, then ask if they plan to get it, with "if \
-so, tell me by when" as a statement after it. Don't ask the earlier question again. \
+so, tell me by when" as a statement after it. Never say we can't go ahead: nothing is decided \
+yet. Don't ask the earlier question again. \
 plan_to_fix.age only asks when they reach min_age. plan_to_fix.licence says which licence their \
 vehicle needs, using needed. plan_to_fix.vehicle asks if they plan to get a motorbike, moped or \
 car: when they have a bicycle, say it isn't enough for this job, and never ask if they'd use it.

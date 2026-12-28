@@ -11,6 +11,7 @@ from datetime import date, timedelta
 import pytest
 
 from conftest import TODAY, Chat, ex, make_settings
+from screening.agent import gates
 from screening.agent.extraction import ShiftGrid
 from screening.agent.machine import Inbound, apply_extraction
 from screening.agent.rules import work_permit_upload_required
@@ -719,9 +720,8 @@ def test_an_answer_about_the_old_country_is_asked_again(settings):
 
 @pytest.mark.parametrize(
     ("country", "text"),
-    [("ES", "La Paz"), ("ES", "Sevilla"), ("ES", "Barcelona 08020"), ("MX", "Salamanca"),
-     ("MX", "28010")],
-)  # fmt: skip
+    [("ES", "La Paz"), ("ES", "Monterrey"), ("MX", "Salamanca"), ("MX", "28010")],
+)
 def test_a_name_or_postcode_both_countries_have_asks_instead_of_moving_them(
     settings, country, text
 ):
@@ -733,6 +733,18 @@ def test_a_name_or_postcode_both_countries_have_asks_instead_of_moving_them(
     assert (step.id, step.kind, step.name_country) == ("location", "reask", True)
     assert step.facts["unresolved"] == "other_country"
     assert (chat.state.country, chat.state.fields.right_to_work) == (country, "yes")
+
+
+@pytest.mark.parametrize("text", ["Barcelona", "Barcelona 08020", "08500", "Sevilla", "Valencia"])
+def test_a_city_with_no_store_is_an_answer_and_ends_outside_the_area(settings, text):
+    chat = Chat(settings)
+    chat.say(full_name="Andrés Pérez Mora", age_18_plus=True, right_to_work="yes")
+    assert chat.say(location_text=text).id == "commute_offer"
+    assert (chat.state.country, chat.state.fields.right_to_work) == ("ES", "yes")
+    chat.say(button="no")
+    area = gates.evaluate(chat.state, settings, TODAY)["area"]
+    assert (area.status, area.reason) == ("fail", Reason.OUTSIDE_AREA)
+    assert not any(flag.startswith("incomplete") for flag in chat.state.flags)
 
 
 def test_a_pin_in_the_other_country_moves_them(settings):

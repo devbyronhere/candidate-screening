@@ -92,6 +92,7 @@
   - Postcodes and pins need no zone names. Pins are turned into a postcode and the coordinates are dropped.
   - Lookup data ships in the repo, so nothing the candidate types goes to a third party.
 - **Not:** city only (too coarse in Madrid and Mexico City), named zones (confusing near borders), or radius from home (keeps the home location).
+- **A city with no store (29 Dec, Byron to review):** I chose to take "Barcelona" as an answer and offer the nearest store because asking again got them marked as missing answers, when they had told us clearly.
 - **Would change if:** the client has real store delivery areas, or hires per city.
 - **Detail:** [Match candidates to stores by straight-line distance](decisions/store-matching-by-distance.md)
 
@@ -203,6 +204,7 @@
   - GDPR art. 22 limits decisions made only by a machine that affect people a lot.
   - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
   - Mexico's 2025 data law expects a clear notice and a way to reach a person.
+- **One fixed message for a draft (29 Dec, Byron to review):** I chose pre-written words because a live run had the model say "we can't go ahead" before anyone had signed off.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 
@@ -263,7 +265,7 @@
 - **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
 - **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
-- **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through.
+- **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 

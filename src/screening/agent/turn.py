@@ -50,6 +50,7 @@ from screening.agent.wording import (
 )
 from screening.clock import Clock, Stopwatch, local_date
 from screening.settings import Settings
+from screening.vocab import Status
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,10 @@ async def _run(
     # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
     they_asked = [q.strip() for q in extraction.questions if q.strip()]
     goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
-    pre_written = goodbye or max_chars <= 0
+    # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
+    # word: it says a recruiter will review, and nothing that reads as a no.
+    draft = step.outcome == Status.NOT_ELIGIBLE
+    pre_written = goodbye or draft or max_chars <= 0
     request = _reply_request(
         new_state,
         step,

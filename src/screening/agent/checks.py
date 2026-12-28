@@ -24,7 +24,7 @@ from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.agent.wording import Wording, reply_parts
 from screening.settings import Settings
-from screening.vocab import Language
+from screening.vocab import Language, Status
 
 PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
 _PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
@@ -61,9 +61,35 @@ _HIRED_RE = re.compile(
     re.IGNORECASE,
 )
 _CONDITIONAL_RE = re.compile(r"\b(si|if|unless|a menos que)\b[^.?!]{0,60}$", re.IGNORECASE)
+# "No podemos avanzar" is fine once the outcome is not now, which they may be told at once.
+_CANT_GO_ON_RE = re.compile(
+    r"\bno (podemos|podr[ií]amos|vamos a poder|es posible) (avanzar|seguir|continuar)|"
+    r"\b(can't|can’t|cannot|can not|won't be able to|unable to) "
+    r"(move forward|go ahead|go forward|continue|proceed|carry on)",
+    re.IGNORECASE,
+)
+# Money means an amount. Naming the topic is fine: "a recruiter will tell you about the pay" is
+# the honest answer. Amounts count in digits or words, with a currency, a rate or a pay word.
+_TENS = "veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|twenty|thirty|forty|" \
+        "fifty|sixty|seventy|eighty|ninety"  # fmt: skip
+_COUNT_WORDS = (
+    r"dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|"
+    r"dieci\w+|veinti\w+|cien|ciento|\w*cient[oa]s|quinient[oa]s|mil|"
+    r"two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|hundred|thousand|"
+    rf"(?:{_TENS})(?:-\w+)?"
+)
+_AND_MORE = rf"(?:\s+(?:y\s+|and\s+)?(?:un|una|uno|one|medio|media|half|{_COUNT_WORDS})\b)*"
+_AMOUNT = rf"(?:\d+(?:[.,]\d+)*|(?:{_COUNT_WORDS})\b{_AND_MORE})"
+_CURRENCY = r"(?:€|\$|(?:eur|euros?|pesos?|mxn|usd|dollars?|d[oó]lares)\b)"
+_RATE = r"(?:/|por|la|a la|cada|per|an|a)\s*(?:hora|hour)\b"
+_PAY_WORD = (
+    r"\b(?:salarios?|sueldos?|pagos?|pagamos|pagan|pagar[aá]n|cobrar[aá]s|cobras|ganar[aá]s|"
+    r"wages?|salary|pay|pays|paid|earn)\b"
+)
 _MONEY_RE = re.compile(
-    r"(\d+(?:[.,]\d+)?\s*(€|\$|(eur|euros?|pesos|mxn|usd)\b)|(€|\$)\s*\d+(?:[.,]\d+)?|"
-    r"\b(salario|sueldo|pago|cobrar[aá]s|wage|salary|per hour|por hora|a la hora)\b)",
+    rf"(?<![\w.,]){_AMOUNT}\s*(?:{_CURRENCY}|{_RATE})|(?:€|\$)\s*{_AMOUNT}|"
+    rf"\b(?:un|one|an?)\s+(?:euros?|d[oó]lar|dollar)\b|"
+    rf"{_PAY_WORD}[^.?!\n]{{0,40}}?(?<!\w){_AMOUNT}",
     re.IGNORECASE,
 )
 # "A las 2 tiendas", "a las 3 o elegir" and "at 2 of these" count stores. "A las 8 o 9" is a time.
@@ -298,10 +324,12 @@ def check_id_numbers(reply: Reply, **_: object) -> str | None:
     return "id_number" if has_id_number(_without_placeholders(reply.text)) else None
 
 
-def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
+def check_outcome_before_signoff(reply: Reply, step: Step, **_: object) -> str | None:
     text = reply.text
     if _HIRED_RE.search(text):
         return "outcome_hired"
+    if step.outcome != Status.NOT_NOW and _CANT_GO_ON_RE.search(text):
+        return "outcome_rejection"
     for match in _REJECTION_RE.finditer(text):
         before = text[: match.start()]
         quoted = before.count('"') % 2 == 1 or before.count("“") > before.count("”")
@@ -311,11 +339,13 @@ def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
 
 
 def check_invented_money(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
-    """Pay can be mentioned once the client has approved a job fact that states it, and then only
-    with an amount from that fact."""
-    if not _MONEY_RE.search(reply.text):
-        return None
-    return "invented_money" if not facts.pay or _pay_in(reply.text) - facts.pay else None
+    """An amount of money has to be one the client approved in a job fact. An amount in words can't
+    be compared with it, so it's always blocked."""
+    for match in _MONEY_RE.finditer(_without_placeholders(reply.text)):
+        amounts = _numbers_in(match.group(0))
+        if not amounts or amounts - facts.pay:
+            return "invented_money"
+    return None
 
 
 def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
@@ -430,8 +460,9 @@ FIX_HINTS = {
     "{upload_link}, a sentence that mentions a document must point to that link and nowhere else.",
     "id_number": "Don't repeat ID numbers.",
     "outcome_hired": "Don't say they are hired; a recruiter decides.",
-    "outcome_rejection": "Don't tell them they are rejected; a recruiter reviews first.",
-    "invented_money": "Don't mention pay or money, not even the word. If they asked about it, "
+    "outcome_rejection": "Don't tell them they are rejected or that we can't go ahead; a "
+    "recruiter reviews first.",
+    "invented_money": "Don't give any amount of money. If they asked about pay, "
     "say a recruiter will answer that.",
     "invented_time": "Don't mention times that weren't given to you.",
     "invented_date": "Only mention dates from the allowed facts.",

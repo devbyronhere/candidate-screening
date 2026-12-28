@@ -14,7 +14,7 @@ from fakes import FakeGateway
 from screening.agent.extraction import MemoryOp, ShiftGrid
 from screening.agent.machine import Inbound
 from screening.agent.reply import Reply
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import Step
 from screening.agent.turn import HistoryMessage, apply_memory_ops, run_turn
 from screening.agent.wording import Wording, fallback_text
@@ -591,6 +591,22 @@ async def test_code_adds_the_consent_question_after_the_models_words(settings):
     assert result.text.count("?") == 1
     request = gateway.reply_requests[0]
     assert request.max_chars + len(request.parts["keep_me"]) < settings.reply_max_chars
+    assert not result.used_fallback
+
+
+async def test_a_not_eligible_draft_is_never_worded_by_the_model(settings):
+    state = _state(last_step="confirm")
+    state.fields.right_to_work = "no"
+    state.progress.plans["right_to_work"] = PlanAnswer(has_plan=False)
+    state.progress.outcome_told = True
+    state.status = Status.NOT_ELIGIBLE
+    gateway = FakeGateway(replies=[_reply("Por ahora no podemos avanzar.", "keep_me")])
+    result = await _turn(state, "hola", gateway, settings)
+    assert result.step is not None
+    assert result.step.outcome == Status.NOT_ELIGIBLE
+    assert "Un reclutador revisará tu solicitud" in result.text
+    assert "¿Guardamos tus datos" in result.text
+    assert gateway.reply_requests == []
     assert not result.used_fallback
 
 
