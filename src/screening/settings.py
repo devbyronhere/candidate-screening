@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -123,6 +123,9 @@ class Settings(_Frozen):
     llm_schema_in_prompt_calls: list[Literal["extract", "reply"]]
     turn_budget_seconds: float = Field(gt=0)
     holding_message_after_seconds: float = Field(gt=0)
+
+    # Stalled turns
+    stalled_turn_retry_minutes: tuple[Annotated[float, Field(gt=0)], ...]
 
     # Language and country
     default_language: Language

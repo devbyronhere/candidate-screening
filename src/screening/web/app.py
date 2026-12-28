@@ -181,11 +181,12 @@ def main() -> FastAPI:
     client = TwilioClient(credentials, settings) if credentials else None
     # Shared, so turns, the tick and the panel send the same way.
     senders = make_senders(settings, client, allow_recording=client is None)
-    hooks: list[LifespanHook] = [scheduler_lifespan(engine, settings, clock, senders)]
+    # The model is called only when WhatsApp is set up; without it stalled-turn retries wait.
+    gateway = ClaudeGateway(settings) if credentials is not None else None
+    hooks: list[LifespanHook] = [scheduler_lifespan(engine, settings, clock, senders, gateway)]
     whatsapp: Webhook | None = None
-    if credentials is not None and client is not None:
-        processor = InboundProcessor(engine, settings, clock, ClaudeGateway(settings), senders,
-                                     client)  # fmt: skip
+    if credentials is not None and client is not None and gateway is not None:
+        processor = InboundProcessor(engine, settings, clock, gateway, senders, client)
         whatsapp = Webhook(credentials.auth_token, processor, settings.public_base_url)
         if settings.inbound_reconcile_enabled:
             hooks.append(catch_up_lifespan(processor, client))

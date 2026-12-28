@@ -106,7 +106,7 @@ class World:
         return outcomes + await self.tick()
 
     async def tick(self) -> list[TickOutcome]:
-        return await run_tick(self.engine, self.settings, self.clock, self.senders)
+        return await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
 
     def _next(self) -> DueItem | None:
         with Session(self.engine) as session:
@@ -298,7 +298,8 @@ async def test_a_stalled_turn_sends_hold_and_leaves_the_state(engine, settings):
         assert (state.last_step, state.fields.full_name) == ("full_name", None)
         assert session.exec(select(TurnTrace.stalled)).all() == [False, True]
     assert world.outbound()[-1].body == result.reply
-    assert len(world.pending()) == 3  # their message still opened a new window
+    # No nudges while they wait on us: only the first retry of the stalled turn.
+    assert [item.kind for item in world.pending()] == ["stall_retry"]
 
 
 async def test_a_slow_turn_sends_and_stores_the_holding_message(engine):

@@ -135,6 +135,12 @@ recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."
 
+# Opens the reply when a stalled turn is retried and works
+# (docs/decisions/model-timeouts-and-fallback.md).
+stall_resume_prefix:
+  es: "Perdona la espera."
+  en: "Sorry for the wait."
+
 reask_prefix:
   es: "Perdona, no lo he entendido bien."
   en: "Sorry, I didn't quite get that."

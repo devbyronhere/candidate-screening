@@ -1,0 +1,8 @@
+# Stalled turns: what happens when reading a message fails on every model, so the candidate got
+# "give me a moment" and the turn was saved for retry.
+# Each setting has a value, a one-line reason and the decision it comes from.
+
+stalled_turn_retry_minutes:
+  value: [1, 5, 15]
+  reason: Minutes after the stall at which the saved turn is retried; after the last one fails the candidate is flagged system_stalled for a recruiter. An empty list flags at once.
+  decision: docs/decisions/model-timeouts-and-fallback.md

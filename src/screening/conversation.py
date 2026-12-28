@@ -27,6 +27,7 @@ from weakref import WeakValueDictionary
 
 from sqlalchemy.engine import Engine
 
+from screening import stall_retry
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
@@ -132,14 +133,18 @@ async def run_stored_turn(
     senders: Senders,
     settings: Settings,
     clock: Clock,
+    retry_item_id: int | None = None,
 ) -> InboundResult | None:
     """Run the turn for a stored message: a plain function on an id, so it can become a queue
-    task later. None means its turn already ran."""
+    task later. None means its turn already ran.
+
+    ``retry_item_id`` is a stall_retry row (see ``screening.stall_retry``): no holding message,
+    the reply opens with "perdona la espera", and a retry that stalls again sends nothing."""
     with session_scope(engine) as session:
         message = store.get_message(session, message_id)
         phone = store.get_candidate(session, message.candidate_id).phone
     async with phone_lock(phone):
-        loaded = _load(engine, message_id, settings)
+        loaded = _load(engine, message_id, settings, retry_item_id, clock)
         if loaded is None:
             return None
         holding_sent = False
@@ -157,32 +162,46 @@ async def run_stored_turn(
             settings,
             clock,
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
-            on_slow=on_slow,
+            on_slow=None if retry_item_id is not None else on_slow,
         )
 
-        # They just wrote, so the window is open and free text can go.
-        outbound = Outbound(to=phone, text=result.text, buttons=_buttons(result))
-        sender = senders.pick(outbound, window_open=True)
-        assert sender is not None, "a free-text reply inside the window always has a sender"
-        sent = await send_safely(sender, outbound)
+        text = result.text
+        if retry_item_id is not None and not result.stalled:
+            text = stall_retry.resume_text(result, text)
+        sent: SendResult | None = None
+        if retry_item_id is None or not result.stalled:
+            # The window is open: they just wrote, or the retry checked it.
+            outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
+            sender = senders.pick(outbound, window_open=True)
+            assert sender is not None, "a free-text reply inside the window always has a sender"
+            sent = await send_safely(sender, outbound)
 
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
+            stall_retry.before_save(session, row, result, message_id=message_id,
+                                    retry_item_id=retry_item_id,
+                                    send_status=sent.status if sent else None,
+                                    settings=settings, clock=clock)  # fmt: skip
             if not result.stalled:
                 store.save_state(session, row, result.state, clock)
-            store.record_outbound(session, row, result.text, clock,
-                                  sent_via=sent.sent_via, status=sent.status)  # fmt: skip
+            if sent is not None:
+                store.record_outbound(session, row, text, clock,
+                                      sent_via=sent.sent_via, status=sent.status)  # fmt: skip
             store.save_trace(session, row, result, step_before=loaded.state.last_step,
                              prompt_version=PROMPT_VERSION, message_id=message_id,
                              clock=clock)  # fmt: skip
-            # Every message opens a new window, stalled or not, so the plan starts again.
+            # Every message opens a new window, so the plan starts again. A stalled turn gets
+            # none: the candidate is waiting on us, and its retries answer them.
             assert row.last_inbound_at is not None
-            plan = plan_nudges(result.state, row.last_inbound_at, settings)
+            plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
+                                                         settings)  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
+        if sent is None:
+            return None
         return InboundResult(
             candidate_id=loaded.candidate_id,
-            reply=result.text,
+            reply=text,
             send=sent,
             buttons=result.buttons,
             step_id=result.step.id if result.step else None,
@@ -191,12 +210,18 @@ async def run_stored_turn(
         )
 
 
-def _load(engine: Engine, message_id: int, settings: Settings) -> _Loaded | None:
+def _load(
+    engine: Engine, message_id: int, settings: Settings, retry_item_id: int | None, clock: Clock
+) -> _Loaded | None:
     """Read what the turn needs, fresh, once the lock is held."""
     with session_scope(engine) as session:
+        message = store.get_message(session, message_id)
+        if retry_item_id is not None and not stall_retry.retry_wanted(
+            session, retry_item_id, message, settings, clock
+        ):
+            return None
         if store.turn_ran(session, message_id):
             return None
-        message = store.get_message(session, message_id)
         row = store.get_candidate(session, message.candidate_id)
         assert row.id is not None
         pin = (
