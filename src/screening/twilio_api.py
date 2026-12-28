@@ -308,6 +308,7 @@ class TwilioSender:
             sid = await self._client.send_message(fields)
         except TwilioError as error:
             code = error.code if error.code is not None else error.http_status
+            log.warning("twilio send failed: twilio_%s", code)
             return SendResult(status="failed", sent_via=self.name, error=f"twilio_{code}")
         return SendResult(status="sent", sent_via=self.name, provider_id=sid)
 

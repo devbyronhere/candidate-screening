@@ -207,6 +207,12 @@ async def test_a_signed_message_is_acked_with_empty_twiml_and_answered(world: Wo
     assert len(world.messages("out")) == 1
 
 
+async def test_a_message_to_another_number_warns_that_replies_will_fail(world: World, caplog):
+    await world.post(inbound(To="whatsapp:+17372508034"))
+    assert "twilio_whatsapp_from" in caplog.text
+    assert "+34600000021" not in caplog.text
+
+
 async def test_the_webhook_needs_no_portal_login_and_no_csrf_token(world: World):
     # No session cookie and no CSRF token: the signature alone lets it in.
     response = await world.post(inbound())

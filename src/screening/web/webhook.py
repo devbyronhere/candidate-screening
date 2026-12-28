@@ -72,6 +72,11 @@ async def whatsapp_inbound(request: Request) -> Response:
     parsed = parse_webhook(params)
     if parsed is None:
         return _twiml()
+    ours = webhook.processor.settings.twilio_whatsapp_from
+    if params.get("To") not in (None, ours):
+        # Our own number, not the candidate's, so it's safe to log. Replies go from ``ours``.
+        log.warning("inbound To %s is not twilio_whatsapp_from %s: replies will fail until "
+                    "config/twilio.yaml matches", params.get("To"), ours)  # fmt: skip
     message_id = webhook.processor.store(parsed)
     if message_id is None:
         log.info("twilio webhook: message already stored, nothing to do")
