@@ -243,6 +243,13 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Would keep FastAPI long term if:** the back office stays small, the team is a FastAPI shop, or the client wants an API-first back end.
 - Links: [web framework](decisions/web-framework-fastapi.md), research: [SQLAdmin vs Django admin](investigations/sqladmin-vs-django-admin.md).
 
+**"How would you move to Django later? Would recruiters use Django admin?"** (agreed, 28 Dec)
+> "I chose the pieces that survive a move. The agent is framework-free, the portal is server-rendered templates that port almost as-is to Django, and SQLAdmin is a stand-in for Django admin. So moving later is a series of small steps, not a rewrite."
+- **Django admin is for ops staff** (settings, stores, recruiters) and replaces SQLAdmin. Recruiters keep the custom portal, since Django says its admin isn't meant to be an app's front end.
+- **Steps:** pilot moves turns to a worker and Postgres; Django runs alongside FastAPI on the same database; Django admin replaces SQLAdmin; portal routes become Django views with the same templates and HTMX; then the webhook; then the storage functions. The agent doesn't change.
+- **Why Jinja and HTMX over React here:** it ports to Django almost as-is, while Streamlit, NiceGUI and Reflex would be rewritten.
+- Links: [agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md), [portal UI](decisions/portal-ui-htmx.md).
+
 **"Who runs the conversation, your code or the model?"**
 - Our code. A state machine holds the required fields and gates. Each turn: the model extracts fields, code validates and picks the next step, the model words the reply for that step.
 - So every rule is testable code, and bad model output is caught by validation and becomes a re-ask, never an action.

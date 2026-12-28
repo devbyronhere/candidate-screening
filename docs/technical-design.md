@@ -135,6 +135,7 @@ src/screening/
   scheduler.py     due-items tick, clock interface
   portal/          recruiter routes, login, templates/, static/
   uploads/         upload page, token check, image handling
+  store/           load and save functions; the only code that touches SQLModel
   db.py, models.py SQLModel engine and tables
   settings.py      loads and validates config/*.yaml
 config/            defaults.yaml, stores.yaml, licences.yaml (default, reason, decision link per value)
@@ -142,7 +143,7 @@ tests/             unit tests, route tests with TestClient
 evals/scenarios/   one YAML file per scenario, plus the simulated-candidate personas
 samples/           exported conversations
 ```
-Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)).
+Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `llm/` never import FastAPI or the models; they work on Pydantic objects, and a lint check enforces it ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).
 
 ## Decisions behind this design
 
@@ -169,6 +170,6 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)).
 ## Pilot upgrade path
 - Postgres in the EU, photos in a private bucket with signed links.
 - A queue and worker for turns and nudges, so a web restart drops nothing.
-- Then consider Django for the web and back office (admin, auth, Spanish UI), with turns in the worker. The agent logic has no framework imports, so only routes and admin change ([web framework](decisions/web-framework-fastapi.md#long-term-path-django-becomes-the-likely-pick-byron-28-dec)).
+- Then consider Django for the web and back office (admin, auth, Spanish UI), with turns in the worker. The agent logic has no framework imports, so only routes and admin change ([web framework](decisions/web-framework-fastapi.md#long-term-path-django-becomes-the-likely-pick-byron-28-dec)). Step by step: Django alongside FastAPI on the same database, Django admin replaces SQLAdmin, the portal's templates and HTMX port to Django views, then the webhook, then the storage functions ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).
 - A production WhatsApp sender with real templates, after Meta business verification.
 - SSO for recruiters.

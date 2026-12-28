@@ -313,14 +313,27 @@
 - **What keeps that switch cheap:** the agent logic has no framework imports, so a switch rewrites routes and admin, not the agent.
 - **Detail:** [One FastAPI service](decisions/web-framework-fastapi.md)
 
-### Recruiter portal in Jinja and HTMX · Proposed
+### Recruiter portal in Jinja and HTMX · Agreed
 - **I chose:** server-rendered Jinja pages, HTMX for filters and actions, one small CSS layer.
 - **Because:**
   - Gate 7 is the first thing a reviewer clicks, and recruiters use phones.
   - Real mobile HTML and native camera upload (`capture="environment"`), with plain HTTP tests.
-- **Not:** Streamlit (weak on phones, columns stack with no control) or React plus an API (two codebases in two days).
+  - One codebase, so my time went into the agent, where the brief puts the weight.
+  - It ports to Django almost as-is: Django templates are nearly Jinja, and HTMX is widely used with Django. Only the routes change.
+- **Not:** Streamlit (weak on phones, and a dead end in a Django move), NiceGUI or Reflex (fewer examples, also dead ends), or React plus an API (two codebases in one day, though it's the upgrade path with a front-end team).
+- **Django admin isn't the portal:** after a move it replaces SQLAdmin for ops staff. Recruiters keep this portal.
 - **Would change if:** the client wants a long-lived product with its own front-end team.
 - **Detail:** [Recruiter portal in Jinja and HTMX](decisions/portal-ui-htmx.md)
+
+### Agent logic independent of the framework · Agreed
+- **I chose:** the agent works on plain Pydantic objects and never imports FastAPI or the database models. A few storage functions load and save.
+- **Because:**
+  - If this becomes a product, I expect to move the web and back office to Django. With this rule the move rewrites routes, admin and storage, never the agent.
+  - It costs nothing today, and the agent can be unit tested with no database or web app.
+- **What to say:** "I chose the pieces that survive a move. The agent is framework-free, the portal is server-rendered templates that port almost as-is to Django, and SQLAdmin is a stand-in for Django admin. So moving later is a series of small steps, not a rewrite."
+- **Not:** letting the agent read and write SQLModel objects directly. Fewer files today, but a Django move would rewrite the agent too.
+- **Would change if:** never. Even if we stay on FastAPI, the testing benefit keeps it worth having.
+- **Detail:** [Agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)
 
 ### SQLite on a volume, through SQLModel · Proposed
 - **I chose:** one SQLite file on the host's volume, WAL mode, SQLModel for the models.

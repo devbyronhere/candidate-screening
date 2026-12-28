@@ -1,14 +1,14 @@
 ---
 title: Recruiter portal in Jinja templates and HTMX
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/portal-stack.md]
 settings: none
 ---
 # Recruiter portal in Jinja templates and HTMX
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026, for the reasons below plus portability to Django, which is planned for the future.
 
 ## At a glance
 - **Decision:** server-rendered Jinja pages in the FastAPI app, HTMX for filters and actions, one small CSS layer (Pico for speed, or Tailwind from the CDN for polish, not both).
@@ -31,6 +31,13 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - Camera upload is plain HTML (`capture="environment"`), so the [upload page](document-upload-storage.md) needs no framework (Evidence).
 - One template per component to stop partials sprawling.
 - A few Playwright checks at phone size on top of TestClient tests.
+
+## Also chosen for portability to Django (Byron, 28 Dec)
+- **The situation we're simulating:** a deadline tomorrow, then improve, with a later move of the web and back office to Django if this becomes a real product ([web framework](web-framework-fastapi.md)).
+- **Why A ports best:** Django templates look almost the same as Jinja, and Django can run Jinja directly. HTMX is widely used with Django. So templates and HTMX carry over, and only the routes become Django views.
+- **The others:** Streamlit, NiceGUI and Reflex are dead ends in a Django move and would be rewritten. React or Next would survive, since it only talks to an API, but costs two codebases now.
+- **Django admin is not the portal.** After a move, Django admin replaces SQLAdmin for ops staff (settings, stores, recruiters). Recruiters keep this custom portal, because Django itself says its admin isn't meant to be an app's front end.
+- **How the move goes, step by step:** [agent logic independent of the framework](agent-logic-independent-of-framework.md).
 
 ## Risks
 - Looks plain: give the queue and the candidate card a real design pass. See [risks](../risks.md).

@@ -79,7 +79,8 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Model timeouts and fallback](model-timeouts-and-fallback.md) | Conservative timeouts (30 s per try, 60 s per turn, holding message at 10 s), retries by failure type, Sonnet, then pre-written or canned wording; stalled turns retried, then flagged for a recruiter | Evidence + Judgment | Agreed |
 | [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Proposed |
 | [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app; SQLAdmin for the admin panel instead of switching to Django | Judgment | Agreed |
-| [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end | Evidence + Judgment | Proposed |
+| [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end; ports almost as-is to Django later | Evidence + Judgment | Agreed |
+| [Agent logic independent of the framework](agent-logic-independent-of-framework.md) | Agent works on plain Pydantic objects; small storage functions do the saving, so a later Django move leaves the agent alone | Judgment | Agreed |
 | [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | One file, WAL mode, same models move to Postgres for the pilot | Judgment | Proposed |
 | [Host on one always-on Fly.io machine](hosting-fly-always-on.md) | Frankfurt, never sleeps, volume for data; Railway Hobby as fallback | Evidence + Judgment + Assumption | Proposed |
 | [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock | Evidence + Judgment | Proposed |
