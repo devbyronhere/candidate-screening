@@ -99,23 +99,16 @@ def login(
     recruiter = portal.authenticator.check(username, password)
     if recruiter is None:
         portal.throttle.failed(username)
-    else:
-        portal.throttle.succeeded(username)
-    with session_scope(portal.engine) as session:
-        if recruiter is None:
-            portal_store.log_portal_event(
-                session,
-                portal.clock,
-                "anonymous",
-                "login_failed",
-                {"known_username": portal.authenticator.recruiter(username) is not None},
-            )
-        else:
-            portal_store.log_portal_event(session, portal.clock, recruiter.username, "login")
-    if recruiter is None:
+        known = portal.authenticator.recruiter(username) is not None
+        with session_scope(portal.engine) as session:
+            portal_store.log_portal_event(session, portal.clock, "anonymous", "login_failed",
+                                          {"known_username": known})  # fmt: skip
         log.info("portal login failed")
         context = {"error": "Wrong username or password.", "username": username}
         return render(request, portal, "login.html", context, status_code=401)
+    portal.throttle.succeeded(username)
+    with session_scope(portal.engine) as session:
+        portal_store.log_portal_event(session, portal.clock, recruiter.username, "login")
     log_in(request, portal.sessions, recruiter)
     log.info("portal login", extra={"recruiter": recruiter.username})
     return RedirectResponse("/", status_code=303)
