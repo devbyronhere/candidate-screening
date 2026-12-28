@@ -253,10 +253,28 @@ def inbound_before(session: Session, message: Message) -> datetime | None:
 
 
 def turn_ran(session: Session, message_id: int) -> bool:
-    """True once a turn has answered this message, so running it again does nothing."""
-    query = select(TurnTrace.id).where(TurnTrace.message_id == message_id)
+    """True once a turn has answered this message, so running it again does nothing. A stalled
+    turn didn't answer it: its retry runs the message again."""
+    query = select(TurnTrace.id).where(
+        TurnTrace.message_id == message_id, col(TurnTrace.stalled).is_(False)
+    )
     return session.exec(query).first() is not None
->>>>>>> origin/build-twilio-webhook
+
+
+def unanswered_inbound(session: Session, since: datetime) -> list[Message]:
+    """Each candidate's latest message since ``since`` that no turn ever started on: the app
+    stopped between storing it and running its turn. Oldest first."""
+    traced = select(TurnTrace.message_id).where(col(TurnTrace.message_id).is_not(None))
+    rows = session.exec(
+        select(Message)
+        .where(Message.direction == "in", col(Message.created_at) >= since)
+        .order_by(col(Message.id))
+    ).all()
+    latest: dict[int, Message] = {}
+    for message in rows:
+        latest[message.candidate_id] = message
+    traced_ids = set(session.exec(traced).all())
+    return [m for m in latest.values() if m.id not in traced_ids]
 
 
 def save_trace(
