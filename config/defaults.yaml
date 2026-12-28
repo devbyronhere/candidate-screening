@@ -311,11 +311,6 @@ trace_store_allowed_facts:
   reason: Save the allowed facts with each trace, for exact replay of a blocked reply.
   decision: docs/decisions/turn-traces-and-event-log.md
 
-log_message_bodies:
-  value: false
-  reason: No message text in logs; the transcript lives in the database.
-  decision: docs/decisions/logging-security-privacy.md
-
 # --- Storage --------------------------------------------------------------------------------------
 
 database_url:

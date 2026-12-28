@@ -27,7 +27,7 @@ settings: [trace_store_allowed_facts, report_default_days, aggregate_retention]
 | `event` | Anything else that happens | status changes, nudges and templates sent, uploads, bookings, recruiter actions, deploys with their config version, timeouts. Replaces the `audit` table |
 
 ## Design rules
-- **In the database, not the logs.** Same login, retention and deletion as the transcript. `log_message_bodies` stays off.
+- **In the database, not the logs.** Same login, retention and deletion as the transcript. Message text never goes in the logs.
 - **Point to messages, don't copy them,** so personal data isn't duplicated.
 - **Store prompt versions, not full prompts.** Version plus the traced inputs rebuild any prompt exactly.
 - **Store the config version** (the git commit the app runs) on every trace. Settings change only by a push ([settings as YAML](settings-yaml-pydantic.md)), so the commit says exactly which settings a turn ran on.

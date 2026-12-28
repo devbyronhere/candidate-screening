@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
-settings: [log_message_bodies, public_base_url, max_request_body_bytes]
+settings: [public_base_url, max_request_body_bytes]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data
 
@@ -19,8 +19,9 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?
-- **Answer:** no need. Everything worth debugging is already in the database: the transcript, each turn's trace and every event, all readable in the portal. Logs only add timing and errors. For local debugging with synthetic data, the `log_message_bodies` setting turns message text on in logs; it stays off everywhere else.
+- **Answer:** no need. Everything worth debugging is already in the database: the transcript, each turn's trace and every event, all readable in the portal. Logs only add timing and errors.
 - **Agreed:** A from the start, so there's never a moment where personal data sits in logs.
+- **No switch for message text (29 Dec, Byron to review):** the plan had a `log_message_bodies` setting for local debugging. No code ever read it, so it's removed: the transcript already answers those questions, and a switch like that can end up on in a deploy.
 
 ## At a glance
 - **Decision:** structured JSON logs with hashed phone numbers and no message bodies at info level. Twilio's `RequestValidator` on every webhook. Secrets in Railway variables and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.
@@ -37,7 +38,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## Chosen and why
 **A.**
-- `log_message_bodies` is off. The transcript lives in the database, behind login, not in logs.
+- Message text is never logged, and no setting turns it on. The transcript lives in the database, behind login, not in logs.
 - Phone numbers are hashed in logs, with the secret `PHONE_HASH_KEY`. The app won't start without it (29 Dec): the old fallback key was in the repo, so anyone could have reversed a hash. No document file names or ID numbers in logs, ever.
 - The signature is checked against the exact public URL (Evidence). A failed check returns 403 and stores nothing.
 - Prompt injection: candidate text goes inside a clearly marked data block, the model has no tools, and every field is validated in code (Evidence). Angle brackets in the message, the history and the memory are escaped, so nobody can type a closing tag and write outside the block (29 Dec).

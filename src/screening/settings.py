@@ -190,7 +190,6 @@ class Settings(_Frozen):
 
     # Traces and logs
     trace_store_allowed_facts: bool
-    log_message_bodies: bool
 
     # Storage
     database_url: str
