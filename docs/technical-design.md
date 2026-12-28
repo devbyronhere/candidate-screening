@@ -59,7 +59,7 @@ TL;DR: store first, answer Twilio at once, then do the slow work in the backgrou
 4. **Return 200 at once,** well inside Twilio's 15 s limit. Everything below runs as a background task.
 5. **Take the per-candidate lock,** so two quick messages from one person are handled in order.
 6. **Photo or ID number?** Not read, not stored. The reply is the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
-7. **Extract call.** `messages.parse()` with a Pydantic model: every field required and nullable, with value, confidence and source text. Candidate text is wrapped as untrusted data.
+7. **Extract call.** A Pydantic model: every field required and nullable, with value, confidence and source text. Haiku gets the schema in its prompt and code validates the reply, since Haiku 5.5 can't enforce a schema this big; the Sonnet fallback uses `messages.parse()` with it enforced. Candidate text is wrapped as untrusted data.
 8. **Validate in code.** Normalise enum casing, check each value against the field rules. The model never decides what is accepted.
 9. **State machine picks the next step:** re-ask, ask the next missing field, plan-to-fix, read-back, outcome, upload link or booking list.
 10. **Reply call.** A second short call words the chosen step in the candidate's language, under about 300 characters.

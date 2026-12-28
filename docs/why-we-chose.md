@@ -270,7 +270,11 @@
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
   - About $0.008 per 20-turn chat on Haiku.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
-- **Would change if:** eval latency is too high for chat. Then try one call as a speed tweak.
+- **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
+  - **Not Sonnet for every extraction:** it works, but it's about 23 times the cost (32 cents a screening instead of 1.5) and slower.
+  - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
+- **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay 23 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
+- **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
 ### Model timeouts and fallback · Agreed

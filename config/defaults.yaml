@@ -50,6 +50,11 @@ llm_retry_max_tokens:
   reason: When a call runs out of output tokens, the one retry gets this larger budget, since thinking counts toward it.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
+llm_schema_in_prompt_calls:
+  value: [extract]
+  reason: The extraction schema is too complex for the main model's enforced JSON outputs (a live 400), so the main model gets it in the prompt and code checks the reply; the fallback model always gets it enforced.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
 turn_budget_seconds:
   value: 60
   reason: Hard cap on the whole fallback ladder for one turn, so retries never reach minutes.
