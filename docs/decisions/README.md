@@ -87,7 +87,7 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one | Evidence + Assumption | Agreed |
 | [In-app scheduler over a due-items table](scheduler-in-app-due-items.md) | One-minute tick, restart-safe because state is in the database; a worker with a queue for the pilot | Judgment + Evidence | Agreed |
 | [Store document uploads on our own volume](document-upload-storage.md) | Behind login, type and size checks, EXIF stripped, purged at retention end | Judgment + Evidence | Agreed |
-| [Portal login with password and session cookie](portal-login-password-session.md) | argon2 hashes, Secure HttpOnly cookie, CSRF tokens; SSO for the pilot | Evidence + Judgment | Agreed |
+| [Portal login with password and session cookie](portal-login-password-session.md) | argon2 hashes, Secure HttpOnly cookie, CSRF tokens, sessions revocable on the server; SSO for the pilot | Evidence + Judgment | Agreed |
 | [Settings as YAML, validated with Pydantic](settings-yaml-pydantic.md) | Defaults and reasons in `config/*.yaml`, changed only by a push, no database overrides (no drift); replaces `config/defaults.py` | Judgment | Agreed |
 | [Evals in pytest from YAML scenarios](evals-pytest-yaml-scenarios.md) | One runner, exact checks, simulated candidate behind a flag; Langfuse planned for the pilot beside it | Judgment + Evidence | Agreed |
 | [Turn traces and event log](turn-traces-and-event-log.md) | Every turn's reasoning and every event recorded in the database from day one; report command after the gate; reports and suggestions v2 | Judgment | Agreed |

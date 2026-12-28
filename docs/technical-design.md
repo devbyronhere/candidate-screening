@@ -112,6 +112,7 @@ document       id, candidate_id, kind, path, mime, size, uploaded_at, reviewed_b
 upload_token   token_hash, candidate_id, expires_at, used_at
 due_item       id, kind, candidate_id or recruiter_id, due_at, payload, done_at
 recruiter      id, name, email, password_hash, phone, muted
+portal_session id_hash (sha256 of the cookie's id), username, created_at, revoked_at
 memory_item    id, candidate_id, words or message_id, asked, interpretation, field, time_frame,
                status, pinned, flag, created_at, updated_at
 turn_trace     id, candidate_id, message_id, step_before, step_after, prompt_version, model,

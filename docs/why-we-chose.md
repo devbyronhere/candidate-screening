@@ -413,6 +413,8 @@
 - **What to say:** "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
 - **Not:** magic links. Need an email provider and are awkward for reviewers.
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
+- **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a cookie alone can't be taken back, so a copied cookie worked for 7 days. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
+- **What to say about revoking:** "The cookie only carries a session id. The server keeps a hashed copy, so logging out, or logging out everywhere, kills even a stolen cookie, and a database leak gives no live sessions."
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
 

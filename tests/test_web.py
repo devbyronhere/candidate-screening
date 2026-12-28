@@ -3,7 +3,10 @@ the test clock banner and admin panel, and the security headers."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from base64 import b64decode
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -12,13 +15,14 @@ from typing import Any
 import pytest
 from argon2 import PasswordHasher
 from fastapi import FastAPI
+from itsdangerous import TimestampSigner
 from sqlmodel import Session, SQLModel, select
 from starlette.testclient import TestClient
 
 from screening.agent.geo import StoreDistance
 from screening.clock import FixedClock
 from screening.db import make_engine, session_scope
-from screening.models import Event
+from screening.models import Event, PortalSession
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
 from screening.store.clock_offset import set_offset
@@ -293,6 +297,100 @@ def test_a_recruiter_removed_from_config_loses_access(client, engine, web_settin
     app = create_app(trimmed, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
     with TestClient(app, base_url="https://testserver", cookies=cookies) as other:
         assert other.get("/", follow_redirects=False).status_code == 303
+
+
+# Server-side sessions, so a copied cookie can be cut off
+
+
+def _cookie_session(client: TestClient) -> dict[str, Any]:
+    """What the signed session cookie holds, read the way Starlette reads it."""
+    signed = client.cookies[SESSION_COOKIE].encode()
+    return json.loads(b64decode(TimestampSigner(SECRET).unsign(signed)))
+
+
+def _logged_in(client: TestClient) -> bool:
+    return client.get("/", follow_redirects=False).status_code == 200
+
+
+def test_a_copied_cookie_stops_working_after_logout(app, client):
+    token = log_in(client)
+    with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as copy:
+        assert _logged_in(copy)
+        client.post("/logout", data={"csrf_token": token})
+        assert not _logged_in(copy)
+
+
+def test_log_out_everywhere_ends_every_session_of_that_recruiter_only(app, client, engine):
+    with (
+        TestClient(app, base_url="https://testserver") as laptop,
+        TestClient(app, base_url="https://testserver") as colleague,
+    ):
+        log_in(laptop)
+        log_in(colleague, RECRUITER, RECRUITER_PW)
+        token = log_in(client)
+        page = client.get("/").text
+        assert 'action="/logout-everywhere"' in page
+        response = client.post(
+            "/logout-everywhere", data={"csrf_token": token}, follow_redirects=False
+        )
+        assert (response.status_code, response.headers["location"]) == (303, "/login")
+        assert not _logged_in(client)
+        assert not _logged_in(laptop)
+        assert _logged_in(colleague)
+    with Session(engine) as session:
+        event = session.exec(select(Event).where(Event.kind == "logout_everywhere")).one()
+    assert (event.actor, event.detail) == (ADMIN, {"sessions": 2})
+
+
+def test_log_out_everywhere_needs_the_csrf_token(client):
+    log_in(client)
+    assert client.post("/logout-everywhere").status_code == 403
+    assert _logged_in(client)
+
+
+def test_an_expired_session_is_refused(web_settings, engine, panel):
+    clock = _MovingClock()
+    app = create_app(web_settings, engine, clock, session_secret=SECRET, clock_panel=panel)
+    with TestClient(app, base_url="https://testserver") as client:
+        log_in(client)
+        lifetime = timedelta(days=web_settings.session_cookie_days)
+        clock.moment += lifetime - timedelta(minutes=1)
+        assert _logged_in(client)
+        clock.moment += timedelta(minutes=1)
+        assert not _logged_in(client)
+
+
+def test_sessions_follow_their_own_clock_not_the_test_clock(web_settings, engine, panel):
+    """A test clock jump past the session lifetime doesn't log the recruiter out."""
+    test_clock, real_clock = _MovingClock(), _MovingClock()
+    app = create_app(web_settings, engine, test_clock, session_secret=SECRET, clock_panel=panel,
+                     session_clock=real_clock)  # fmt: skip
+    with TestClient(app, base_url="https://testserver") as client:
+        log_in(client)
+        test_clock.moment += timedelta(days=web_settings.session_cookie_days * 2)
+        assert _logged_in(client)
+        real_clock.moment += timedelta(days=web_settings.session_cookie_days)
+        assert not _logged_in(client)
+
+
+def test_the_session_id_is_stored_hashed(client, engine):
+    log_in(client)
+    cookie = _cookie_session(client)
+    assert set(cookie) == {"session_id", "csrf_token"}
+    session_id = cookie["session_id"]
+    with Session(engine) as session:
+        row = session.exec(select(PortalSession)).one()
+    assert row.id_hash == hashlib.sha256(session_id.encode()).hexdigest()
+    assert session_id not in row.id_hash
+    assert (row.username, row.created_at, row.revoked_at) == (ADMIN, CLOCK.now(), None)
+
+
+def test_logout_marks_the_session_revoked(client, engine):
+    token = log_in(client)
+    client.post("/logout", data={"csrf_token": token})
+    with Session(engine) as session:
+        row = session.exec(select(PortalSession)).one()
+    assert row.revoked_at == CLOCK.now()
 
 
 # CSRF

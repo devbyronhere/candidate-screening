@@ -129,6 +129,19 @@ class Event(SQLModel, table=True):
     created_at: datetime = _time(index=True)
 
 
+class PortalSession(SQLModel, table=True):
+    """One recruiter login, so a session can be ended on the server
+    (docs/decisions/portal-login-password-session.md). The cookie holds the random session id;
+    only its sha256 is stored, so a copy of the database gives no live sessions."""
+
+    __tablename__ = "portal_session"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+
+    id_hash: str = Field(max_length=64, primary_key=True)
+    username: str = Field(max_length=64, index=True)  # a recruiter username, which allows 64
+    created_at: datetime = _time()
+    revoked_at: datetime | None = _time(nullable=True)
+
+
 class Summary(SQLModel, table=True):
     candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
     text: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))

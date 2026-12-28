@@ -116,7 +116,7 @@ def login(
         log.info("portal login failed")
         context = {"error": "Wrong username or password.", "username": username}
         return render(request, portal, "login.html", context, status_code=401)
-    log_in(request, recruiter)
+    log_in(request, portal.sessions, recruiter)
     log.info("portal login", extra={"recruiter": recruiter.username})
     return RedirectResponse("/", status_code=303)
 
@@ -127,7 +127,21 @@ def logout(request: Request, portal: PortalDep) -> Response:
     if recruiter is not None:
         with session_scope(portal.engine) as session:
             portal_store.log_portal_event(session, portal.clock, recruiter.username, "logout")
-    log_out(request)
+    log_out(request, portal.sessions)
+    return RedirectResponse(LOGIN_PATH, status_code=303)
+
+
+@router.post("/logout-everywhere")
+def logout_everywhere(request: Request, portal: PortalDep) -> Response:
+    """End every session of this recruiter, on any device, this one included."""
+    recruiter = current_recruiter(request)
+    if recruiter is not None:
+        ended = portal.sessions.revoke_all(recruiter.username)
+        with session_scope(portal.engine) as session:
+            portal_store.log_portal_event(session, portal.clock, recruiter.username,
+                                          "logout_everywhere", {"sessions": ended})  # fmt: skip
+        log.info("portal logout everywhere", extra={"recruiter": recruiter.username})
+    request.session.clear()
     return RedirectResponse(LOGIN_PATH, status_code=303)
 
 
