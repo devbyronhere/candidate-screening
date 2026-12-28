@@ -257,6 +257,7 @@
 - **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
 - **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
 - **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
+- **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 

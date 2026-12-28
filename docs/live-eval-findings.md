@@ -4,7 +4,22 @@
 
 **What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
 
-## At a glance
+## Latest round: every message checked (29 Dec)
+**TL;DR:** 17 of 19 live runs pass with the stricter checks, across 15 scenario files. The two failures are the same thing: the model asked the same question twice in one message. Nothing was recorded, so the replay suite still has one hand-written cassette.
+
+| What the new checks caught | What we did |
+|---|---|
+| The country wasn't named when asking where they live | A new enforced reply check, plus pre-written wording that names it |
+| Outcomes and read-backs over the length limit | Limits now count the whole message, lists included; days in a row read as a range |
+| Emoji in the middle of a chat | Code takes it out |
+| No "where we left off" line after a pause | Prompt fixed |
+| "hi" answered in English | Prompt now follows the design: "hi" shows no language, so Spanish |
+| "Sí, me cubre a mí" on insurance read as unclear, which ended in not eligible | Extraction rule fixed: a yes to the question is a yes |
+| **Two question marks in one message** | **Still happens** in some runs (2 of 19). The prompt asks for one. Whether code should block it is in [open questions](open-questions.md) |
+
+One pass per run isn't proof: the model varies, and earlier rounds the same night failed on different runs. The full re-run should repeat each one.
+
+## At a glance (first round, 28 Dec)
 | | |
 |---|---|
 | Runs tried live | 1 of 158 runnable (`happy-path-spain-moped/main/base`) |
