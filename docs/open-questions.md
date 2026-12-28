@@ -138,6 +138,18 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
 
+### Sample candidates (29 Dec)
+**TL;DR:** `uv run screening-seed` adds six made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
+
+| Default taken | Why | Where it lives |
+|---|---|---|
+| Scripted chats go through the real turn code. Only Claude's reading of each message is scripted | The portal can't show a status, flag or summary the app wouldn't produce | `seed.py`, `data/seed_candidates.yaml` |
+| Replies are the pre-written wording, marked "Sample" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
+| No nudges are planned for them, and nothing is sent | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
+| It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
+
+**Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).
+
 ### Eval runner (28 Dec, second build)
 **TL;DR:** the runner had to read the scenario format in places the README doesn't settle. One finding is a real agent gap: a button tap with no text is lost on yes or no steps.
 

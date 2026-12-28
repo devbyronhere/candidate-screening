@@ -1,0 +1,147 @@
+# Made-up candidates for `uv run screening-seed` (src/screening/seed.py). Nobody here is real.
+#
+# say    what the candidate writes
+# tap    the button they tapped, if any
+# reads  what Claude would read from the message, by Extraction field. Nothing here sets a status,
+#        a flag or a summary: the app works those out.
+
+# Qualified, Spain, Spanish. Leaves a question for the recruiter.
+- phone: "+34600000101"
+  hours_ago: 3
+  chat:
+    - say: "Hola, quiero ser repartidora"
+    - say: "Inés Ejemplo Gil, 26 años, española. Vivo en el 28010"
+      reads: {full_name: Inés Ejemplo Gil, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen, location_text: "28010"}
+    - say: "Todas"
+      tap: store_all
+    - say: "Tengo un ciclomotor de 50cc y el carnet AM"
+      reads: {own_vehicle: true, vehicle_type: moped, licence_held: true, licence_class: AM}
+    - say: "Sí, el seguro me cubre a mí y también para reparto. ¿Cuánto se cobra?"
+      reads: {insured_for_rider: "yes", questions: ["¿Cuánto se cobra?"]}
+    - say: "Media jornada, por las noches"
+      reads: {availability: part_time, preferred_schedule: evening}
+    - say: "Lunes y jueves en la cena, y el sábado comida y cena"
+      reads: {shift_grid: {mon: [dinner], thu: [dinner], sat: [lunch, dinner]}}
+    - say: "Sí, eso es"
+      reads: {confirmation: "yes"}
+    - say: "Ya mismo"
+      reads: {start_date_text: "ya mismo"}
+    - say: "Un año en Glovo"
+      reads: {experience_years: 1, experience_platforms: [Glovo]}
+    - say: "Todo bien"
+      reads: {confirmation: "yes"}
+
+# Qualified, Mexico, nearly everything in one message, then switches to English.
+- phone: "+525500000102"
+  hours_ago: 20
+  chat:
+    - say: "Hola, quiero ser repartidor"
+    - say: "Soy Andrés Muestra Soto, vivo en la Roma Norte, tengo carro y licencia tipo A, busco tiempo completo en las noches, tengo 2 años en Uber Eats y puedo empezar ya"
+      reads: {full_name: Andrés Muestra Soto, location_text: Roma Norte, own_vehicle: true, vehicle_type: car, licence_held: true, licence_class: A, availability: full_time, preferred_schedule: evening, experience_years: 2, experience_platforms: [Uber Eats], start_date_text: "ya"}
+    - say: "Sorry, can we switch to English? I'm 24, and I'm Mexican"
+      reads: {language: en, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen}
+    - say: "All of them"
+      tap: store_all
+      reads: {language: en}
+    - say: "Yes, it covers me and deliveries"
+      reads: {language: en, insured_for_rider: "yes"}
+    - say: "Friday to Sunday, dinner"
+      reads: {language: en, shift_grid: {fri: [dinner], sat: [dinner], sun: [dinner]}}
+    - say: "Yes"
+      reads: {language: en, confirmation: "yes"}
+    - say: "All correct"
+      reads: {language: en, confirmation: "yes"}
+
+# Not now, Spain, English. Can only start in 8 weeks.
+- phone: "+34600000103"
+  hours_ago: 28
+  chat:
+    - say: "Hi, I'd like to work as a driver"
+      reads: {language: en}
+    - say: "Sam Sample Price, I'm 31, I have a work permit and I live in 28004"
+      reads: {language: en, full_name: Sam Sample Price, age_18_plus: true, right_to_work: "yes", right_to_work_basis: permit, location_text: "28004"}
+    - say: "All of them"
+      tap: store_all
+      reads: {language: en}
+    - say: "I have a car and a B licence, and I'm insured for deliveries"
+      reads: {language: en, own_vehicle: true, vehicle_type: car, licence_held: true, licence_class: B, insured_for_rider: "yes"}
+    - say: "Weekends, lunch and dinner, any time works"
+      reads: {language: en, availability: weekends, preferred_schedule: flexible, shift_grid: {sat: [lunch, dinner], sun: [lunch, dinner]}}
+    - say: "Yes"
+      reads: {language: en, confirmation: "yes"}
+    - say: "In 8 weeks, no delivery experience yet"
+      reads: {language: en, start_date_text: "in 8 weeks", experience_years: 0, experience_platforms: []}
+    - say: "Yes, that day"
+      reads: {language: en, confirmation: "yes"}
+    - say: "All good"
+      reads: {language: en, confirmation: "yes"}
+    - say: "Yes please, keep my details"
+      reads: {language: en, keep_me: "yes"}
+
+# Not now, Mexico, Spanish. No licence yet, but getting one.
+- phone: "+525500000104"
+  hours_ago: 50
+  chat:
+    - say: "Buenas, me interesa el trabajo de repartidor"
+    - say: "Valeria Prueba Luna, 22 años, mexicana, vivo en el 06700"
+      reads: {full_name: Valeria Prueba Luna, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen, location_text: "06700"}
+    - say: "Todas"
+      tap: store_all
+    - say: "Tengo moto pero todavía no saco la licencia"
+      reads: {own_vehicle: true, vehicle_type: motorbike, licence_held: false}
+    - say: "Sí, la saco en 3 semanas"
+      reads: {plan_has_plan: true, plan_ready_by_text: "en 3 semanas"}
+    - say: "Sí, el seguro me cubre para reparto"
+      reads: {insured_for_rider: "yes"}
+    - say: "Tiempo completo, por la tarde, de lunes a miércoles en la comida"
+      reads: {availability: full_time, preferred_schedule: afternoon, shift_grid: {mon: [lunch], tue: [lunch], wed: [lunch]}}
+    - say: "Sí"
+      reads: {confirmation: "yes"}
+    - say: "Ya, y tengo medio año en Rappi"
+      reads: {start_date_text: "ya", experience_years: 0.5, experience_platforms: [Rappi]}
+    - say: "Todo bien"
+      reads: {confirmation: "yes"}
+    - say: "Sí, guárdenlos"
+      reads: {keep_me: "yes"}
+
+# Not eligible draft, Spain, Spanish. No licence, no plan to get one, and only gives one name.
+- phone: "+34600000105"
+  hours_ago: 26
+  chat:
+    - say: "Hola, quiero ser repartidor"
+    - say: "Bruno"
+      reads: {full_name: Bruno}
+    - say: "Solo Bruno. Tengo 35 años, soy español y vivo en el 28010"
+      reads: {full_name: Bruno, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen, location_text: "28010"}
+    - say: "Todas"
+      tap: store_all
+    - say: "Tengo moto propia, pero no tengo carnet"
+      reads: {own_vehicle: true, vehicle_type: motorbike, licence_held: false}
+    - say: "No, no me lo pienso sacar"
+      reads: {plan_has_plan: false}
+    - say: "Sí, me cubre para repartir"
+      reads: {insured_for_rider: "yes"}
+    - say: "Solo fines de semana, por la tarde, en la comida"
+      reads: {availability: weekends, preferred_schedule: afternoon, shift_grid: {sat: [lunch], sun: [lunch]}}
+    - say: "Sí"
+      reads: {confirmation: "yes"}
+    - say: "Ya mismo, y sin experiencia"
+      reads: {start_date_text: "ya mismo", experience_years: 0, experience_platforms: []}
+    - say: "Sí, todo bien"
+      reads: {confirmation: "yes"}
+    - say: "No, gracias"
+      reads: {keep_me: "no"}
+
+# In progress, Mexico, Spanish. Wasn't sure about the insurance, then went quiet.
+- phone: "+525500000106"
+  hours_ago: 1
+  chat:
+    - say: "Hola, vi el anuncio"
+    - say: "Omar Ficticio Vega, 29 años, mexicano, vivo en la Roma Norte"
+      reads: {full_name: Omar Ficticio Vega, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen, location_text: Roma Norte}
+    - say: "Todas"
+      tap: store_all
+    - say: "Tengo carro y licencia tipo A"
+      reads: {own_vehicle: true, vehicle_type: car, licence_held: true, licence_class: A}
+    - say: "No estoy seguro"
+      reads: {insured_for_rider: not_sure}

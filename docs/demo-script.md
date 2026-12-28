@@ -16,6 +16,7 @@
 - [ ] App running and connected to WhatsApp ([setup checklist](setup-twilio-and-deploy.md)). Rejoin the sandbox if it's been 3 days.
 - [ ] **One phone is one candidate.** Best is three numbers joined to the sandbox, so the portal shows three people.
 - [ ] **Only one phone?** Run locally. After each chat, film that candidate's portal page. Then stop the app, delete `data/screening.db` and its `-wal` and `-shm` files, and start again. The portal section will only show the last person.
+- [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds six made-up candidates, and never messages them. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno as well as Marco.
 - [ ] **Which number you use matters.** Numbers starting +52, +1 or another +5 start as Mexico. Most others start as Spain, including +34 and +62. Use a Spain-start number for sections 2 and 4. Any number works for section 3.
 - [ ] Hide the real phone number. It shows on the candidate page in the portal.
 - [ ] Phone mirrored on screen, notifications off. Portal logged in as `demo` in a second window.
