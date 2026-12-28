@@ -153,6 +153,7 @@ class Settings(_Frozen):
     # Gates
     min_age: dict[Country, int]
     require_work_permit_upload: dict[Country, bool]
+    retention_months: int = Field(gt=0)
     bicycles_allowed: bool
     insurance_reask_enabled: bool
     start_date_max_days: int = Field(gt=0)

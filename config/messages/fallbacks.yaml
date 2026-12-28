@@ -33,18 +33,18 @@ media.voice:
   es: "Solo puedo leer texto, así que no puedo escuchar notas de voz. Escríbemelo, por favor."
   en: "I can only read text, so I can't listen to voice notes. Please type it instead."
 media.document:
-  es: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Te enviaremos un enlace seguro más adelante."
-  es-MX: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Te enviaremos una liga segura más adelante."
-  en: "To keep you safe, please don't send documents here: we don't open or keep files. We'll send you a secure link later on."
+  es: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Si pasas a la siguiente fase, te enviaremos un enlace seguro."
+  es-MX: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Si pasas a la siguiente fase, te enviaremos una liga segura."
+  en: "To keep you safe, please don't send documents here: we don't open or keep files. If you go through to the next step, we'll send you a secure link."
 media.other:
-  es: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos un enlace seguro más adelante."
-  es-MX: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos una liga segura más adelante."
-  en: "I can only read text, and we don't open or keep files. If it was a document, we'll send you a secure link later on."
+  es: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos un enlace seguro si pasas a la siguiente fase."
+  es-MX: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos una liga segura si pasas a la siguiente fase."
+  en: "I can only read text, and we don't open or keep files. If it was a document, we'll send you a secure link if you go through to the next step."
 
 # Goes out instead of a message that still has an unfilled placeholder in it, which means a bug.
 # The candidate is flagged `message_blocked`, so the recruiter really does write.
 send_guard:
-  es: "Gracias por tu mensaje. Un recruiter te escribirá para seguir con tu solicitud."
+  es: "Gracias por tu mensaje. Un reclutador te escribirá para seguir con tu solicitud."
   en: "Thanks for your message. A recruiter will message you to carry on with your application."
 
 # Opens the first message, whichever question it asks: they may have given their name already.
@@ -59,10 +59,13 @@ full_name:
 age_18_plus:
   es: "¿Tienes {min_age} años o más?"
   en: "Are you {min_age} or older?"
+# Citizenship first: a "permiso de trabajo" is what foreigners need, so a citizen could truthfully
+# say no to it (docs/decisions/right-to-work-and-age.md).
 right_to_work:
-  es: "¿Tienes permiso para trabajar en España?"
-  es-MX: "¿Tienes permiso para trabajar en México?"
-  en: "Do you have the right to work in {country_name}?"
+  es: "¿Tienes nacionalidad española, de la UE, del EEE o suiza, o una tarjeta que te permita trabajar en España?"
+  es-MX: "¿Tienes nacionalidad mexicana o una tarjeta de residencia que te permita trabajar en México?"
+  en: "Are you an EU, EEA or Swiss citizen, or do you have a card that lets you work in Spain?"
+  en-MX: "Are you Mexican, or do you have a residence card that lets you work in Mexico?"
 location:
   es: "¿Dónde vives? Me vale el código postal o el barrio."
   es-MX: "¿Dónde vives? Me sirve el código postal o la colonia."
@@ -95,8 +98,9 @@ commute_offer:
 own_vehicle:
   es: "¿Tienes vehículo propio para repartir?"
   en: "Do you have your own vehicle for deliveries?"
+# Never "scooter" in Spain: it's a body shape there, and many are 125cc, so not a moped.
 vehicle_type:
-  es: "¿Qué vehículo es: moto, scooter o coche?"
+  es: "¿Qué vehículo es: ciclomotor (50cc), moto o coche?"
   es-MX: "¿Qué vehículo es: moto, motoneta o carro?"
   en: "What vehicle is it: motorbike, moped or car?"
 licence_class:
@@ -140,6 +144,12 @@ experience:
 confirm:
   es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
   en: "Here's what I have:\n{readback}\nIs everything right?"
+# After a "no" to the read-back. It was a clear answer, so we ask what to change and don't show the
+# same list again.
+confirm.what_to_change:
+  es: "Vale, lo corrijo. ¿Qué dato está mal y cuál es el correcto?"
+  es-MX: "Va, lo corrijo. ¿Qué dato está mal y cuál es el correcto?"
+  en: "OK, I'll fix it. What's wrong, and what should it say?"
 
 # Opens every plan-to-fix question, so the bare question can be asked again in a nudge.
 plan_lead:
@@ -155,10 +165,16 @@ plan_to_fix.right_to_work:
 plan_to_fix.vehicle:
   es: "¿Tienes pensado conseguir un vehículo? Si es así, dime para cuándo."
   en: "Are you planning to get a vehicle? If so, tell me by when."
+# They do have a vehicle, so say why it isn't enough. A "sí" is a plan to get one of these.
+plan_to_fix.vehicle.bicycle:
+  es: "Para este puesto no vale la bici: hace falta ciclomotor, moto o coche. ¿Tienes pensado conseguir uno? Si es así, dime para cuándo."
+  es-MX: "Para este puesto no sirve la bici: hace falta moto, motoneta o carro. ¿Tienes pensado conseguir uno? Si es así, dime para cuándo."
+  en: "A bicycle isn't enough for this job: you'd need a motorbike, moped or car. Are you planning to get one? If so, tell me by when."
+# {needed} lists the classes that cover their vehicle, from licence_rules in config/.
 plan_to_fix.licence:
-  es: "¿Tienes pensado sacarte el carnet que hace falta? Si es así, dime para cuándo."
-  es-MX: "¿Tienes pensado sacar la licencia que hace falta? Si es así, dime para cuándo."
-  en: "Are you planning to get the licence you'd need? If so, tell me by when."
+  es: "Para tu vehículo hace falta este carnet: {needed}. ¿Tienes pensado sacártelo? Si es así, dime para cuándo."
+  es-MX: "Para tu vehículo hace falta esta licencia: {needed}. ¿Tienes pensado sacarla? Si es así, dime para cuándo."
+  en: "For your vehicle you'd need this licence: {needed}. Are you planning to get it? If so, tell me by when."
 plan_to_fix.insurance:
   es: "¿Podrías ampliar el seguro para repartir? Si es así, dime para cuándo."
   en: "Could you extend your insurance to cover deliveries? If so, tell me by when."
@@ -168,32 +184,41 @@ outcome.qualified:
   en: "Great{name}! You meet the requirements. Last step: upload your documents at this link: {upload_link}"
 # While there's no upload link to give, a recruiter sends one.
 outcome.qualified.no_link:
-  es: "¡Genial{name}! Cumples los requisitos. Un recruiter te mandará un enlace seguro para subir tus documentos."
-  es-MX: "¡Genial{name}! Cumples los requisitos. Un recruiter te mandará una liga segura para subir tus documentos."
+  es: "¡Genial{name}! Cumples los requisitos. Un reclutador te mandará un enlace seguro para subir tus documentos."
+  es-MX: "¡Genial{name}! Cumples los requisitos. Un reclutador te mandará una liga segura para subir tus documentos."
   en: "Great{name}! You meet the requirements. A recruiter will send you a secure link to upload your documents."
-# {reason_text} comes from the `reasons` labels at the bottom.
+# {reason_text} comes from the `reasons` labels at the bottom. {keep_me} is the consent question
+# below, which code adds after these and after the model's own wording. Together they have to fit
+# in reply_max_chars, so keep both short.
 outcome.not_now:
-  es: "Gracias{name}. Ahora mismo no podemos seguir porque {reason_text}, pero nos encantaría volver a hablar más adelante. ¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Thanks{name}. We can't go ahead right now because {reason_text}, but we'd love to talk again later. Would you like us to keep your details for future openings?"
+  es: "Gracias{name}. Ahora no podemos seguir porque {reason_text}, pero nos encantaría hablar más adelante.\n{keep_me}"
+  en: "Thanks{name}. We can't go ahead now because {reason_text}, but we'd love to talk again later.\n{keep_me}"
 outcome.not_now.ready_by:
-  es: "Gracias{name}. Ahora mismo no podemos seguir porque {reason_text}, pero podríamos retomarlo a partir del {ready_by}. ¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Thanks{name}. We can't go ahead right now because {reason_text}, but we could pick it up again from {ready_by}. Would you like us to keep your details for future openings?"
+  es: "Gracias{name}. Ahora no podemos seguir porque {reason_text}. Podríamos retomarlo desde el {ready_by}.\n{keep_me}"
+  en: "Thanks{name}. We can't go ahead now because {reason_text}, but we could from {ready_by}.\n{keep_me}"
 outcome.not_eligible:
-  es: "Gracias por tus respuestas{name}. Un recruiter revisará tu solicitud y te escribirá. ¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Thanks for your answers{name}. A recruiter will review your application and get back to you. Would you like us to keep your details for future openings?"
+  es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá.\n{keep_me}"
+  en: "Thanks for your answers{name}. A recruiter will review your application and get back to you.\n{keep_me}"
 upload:
   es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
   en: "Here's the link to upload your documents again: {upload_link}"
 upload.no_link:
-  es: "Ya tenemos tus respuestas. Un recruiter te mandará un enlace seguro para subir tus documentos."
-  es-MX: "Ya tenemos tus respuestas. Un recruiter te mandará una liga segura para subir tus documentos."
+  es: "Ya tenemos tus respuestas. Un reclutador te mandará un enlace seguro para subir tus documentos."
+  es-MX: "Ya tenemos tus respuestas. Un reclutador te mandará una liga segura para subir tus documentos."
   en: "We have your answers. A recruiter will send you a secure link to upload your documents."
+# Consent, so the wording is the agreed one (docs/decisions/talent-pool-keep-me-question.md) and the
+# model never writes it: how long, what for, that STOP works, and that it changes nothing here.
+# The Yes and No buttons stand in for "Reply YES or NO".
 keep_me:
-  es: "¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Would you like us to keep your details for future openings?"
+  es: "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
+  en: "Can we keep your details for up to {retention_months} months and contact you if a suitable driver role opens? You can say STOP any time. Your answer doesn't affect this application."
 done:
   es: "¡Gracias! Si necesitas algo, escríbeme."
   en: "Thanks! If you need anything, just message me."
+# After STOP. It says what stopped, and never "for now".
+done.opted_out:
+  es: "Hecho, no te escribiremos más ni guardaremos tus datos para otras ofertas."
+  en: "Done. We won't message you again or keep your details for other openings."
 
 # Nudges and the after-window template (docs/decisions/journey-order-booking-and-reprompts.md).
 # The silence nudge asks the pending question again, because the next message is read as its answer:
@@ -206,12 +231,19 @@ nudge.silence:
 nudge.silence.open:
   es: "Seguimos cuando quieras{name}. Te quedan pocas preguntas para terminar tu solicitud."
   en: "We can carry on whenever you like{name}. Just a few questions left to finish your application."
+# The same rule holds for the next two: a bare "reply to this" gets a "sí" that would answer a gate.
 nudge.before_close:
-  es: "Última llamada{name}: si respondes ahora, terminamos tu solicitud en un par de minutos."
-  en: "Last call{name}: reply now and we'll finish your application in a couple of minutes."
+  es: "Aún estás a tiempo de terminar tu solicitud{name}. {question}"
+  en: "There's still time to finish your application{name}. {question}"
+nudge.before_close.open:
+  es: "Aún estás a tiempo de terminar tu solicitud{name}. Te quedan pocas preguntas."
+  en: "There's still time to finish your application{name}. Just a few questions left."
 template.resume_application:
-  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Responde a este mensaje para seguir donde lo dejaste."
-  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Reply to this message to pick up where you left off."
+  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Para seguir, responde a esta pregunta: {question}"
+  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. To carry on, answer this question: {question}"
+template.resume_application.open:
+  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
+  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."
@@ -224,11 +256,12 @@ stall_resume_prefix:
 # Sent once, when the last retry has failed too. They were told "give me a moment", so don't
 # leave them waiting for a reply that isn't coming.
 stall_gave_up:
-  es: "Perdona, estamos teniendo un problema técnico. Un recruiter te escribirá para seguir con tu solicitud."
+  es: "Perdona, estamos teniendo un problema técnico. Un reclutador te escribirá para seguir con tu solicitud."
   en: "Sorry, we're having a technical problem. A recruiter will message you to carry on with your application."
 
 reask_prefix:
   es: "Perdona, no lo he entendido bien."
+  es-MX: "Perdona, no te entendí bien."
   en: "Sorry, I didn't quite get that."
 clarify:
   es: "¿Te refieres a {options}?"
@@ -252,12 +285,12 @@ options:
   afternoon: {es: "Tarde", en: "Afternoon"}
   evening: {es: "Noche", en: "Evening"}
   flexible: {es: "Me da igual", en: "Flexible"}
-  moped: {es: "Scooter", es-MX: "Motoneta", en: "Moped"}
+  moped: {es: "Ciclomotor (50cc)", es-MX: "Motoneta", en: "Moped"}
   motorbike: {es: "Moto", en: "Motorbike"}
   car: {es: "Coche", es-MX: "Carro", en: "Car"}
   bicycle: {es: "Bici", en: "Bicycle"}
   e_bike: {es: "Bici eléctrica", en: "E-bike"}
-  none: {es: "Ninguno", en: "None"}
+  none: {es: "Ninguno", es-MX: "Ninguna", en: "None"}  # only for licences: el carnet, la licencia
   # Licences: the code people have on the card, plus what it means there. The same letter is a
   # different licence in each country ("A" is any motorbike in Spain, a car in Mexico City).
   # At most 20 characters, or WhatsApp won't take it as a button.
@@ -273,7 +306,7 @@ reasons:
   no_right_to_work: {es: "hace falta el permiso de trabajo", en: "you'd need a work permit"}
   outside_area: {es: "aún no tenemos tiendas cerca de ti", en: "we don't have stores near you yet"}
   no_vehicle: {es: "hace falta un vehículo para repartir", en: "you'd need a vehicle for deliveries"}
-  bicycle_only: {es: "hace falta moto, scooter o coche", es-MX: "hace falta moto, motoneta o carro", en: "you'd need a motorbike, moped or car"}
+  bicycle_only: {es: "hace falta ciclomotor, moto o coche", es-MX: "hace falta moto, motoneta o carro", en: "you'd need a motorbike, moped or car"}
   no_licence: {es: "hace falta un carnet de conducir", es-MX: "hace falta una licencia de manejo", en: "you'd need a driving licence"}
   licence_mismatch: {es: "hace falta otro carnet para ese vehículo", es-MX: "hace falta otra licencia para ese vehículo", en: "you'd need a different licence for that vehicle"}
   not_insured: {es: "el seguro tiene que cubrir los repartos", en: "your insurance has to cover deliveries"}
@@ -287,6 +320,9 @@ readback:
   experience: {es: "Experiencia", en: "Experience"}
   year: {es: "año", en: "year"}
   years: {es: "años", en: "years"}
+  month: {es: "mes", en: "month"}
+  months: {es: "meses", en: "months"}
+  flexible: {es: "Horario flexible", en: "Flexible hours"}  # "me da igual" suits a button only
 platforms:
   glovo: {es: "Glovo", en: "Glovo"}
   just_eat: {es: "Just Eat", en: "Just Eat"}
@@ -294,6 +330,7 @@ platforms:
   rappi: {es: "Rappi", en: "Rappi"}
   didi_food: {es: "DiDi Food", en: "DiDi Food"}
   deliveroo: {es: "Deliveroo", en: "Deliveroo"}
+  other: {es: "otra app", en: "another app"}
 joiners:
   and: {es: "y", en: "and"}
   or: {es: "o", en: "or"}

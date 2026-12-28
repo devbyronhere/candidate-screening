@@ -7,7 +7,7 @@
        ├ bad output (bad JSON, schema miss): llm_bad_output_retries, told what was wrong
        ├ ran out of output tokens: once, with llm_retry_max_tokens
        ├ refusal: none, straight to the fallback model
-       └ 400, 401, 402, 403, 404: give up with an alert, a retry fails the same way
+       └ 400, 401, 402, 403, 404 or no API key: give up with an alert, a retry fails the same way
 
 Every retry happens here, never inside the SDK, so each one is counted, traced and kept inside
 the budget the turn hands us. A main-model try never gets more than its share of the time left
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
@@ -42,6 +43,10 @@ _STOP_FAILURES: dict[str, FailureKind] = {"max_tokens": "max_tokens", "refusal":
 
 _BAD_OUTPUT_FEEDBACK = "it did not match the JSON schema. Return every field, null if unknown."
 _MIN_TRY_SECONDS = 1.0  # Below this a call can't finish, so don't start one.
+# With no API key set the SDK raises a plain TypeError on the first call, not one of its own.
+_NO_CREDENTIALS = "Could not resolve authentication method"
+
+log = logging.getLogger(__name__)
 
 CallName = Literal["extract", "reply"]
 Sleep = Callable[[float], Awaitable[None]]
@@ -242,18 +247,21 @@ class ModelCaller:
         stopwatch = Stopwatch()
         usage: Any = None
         got: T | _Failed
+        limit = min(s.llm_timeout_seconds, timeout)
         try:
-            message = await self._client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                system=_cached(system),
-                messages=[{"role": "user", "content": user_text}],
-                output_config=output_config,
-                timeout=anthropic.Timeout(
-                    min(s.llm_timeout_seconds, timeout),
-                    connect=min(s.llm_connect_timeout_seconds, timeout),
-                ),
-            )
+            # The SDK's timeout starts again with every piece of the answer that arrives, so a
+            # reply that trickles in could outlast it. This one is for the whole try.
+            async with asyncio.timeout(limit):
+                message = await self._client.messages.create(
+                    model=model,
+                    max_tokens=max_tokens,
+                    system=_cached(system),
+                    messages=[{"role": "user", "content": user_text}],
+                    output_config=output_config,
+                    timeout=anthropic.Timeout(
+                        limit, connect=min(s.llm_connect_timeout_seconds, timeout)
+                    ),
+                )
             usage = message.usage
             if message.stop_reason == _STOP_OK:
                 got = read_json(message, output_type)
@@ -264,6 +272,14 @@ class ModelCaller:
         except anthropic.AnthropicError as error:
             kind, alert = classify(error)
             got = _Failed(kind, alert, _retry_after(error))
+        except TimeoutError:
+            got = _Failed("timeout")
+        except Exception as error:
+            # The last net: whatever breaks in here, the candidate still gets an answer. The type
+            # only, since the text could hold part of a message.
+            log.error("model call %s raised %s", name, type(error).__name__)
+            no_key = isinstance(error, TypeError) and _NO_CREDENTIALS in str(error)
+            got = _Failed("client_error", alert=True) if no_key else _Failed("bad_output")
         attempts.append(
             Attempt(
                 call=name,

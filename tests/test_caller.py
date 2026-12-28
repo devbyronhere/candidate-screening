@@ -3,6 +3,8 @@ output)."""
 
 from __future__ import annotations
 
+import asyncio
+
 import anthropic
 import pytest
 from pydantic import BaseModel
@@ -261,6 +263,40 @@ async def test_auth_error_alerts_and_does_not_try_the_fallback():
     assert result.value is None
     assert (result.failure, result.alert) == ("client_error", True)
     assert len(calls) == 1
+
+
+async def test_a_missing_api_key_alerts_instead_of_crashing(monkeypatch):
+    """The SDK raises its own TypeError for this, on the first call."""
+    client = make_client(SETTINGS)
+    monkeypatch.setattr(client, "api_key", None)
+    monkeypatch.setattr(client, "auth_token", None)
+    monkeypatch.setattr(client, "_token_cache", None)
+    result = await ModelCaller(client, SETTINGS).call("reply", Answer, "sys", _prompt, 60.0)
+    assert (result.value, result.failure, result.alert) == (None, "client_error", True)
+    assert [a.result for a in result.attempts] == ["client_error"]
+
+
+async def test_an_unexpected_error_goes_down_the_ladder(caplog):
+    outcomes = [RuntimeError("secret words"), RuntimeError("secret words"),
+                message(Answer(value="ok"))]  # fmt: skip
+    result, calls = await _run(outcomes)
+    assert result.value == Answer(value="ok")
+    assert _models(calls) == [HAIKU, HAIKU, SONNET]
+    assert "secret words" not in caplog.text
+
+
+async def test_a_reply_that_trickles_in_is_cut_at_the_timeout():
+    """The SDK's own timeout starts again with every piece, so it never fires here."""
+    settings = make_settings(llm_timeout_seconds=0.05)
+    client = FakeClient([])
+
+    async def endless(**_):
+        await asyncio.sleep(5)
+
+    client.messages.create = endless
+    result = await ModelCaller(client, settings).call("reply", Answer, "sys", _prompt, 60.0)
+    assert result.failure == "timeout"
+    assert {a.result for a in result.attempts} == {"timeout"}
 
 
 # --- The budget -----------------------------------------------------------------------------

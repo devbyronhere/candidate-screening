@@ -141,6 +141,11 @@ require_work_permit_upload:
   reason: Non-citizens upload proof of work authorisation before a recruiter calls; citizens never see the step.
   decision: docs/decisions/right-to-work-and-age.md
 
+retention_months:
+  value: 12
+  reason: How long the keep-me question says we keep their details. Assumption, for the client's data protection officer to set. It's only the wording; nothing deletes by it yet.
+  decision: docs/decisions/talent-pool-keep-me-question.md
+
 bicycles_allowed:
   value: false
   reason: Bicycles are out by default; a bicycle-only rider goes to not now and the talent pool.

@@ -39,7 +39,15 @@ from screening.agent.steps import (
     Step,
 )
 from screening.settings import Settings
-from screening.vocab import WEEKDAYS, Attachment, Country, MediaKind, Status, VehicleType
+from screening.vocab import (
+    WEEKDAYS,
+    Attachment,
+    Country,
+    MediaKind,
+    Reason,
+    Status,
+    VehicleType,
+)
 
 # "López", "O'Brien" with either apostrophe, and the short forms real names have: "Ma.", "P.", "y".
 _NAME_WORD = re.compile(r"^[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*\.?$", re.UNICODE)
@@ -803,9 +811,9 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
     """The first thing still needed, in journey order."""
     f, p = state.fields, state.progress
     if p.opted_out:
-        return Step(id="done", kind="waiting")
+        return Step(id="done", kind="waiting", facts={"variant": "opted_out"})
     if p.outcome_told:
-        return _after_outcome(state)
+        return _after_outcome(state, settings)
 
     results = gates.evaluate(state, settings, today)
 
@@ -822,7 +830,13 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
             key = f"plan_to_fix.{gate_name}"
             plan = p.plans.get(gate_name)
             if (plan is None or plan.has_plan is None) and key not in p.gave_up:
-                facts = {"reason": result.reason, "min_age": _min_age(state, settings)}
+                facts: dict = {"reason": result.reason, "min_age": _min_age(state, settings)}
+                if result.reason == Reason.BICYCLE_ONLY:
+                    facts["variant"] = "bicycle"
+                needs = gates.effective_vehicle(state, settings)
+                if gate_name == "licence" and needs is not None:
+                    rule = settings.licence_rules[state.country][needs]
+                    facts["needed_licences"] = list(rule.classes)
                 return _ask(state, key, kind="plan", facts=facts)
         return None
 
@@ -916,7 +930,8 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
     if missing("start_date"):
         return _ask(state, "start_date")
     if f.start_date is not None and p.start_date_relative and unconfirmed("start_date_confirm"):
-        return _confirm(state, "start_date_confirm", {"start_date": f.start_date.isoformat()})
+        facts = {"start_date": f.start_date.isoformat(), "today": today.isoformat()}
+        return _confirm(state, "start_date_confirm", facts)
 
     if missing("experience_years"):
         return _ask(state, "experience")
@@ -925,7 +940,8 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
         # No options: "yes" and "no" don't say what to change.
         return _ask(state, "confirm", kind="reask", reask_reason="what_to_change")
     if unconfirmed("confirm"):
-        return _confirm(state, "confirm", {"readback": readback_facts(state)})
+        facts = {"readback": readback_facts(state), "today": today.isoformat()}
+        return _confirm(state, "confirm", facts)
 
     return _outcome_step(state, settings, today)
 
@@ -942,14 +958,15 @@ def pending_step(state: CandidateState, settings: Settings, today: date) -> Step
     return step if step.id == state.last_step else None
 
 
-def _after_outcome(state: CandidateState) -> Step:
+def _after_outcome(state: CandidateState, settings: Settings) -> Step:
     if state.status in (Status.QUALIFIED, Status.VERIFIED):
         # Booking, optional questions and the keep-me question follow the upload (journey order);
         # until the upload page exists we wait here, resending the link if they write.
         return Step(id="upload", kind="waiting", upload_link=True)
     p = state.progress
     if (state.fields.keep_me is None or p.keep_me_pending) and "keep_me" not in p.gave_up:
-        return Step(id="keep_me", kind="ask", options=YES_NO)
+        facts = {"retention_months": settings.retention_months}
+        return Step(id="keep_me", kind="ask", options=YES_NO, facts=facts)
     return Step(id="done", kind="waiting")
 
 
@@ -959,6 +976,7 @@ def _outcome_step(state: CandidateState, settings: Settings, today: date) -> Ste
         "status": outcome.status.value,
         "reason": outcome.reason.value if outcome.reason else None,
         "ready_by": outcome.ready_by.isoformat() if outcome.ready_by else None,
+        "today": today.isoformat(),
     }
     if outcome.status == Status.QUALIFIED:
         return Step(
@@ -970,7 +988,7 @@ def _outcome_step(state: CandidateState, settings: Settings, today: date) -> Ste
         outcome=outcome.status,
         outcome_reason=outcome.reason,
         options=YES_NO,
-        facts=facts,
+        facts=facts | {"retention_months": settings.retention_months},
     )
 
 

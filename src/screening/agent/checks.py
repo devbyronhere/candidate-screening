@@ -22,7 +22,7 @@ from screening.agent.redaction import has_id_number
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.agent.wording import Wording, code_parts
+from screening.agent.wording import Wording, reply_parts
 from screening.settings import Settings
 from screening.vocab import Language
 
@@ -62,12 +62,18 @@ _HIRED_RE = re.compile(
 )
 _CONDITIONAL_RE = re.compile(r"\b(si|if|unless|a menos que)\b[^.?!]{0,60}$", re.IGNORECASE)
 _MONEY_RE = re.compile(
-    r"(\d+(?:[.,]\d+)?\s*(€|\$|(eur|euros?|pesos|mxn|usd)\b)|(€|\$)\s*\d+|"
+    r"(\d+(?:[.,]\d+)?\s*(€|\$|(eur|euros?|pesos|mxn|usd)\b)|(€|\$)\s*\d+(?:[.,]\d+)?|"
     r"\b(salario|sueldo|pago|cobrar[aá]s|wage|salary|per hour|por hora|a la hora)\b)",
     re.IGNORECASE,
 )
+# "A las 2 tiendas", "a las 3 o elegir" and "at 2 of these" count stores. "A las 8 o 9" is a time.
+_NOT_COUNTING = (
+    r"(?!\s+(?:tiendas?|stores?|of|de\s+(?:estas|esas|ellas|las)|"
+    r"o\s+(?!a\b|\d)|or\s+(?!at\b|\d))\b)"
+)
 _TIME_RE = re.compile(
-    r"(\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(h|am|pm|hrs)\b|\ba las \d{1,2}\b|\bat \d{1,2}\b)",
+    r"(\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(h|am|pm|hrs)\b|"
+    rf"\b(?:a las|at) \d{{1,2}}\b{_NOT_COUNTING})",
     re.IGNORECASE,
 )
 _MONTH_WORDS = (
@@ -75,7 +81,8 @@ _MONTH_WORDS = (
     r"january|february|march|april|may|june|july|august|september|october|november|december"
 )
 _DATE_RE = re.compile(
-    rf"(\b\d{{1,2}}(?: de)? (?:{_MONTH_WORDS})\b|\b(?:{_MONTH_WORDS}) \d{{1,2}}\b|"
+    rf"(\b\d{{1,2}}(?: de)? (?:{_MONTH_WORDS})\b(?:,?(?: del?)? 20\d{{2}}\b)?|"
+    rf"\b(?:{_MONTH_WORDS}) \d{{1,2}}\b(?:,? 20\d{{2}}\b)?|"
     r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b)",
     re.IGNORECASE,
 )
@@ -89,10 +96,10 @@ _SECURE_LINK_RE = re.compile(r"\b(enlace|liga|link)\b", re.IGNORECASE)
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "full_name": ("nombre", "llamas", "name"),
     "age_18_plus": ("años", "edad", "age", "older", "18"),
-    "right_to_work": ("permiso", "trabajar", "right to work", "permit", "papeles"),
+    "right_to_work": ("nacionalidad", "ciudadan", "tarjeta", "citizen", "nationality", "card"),
     "location": ("vives", "código postal", "barrio", "colonia", "zona", "live", "postcode", "area"),
     "own_vehicle": ("vehículo", "moto", "coche", "carro", "vehicle"),
-    "vehicle_type": ("vehículo", "moto", "coche", "carro", "scooter", "vehicle", "car"),
+    "vehicle_type": ("vehículo", "moto", "coche", "carro", "ciclomotor", "vehicle", "car"),
     "licence_class": ("carnet", "licencia", "permiso", "licence", "license"),
     "insured_for_rider": ("seguro", "insurance", "insured"),
     "availability": ("jornada", "tiempo", "fines de semana", "full", "part", "weekend"),
@@ -120,11 +127,13 @@ class AllowedFacts:
     numbers: set[str] = field(default_factory=set)
     dates: set[date] = field(default_factory=set)
     times: set[str] = field(default_factory=set)
-    money_allowed: bool = False
     words: set[str] = field(default_factory=set)
+    job_facts: list[str] = field(default_factory=list)  # what the client lets us say, word for word
+    pay: set[str] = field(default_factory=set)  # the amounts in them
 
     def snapshot(self) -> dict[str, list[str]]:
         return {
+            "job_facts": list(self.job_facts),
             "numbers": sorted(self.numbers),
             "dates": sorted(d.isoformat() for d in self.dates),
             "times": sorted(self.times),
@@ -193,9 +202,16 @@ def build_allowed_facts(
         add_text(message)
     for job_fact in settings.public_job_facts:
         add_text(job_fact)
-        if _MONEY_RE.search(job_fact):
-            facts.money_allowed = True
+        facts.job_facts.append(job_fact)
+        facts.pay |= _pay_in(job_fact)
+    if "retention_months" in step.facts:
+        facts.numbers.add(str(step.facts["retention_months"]))
     return facts
+
+
+def _pay_in(text: str) -> set[str]:
+    """The amounts of money in a text: "9" for "9 €/hora", not the other numbers around it."""
+    return {n for match in _MONEY_RE.finditer(text) for n in _numbers_in(match.group(0))}
 
 
 @dataclass
@@ -217,16 +233,18 @@ def check_asks(reply: Reply, step: Step, **_: object) -> str | None:
     return None if reply.asks in allowed else "asks_mismatch"
 
 
-def placeholders_for(step: Step, state: CandidateState) -> set[str]:
+def placeholders_for(step: Step, state: CandidateState, settings: Settings) -> set[str]:
     """The placeholders code can fill in a reply for this step."""
     link = {"upload_link"} if step.upload_link else set()
-    return set(PLACEHOLDERS & set(code_parts(step, state))) | link
+    return set(PLACEHOLDERS & set(reply_parts(step, state, settings))) | link
 
 
-def check_schema(reply: Reply, step: Step, state: CandidateState, **_: object) -> str | None:
+def check_schema(
+    reply: Reply, step: Step, state: CandidateState, settings: Settings, **_: object
+) -> str | None:
     if not reply.text.strip():
         return "empty_text"
-    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - placeholders_for(step, state)
+    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - placeholders_for(step, state, settings)
     return "unknown_placeholder" if unknown else None
 
 
@@ -292,7 +310,11 @@ def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
 
 
 def check_invented_money(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
-    return "invented_money" if _MONEY_RE.search(reply.text) and not facts.money_allowed else None
+    """Pay can be mentioned once the client has approved a job fact that states it, and then only
+    with an amount from that fact."""
+    if not _MONEY_RE.search(reply.text):
+        return None
+    return "invented_money" if not facts.pay or _pay_in(reply.text) - facts.pay else None
 
 
 def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:

@@ -57,6 +57,8 @@ class ExtractRequest:
     today: str
     country: str
     language: str
+    # Open memory items, so the model can name the id of one this message changes or settles.
+    memory: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

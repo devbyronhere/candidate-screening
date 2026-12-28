@@ -167,7 +167,10 @@ async def test_no_recap_when_there_is_nothing_left_to_pick_up(settings, status):
     assert result.step is not None
     assert result.step.kind == "waiting"
     assert "Seguimos donde lo dejamos" not in result.text
-    assert gateway.reply_requests[0].step["returning"] is False
+    # A goodbye is pre-written; the other one goes to the model, told there's nothing to pick up.
+    assert [r.step["returning"] for r in gateway.reply_requests] == (
+        [False] if status == Status.QUALIFIED else []
+    )
 
 
 async def test_a_recap_opens_a_question_after_a_pause(settings):
@@ -307,8 +310,8 @@ def _at_the_read_back(settings, country: Country = "ES", language: Language = "e
 
 
 NO_LINK = [
-    ("ES", "es", "Un recruiter te mandará un enlace seguro"),
-    ("MX", "es", "Un recruiter te mandará una liga segura"),
+    ("ES", "es", "Un reclutador te mandará un enlace seguro"),
+    ("MX", "es", "Un reclutador te mandará una liga segura"),
     ("ES", "en", "A recruiter will send you a secure link"),
 ]
 
@@ -339,7 +342,7 @@ async def test_qualified_with_no_link_says_a_recruiter_sends_one(
 
 async def test_a_model_reply_that_explains_the_missing_link_goes_out(settings):
     state = _at_the_read_back(settings)
-    text = "¡Genial, Lucía! Cumples todo. Un recruiter te enviará un enlace para tus papeles."
+    text = "¡Genial, Lucía! Cumples todo. Un reclutador te enviará un enlace para tus papeles."
     gateway = FakeGateway(extractions=[ex(confirmation="yes")], replies=[_reply(text, "upload")])
     result = await run_turn(state, Inbound(text="sí"), [], gateway, settings, CLOCK)
     assert (result.text, result.used_fallback) == (text, False)
@@ -495,6 +498,87 @@ async def test_a_store_given_up_front_still_gets_the_country_named(settings):
     assert lines[-1] == "¿Te valen todas?"
 
 
+async def test_choices_sent_as_buttons_are_not_handed_to_the_model_to_type_out(settings):
+    state = _state(last_step="full_name")
+    gateway = FakeGateway([ex(full_name="Ana López Ruiz")])
+    result = await _turn(state, "Ana López Ruiz", gateway, settings)
+    assert result.buttons == ["Sí", "No"]
+    request = gateway.reply_requests[0]
+    assert "options" not in request.parts
+    assert "options" not in request.placeholders
+    # With buttons off, the choices have to be in the text again.
+    gateway = FakeGateway([ex(full_name="Ana López Ruiz")])
+    off = make_settings(interactive_messages_enabled=False)
+    result = await _turn(state, "Ana López Ruiz", gateway, off)
+    assert result.buttons == []
+    assert gateway.reply_requests[0].parts["options"] == "Sí, No"
+
+
+async def test_the_extraction_sees_open_memory_with_its_ids(settings):
+    state = _state(last_step="start_date")
+    add = MemoryOp(op="add", id=None, words="mi DNI es 12345678Z",
+                   interpretation="Away in March, DNI 12345678Z", field=None,
+                   time_frame="March 2027", flag=None)  # fmt: skip
+    apply_memory_ops(state, [add, add], CLOCK.now(), settings)
+    state.memory.items[1].status = "resolved"
+    gateway = FakeGateway()
+    await _turn(state, "al final no me voy", gateway, settings)
+    request = gateway.extract_requests[0]
+    assert [i["id"] for i in request.memory] == ["m1"]
+    prompt = extract_user_message(request)
+    assert '"open_memory"' in prompt
+    assert "Away in March" in prompt
+    assert "12345678" not in prompt
+
+
+def _not_now_state() -> CandidateState:
+    state = _state(last_step="confirm")
+    state.fields.own_vehicle = False
+    state.progress.outcome_told = True
+    state.status = Status.NOT_NOW
+    return state
+
+
+async def test_code_adds_the_consent_question_after_the_models_words(settings):
+    reply = _reply("Gracias, lo vemos más adelante.", "keep_me")
+    gateway = FakeGateway(replies=[reply])
+    result = await _turn(_not_now_state(), "hola", gateway, settings)
+    assert result.text.startswith("Gracias, lo vemos más adelante.\n¿Guardamos tus datos hasta 12")
+    assert result.text.count("?") == 1
+    request = gateway.reply_requests[0]
+    assert request.max_chars + len(request.parts["keep_me"]) < settings.reply_max_chars
+    assert not result.used_fallback
+
+
+async def test_a_goodbye_is_pre_written_so_it_promises_nothing(settings):
+    state = _not_now_state()
+    state.last_step = "keep_me"
+    state.progress.keep_me_pending = True
+    state.fields.keep_me = "no"
+    gateway = FakeGateway([ex(keep_me="yes")])
+    result = await _turn(state, "sí", gateway, settings)
+    assert result.text == "¡Gracias! Si necesitas algo, escríbeme."
+    assert gateway.reply_requests == []
+    assert not result.used_fallback
+    # A question still gets a real answer.
+    gateway = FakeGateway([ex(questions=["¿Cuánto se cobra?"])])
+    await _turn(result.state, "¿cuánto se cobra?", gateway, settings)
+    assert [r.step["id"] for r in gateway.reply_requests] == ["done"]
+
+
+async def test_stop_is_confirmed_without_the_model(settings):
+    gateway = FakeGateway([ex(opt_out=True)])
+    result = await _turn(_state(last_step="full_name"), "STOP", gateway, settings)
+    assert result.text.startswith("Hecho, no te escribiremos más")
+    assert gateway.reply_requests == []
+
+
+async def test_the_country_is_only_handed_over_when_it_has_to_be_said(settings):
+    gateway = FakeGateway()
+    await _turn(_state(last_step="full_name"), "hola", gateway, settings)
+    assert "country_name" not in gateway.reply_requests[0].parts
+
+
 STEP_IDS = [
     "full_name", "age_18_plus", "right_to_work", "location", "own_vehicle", "vehicle_type",
     "licence_years_held", "insured_for_rider", "availability", "preferred_schedule",
@@ -509,7 +593,8 @@ STEP_IDS = [
 def test_every_fallback_renders_with_no_leftover_placeholders(step_id, language, country):
     state = CandidateState(phone="+34600000001", country=country, language=language)
     state.fields.full_name = "Lucía Ferrer Gil"
-    step = Step(id=step_id, kind="ask", facts={"min_age": 18}, upload_link=step_id == "upload")
+    facts = {"min_age": 18, "retention_months": 12, "needed_licences": ["A1", "A2"]}
+    step = Step(id=step_id, kind="ask", facts=facts, upload_link=step_id == "upload")
     text = fallback_text(step, state)
     assert re.findall(r"\{(\w+)\}", text) in ([], ["upload_link"])
     assert Wording.default().has(step_id)

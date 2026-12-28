@@ -57,7 +57,7 @@ async def test_an_ordinary_message_goes_out_as_it_is():
 def test_the_safe_wording_is_safe(language, country):
     state = CandidateState(phone="+34600000031", country=country, language=language)
     assert "{" not in safe_text(state)
-    assert "recruiter" in safe_text(state)
+    assert ("reclutador" if language == "es" else "recruiter") in safe_text(state)
 
 
 async def test_a_blocked_reply_is_stored_as_sent_and_flagged(engine, settings, monkeypatch):

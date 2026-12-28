@@ -156,3 +156,46 @@ def test_an_english_candidate_never_gets_a_spanish_question(settings, text):
 def test_money_is_allowed_when_the_client_approved_a_pay_fact():
     settings = make_settings(public_job_facts=["Pago: 9 €/hora brutos"])
     assert _check(settings, "Pagamos 9 €/hora. ¿Qué carnet tienes?").ok
+    assert "invented_money" in _check(settings, "Pagamos 25 €. ¿Qué carnet tienes?").problems
+
+
+def test_only_the_pay_in_a_job_fact_is_an_amount():
+    settings = make_settings(public_job_facts=["Pago: 9 €/hora, 40 horas a la semana"])
+    assert "invented_money" in _check(settings, "Pagamos 40 €. ¿Qué carnet tienes?").problems
+
+
+def test_the_model_is_given_the_approved_job_facts():
+    facts = ["Pago: 9 €/hora brutos"]
+    chat = _chat(settings := make_settings(public_job_facts=facts))
+    allowed = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+    assert allowed.snapshot()["job_facts"] == facts
+
+
+@pytest.mark.parametrize(
+    ("text", "is_time"),
+    [
+        ("¿Quieres apuntarte a las 2 tiendas o elegir?", False),
+        ("¿Te apuntas a las 3 o prefieres elegir?", False),
+        ("Would you like to work at 2 of these, or all?", False),
+        ("Would you like to work at 2 stores?", False),
+        ("El turno empieza a las 8.", True),
+        ("El turno empieza a las 8 de la tarde.", True),
+        ("El turno empieza a las 8 o a las 9.", True),
+        ("El turno empieza a las 8 o 9.", True),
+        ("The shift starts at 8 or 9.", True),
+    ],
+)
+def test_counting_stores_is_not_a_time(settings, text, is_time):
+    assert ("invented_time" in _check(settings, text).problems) is is_time
+
+
+@pytest.mark.parametrize(
+    ("said", "ok"),
+    [("1 de marzo de 2028", True), ("1 March 2028", True), ("March 1, 2028", True),
+     ("1 de marzo", False), ("1 de marzo de 2029", False)],
+)  # fmt: skip
+def test_a_date_in_another_year_needs_its_year(settings, said, ok):
+    chat = _chat(settings)
+    chat.state.ready_by = date(2028, 3, 1)
+    problems = _check(settings, f"Lo retomamos el {said}. ¿Qué carnet tienes?", chat=chat).problems
+    assert ("invented_date" not in problems) is ok

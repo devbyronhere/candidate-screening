@@ -42,12 +42,14 @@ from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
 from screening.agent.steps import Step
-from screening.agent.wording import Wording, code_parts, fallback_text
+from screening.agent.wording import (
+    Wording,
+    button_labels,
+    fallback_text,
+    reply_parts,
+)
 from screening.clock import Clock, Stopwatch, local_date
 from screening.settings import Settings
-
-# WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
-WHATSAPP_MAX_BUTTONS = 3
 
 
 @dataclass(frozen=True)
@@ -183,21 +185,27 @@ async def _run(
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
-    parts = code_parts(step, new_state)
+    parts = reply_parts(step, new_state, settings)
     opening = _opening_line(new_state, step, inbound, upload_link)
+    # Consent to keep their details is always the agreed wording, so code puts it after the reply.
+    consent = f"\n{parts['keep_me']}" if "keep_me" in parts else ""
     # The limit is for the message as they get it, so what code adds counts and the model gets
     # what's left. Only the upload link doesn't.
     limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
     inserted = sum(len(parts[key]) for key in PLACEHOLDERS if key in parts)
-    max_chars = limit - len(opening) - inserted
+    max_chars = limit - len(opening) - inserted - len(consent)
+    # Nothing left to ask, so there's nothing for the model to word, and left to itself it
+    # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
+    goodbye = step.id == "done" and (new_state.progress.opted_out or not extraction.questions)
+    pre_written = goodbye or max_chars <= 0
     request = _reply_request(
-        new_state, step, parts, facts.snapshot(), chat, inbound, max_chars, returning
+        new_state, step, parts, facts.snapshot(), chat, inbound, max_chars, returning, settings
     )
     reply: Reply | None = None
     problems: list[str] = []
     shadow: list[str] = []
     alert = False
-    for round_ in (1, 2):
+    for round_ in () if pre_written else (1, 2):
         started = stopwatch.elapsed()
         result = await gateway.reply(request, stopwatch.remaining(settings.turn_budget_seconds))
         attempts += result.attempts
@@ -217,12 +225,14 @@ async def _run(
         problems = checked.problems
         request = _with_fix(request, problems)
 
-    used_fallback = reply is None
+    used_fallback = reply is None and not pre_written
     if reply is not None:
         raw = _with_ai_notice(_without_stray_emoji(reply.text, new_state, step), new_state)
         if len(raw) > max(max_chars, len(reply.text)):  # too long with the notice added
             raw = fallback_text(step, new_state)  # which opens with it too
             used_fallback = True
+        else:
+            raw += consent
     else:
         raw = fallback_text(step, new_state)
         if returning:
@@ -236,7 +246,7 @@ async def _run(
     return TurnResult(
         state=new_state,
         text=text,
-        buttons=_buttons(step, new_state, settings),
+        buttons=button_labels(step, new_state, settings),
         step=step,
         alert=alert,
         used_fallback=used_fallback,
@@ -347,6 +357,11 @@ def _extract_request(
         today=today.isoformat(),
         country=state.country,
         language=state.language,
+        memory=[
+            redact_all(i.model_dump(mode="json", include={"id", "interpretation", "time_frame"}))
+            for i in state.memory.items
+            if i.status == "open"
+        ],
     )
 
 
@@ -359,6 +374,7 @@ def _reply_request(
     inbound: Inbound,
     max_chars: int,
     returning: bool,
+    settings: Settings,
 ) -> ReplyRequest:
     memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
@@ -370,7 +386,7 @@ def _reply_request(
             "returning": returning,
         },
         parts=parts,
-        placeholders=sorted(placeholders_for(step, state)),
+        placeholders=sorted(placeholders_for(step, state, settings)),
         allowed_facts=facts,
         memory=memory,
         history=[*chat, {"role": "candidate", "text": inbound.shown}],
@@ -399,15 +415,6 @@ def _fill(text: str, parts: dict[str, str], upload_link: str | None) -> str:
     for key, value in values.items():
         text = text.replace("{" + key + "}", value)
     return text
-
-
-def _buttons(step: Step, state: CandidateState, settings: Settings) -> list[str]:
-    if not settings.interactive_messages_enabled or not step.options:
-        return []
-    if len(step.options) > WHATSAPP_MAX_BUTTONS:
-        return []
-    wording = Wording.default()
-    return [wording.option(o, state.language, state.country) for o in step.options]
 
 
 def apply_memory_ops(

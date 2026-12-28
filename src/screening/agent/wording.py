@@ -17,7 +17,7 @@ import yaml
 
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.settings import CONFIG_DIR
+from screening.settings import CONFIG_DIR, Settings
 from screening.vocab import WEEKDAYS, Country, Language
 
 FALLBACKS_PATH = CONFIG_DIR / "messages" / "fallbacks.yaml"
@@ -64,9 +64,25 @@ class Wording:
         return self.label("options", option_id, language, country)
 
 
-def format_date(value: date, language: Language) -> str:
-    month = _MONTHS[language][value.month - 1]
-    return f"{value.day} de {month}" if language == "es" else f"{value.day} {month}"
+def format_date(value: date, language: Language, today: date | None = None) -> str:
+    """With its year when that isn't this year: someone who turns 18 in March 2028 shouldn't read
+    "1 March" and come back in seven weeks."""
+    of = " de " if language == "es" else " "
+    text = f"{value.day}{of}{_MONTHS[language][value.month - 1]}"
+    return f"{text}{of}{value.year}" if today and value.year != today.year else text
+
+
+def format_experience(years: float, language: Language, country: Country) -> str:
+    """ "6 meses" rather than "0.5 años", and never more than one decimal."""
+
+    def unit(name: str) -> str:
+        return Wording.default().label("readback", name, language, country)
+
+    if 0 < years < 1:
+        months = max(1, round(years * 12))
+        return f"{months} {unit('month' if months == 1 else 'months')}"
+    shown = f"{round(years, 1):g}"
+    return f"{shown} {unit('year' if shown == '1' else 'years')}"
 
 
 def format_grid(grid: dict[str, list[str]], language: Language, country: Country) -> str:
@@ -90,7 +106,7 @@ def format_store_list(stores: list[dict[str, Any]]) -> str:
     return "\n".join(f"{i}. {s['name']} ({s['km']:g} km)" for i, s in enumerate(stores, 1))
 
 
-def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
+def format_readback(facts: dict[str, Any], state: CandidateState, today: date | None = None) -> str:
     """The read-back as short lines, built from stored values only."""
     w = Wording.default()
     lang, country = state.language, state.country
@@ -113,18 +129,18 @@ def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
     if facts.get("availability"):
         avail = w.option(facts["availability"], lang, country)
         sched = facts.get("preferred_schedule")
-        lines.append(f"• {avail}" + (f", {w.option(sched, lang, country)}" if sched else ""))
+        hours = label(sched) if sched == "flexible" else sched and w.option(sched, lang, country)
+        lines.append(f"• {avail}" + (f", {hours}" if hours else ""))
     if facts.get("shift_grid"):
         lines.append(f"• {format_grid(facts['shift_grid'], lang, country)}")
     if facts.get("start_date"):
-        start = format_date(date.fromisoformat(facts["start_date"]), lang)
+        start = format_date(date.fromisoformat(facts["start_date"]), lang, today)
         lines.append(f"• {label('start')}: {start}")
     years = facts.get("experience_years")
     if years is not None:
         platforms = facts.get("experience_platforms") or []
         apps = ", ".join(w.label("platforms", p, lang, country) for p in platforms)
-        unit = label("year" if years == 1 else "years")
-        exp = f"{years:g} {unit}" + (f" ({apps})" if apps else "")
+        exp = format_experience(years, lang, country) + (f" ({apps})" if apps else "")
         lines.append(f"• {label('experience')}: {exp}")
     return "\n".join(line for line in lines if line)
 
@@ -162,10 +178,11 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     w = Wording.default()
     lang, country = state.language, state.country
     f = step.facts
-    parts: dict[str, str] = {
-        "name": first_name(state),
-        "country_name": w.label("countries", country, lang, country),
-    }
+    today = date.fromisoformat(f["today"]) if "today" in f else None
+    joiner = f" {w.label('joiners', 'or', lang, country)} "
+    parts: dict[str, str] = {"name": first_name(state)}
+    if step.name_country or step.id == "right_to_work":  # anywhere else, the model repeats it
+        parts["country_name"] = w.label("countries", country, lang, country)
     if "min_age" in f:
         parts["min_age"] = str(f["min_age"])
     if "stores" in f:
@@ -179,19 +196,45 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     if "grid" in f:
         parts["grid"] = format_grid(f["grid"], lang, country)
     if "start_date" in f:
-        parts["start_date"] = format_date(date.fromisoformat(f["start_date"]), lang)
+        parts["start_date"] = format_date(date.fromisoformat(f["start_date"]), lang, today)
     if "readback" in f:
-        parts["readback"] = format_readback(f["readback"], state)
+        parts["readback"] = format_readback(f["readback"], state, today)
     if f.get("ready_by"):
-        parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang)
+        parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang, today)
+    if f.get("needed_licences"):
+        *most, last = [w.option(c, lang, country) for c in f["needed_licences"]]
+        parts["needed"] = joiner.join([", ".join(most), last] if most else [last])
+    if "retention_months" in f:
+        months = parts["retention_months"] = str(f["retention_months"])
+        parts["keep_me"] = w.text("keep_me", lang, country, retention_months=months)
     if step.kind == "outcome" and f.get("reason"):
         parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
     if step.options:
         labels = [w.option(o, lang, country) for o in step.options]
         parts["options"] = ", ".join(labels)
         if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
-            joiner = f" {w.label('joiners', 'or', lang, country)} "
             parts["options"] = joiner.join(label.lower() for label in labels)
+    return parts
+
+
+# WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
+WHATSAPP_MAX_BUTTONS = 3
+
+
+def button_labels(step: Step, state: CandidateState, settings: Settings) -> list[str]:
+    """The labels sent as buttons, or nothing when the choices have to be in the text."""
+    if not settings.interactive_messages_enabled or len(step.options) > WHATSAPP_MAX_BUTTONS:
+        return []
+    return [Wording.default().option(o, state.language, state.country) for o in step.options]
+
+
+def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[str, str]:
+    """``code_parts`` as the reply call gets them. Choices that go out as buttons are left out, or
+    the model types them into the message as well. A clarify question still has to say which two
+    things it's asking about."""
+    parts = code_parts(step, state)
+    if step.kind != "clarify" and button_labels(step, state, settings):
+        parts.pop("options", None)
     return parts
 
 
@@ -211,6 +254,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"{step.id}.{step.reask_reason}"
     elif step.name_country:
         key = f"{step.id}.name_country"
+    elif step.facts.get("variant"):
+        key = f"{step.id}.{step.facts['variant']}"
     if not step.upload_link and w.has(f"{key}.no_link"):
         key = f"{key}.no_link"
     return w.text(key, state.language, state.country, **parts)
