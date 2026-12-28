@@ -11,14 +11,14 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy.exc import StatementError
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, select
 
 from conftest import Chat, ex
 from fakes import FakeGateway
 from screening.agent.machine import Inbound
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
-from screening.db import make_engine, session_scope
+from screening.db import session_scope
 from screening.models import Candidate, Event, TurnTrace
 from screening.settings import REPO_ROOT
 from screening.store import candidates as store
@@ -27,14 +27,6 @@ from screening.vocab import Status
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
 PHONE = "whatsapp:+34600000001"
-
-
-@pytest.fixture
-def engine(settings, tmp_path: Path):
-    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
-    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
-    yield engine
-    engine.dispose()
 
 
 def test_migrations_build_the_same_schema_as_the_models(tmp_path: Path):

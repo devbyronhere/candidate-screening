@@ -9,19 +9,18 @@ import re
 from base64 import b64decode
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
 from argon2 import PasswordHasher
 from fastapi import FastAPI
 from itsdangerous import TimestampSigner
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, select
 from starlette.testclient import TestClient
 
 from screening.agent.geo import StoreDistance
 from screening.clock import FixedClock
-from screening.db import make_engine, session_scope
+from screening.db import session_scope
 from screening.models import Event, PortalSession
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
@@ -52,14 +51,6 @@ def recruiters() -> list[dict[str, Any]]:
 @pytest.fixture
 def web_settings(recruiters) -> Settings:
     return load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": True})
-
-
-@pytest.fixture
-def engine(web_settings, tmp_path: Path):
-    engine = make_engine(web_settings, f"sqlite:///{tmp_path / 'web.db'}")
-    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
-    yield engine
-    engine.dispose()
 
 
 class FakePanel:
