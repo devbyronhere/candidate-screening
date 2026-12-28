@@ -49,6 +49,7 @@ class Call(BaseModel):
 
     value: dict[str, Any] | None = None
     failure: FailureKind | None = None
+    alert: bool = False  # a failure a retry can't fix, so replay raises the same alert
     attempts: list[dict[str, Any]] | None = None  # as recorded, for the llm_calls checks later
 
     @model_validator(mode="after")
@@ -170,7 +171,7 @@ def _attempts(call: Literal["extract", "reply"], recorded: Call) -> list[Attempt
 
 
 def _failed(call: Literal["extract", "reply"], recorded: Call) -> CallResult[Any]:
-    return CallResult(None, _attempts(call, recorded), recorded.failure)
+    return CallResult(None, _attempts(call, recorded), recorded.failure, alert=recorded.alert)
 
 
 class RecordingGateway:
@@ -214,5 +215,5 @@ class RecordingGateway:
 def _record(result: CallResult[Any]) -> Call:
     attempts = [asdict(a) for a in result.attempts]
     if result.value is None:
-        return Call(failure=result.failure or "bad_output", attempts=attempts)
+        return Call(failure=result.failure or "bad_output", alert=result.alert, attempts=attempts)
     return Call(value=result.value.model_dump(mode="json"), attempts=attempts)

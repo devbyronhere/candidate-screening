@@ -181,6 +181,16 @@ async def test_replay_fills_a_partial_extraction_and_replays_failures():
     gateway.end_turn()
 
 
+async def test_replay_keeps_the_alert_on_a_failure_a_retry_cant_fix():
+    gateway = _gateway(t1=TurnCalls(extract=[Call(failure="client_error", alert=True)],
+                                    reply=[Call(failure="timeout")]))  # fmt: skip
+    gateway.begin_turn("t1")
+    got = await gateway.extract(REQUEST, 1.0)
+    assert (got.failure, got.alert) == ("client_error", True)
+    assert not (await gateway.reply(None, 1.0)).alert  # type: ignore[arg-type]
+    gateway.end_turn()
+
+
 async def test_replay_is_strict_about_missing_and_unused_calls():
     gateway = _gateway(t1=TurnCalls(extract=[Call(value={}), Call(value={})]))
     gateway.begin_turn("t1")

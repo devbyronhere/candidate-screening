@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -120,6 +120,7 @@ class Settings(_Frozen):
     llm_max_retries: int = Field(ge=0)
     llm_bad_output_retries: int = Field(ge=0)
     llm_retry_max_tokens: int = Field(gt=0)
+    llm_schema_in_prompt_calls: list[Literal["extract", "reply"]]
     turn_budget_seconds: float = Field(gt=0)
     holding_message_after_seconds: float = Field(gt=0)
 

@@ -33,6 +33,8 @@ class Attempt:
     attempt: int
     ms: int
     result: Literal["ok"] | FailureKind
+    input_tokens: int | None = None  # None when no reply arrived (a timeout, an API error)
+    output_tokens: int | None = None
 
 
 @dataclass

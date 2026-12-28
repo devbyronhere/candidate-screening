@@ -6,6 +6,10 @@
        ├ refusal: straight to the fallback model
        └ 400, 401, 402, 403, 404: give up with an alert, a retry fails the same way
 
+A call named in ``llm_schema_in_prompt_calls`` sends its schema to the main model as
+instructions and checks the reply in code, since the schema is too complex to enforce there. The
+fallback model always gets the schema enforced.
+
 Every try is recorded as an Attempt with a reason code, never message text. The whole ladder
 stays inside the budget the turn hands it.
 """
@@ -33,15 +37,46 @@ _MIN_TRY_SECONDS = 1.0  # Below this a call can't finish, so don't start one.
 
 
 class MessagesAPI(Protocol):
-    # A read-only callable rather than a method, so the SDK's parse (explicit keyword
-    # parameters) and the test fakes (**kwargs) both fit.
+    # Read-only callables rather than methods, so the SDK's (explicit keyword parameters)
+    # and the test fakes (**kwargs) both fit.
     @property
     def parse(self) -> Callable[..., Awaitable[Any]]: ...
+
+    @property
+    def create(self) -> Callable[..., Awaitable[Any]]: ...
 
 
 class AnthropicLike(Protocol):
     @property
     def messages(self) -> MessagesAPI: ...
+
+
+def _cached(text: str) -> list[dict[str, Any]]:
+    return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
+
+
+def schema_in_prompt(output_type: type[BaseModel]) -> str:
+    """The schema as instructions, for a call whose schema is too complex to enforce.
+
+    Haiku 5.5's enforced JSON outputs cap how complex a schema can be (16 nullable fields, and a
+    compiled grammar size limit), and the extraction schema is over both. So the main model
+    reads the schema here and ``read_json`` checks the reply with the same Pydantic model.
+    """
+    schema = json.dumps(output_type.model_json_schema(), ensure_ascii=False)
+    return (
+        "\n\nReply with one JSON object and nothing else: no prose, no code fence. It must match"
+        " this JSON schema exactly, with every field present and null when not stated:\n" + schema
+    )
+
+
+def read_json[T: BaseModel](message: Any, output_type: type[T]) -> T:
+    """The reply's text as ``output_type``. Raises ValidationError if it doesn't match."""
+    text = "".join(
+        block.text for block in message.content if getattr(block, "type", None) == "text"
+    ).strip()
+    if text.startswith("```"):  # tolerated, though the prompt asks for none
+        text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    return output_type.model_validate_json(text)
 
 
 def make_client(settings: Settings) -> anthropic.AsyncAnthropic:
@@ -111,25 +146,47 @@ class ModelCaller:
                 number += 1
                 started = stopwatch.elapsed()
 
-                def record(result: Any, model: str = model, n: int = number, t: float = started):
-                    ms = int((stopwatch.elapsed() - t) * 1000)
-                    attempts.append(Attempt(name, model, n, ms, result))  # type: ignore[arg-type]
+                usage: list[Any] = [None]  # filled once a reply arrives, for its token counts
 
-                try:
-                    message = await self._client.messages.parse(
-                        model=model,
-                        max_tokens=max_tokens,
-                        system=[
-                            {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
-                        ],
-                        messages=[{"role": "user", "content": user_message(feedback)}],
-                        output_format=output_type,
-                        output_config={"effort": s.llm_effort},
-                        timeout=anthropic.Timeout(
-                            min(s.llm_timeout_seconds, remaining),
-                            connect=s.llm_connect_timeout_seconds,
-                        ),
+                def record(
+                    result: Any,
+                    model: str = model,
+                    n: int = number,
+                    t: float = started,
+                    usage: list[Any] = usage,
+                ):
+                    ms = int((stopwatch.elapsed() - t) * 1000)
+                    tokens_in = getattr(usage[0], "input_tokens", None)
+                    tokens_out = getattr(usage[0], "output_tokens", None)
+                    attempts.append(
+                        Attempt(name, model, n, ms, result, tokens_in, tokens_out)  # type: ignore[arg-type]
                     )
+
+                request: dict[str, Any] = {
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "messages": [{"role": "user", "content": user_message(feedback)}],
+                    "output_config": {"effort": s.llm_effort},
+                    "timeout": anthropic.Timeout(
+                        min(s.llm_timeout_seconds, remaining),
+                        connect=s.llm_connect_timeout_seconds,
+                    ),
+                }
+                try:
+                    if name in s.llm_schema_in_prompt_calls and model == s.llm_model:
+                        message = await self._client.messages.create(
+                            system=_cached(system + schema_in_prompt(output_type)), **request
+                        )
+                        usage[0] = getattr(message, "usage", None)
+                        stop = getattr(message, "stop_reason", None)
+                        parsed = read_json(message, output_type) if stop == _STOP_OK else None
+                    else:
+                        message = await self._client.messages.parse(
+                            system=_cached(system), output_format=output_type, **request
+                        )
+                        usage[0] = getattr(message, "usage", None)
+                        stop = getattr(message, "stop_reason", None)
+                        parsed = getattr(message, "parsed_output", None)
                 except (
                     ValidationError,
                     json.JSONDecodeError,
@@ -144,8 +201,6 @@ class ModelCaller:
                     failure = kind
                     break
                 else:
-                    stop = getattr(message, "stop_reason", None)
-                    parsed = getattr(message, "parsed_output", None)
                     if stop == _STOP_OK and isinstance(parsed, output_type):
                         record("ok")
                         return CallResult(parsed, attempts)
