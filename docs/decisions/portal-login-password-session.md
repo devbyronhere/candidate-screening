@@ -3,7 +3,7 @@ title: Portal login with a password and a signed session cookie
 status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment
-backed_by: [../investigations/portal-stack.md]
+backed_by: [../investigations/portal-stack.md, ../investigations/sqladmin-vs-django-admin.md]
 settings: [session_cookie_days]
 ---
 # Portal login with a password and a signed session cookie

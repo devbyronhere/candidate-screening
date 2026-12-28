@@ -3,7 +3,7 @@ title: Settings live in config, admin panel comes after the gate
 status: agreed
 date: 2026-12-26
 basis: Judgment
-backed_by: none
+backed_by: [../investigations/sqladmin-vs-django-admin.md]
 settings: all, listed below
 ---
 # Settings live in config, admin panel comes after the gate

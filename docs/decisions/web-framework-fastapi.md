@@ -3,7 +3,7 @@ title: One FastAPI service for the webhook, upload page, booking and portal
 status: agreed
 date: 2026-12-28
 basis: Judgment
-backed_by: [../investigations/portal-stack.md]
+backed_by: [../investigations/portal-stack.md, ../investigations/sqladmin-vs-django-admin.md]
 settings: none
 ---
 # One FastAPI service for the webhook, upload page, booking and portal
@@ -33,8 +33,14 @@ Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin p
 - **Byron's challenge:** Django's built-in admin and login would help later, above all for tuning settings in a browser. Is FastAPI's simplicity worth giving that up?
 - **What Django would buy:** a mature admin (filters, search, inline editing of child rows, per-group permissions, change history), built-in users, sessions, CSRF and password reset, and a Spanish admin UI. It would turn the v2 "full admin panel" idea (sized L) into a small job.
 - **What it would cost:** the riskiest part of our build, the background turn (two Claude calls, up to 60 s, holding message, lock per candidate), is a plain asyncio task in FastAPI but needs a worker or thread in Django, whose ORM is only partly async. It would also mean reworking three proposed decisions (SQLModel, the hand-built login, admin timing) a day before hand-in.
-- **Chosen: FastAPI plus [SQLAdmin](https://github.com/aminalaee/sqladmin)** (Judgment). It keeps the async core simple and adds an admin panel over our own tables (settings overrides, stores, recruiters) behind our login. That brings settings editing forward from v2 to after the gate, at low cost.
-- **What we give up against Django admin**, and how we cover it, is in the review page and [why we chose it](../why-we-chose.md). The SQLAdmin feature list is being checked against its docs; results go in an investigation note.
+- **Chosen: FastAPI plus [SQLAdmin](https://github.com/smithyhq/sqladmin)** (Judgment, checked against its docs in [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). It keeps the async core simple and adds an admin panel over our own tables (settings overrides, stores, recruiters) behind our login. That brings settings editing forward from v2 to after the gate, at low cost.
+- **What we give up against Django admin** (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)):
+  - no inline editing of a store's zones and vehicle rules on one page, and no editing straight from the list
+  - no Spanish admin UI
+  - no CSRF token, so we add Starlette CSRF middleware (proposed)
+  - no user model or password reset, which our plan hand-built anyway
+  - no history page; we turn on its audit backend into our own table and add a read-only view
+- **Not lost, which surprised us:** roles and groups, audit hooks, form errors from our Pydantic checks, search, filters, export, bulk actions, SQLModel and async. Pin the version, since it's still 0.x.
 - **Would switch to Django if:** the client wants many admin users with fine-grained roles, or a self-serve Spanish back office run by their own staff.
 
 ## Risks

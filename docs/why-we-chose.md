@@ -307,7 +307,7 @@
   - One service is simpler to host, test and explain than two.
   - SQLAdmin gives a working admin over our own tables (settings, stores, recruiters) for little work, so settings editing moves from v2 to after the gate.
 - **Not:** Django. I looked at it seriously because its admin and login would help with tuning settings. But it makes the async turn harder, and switching a day before hand-in meant reworking three decisions.
-- **What I gave up:** Django admin's polish, per-group permissions, built-in change history and Spanish UI. Our own event log covers history, and two roles (admin, recruiter) are easy to code.
+- **What I gave up (checked against SQLAdmin's docs):** inline editing of a store's child rows, editing from the list page, a Spanish admin UI, a CSRF token (we add middleware) and password reset. SQLAdmin now has roles, groups and an audit log of its own, so those weren't lost.
 - **Would change if:** the client wants many admin users with fine-grained roles, a Spanish self-serve back office, or mandates another stack.
 - **Detail:** [One FastAPI service](decisions/web-framework-fastapi.md)
 
