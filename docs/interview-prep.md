@@ -4,9 +4,11 @@
 
 ## At a glance
 
+**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates. **Designed only:** the upload page, "verified", booking, the ranked queue and the recruiter's sign-off button. Answers below describe the full design, so say which is which.
+
 **The six biggest calls, one line each**
 1. **The candidate starts the chat on WhatsApp,** so the 24 h window is open and we collect everything in one sitting. Fixes "60% don't answer calls" by not calling at all. ([24 h window](decisions/whatsapp-first-24h-window.md))
-2. **Code runs the conversation, the model doesn't.** A state machine owns stages, gates and outcomes. Claude only reads messages into fields and words replies. (Proposed, [technical design](technical-design.md))
+2. **Code runs the conversation, the model doesn't.** A state machine owns stages, gates and outcomes. Claude only reads messages into fields and words replies. ([technical design](technical-design.md))
 3. **No ID numbers or document photos in WhatsApp.** The Business Policy forbids it and the penalty can be a permanent ban, so documents go to our own upload page. ([WhatsApp boundary](decisions/whatsapp-boundary.md))
 4. **Only verified candidates reach a recruiter.** Qualified people upload a licence photo first, then book their own call. Fixes "80% of recruiter time on unqualified people". ([outcomes](decisions/outcomes-and-statuses.md), [licence upload](decisions/licence-upload-before-recruiter.md))
 5. **A person confirms every rejection,** and fixable fails become "not now" with a ready-by date instead of a dead end. GDPR art. 22 and the AI Act. ([human sign-off](decisions/human-sign-off-on-outcomes.md))
@@ -29,8 +31,8 @@
 - A job ad has a WhatsApp link or QR code. The candidate taps it and sends "Hola, quiero ser repartidor".
 - A friendly AI dispatcher asks the screening questions, one idea per message, in Spanish or English. Several answers in one message are fine.
 - It sorts them into **qualified**, **not now** (fixable, with a date) or **not eligible** (a recruiter confirms first).
-- Qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call with one tap.
-- Recruiters open a mobile portal: a ranked queue of verified people, each with a summary and full transcript.
+- Recruiters open a portal: a list they can filter and search, each person with a summary and full transcript.
+- Designed next: qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call with one tap. The list becomes a ranked queue.
 
 **How it flows.**
 ```
@@ -48,7 +50,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Code owns the rules:** every gate and outcome is plain, testable code, so a bad model answer can only ever mean "ask again", never "reject" ([technical design](technical-design.md)).
 - **Compliance designed in, not bolted on:** no IDs in chat, a human on every rejection, separate consent for the talent pool.
 - **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so tuning one is a one-line YAML change and a push, never a code change. No live tuning, so the repo is always the truth ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
-- **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [roadmap](roadmap.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](../README.md#built-to-extend)).
+- **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [roadmap](roadmap.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](technical-design.md#built-to-extend)).
 
 ---
 
@@ -212,10 +214,10 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"How do you test an LLM conversation?"**
 - Unit tests for the licence table, status rules, settings and parsing. No LLM needed.
-- 17 scripted scenarios, one YAML file each, every one in 3 to 5 wordings (Spain Spanish, Mexico Spanish, English, typos and slang). About 60 runs.
-- A simulated candidate: an LLM plays 6 to 10 personas, each with a hidden true profile, so fields are still checked exactly. 5 runs each, 80% pass bar, skipped by default.
+- 30 scripted scenarios, one YAML file each, most in several wordings (Spain Spanish, Mexico Spanish, English, typos and slang). 25 can run today, 5 wait for features or runner support.
+- Planned, not built: a simulated candidate, where an LLM plays 6 to 10 personas, each with a hidden true profile, so fields are still checked exactly. 5 runs each, 80% pass bar, skipped by default.
 - A scorecard per run: field accuracy, correct outcome, turns, re-asks, message length, language match.
-- **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows (proposed tech decision).
+- **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows.
 - Links: [evals](decisions/evals-with-claude-as-baseline.md), [pytest and YAML scenarios](decisions/evals-pytest-yaml-scenarios.md), [scenarios](../evals/scenarios.md), research: [simulated candidates](investigations/simulated-candidate-evals.md).
 
 **"Isn't Claude grading Claude?"**
@@ -232,7 +234,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 ## Technical architecture
 
-**Status: proposed, may change after review.** These come from the technical review and [technical-design.md](technical-design.md). Each answer links its decision record in [decisions](decisions/README.md), all still proposed. Tooling has no question of its own: [Python 3.13, uv and ruff](decisions/python-tooling-uv-ruff.md).
+These come from the technical review and [technical-design.md](technical-design.md). Each answer links its decision record, and the [decisions index](decisions/README.md) has the status of each. Tooling has no question of its own: [Python 3.14, uv and ruff](decisions/python-tooling-uv-ruff.md).
 
 **TL;DR:** one FastAPI service on one always-on machine. Code runs a state machine. Claude extracts and words replies. Twilio gets a 200 at once and the reply goes out later via REST.
 
@@ -312,7 +314,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **"Which LLM and why?"**
 - Claude Haiku 5.5 on the direct API for the demo, with synthetic data. Fast and cheap for short chats. Fallback Sonnet 5.6.
 - Production is undecided on purpose: it's gated on a signed DPA, retention terms, EU hosting and our eval. Shortlist: Haiku on Bedrock EU or Vertex eu, GPT-6 Luna on Azure EU Data Zone, Gemini 3.5 Flash-Lite on Vertex eu. No client preference means Haiku on Bedrock EU.
-- Cost doesn't decide it: small tiers are about USD 20 to 90 a week at 10K candidates.
+- Cost doesn't decide it: we measured about 1.5 cents a screening on Haiku, so about USD 150 a week at 10K candidates. The vendor comparison was done earlier on smaller token estimates.
 - My first pass leaned towards Anthropic, so I redid it as a neutral comparison with the same questions per vendor.
 - Links: [LLM choice](decisions/llm-choice.md), research: [neutral comparison](investigations/llm-neutral-comparison.md), [first pass, superseded](investigations/llm-choice-first-pass.md).
 
@@ -359,7 +361,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **TL;DR:** the LLM is the cheap part. WhatsApp fees and templates matter more, and they're still small.
 
 **"What does one screening cost?"**
-- LLM: about $0.008 per 20-turn chat on Haiku with caching, $0.014 without. On Sonnet, about $0.15 and $0.28.
+- LLM: about 1.5 cents a screening on Haiku, measured in live runs. On Sonnet it would be about 32 cents. The early estimate was $0.008, before the schema went into the prompt ([how we call Claude](decisions/claude-calls-json-outputs-two-step.md)).
 - Twilio adds $0.005 per message. My arithmetic, not a doc figure: 20 outbound replies is about $0.10, so Twilio, not the LLM, is the bigger per-chat cost. Our notes don't say whether inbound messages are charged too.
 - Meta: since 1 Oct 2026, service messages in the window carry no Meta fee up to 1,000 a month per number, then a small fee our notes don't pin down. Utility templates are paid even inside the window, about USD 0.02 in Spain, 0.01 in Mexico.
 - Links: research: [Claude API](investigations/claude-api-for-extraction.md), [Twilio sandbox](investigations/twilio-sandbox-limits.md), [24 h window](decisions/whatsapp-first-24h-window.md).
@@ -402,10 +404,10 @@ ad link ─► WhatsApp chat (24 h window open)
 **"How do you know extraction is accurate?"**
 - Today, from our own scenarios: 17 scripts, about 60 wording variants, a simulated candidate with a hidden true profile. Field accuracy is checked exactly in code.
 - In the product: a code validator decides what's accepted, every field carries confidence and the raw text, ambiguous gate answers get a choice question, and a read-back step asks "anything wrong?" before the outcome.
-- Honest bit: no real conversations yet, and simulated users are too cooperative, which flatters the agent. I don't have an accuracy number until the evals run. The first pilot week should sample real transcripts against recruiter judgement.
+- Honest bit: no real conversations yet, and simulated users are too cooperative, which flatters the agent. The numbers we do have are on the [eval scorecard](eval-scorecard.md), from scripted chats. The first pilot week should sample real transcripts against recruiter judgement.
 
 **"What happens at 10x volume, 10K candidates a week?"**
-- LLM: still cheap. About USD 20 to 90 a week across small tiers per the neutral comparison.
+- LLM: still cheap. About USD 150 a week, from the measured 1.5 cents a screening.
 - Rate limits: the Start tier gives 4,000 requests a minute per model. My arithmetic: 10K chats × 20 turns × 2 calls is about 400K calls a week, roughly 40 a minute on average. Peaks could be many times that, so test it.
 - WhatsApp: 1,000 free service messages a month per number goes fast, so in-window messages start carrying a Meta fee. Our notes don't have that per-message rate.
 - Architecture: SQLite, one machine and the in-app scheduler are single-instance. The pilot path is Postgres, a queue and worker, object storage. The state machine and settings don't change.
@@ -473,9 +475,8 @@ ad link ─► WhatsApp chat (24 h window open)
 - 60% don't answer calls. 80% of recruiter time goes on unqualified candidates.
 
 **LLM** ([Claude API](investigations/claude-api-for-extraction.md), [neutral comparison](investigations/llm-neutral-comparison.md), [simulated candidates](investigations/simulated-candidate-evals.md))
-- About $0.008 per 20-turn chat on Haiku 5.5 with caching, $0.014 without. Sonnet 5.6 about $0.15 and $0.28.
-- Token assumption: about 28,000 cached input, 5,000 fresh input, 2,500 output per conversation.
-- About USD 20 to 90 a week at 10K candidates across small tiers. Claude on Bedrock or Vertex EU about 10% extra.
+- Measured: about 1.5 cents a screening on Haiku 5.5, about 32 cents if Sonnet 5.6 did every extraction.
+- About USD 150 a week at 10K candidates. Claude on Bedrock or Vertex EU about 10% extra.
 - SDK default 10 minute timeout and 2 retries. Start tier 4,000 requests a minute per model. $5 minimum top-up.
 - Cache: 512 token minimum, reads at 0.1x on Haiku, 5 minute lifetime.
 - Haiku 5.5 scores 98.1% of English on Global-MMLU in Spanish. Retirement no sooner than 7 Oct 2027.

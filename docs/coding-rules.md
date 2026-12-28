@@ -1,6 +1,6 @@
 # Coding rules
 
-**Status: in progress.** The core build enforces the rules marked **checked** below; the rest land with the webhook, scheduler, uploads and portal. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
+**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check, or wait for the upload page. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
 
 ## Checked today
 | Rule | Check |
@@ -36,8 +36,8 @@
 | Scheduled jobs are plain functions that take a row id, keep no in-memory state, and mark the row done in the same transaction as the send, so a rerun sends nothing. Due items live in the database, never only in APScheduler | A test that runs each job twice and checks one send (the stalled-turn retry: `tests/test_stall_retry.py`) | [scheduler](decisions/scheduler-in-app-due-items.md) |
 | Every upload read, write and delete goes through one storage module, never direct file paths, so moving photos from the volume to a bucket is swapping one module. This move blocks the pilot worker | Code review; a test that the module is the only code touching the uploads folder | [uploads](decisions/document-upload-storage.md) |
 
-## To collect before the build (from other agreed decisions)
-Listed here so nothing is missed when the stub is finished:
+## Other agreed rules
+From other decisions, still to be sorted into the tables above with their check:
 - Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
 - Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).

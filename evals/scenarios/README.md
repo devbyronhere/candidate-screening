@@ -37,7 +37,7 @@ language: es                        # language of the candidate's first message
 dialect: es-ES                      # es-ES, es-MX, es-VE, en. Only labels the wording
 phone: "+34 600 000 008"            # synthetic. Spain +34 600 000 0xx, Mexico +52 55 0000 0xxx
 clock_start: "2027-01-13T10:00:00+01:00"   # fake clock, a Wednesday. "el lunes" = 18 Jan
-settings:                           # overrides on config/defaults.py, by setting name
+settings:                           # overrides on the YAML settings in config/, by setting name
   insurance_reask_enabled: true
 fixtures: {}                        # test data changes, see below
 

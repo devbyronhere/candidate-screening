@@ -38,7 +38,7 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 - **Call 2, reply** gets the cached tone guide, the memory, the chat, the [allowed facts](reply-checks-and-allowed-facts.md) and the step, and returns `text`, `asks`, `language` and `acknowledges`. Code runs the reply checks; on an enforced fail, one regenerate (a rare third call).
 - **Why two calls matters more now:** code picks the step between the calls, so the reply can be given exactly the right facts and checked against that step. One call (option B) couldn't.
 - **Watch in evals:** the bigger extraction schema may lower Haiku accuracy, and thinking counts toward `llm_max_tokens`. It did need raising, from 1,024 to 2,048 (29 Dec).
-- **Cost:** about one cent per conversation on Haiku with all add-ons.
+- **Cost:** about 1.5 cents per conversation on Haiku, measured in live runs. The $0.008 in the options table was the estimate before that.
 
 ## Update: extraction schema in the prompt
 **TL;DR:** Haiku 5.5 can't enforce a schema as big as ours, so for the extract call the main model gets the schema written into its instructions, and our Pydantic model checks the reply. The reply call and the Sonnet fallback still get it enforced. Agreed by Byron on 28 Dec 2026.

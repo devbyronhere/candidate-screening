@@ -267,7 +267,7 @@
 - **Because:**
   - Every rule becomes plain, testable code.
   - A bad model answer can only lead to a re-ask, never a wrong outcome. The model never sets a status.
-  - Six add-ons fix the one weak spot, wording, and it still costs about one cent per conversation on Haiku.
+  - Six add-ons fix the one weak spot, wording, and it still costs about 1.5 cents per conversation on Haiku.
 - **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
 - **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
 - **Would change if:** evals show replies still feel scripted after the add-ons.
@@ -278,7 +278,7 @@
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
-  - About $0.008 per 20-turn chat on Haiku.
+  - It's cheap: about 1.5 cents a screening on Haiku, measured in live runs.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
 - **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
   - **Not Sonnet for every extraction:** it works, but it's about 23 times the cost (32 cents a screening instead of 1.5) and slower.
