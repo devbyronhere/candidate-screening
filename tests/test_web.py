@@ -504,7 +504,7 @@ def test_list_shows_every_candidate_with_its_columns(client, people):
     assert "Not now" in html
     assert "Not eligible" in html
     assert "No licence" in html  # reason
-    assert "2027-03-01" in html  # ready by
+    assert "01 Mar 2027" in html  # ready by
     assert "Asked about pay" in html  # flag
     assert "Moped" in html
     assert "28010" in html
@@ -611,7 +611,7 @@ def test_detail_shows_summary_stores_and_the_transcript_in_order(client, engine,
     assert "msg-in" in html
     assert "msg-out" in html
     assert "Recorded" in html
-    assert "Simulated: nudge_24h" in html
+    assert "Simulated: Nudge 24h" in html
     assert "$0.02" in html
 
 

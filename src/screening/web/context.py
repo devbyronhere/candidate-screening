@@ -37,6 +37,10 @@ def make_templates() -> Jinja2Templates:
     env.filters["humanise"] = labels.humanise
     env.filters["status_label"] = labels.status_label
     env.filters["sent_via_label"] = labels.sent_via_label
+    env.filters["flag_label"] = labels.flag_label
+    env.filters["value_label"] = labels.value_label
+    env.filters["date_label"] = labels.date_label
+    env.globals["LANGUAGE_LABELS"] = labels.LANGUAGE_LABELS
     env.globals["STATUS_LABELS"] = labels.STATUS_LABELS
     env.globals["COUNTRY_LABELS"] = labels.COUNTRY_LABELS
     env.globals["PICO_CSS"] = PICO_CSS
