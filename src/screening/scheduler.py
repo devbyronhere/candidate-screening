@@ -37,7 +37,7 @@ from screening.agent.gateway import ModelGateway
 from screening.agent.machine import pending_step
 from screening.agent.nudges import Phase, still_wanted, window_open
 from screening.agent.state import CandidateState
-from screening.agent.wording import nudge_text
+from screening.agent.wording import nudge_text, safe_text
 from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock, run_stored_turn
 from screening.db import session_scope
@@ -171,10 +171,9 @@ async def _send_nudge(
         if sender is None:
             return skip("window_closed")
 
-        sent = await send_safely(sender, outbound)
-        store.record_outbound(session, row, outbound.text, clock, sent_via=sent.sent_via,
-                              status=sent.status, template=outbound.template,
-                              cost_usd=sent.cost_usd)  # fmt: skip
+        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        store.record_delivery(session, row, delivery, clock, outbound.template)
+        sent = delivery.result
         detail = {"rule_id": rule_id, "phase": phase, "status": sent.status}
         store.log_event(session, clock, "scheduler", "nudge_sent", row.id, detail)
         outcome = "failed" if sent.status == "failed" else "sent"

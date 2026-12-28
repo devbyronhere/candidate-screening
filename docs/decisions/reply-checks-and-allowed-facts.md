@@ -9,7 +9,7 @@ settings: [reply_checks, reply_max_chars_by_step, public_job_facts]
 # Checking every reply before it's sent, and the allowed facts it's checked against
 
 ## At a glance
-- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Nine checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
+- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Eleven checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
 - **Why:** option A lets the model write freely so replies feel natural (see [agent architecture](agent-architecture-state-machine.md), add-on 6). The checks keep that freedom safe. But checks that are too strict block good, natural replies, so only checks that protect against real harm are enforced.
 - **Basis:** Judgment.
 - **What would change it:** shadow data showing a shadow check catches real problems (move it to enforce), or an enforced check firing on good replies (loosen it).
@@ -46,6 +46,7 @@ send(reply, buttons=build_buttons(step))
 | No ID or photo requests in the chat | Enforce | WhatsApp policy ([boundary](whatsapp-boundary.md)). Blocks only requests to send an ID or photo in the chat, or mentions of identity documents (DNI, NIE, CURP, INE). Checked sentence by sentence (29 Dec): a sentence may name a document only if it has the upload link and doesn't also say "here" or "in this chat". So "sube una foto de tu carnet de conducir en este enlace" passes and "mándamela aquí o en este enlace" doesn't. Asking for the ID number itself is always blocked |
 | No ID numbers in the reply | Enforce | Echoing a typed DNI would be bad. Runs before links are inserted, so upload tokens can't trigger it |
 | No outcome before sign-off | Enforce | A human confirms rejections ([human sign-off](human-sign-off-on-outcomes.md)). Blocks only definite outcome statements ("no has sido seleccionado"), not conditional explanations ("si no tienes A2 todavía, para esta tienda no podrías empezar") or quotes ("me rechazaron en Glovo"). "You're hired" is always blocked |
+| Says how documents go (29 Dec) | Enforce | On the upload step only. With a link, the message must contain it. With none, it must say a recruiter will send one. Without this, "qualified" could go out with no next step |
 | Invented money, times, dates, URLs | Enforce | The highest-harm invention: a promised wage or a made-up shift |
 | Regenerate, then fallback | Always on | The safety net; the chat never stalls |
 | Required step words | Shadow | A backup in case `asks` is wrong. Wide word lists per language and country, and the option labels count ("¿Te dieron A1, A2 o B?" passes). Enforce only if shadow data shows `asks` can't be trusted |
@@ -56,6 +57,15 @@ send(reply, buttons=build_buttons(step))
 | `acknowledges` keyword check | Dropped | If the model wrongly claims it acknowledged a remark, the remark just goes unmentioned, a small slip. The judge catches it in evals |
 
 All modes live in one setting, `reply_checks`, one entry per check, with the defaults above.
+
+### What code guarantees, whatever the model writes (29 Dec)
+**TL;DR:** three things are too important to leave to a check that can only regenerate. Defaults taken in the build, Byron to review.
+
+| Guarantee | How |
+|---|---|
+| The first message says it's an AI | If the model's text doesn't, code puts the pre-written notice in place of its greeting. Too long with it added: the pre-written message goes instead. "One second…" and "give me a moment" get it too when they come first |
+| No placeholder reaches a candidate | The model is offered only the placeholders this step can fill. **The last line:** `send_safely`, the one way out, looks for `{like_this}` in every message, nudges included. If it finds one it sends safe pre-written wording, logs an error and flags the candidate `message_blocked`, since that wording says a recruiter will write |
+| No upload link yet, no promise of one | With no link configured, the step says so. Both the model and the pre-written wording say a recruiter will send a secure link |
 
 **Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([roadmap](../roadmap.md#2-next-features)).
 

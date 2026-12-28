@@ -71,6 +71,7 @@ class ReplyChecks(_Frozen):
     invented_times: CheckMode
     invented_dates: CheckMode
     invented_urls: CheckMode
+    upload_link: CheckMode
     step_words: CheckMode
     language: CheckMode
     other_numbers: CheckMode

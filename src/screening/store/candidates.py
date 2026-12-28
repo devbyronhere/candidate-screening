@@ -10,6 +10,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
+import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -31,8 +32,10 @@ from screening.models import (
     Summary,
     TurnTrace,
 )
+from screening.sending import Delivery
 from screening.settings import Settings
 from screening.text import fold
+from screening.vocab import Attachment
 
 # The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
 # a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
@@ -154,6 +157,7 @@ def record_inbound(
     button_id: str | None = None,
     pin: tuple[float, float] | None = None,
     media_count: int = 0,
+    attachment: Attachment | None = None,
 ) -> Message | None:
     """Store an incoming message. Returns None when this Twilio message was already stored, so
     a retried webhook never runs a turn twice.
@@ -170,7 +174,8 @@ def record_inbound(
         button_id = button_id[:BUTTON_ID_MAX_LENGTH]  # our ids are short; anything longer is junk
     message = Message(candidate_id=row.id, direction="in", body=body, button_id=button_id,
                       latitude=latitude, longitude=longitude, media_count=media_count,
-                      twilio_sid=twilio_sid, status="received", created_at=now)  # fmt: skip
+                      attachment=attachment, twilio_sid=twilio_sid, status="received",
+                      created_at=now)  # fmt: skip
     try:
         with session.begin_nested():
             session.add(message)
@@ -201,10 +206,46 @@ def record_outbound(
     return message
 
 
+BLOCKED_FLAG = "message_blocked"
+
+
+def record_delivery(
+    session: Session, row: Candidate, delivery: Delivery, clock: Clock, template: str | None = None
+) -> Message:
+    """Store what ``send_safely`` sent. If it had to swap in the safe wording, flag the candidate:
+    that wording says a recruiter will write to them."""
+    sent = delivery.result
+    if delivery.blocked and BLOCKED_FLAG not in row.flags:
+        _add_flag(session, row, BLOCKED_FLAG)
+        log_event(session, clock, "agent", BLOCKED_FLAG, row.id)
+    return record_outbound(session, row, delivery.text, clock, sent_via=sent.sent_via,
+                           status=sent.status, template=template,
+                           cost_usd=sent.cost_usd)  # fmt: skip
+
+
+def _add_flag(session: Session, row: Candidate, flag: str) -> None:
+    """Into the stored state as well as the column, so later turns keep it."""
+    state = CandidateState.model_validate(row.state)
+    state.add_flag(flag)
+    row.state = state.model_dump(mode="json")
+    row.flags = list(state.flags)
+    session.add(row)
+
+
 def shown(message: Message) -> str:
     """The message as a transcript shows it, with a stand-in for a pin or a file."""
-    has_pin = message.latitude is not None and message.longitude is not None
-    return message_shown(message.body, has_pin=has_pin, media_count=message.media_count)
+    return message_shown(message.body, message.attachment)
+
+
+def forget_pins(session: Session, message: Message) -> None:
+    """Drop the coordinates of ``message`` and any pin before it, once they're no longer needed:
+    the turn has turned them into a postcode. That a pin was shared stays."""
+    session.exec(
+        sa.update(Message)
+        .where(col(Message.candidate_id) == message.candidate_id)
+        .where(col(Message.id) <= message.id)
+        .values(latitude=None, longitude=None)
+    )
 
 
 def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMessage]:
@@ -356,11 +397,7 @@ def check_cost_limit(session: Session, row: Candidate, settings: Settings, clock
     spent = spend_usd(session, row.id, settings)
     if not over_limit(spent, settings):
         return False
-    state = CandidateState.model_validate(row.state)
-    state.add_flag(COST_LIMIT_FLAG)
-    row.state = state.model_dump(mode="json")
-    row.flags = list(state.flags)
-    session.add(row)
+    _add_flag(session, row, COST_LIMIT_FLAG)
     detail = {"spent_usd": round(spent, 4), "limit_usd": settings.max_cost_per_screening_usd}
     log_event(session, clock, "agent", COST_LIMIT_FLAG, row.id, detail)
     return True

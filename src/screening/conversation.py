@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import cast
 from weakref import WeakValueDictionary
 
 from sqlalchemy.engine import Engine
@@ -33,13 +34,15 @@ from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
+from screening.agent.wording import safe_text
 from screening.clock import Clock
 from screening.db import session_scope
 from screening.llm.prompts import PROMPT_VERSION
-from screening.sending import Button, Outbound, Senders, SendResult, send_safely
+from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
+from screening.vocab import MediaKind
 
 # One lock per phone, dropped once nobody holds or waits on it. In-process only: the app runs
 # as a single instance (docs/decisions/scheduler-in-app-due-items.md), and the webhook
@@ -117,6 +120,7 @@ def store_inbound(
         message = store.record_inbound(
             session, row, inbound.text, clock, twilio_sid=twilio_sid,
             button_id=inbound.button_id, pin=inbound.pin, media_count=inbound.media_count,
+            attachment=inbound.attachment,
         )  # fmt: skip
         if message is None:
             return None
@@ -153,7 +157,7 @@ async def run_stored_turn(
         async def on_slow(text: str) -> None:
             nonlocal holding_sent
             holding_sent = True
-            await _send_and_record(engine, loaded.candidate_id, phone, text, senders, clock)
+            await _send_and_record(engine, loaded, text, senders, clock)
 
         result = await run_turn(
             loaded.state,
@@ -169,25 +173,26 @@ async def run_stored_turn(
         text = result.text
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
-        sent: SendResult | None = None
+        sent: Delivery | None = None
         if retry_item_id is None or not result.stalled:
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
             sender = senders.pick(outbound, window_open=True)
             assert sender is not None, "a free-text reply inside the window always has a sender"
-            sent = await send_safely(sender, outbound)
+            sent = await send_safely(sender, outbound, safe_text=safe_text(result.state))
 
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
+            message = store.get_message(session, message_id)
             tell_we_gave_up = stall_retry.before_save(
                 session, row, result, message_id=message_id, retry_item_id=retry_item_id,
-                send_status=sent.status if sent else None, settings=settings, clock=clock,
+                send_status=sent.result.status if sent else None, settings=settings, clock=clock,
             )  # fmt: skip
             if not result.stalled:
                 store.save_state(session, row, result.state, clock)
+                store.forget_pins(session, message)
             if sent is not None:
-                store.record_outbound(session, row, text, clock,
-                                      sent_via=sent.sent_via, status=sent.status)  # fmt: skip
+                store.record_delivery(session, row, sent, clock)
             store.save_trace(session, row, result, step_before=loaded.state.last_step,
                              prompt_version=PROMPT_VERSION, message_id=message_id,
                              clock=clock)  # fmt: skip
@@ -201,16 +206,15 @@ async def run_stored_turn(
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
-            await _send_and_record(engine, loaded.candidate_id, phone,
-                                   stall_retry.gave_up_text(loaded.state), senders,
-                                   clock)  # fmt: skip
+            gave_up = stall_retry.gave_up_text(loaded.state)
+            await _send_and_record(engine, loaded, gave_up, senders, clock)
         if sent is None:
             return None
         return InboundResult(
             candidate_id=loaded.candidate_id,
-            reply=text,
-            send=sent,
-            buttons=result.buttons,
+            reply=sent.text,
+            send=sent.result,
+            buttons=[] if sent.blocked else result.buttons,
             step_id=result.step.id if result.step else None,
             stalled=result.stalled,
             holding_sent=holding_sent,
@@ -236,8 +240,10 @@ def _load(
             if message.latitude is not None and message.longitude is not None
             else None
         )
+        media_kind = message.attachment if message.media_count else None
         inbound = Inbound(text=message.body, button_id=message.button_id, pin=pin,
-                          media_count=message.media_count)  # fmt: skip
+                          media_count=message.media_count,
+                          media_kind=cast("MediaKind | None", media_kind))  # fmt: skip
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
@@ -260,10 +266,10 @@ def _buttons(result: TurnResult) -> tuple[Button, ...]:
 
 
 async def _send_and_record(
-    engine: Engine, candidate_id: int, phone: str, text: str, senders: Senders, clock: Clock
+    engine: Engine, loaded: _Loaded, text: str, senders: Senders, clock: Clock
 ) -> None:
-    sent = await send_safely(senders.text, Outbound(to=phone, text=text))
+    outbound = Outbound(to=loaded.phone, text=text)
+    sent = await send_safely(senders.text, outbound, safe_text=safe_text(loaded.state))
     with session_scope(engine) as session:
-        row = store.get_candidate(session, candidate_id)
-        store.record_outbound(session, row, text, clock, sent_via=sent.sent_via,
-                              status=sent.status)  # fmt: skip
+        row = store.get_candidate(session, loaded.candidate_id)
+        store.record_delivery(session, row, sent, clock)

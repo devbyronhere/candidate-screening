@@ -31,6 +31,7 @@ from screening.sending import Senders
 from screening.settings import Settings
 from screening.store import checkpoints
 from screening.twilio_api import TwilioClient, TwilioMessage
+from screening.vocab import MediaKind
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class ParsedInbound:
 
 def parse_webhook(params: dict[str, str]) -> ParsedInbound | None:
     """Read Twilio's inbound fields. None for anything that isn't a WhatsApp message, such as
-    a status callback. Media links are never read: only how many there were."""
+    a status callback. Media links are never read: only how many there were, and their type."""
     sid = params.get("MessageSid") or params.get("SmsMessageSid")
     phone = params.get("From", "")
     if not sid or not phone.startswith(WHATSAPP_PREFIX):
@@ -56,9 +57,22 @@ def parse_webhook(params: dict[str, str]) -> ParsedInbound | None:
         text=params.get("Body", ""),
         button_id=params.get("ButtonPayload") or None,
         pin=_pin(params.get("Latitude"), params.get("Longitude")),
-        media_count=_count(params.get("NumMedia")),
+        media_count=(media_count := _count(params.get("NumMedia"))),
+        media_kind=_media_kind(params.get("MediaContentType0")) if media_count else None,
     )
     return ParsedInbound(sid=sid, phone=phone, inbound=inbound)
+
+
+def _media_kind(content_type: str | None) -> MediaKind:
+    """What kind of file it is, from its type only, so the reply can say the right thing.
+    WhatsApp sends one file per message. Its stickers are WebP, which its photos never are.
+    Twilio's message list, which the catch-up job reads, gives no type: that's "other"."""
+    kind = (content_type or "").lower()
+    if kind.startswith("audio/"):
+        return "voice"
+    if kind.startswith(("image/", "application/")) and kind != "image/webp":
+        return "document"
+    return "other"
 
 
 def _pin(lat: str | None, lon: str | None) -> tuple[float, float] | None:

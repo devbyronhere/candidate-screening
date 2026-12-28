@@ -37,7 +37,7 @@ from screening.agent.steps import (
     Step,
 )
 from screening.settings import Settings
-from screening.vocab import WEEKDAYS, Country, Status, VehicleType
+from screening.vocab import WEEKDAYS, Attachment, Country, MediaKind, Status, VehicleType
 
 _NAME_WORD = re.compile(r"^[^\W\d_]{2,}(?:[-'][^\W\d_]+)*$", re.UNICODE)
 _NAME_MAX_LENGTH = 120  # The database column's length.
@@ -53,20 +53,33 @@ class Inbound:
     button_id: str | None = None
     pin: tuple[float, float] | None = None
     media_count: int = 0
+    media_kind: MediaKind | None = None
+
+    @property
+    def attachment(self) -> Attachment | None:
+        if self.pin is not None:
+            return "pin"
+        return (self.media_kind or "other") if self.media_count else None
 
     @property
     def shown(self) -> str:
-        return message_shown(self.text, has_pin=self.pin is not None, media_count=self.media_count)
+        return message_shown(self.text, self.attachment)
 
 
-def message_shown(text: str, *, has_pin: bool, media_count: int) -> str:
+_ATTACHMENT_SHOWN: dict[str, str] = {
+    "pin": "[location pin]",
+    "voice": "[voice note]",
+    "document": "[photo or document]",
+    "other": "[photo, voice note or file]",
+}
+
+
+def message_shown(text: str, attachment: str | None) -> str:
     """A candidate's message as the chat history and transcripts show it. A pin or a file has no
     text of its own, and a blank line reads as if they said nothing."""
-    if text.strip():
+    if attachment is None:
         return text
-    if has_pin:
-        return "[location pin]"
-    return "[photo, voice note or file]" if media_count else text
+    return f"{text} {_ATTACHMENT_SHOWN[attachment]}".strip()
 
 
 @dataclass
@@ -212,7 +225,11 @@ def apply_extraction(
         if question.strip():
             state.memory.deferred_questions.append(question.strip()[:300])
 
-    _count_attempt(state, ex, asked, applied, settings, id_dropped=was_redacted(inbound.text))
+    if not inbound.media_count:
+        # A voice note may well hold the answer. Not being able to read it is our limit, so it's
+        # never a failed try: we ask them to type it, as many times as they send one.
+        dropped = was_redacted(inbound.text)
+        _count_attempt(state, ex, asked, applied, settings, id_dropped=dropped)
     if "vehicle_type" in p.gave_up:
         p.clarify_options = None
     if "availability" in p.gave_up:

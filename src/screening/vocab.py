@@ -19,6 +19,10 @@ Schedule = Literal["morning", "afternoon", "evening", "flexible"]
 Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 CheckMode = Literal["off", "shadow", "enforce"]
 RightToWorkBasis = Literal["citizen", "permit"]
+# What came with a message, told from its type alone: a file is never opened. "document" is a
+# photo or a PDF; "other" is a sticker, a video or a file whose type we weren't given.
+MediaKind = Literal["voice", "document", "other"]
+Attachment = Literal["pin"] | MediaKind
 
 WEEKDAYS: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 

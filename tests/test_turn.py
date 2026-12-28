@@ -19,7 +19,7 @@ from screening.agent.turn import HistoryMessage, apply_memory_ops, run_turn
 from screening.agent.wording import Wording, fallback_text
 from screening.clock import FixedClock
 from screening.llm.prompts import extract_user_message, reply_user_message
-from screening.vocab import Language, Status
+from screening.vocab import Country, Language, Status
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
 LINK = "https://upload.example.test/u/abc"
@@ -263,8 +263,12 @@ async def test_holding_message_is_sent_when_a_turn_is_slow():
     async def on_slow(text: str) -> None:
         sent.append(text)
 
-    await _turn(_state(), "hola", SlowGateway(), settings, on_slow=on_slow)
+    await _turn(_state(last_step="full_name"), "hola", SlowGateway(), settings, on_slow=on_slow)
     assert sent == ["Un segundo…"]
+    # As the very first thing they get from us, it says it's an AI too.
+    await _turn(_state(), "hola", SlowGateway(), settings, on_slow=on_slow)
+    assert "(IA)" in sent[1]
+    assert sent[1].endswith("Un segundo…")
 
 
 async def test_qualified_outcome_puts_the_upload_link_in(settings):
@@ -282,6 +286,110 @@ async def test_qualified_outcome_puts_the_upload_link_in(settings):
     assert LINK in result.text
     assert result.state.progress.upload_link_sent
     assert isinstance(chat, Chat)
+
+
+def _at_the_read_back(settings, country: Country = "ES", language: Language = "es"):
+    from conftest import Chat
+    from test_machine import _finish_work_fit
+
+    chat = Chat(settings, country=country, language=language)
+    chat.say(full_name="Lucía Ferrer Gil", age_18_plus=True, right_to_work="yes",
+             location_text="28010" if country == "ES" else "03100")  # fmt: skip
+    chat.say(button="store_all")
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="A1")  # covers a moped in both countries
+    chat.say(insured_for_rider="yes")
+    _finish_work_fit(chat)
+    assert chat.asks == "confirm"
+    return chat.state
+
+
+NO_LINK = [
+    ("ES", "es", "Un recruiter te mandará un enlace seguro"),
+    ("MX", "es", "Un recruiter te mandará una liga segura"),
+    ("ES", "en", "A recruiter will send you a secure link"),
+]
+
+
+@pytest.mark.parametrize(("country", "language", "said"), NO_LINK)
+@pytest.mark.parametrize("model_text", [None, "¡Genial! Sube tus documentos: {upload_link}",
+                                        "¡Genial! Cumples los requisitos."])  # fmt: skip
+async def test_qualified_with_no_link_says_a_recruiter_sends_one(
+    settings, country, language, said, model_text
+):
+    """Whether the model fails, uses a link we don't have, or forgets to say how."""
+    state = _at_the_read_back(settings, country, language)
+    bad = Reply(text=model_text, asks=["upload"], language=language, acknowledges=[]) if (
+        model_text) else None  # fmt: skip
+    gateway = FakeGateway(extractions=[ex(confirmation="yes")], replies=[bad, bad])
+    first = await run_turn(state, Inbound(text="sí"), [], gateway, settings, CLOCK)
+    assert first.state.status == Status.QUALIFIED
+    assert said in first.text
+    assert "{" not in first.text
+    assert "upload_link" not in gateway.reply_requests[0].placeholders
+    assert not first.state.progress.upload_link_sent
+    # Writing again after that gets the same answer, not a link that doesn't exist.
+    again = await run_turn(first.state, Inbound(text="¿y ahora?"), [],
+                           FakeGateway(replies=[bad, bad]), settings, CLOCK)  # fmt: skip
+    assert said in again.text
+    assert "{" not in again.text
+
+
+async def test_a_model_reply_that_explains_the_missing_link_goes_out(settings):
+    state = _at_the_read_back(settings)
+    text = "¡Genial, Lucía! Cumples todo. Un recruiter te enviará un enlace para tus papeles."
+    gateway = FakeGateway(extractions=[ex(confirmation="yes")], replies=[_reply(text, "upload")])
+    result = await run_turn(state, Inbound(text="sí"), [], gateway, settings, CLOCK)
+    assert (result.text, result.used_fallback) == (text, False)
+
+
+@pytest.mark.parametrize(
+    ("language", "written", "sent"),
+    [
+        ("es", "¡Hola! Bienvenido a Grupo Sazón. ¿Cómo te llamas?",
+         "Bienvenido a Grupo Sazón. ¿Cómo te llamas?"),
+        ("es", "¿Cómo te llamas?", "¿Cómo te llamas?"),
+        ("en", "Hi there! What's your full name?", "What's your full name?"),
+    ],
+)  # fmt: skip
+async def test_the_first_message_says_it_is_an_ai_when_the_model_forgets(
+    settings, language, written, sent
+):
+    state = _state()
+    state.language = language
+    reply = Reply(text=written, asks=["full_name"], language=language, acknowledges=[])
+    result = await _turn(state, "hola", FakeGateway(replies=[reply]), settings)
+    notice = Wording.default().text("ai_notice", language, "ES")
+    assert result.text == f"{notice} {sent}"
+    assert result.text.count("ola") <= 1  # one greeting
+
+
+async def test_the_ai_notice_is_not_added_twice_or_later(settings):
+    text = "Hi, I'm an AI assistant. What's your full name?"
+    state = _state()
+    state.language = "en"
+    said = Reply(text=text, asks=["full_name"], language="en", acknowledges=[])
+    assert (await _turn(state, "hello", FakeGateway(replies=[said]), settings)).text == text
+    later = _state(last_step="full_name")
+    result = await _turn(later, "eh", FakeGateway(replies=[_reply("¿Tu nombre?", "full_name")]),
+                         settings)  # fmt: skip
+    assert result.text == "¿Tu nombre?"
+
+
+async def test_a_long_first_message_falls_back_rather_than_run_over_the_limit(settings):
+    long = "Te cuento cómo va esto. " * 11 + "¿Cómo te llamas?"
+    result = await _turn(
+        _state(), "hola", FakeGateway(replies=[_reply(long, "full_name")]), settings
+    )
+    assert result.used_fallback
+    assert "(IA)" in result.text
+    assert len(result.text) <= settings.reply_max_chars
+
+
+async def test_a_first_message_that_stalls_still_says_it_is_an_ai(settings):
+    result = await _turn(_state(), "hola", FakeGateway(extractions=[None]), settings)
+    assert result.stalled
+    assert "(IA)" in result.text
 
 
 def test_history_is_trimmed_to_the_setting():

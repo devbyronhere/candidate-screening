@@ -45,6 +45,7 @@
   - The enforcement ladder runs up to a permanent ban. Losing the number stops all screening for the client.
   - WhatsApp Flows don't get around it, they still run inside WhatsApp.
 - **When someone types an ID number anyway (agreed 29 Dec, Byron reviewing):** I chose to take the number out before the message is stored or sent to Claude, and keep the rest, because the same message usually answers the question too. The reply says not to send it here and points to the secure link.
+- **When someone sends a photo or voice note (built 29 Dec, Byron to review):** I chose to always answer it, with a line that fits its type and then the question again, because silence loses the candidate. It's never opened, and never counts as a failed try, since not reading it is our limit.
 - **Not:** dropping the whole message, which makes them repeat a good answer.
 - **Would change if:** written guidance from Meta or the provider that a document type is allowed.
 - **Detail:** [What stays in WhatsApp and what leaves it](decisions/whatsapp-boundary.md)
@@ -254,6 +255,7 @@
   - Allowed facts are rebuilt from stored data each turn, so a corrected date or closed store can never leave a stale fact.
 - **Not:** A/B tests for guards. They'd let real bad replies reach half the candidates. Shadow mode runs on everyone and changes nothing.
 - **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
+- **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
 - **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)

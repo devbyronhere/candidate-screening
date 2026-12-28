@@ -313,12 +313,13 @@ async def test_a_slow_turn_sends_and_stores_the_holding_message(engine):
             return await super().extract(request, budget_seconds)
 
     world = World(engine, settings)
+    await world.say("hola")
     world.gateway = SlowGateway()
-    result = await world.say("hola")
+    result = await world.say("eh")
     assert result.holding_sent
     holding = Wording.default().text("holding", "es", "ES")
-    assert [m.text for m in world.text_sender.sent] == [holding, result.reply]
-    assert [m.body for m in world.outbound()] == [holding, result.reply]
+    assert [m.text for m in world.text_sender.sent][1:] == [holding, result.reply]
+    assert [m.body for m in world.outbound()][1:] == [holding, result.reply]
 
 
 async def test_buttons_come_back_with_the_reply(engine, settings):

@@ -14,12 +14,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
-from screening.agent.checks import FIX_HINTS, PLACEHOLDERS, build_allowed_facts, check_reply
+from screening.agent.checks import (
+    FIX_HINTS,
+    PLACEHOLDERS,
+    build_allowed_facts,
+    check_reply,
+    placeholders_for,
+)
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
 from screening.agent.machine import (
@@ -134,10 +141,9 @@ async def _run(
         attempts += result.attempts
         if result.value is None:
             mark("extract", started, result.failure or "failed")
-            wording = Wording.default()
             return TurnResult(
                 state=state,
-                text=wording.text("hold", state.language, state.country),
+                text=_on_its_own("hold", state),
                 stalled=True,
                 alert=result.alert,
                 attempts=attempts,
@@ -163,6 +169,10 @@ async def _run(
     step = next_step(new_state, settings, today)
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
+    if step.upload_link and not upload_link:
+        # No link to give: from here on nothing offers one, and the wording says a recruiter
+        # sends it.
+        step = step.model_copy(update={"upload_link": False})
     mark("decide", started, step.id)
     # "Let's pick up where we left off" only when there's something left to pick up.
     returning = returning and step.kind not in ("outcome", "waiting")
@@ -171,8 +181,12 @@ async def _run(
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
     parts = code_parts(step, new_state)
+    opening = _opening_line(new_state, step, inbound, upload_link)
+    # The opening line counts towards the message's length, so the model gets what's left.
+    limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    max_chars = limit - len(opening)
     request = _reply_request(
-        new_state, step, parts, facts.snapshot(), chat, inbound, settings, returning
+        new_state, step, parts, facts.snapshot(), chat, inbound, max_chars, returning
     )
     reply: Reply | None = None
     problems: list[str] = []
@@ -186,7 +200,9 @@ async def _run(
         if result.value is None:
             mark(f"reply_{round_}", started, result.failure or "failed")
             break
-        checked = check_reply(result.value, step, new_state, facts, settings, today)
+        checked = check_reply(
+            result.value, step, new_state, facts, settings, today, max_chars=max_chars
+        )
         shadow += checked.shadow
         mark(f"checks_{round_}", started, "ok" if checked.ok else ",".join(checked.problems))
         if checked.ok:
@@ -198,16 +214,18 @@ async def _run(
 
     used_fallback = reply is None
     if reply is not None:
-        raw = reply.text
+        raw = _with_ai_notice(reply.text, new_state)
+        if len(raw) > max(max_chars, len(reply.text)):  # too long with the notice added
+            raw = fallback_text(step, new_state)  # which opens with it too
+            used_fallback = True
     else:
         raw = fallback_text(step, new_state)
         if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
     text = _fill(raw, parts, upload_link)
-    if was_redacted(inbound.text):
-        text = f"{_id_boundary_text(new_state, step, upload_link)} {text}"
-    if step.upload_link and upload_link:
+    text = f"{opening} {text}".strip()
+    if step.upload_link:
         new_state.progress.upload_link_sent = True
     mark_asked(new_state, step)
     return TurnResult(
@@ -224,6 +242,39 @@ async def _run(
         allowed_facts=facts.snapshot() if settings.trace_store_allowed_facts else None,
         applied=applied,
     )
+
+
+# "IA" or "AI" in capitals only: "ai" is part of too many words, and "ia" of none we'd write.
+_SAYS_AI_RE = re.compile(r"\b(?:IA|AI)\b|(?i:inteligencia artificial|artificial intelligence)")
+_GREETING_RE = re.compile(
+    r"^\s*¡?(?:hola|buenas|hi|hello|hey)\b[^.!?¿]{0,80}[.!]\s*", re.IGNORECASE
+)
+
+
+def _with_ai_notice(text: str, state: CandidateState) -> str:
+    """The first message always says it comes from an AI, whoever wrote it. When the text doesn't,
+    the pre-written notice takes the place of its greeting. Later messages come back untouched."""
+    if state.last_step is not None or _SAYS_AI_RE.search(text):
+        return text
+    notice = Wording.default().text("ai_notice", state.language, state.country)
+    return f"{notice} {_GREETING_RE.sub('', text)}"
+
+
+def _on_its_own(key: str, state: CandidateState) -> str:
+    """A pre-written line sent as a whole message, which can be the first one they ever get."""
+    return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
+
+
+def _opening_line(
+    state: CandidateState, step: Step, inbound: Inbound, upload_link: str | None
+) -> str:
+    """What code says before the reply when part of the message was taken out or can't be read, so
+    it's said every time, whatever the model writes. Empty for an ordinary message."""
+    if was_redacted(inbound.text):
+        return _id_boundary_text(state, step, upload_link)
+    if inbound.media_count:
+        return Wording.default().text(f"media.{inbound.attachment}", state.language, state.country)
+    return ""
 
 
 def _id_boundary_text(state: CandidateState, step: Step, upload_link: str | None) -> str:
@@ -245,7 +296,7 @@ def _start_holding(
 ) -> asyncio.Task[None] | None:
     if on_slow is None:
         return None
-    text = Wording.default().text("holding", state.language, state.country)
+    text = _on_its_own("holding", state)
 
     async def send_later() -> None:
         await asyncio.sleep(settings.holding_message_after_seconds)
@@ -281,12 +332,9 @@ def _reply_request(
     facts: dict[str, list[str]],
     chat: list[dict[str, str]],
     inbound: Inbound,
-    settings: Settings,
+    max_chars: int,
     returning: bool,
 ) -> ReplyRequest:
-    placeholders = sorted(
-        PLACEHOLDERS & set(parts) | ({"upload_link"} if step.upload_link else set())
-    )
     memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
     return ReplyRequest(
@@ -297,13 +345,13 @@ def _reply_request(
             "returning": returning,
         },
         parts=parts,
-        placeholders=placeholders,
+        placeholders=sorted(placeholders_for(step, state)),
         allowed_facts=facts,
         memory=memory,
         history=[*chat, {"role": "candidate", "text": inbound.shown}],
         language=state.language,
         country=state.country,
-        max_chars=settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars),
+        max_chars=max_chars,
     )
 
 

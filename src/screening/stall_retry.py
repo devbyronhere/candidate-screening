@@ -119,7 +119,9 @@ def before_save(
         _close(session, retry, "stalled", clock)
     if _schedule(session, candidate, message_id, attempt + 1, stalled_at, settings, clock):
         return False
-    if store.has_newer_inbound(session, store.get_message(session, message_id)):
+    message = store.get_message(session, message_id)
+    store.forget_pins(session, message)  # that was the last try at reading it
+    if store.has_newer_inbound(session, message):
         return False  # they wrote again while this ran: that message's own turn answers them
     newly_flagged = STALL_FLAG not in CandidateState.model_validate(candidate.state).flags
     _give_up(session, candidate, clock)
@@ -175,5 +177,7 @@ def _give_up(session: Session, candidate: Candidate, clock: Clock) -> None:
 
 def _close(session: Session, item: DueItem, outcome: str, clock: Clock) -> None:
     due.mark_done(session, item, clock.now(), outcome)
+    if outcome != "stalled":  # this message won't be read again
+        store.forget_pins(session, store.get_message(session, int(item.payload["message_id"])))
     detail = {"attempt": item.payload.get("attempt"), "outcome": outcome}
     store.log_event(session, clock, "scheduler", "stall_retry", item.candidate_id, detail)

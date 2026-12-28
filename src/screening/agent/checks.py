@@ -21,7 +21,7 @@ from screening.agent.redaction import has_id_number
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.agent.wording import Wording
+from screening.agent.wording import Wording, code_parts
 from screening.settings import Settings
 
 PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
@@ -80,6 +80,8 @@ _DATE_RE = re.compile(
 _URL_RE = re.compile(
     r"(https?://|www\.|\b[\w-]+\.(com|es|mx|app|net|org|io|link|ly)\b)", re.IGNORECASE
 )
+_RECRUITER_RE = re.compile(r"\b(recruiter|reclutador(a)?|seleccionador(a)?)\b", re.IGNORECASE)
+_SECURE_LINK_RE = re.compile(r"\b(enlace|liga|link)\b", re.IGNORECASE)
 
 # Shadow: words a message for each step is expected to use, besides its option labels.
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
@@ -213,16 +215,37 @@ def check_asks(reply: Reply, step: Step, **_: object) -> str | None:
     return None if reply.asks in allowed else "asks_mismatch"
 
 
-def check_schema(reply: Reply, **_: object) -> str | None:
+def placeholders_for(step: Step, state: CandidateState) -> set[str]:
+    """The placeholders code can fill in a reply for this step."""
+    link = {"upload_link"} if step.upload_link else set()
+    return set(PLACEHOLDERS & set(code_parts(step, state))) | link
+
+
+def check_schema(reply: Reply, step: Step, state: CandidateState, **_: object) -> str | None:
     if not reply.text.strip():
         return "empty_text"
-    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - PLACEHOLDERS
+    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - placeholders_for(step, state)
     return "unknown_placeholder" if unknown else None
 
 
-def check_length(reply: Reply, step: Step, settings: Settings, **_: object) -> str | None:
-    limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
-    return "too_long" if len(_without_placeholders(reply.text)) > limit else None
+def check_length(
+    reply: Reply, step: Step, settings: Settings, max_chars: int | None = None, **_: object
+) -> str | None:
+    """``max_chars`` is what's left of the step's limit after a line code puts in front."""
+    if max_chars is None:
+        max_chars = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    return "too_long" if len(_without_placeholders(reply.text)) > max_chars else None
+
+
+def check_upload_link(reply: Reply, step: Step, **_: object) -> str | None:
+    """The upload step has to say how the documents go: with the link when there is one, and by
+    saying a recruiter will send it when there isn't."""
+    if step.id != "upload":
+        return None
+    if step.upload_link:
+        return None if "{upload_link}" in reply.text else "upload_link_missing"
+    said = _RECRUITER_RE.search(reply.text) and _SECURE_LINK_RE.search(reply.text)
+    return None if said else "recruiter_link_missing"
 
 
 def check_id_requests(reply: Reply, **_: object) -> str | None:
@@ -329,6 +352,7 @@ CHECKS: dict[str, Callable[..., str | None]] = {
     "invented_times": check_invented_times,
     "invented_dates": check_invented_dates,
     "invented_urls": check_invented_urls,
+    "upload_link": check_upload_link,
     "step_words": check_step_words,
     "language": check_language,
     "other_numbers": check_other_numbers,
@@ -342,6 +366,8 @@ def check_reply(
     facts: AllowedFacts,
     settings: Settings,
     today: date,
+    *,
+    max_chars: int | None = None,
 ) -> CheckResult:
     result = CheckResult()
     for name, check in CHECKS.items():
@@ -349,8 +375,9 @@ def check_reply(
         if mode == "off":
             continue
         problem = check(
-            reply=reply, step=step, state=state, facts=facts, settings=settings, today=today
-        )
+            reply=reply, step=step, state=state, facts=facts, settings=settings, today=today,
+            max_chars=max_chars,
+        )  # fmt: skip
         if problem is None:
             continue
         (result.problems if mode == "enforce" else result.shadow).append(problem)
@@ -371,6 +398,9 @@ FIX_HINTS = {
     "invented_time": "Don't mention times that weren't given to you.",
     "invented_date": "Only mention dates from the allowed facts.",
     "invented_url": "Never write a URL; use {upload_link} only where given.",
+    "upload_link_missing": "Give them {upload_link}, exactly as written, to upload documents.",
+    "recruiter_link_missing": "There is no link to give yet. Say a recruiter will send them a "
+    "secure link to upload their documents.",
     "wrong_language": "Write the whole message in the given language, whatever the chat so far "
     "or the candidate's name looks like.",
 }

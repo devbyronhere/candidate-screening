@@ -14,7 +14,8 @@
 | Inbound stored once per Twilio `MessageSid`, so a webhook retry or the catch-up job never runs a turn twice | unique column plus `tests/test_store.py`, `tests/test_twilio.py` ([webhook](decisions/twilio-webhook-ack-then-reply.md)) |
 | The webhook checks Twilio's signature against the public URL; a bad one gets 403, stores nothing and logs no body | `tests/test_twilio.py` ([logging and privacy](decisions/logging-security-privacy.md)) |
 | The webhook answers before the turn runs; the turn is a plain function on a stored message id that does nothing the second time | `tests/test_twilio.py` ([webhook](decisions/twilio-webhook-ack-then-reply.md)) |
-| Media sent in chat is counted, never stored, and deleted from Twilio | `tests/test_twilio.py` ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
+| Media sent in chat is counted, never stored, deleted from Twilio, and always answered | `tests/test_twilio.py` ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
+| Every message to a candidate leaves through `send_safely`, which swaps one with an unfilled placeholder for safe wording | `tests/test_sending.py` ([reply checks](decisions/reply-checks-and-allowed-facts.md)) |
 | Twilio's account SID and auth token come only from env vars; tests always use the recording sender | `tests/test_twilio.py` ([sender](decisions/sender-interface-and-simulated-templates.md)) |
 | Lists, labels and links built by code; candidate text wrapped as data in prompts | `agent/wording.py`, `llm/prompts.py`, reply checks in `tests/test_checks.py` |
 | Lint and format | `ruff check` and `ruff format --check` in CI |

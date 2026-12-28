@@ -84,7 +84,10 @@ class Message(SQLModel, table=True):
     direction: str = Field(max_length=8)  # "in" or "out"
     body: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
     button_id: str | None = Field(default=None, max_length=BUTTON_ID_MAX_LENGTH)
-    # A shared location pin, so a turn can run again from the stored message alone.
+    # What came with it: "pin", "voice", "document" or "other". Kept when the pin itself is gone.
+    attachment: str | None = Field(default=None, max_length=16)
+    # A shared location pin, so a turn can run again from the stored message alone. Cleared once
+    # the turn has turned it into a postcode: we don't keep where people are.
     latitude: float | None = Field(default=None)
     longitude: float | None = Field(default=None)
     # How many photos or voice notes came with it. Never their links or contents: anything sent

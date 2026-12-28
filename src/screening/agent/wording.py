@@ -144,6 +144,11 @@ def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> 
     return w.text(key, state.language, state.country, **values)
 
 
+def safe_text(state: CandidateState) -> str:
+    """What goes out instead of a message that still has an unfilled placeholder in it."""
+    return Wording.default().text("send_guard", state.language, state.country)
+
+
 def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     """The exact pieces a step's message needs, as text, for the reply call and the fallback."""
     w = Wording.default()
@@ -196,6 +201,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
     elif step.reask_reason is not None:
         key = f"{step.id}.{step.reask_reason}"
+    if not step.upload_link and w.has(f"{key}.no_link"):
+        key = f"{key}.no_link"
     return w.text(key, state.language, state.country, **parts)
 
 

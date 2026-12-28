@@ -271,6 +271,7 @@ reply_checks:
     invented_times: enforce
     invented_dates: enforce
     invented_urls: enforce
+    upload_link: enforce
     step_words: shadow
     language: enforce
     other_numbers: shadow

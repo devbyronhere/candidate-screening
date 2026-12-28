@@ -11,10 +11,17 @@ nudge to the simulated sender exactly as a real day would.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import logging
+import re
+from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
 from screening.settings import Settings
+
+log = logging.getLogger(__name__)
+
+# How our templates write a placeholder. Nothing we send has a reason to look like this.
+_UNFILLED_RE = re.compile(r"\{[a-z_]{1,40}\}")
 
 SendStatus = Literal["sent", "simulated", "recorded", "failed"]
 
@@ -83,13 +90,31 @@ class SimulatedTemplateSender:
         return SendResult(status="simulated", sent_via=self.name, cost_usd=cost)
 
 
-async def send_safely(sender: Sender, message: Outbound) -> SendResult:
-    """Send, turning any error into a failed result so one bad send never stops a turn or a
-    tick. The error is kept as its type name only, never the message text."""
+@dataclass(frozen=True)
+class Delivery:
+    """What ``send_safely`` did: the text that really went out, and the sender's result."""
+
+    text: str
+    result: SendResult
+    blocked: bool = False  # the message had an unfilled placeholder, so ``safe_text`` went
+
+
+async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> Delivery:
+    """The one way out to a candidate.
+
+    A message that still has an unfilled placeholder is a bug, and must never be seen: the
+    pre-written ``safe_text`` goes instead, without its buttons. A send error becomes a failed
+    result, so one bad send never stops a turn or a tick. The error is kept as its type name
+    only, never the message text."""
+    blocked = _UNFILLED_RE.search(message.text)
+    if blocked:
+        log.error("a message had an unfilled placeholder, safe wording sent: %s", blocked.group())
+        message = replace(message, text=safe_text, buttons=())
     try:
-        return await sender.send(message)
+        result = await sender.send(message)
     except Exception as exc:
-        return SendResult(status="failed", sent_via=sender.name, error=type(exc).__name__)
+        result = SendResult(status="failed", sent_via=sender.name, error=type(exc).__name__)
+    return Delivery(message.text, result, blocked=blocked is not None)
 
 
 @dataclass

@@ -8,7 +8,7 @@ settings: [delete_inbound_media]
 ---
 # What stays in WhatsApp and what leaves it
 
-**Built (29 Dec):** the webhook never reads or stores a photo or voice note sent in chat. It keeps only how many came (`media_count`) and, with `delete_inbound_media` on, deletes them from Twilio unread. All media is deleted, not only ID photos, since code can't tell them apart without opening them. Answering a photo with the upload link isn't built yet ([open questions](../open-questions.md)).
+**Built (29 Dec):** the webhook never reads or stores a photo or voice note sent in chat. It keeps only how many came (`media_count`) and, with `delete_inbound_media` on, deletes them from Twilio unread. All media is deleted, not only ID photos, since code can't tell them apart without opening them. Every photo, file or voice note gets [a short reply](#a-photo-file-or-voice-note).
 
 **ID numbers typed in chat (built 29 Dec).** Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it). See [how it works](#a-typed-id-number).
 
@@ -51,6 +51,19 @@ Rules:
 **Known limits:**
 - Eight bare digits with no letter and no document word stay, since they could be anything.
 - Twilio and WhatsApp keep their own copy of the text. We only control ours.
+
+## A photo, file or voice note
+**TL;DR:** it's never opened or kept, and it always gets a reply: one pre-written line, then the pending question again. Built 29 Dec, default taken in the build, Byron to review.
+
+| What came | How we know | What the reply opens with |
+|---|---|---|
+| Voice note | Twilio's type starts with `audio/` | "I can only read text", please type it |
+| Photo or PDF | `image/` or `application/` | Please don't send documents here, we'll send a secure link later on |
+| Sticker, video, or no type given | Everything else. WhatsApp stickers are WebP. The catch-up job gets no type from Twilio | "I can only read text", and a secure link if it was a document |
+
+- **Only the type is read.** The message keeps how many files came and which kind (`attachment`), never a link or the file.
+- **Never a failed try.** A voice note may well hold the answer. Not reading it is our limit, so it doesn't use up a try.
+- **A location pin** is fine to share. Its coordinates are cleared as soon as the turn has turned them into a postcode. The transcript shows "[location pin]".
 
 ## Why
 - The policy is a "don't", not a suggestion. The enforcement ladder runs up to a permanent ban of the business number.

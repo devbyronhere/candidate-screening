@@ -18,13 +18,37 @@ holding:
 # Opens the reply when the candidate typed an ID number, which was taken out before it was stored
 # (docs/decisions/whatsapp-boundary.md). The second one is for when there's no upload link to give.
 id_boundary.link:
-  es: "Por tu seguridad, mejor no envíes números de documento por aquí: lo he quitado y no lo hemos guardado. Los documentos van solo por este enlace seguro: {upload_link}"
-  en: "To keep you safe, please don't send ID numbers here: I've removed it and we haven't kept it. Documents only go through this secure link: {upload_link}"
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos van solo por este enlace seguro: {upload_link}"
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos van solo por esta liga segura: {upload_link}"
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents only go through this secure link: {upload_link}"
 id_boundary.no_link:
-  es: "Por tu seguridad, mejor no envíes números de documento por aquí: lo he quitado y no lo hemos guardado. Si hace falta algún documento, irá por un enlace seguro, más adelante."
-  en: "To keep you safe, please don't send ID numbers here: I've removed it and we haven't kept it. If we need any documents, they'll go through a secure link later on."
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos irán por un enlace seguro, más adelante."
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos irán por una liga segura, más adelante."
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents will go through a secure link later on."
+
+# Opens the reply when the candidate sent something we can't read. We never open it, so the wording
+# can't say what was in it, and every file is deleted (docs/decisions/whatsapp-boundary.md).
+# `other` is for stickers, videos and files whose type we don't know. The pending question follows.
+media.voice:
+  es: "Solo puedo leer texto, así que no puedo escuchar notas de voz. Escríbemelo, por favor."
+  en: "I can only read text, so I can't listen to voice notes. Please type it instead."
+media.document:
+  es: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Te enviaremos un enlace seguro más adelante."
+  es-MX: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Te enviaremos una liga segura más adelante."
+  en: "To keep you safe, please don't send documents here: we don't open or keep files. We'll send you a secure link later on."
+media.other:
+  es: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos un enlace seguro más adelante."
+  es-MX: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos una liga segura más adelante."
+  en: "I can only read text, and we don't open or keep files. If it was a document, we'll send you a secure link later on."
+
+# Goes out instead of a message that still has an unfilled placeholder in it, which means a bug.
+# The candidate is flagged `message_blocked`, so the recruiter really does write.
+send_guard:
+  es: "Gracias por tu mensaje. Un recruiter te escribirá para seguir con tu solicitud."
+  en: "Thanks for your message. A recruiter will message you to carry on with your application."
 
 # Opens the first message, whichever question it asks: they may have given their name already.
+# Also added by code when the model's first message forgets to say it's an AI.
 ai_notice:
   es: "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón para el puesto de repartidor."
   en: "Hi! I'm Grupo Sazón's virtual assistant (AI) for the delivery rider job."
@@ -129,6 +153,11 @@ plan_to_fix.insurance:
 outcome.qualified:
   es: "¡Genial{name}! Cumples los requisitos. Último paso: sube tus documentos en este enlace: {upload_link}"
   en: "Great{name}! You meet the requirements. Last step: upload your documents at this link: {upload_link}"
+# While there's no upload link to give, a recruiter sends one.
+outcome.qualified.no_link:
+  es: "¡Genial{name}! Cumples los requisitos. Un recruiter te mandará un enlace seguro para subir tus documentos."
+  es-MX: "¡Genial{name}! Cumples los requisitos. Un recruiter te mandará una liga segura para subir tus documentos."
+  en: "Great{name}! You meet the requirements. A recruiter will send you a secure link to upload your documents."
 # {reason_text} comes from the `reasons` labels at the bottom.
 outcome.not_now:
   es: "Gracias{name}. Ahora mismo no podemos seguir porque {reason_text}, pero nos encantaría volver a hablar más adelante. ¿Quieres que guardemos tus datos para futuras ofertas?"
@@ -142,6 +171,10 @@ outcome.not_eligible:
 upload:
   es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
   en: "Here's the link to upload your documents again: {upload_link}"
+upload.no_link:
+  es: "Ya tenemos tus respuestas. Un recruiter te mandará un enlace seguro para subir tus documentos."
+  es-MX: "Ya tenemos tus respuestas. Un recruiter te mandará una liga segura para subir tus documentos."
+  en: "We have your answers. A recruiter will send you a secure link to upload your documents."
 keep_me:
   es: "¿Quieres que guardemos tus datos para futuras ofertas?"
   en: "Would you like us to keep your details for future openings?"

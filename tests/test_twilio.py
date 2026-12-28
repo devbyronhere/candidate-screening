@@ -253,10 +253,48 @@ async def test_a_tapped_button_payload_reaches_the_agent(world: World):
     assert state.fields.age_18_plus is True
 
 
-async def test_a_location_pin_is_stored_on_the_message(world: World):
-    await world.post(inbound("SM1", "", Latitude="40.4187", Longitude="-3.7076"))
+async def test_a_location_pin_becomes_a_postcode_and_its_coordinates_are_dropped(world: World):
+    await world.post(inbound("SM1", "", Latitude="40.4187", Longitude="-3.7076"), drain=False)
     message = world.messages("in")[0]
-    assert (message.latitude, message.longitude) == (40.4187, -3.7076)
+    assert (message.latitude, message.longitude) == (40.4187, -3.7076)  # the turn needs them
+    await world.processor.drain()
+    message = world.messages("in")[0]
+    assert (message.latitude, message.longitude) == (None, None)
+    assert store.shown(message) == "[location pin]"
+    with Session(world.engine) as session:
+        assert store.load_state(session, message.candidate_id).fields.postcode
+
+
+@pytest.mark.parametrize(
+    ("content_type", "es", "en"),
+    [
+        ("audio/ogg", "Solo puedo leer texto", "I can only read text"),
+        ("image/jpeg", "no mandes documentos por aquí", "please don't send documents here"),
+        ("application/pdf", "enlace seguro", "secure link"),
+        ("image/webp", "Solo puedo leer texto", "I can only read text"),
+        (None, "Si era un documento", "If it was a document"),
+    ],
+)
+@pytest.mark.parametrize("language", ["es", "en"])
+async def test_a_photo_or_voice_note_always_gets_a_reply(
+    world: World, content_type, es, en, language
+):
+    await world.post(inbound("SM1", "hola" if language == "es" else "hello there"))
+    world.gateway.extractions.append(ex(full_name=NAME, language=language))
+    await world.post(inbound("SM2", NAME))
+    kind = {"MediaContentType0": content_type} if content_type else {}
+    for n in range(4):  # as often as they send one: it's never a failed try
+        await world.post(inbound(f"SMmedia{n}", "", NumMedia="1", MediaUrl0="https://x/ME1",
+                                 **kind))  # fmt: skip
+        reply = world.sender.sent[-1].text
+        assert (es if language == "es" else en) in reply
+        # And the question is asked again. (The fake's Spanish reply fails the check in English.)
+        assert reply.endswith("[age_18_plus]" if language == "es" else "Are you 18 or older?")
+    assert len(world.sender.sent) == 6
+    with Session(world.engine) as session:
+        state = store.load_state(session, world.messages("in")[0].candidate_id)
+    assert state.progress.attempts == {}
+    assert "https://x/ME1" not in json.dumps([m.model_dump(mode="json") for m in world.messages()])
 
 
 async def test_media_is_counted_never_stored_and_deleted_from_twilio(world: World):
@@ -295,7 +333,7 @@ def test_parse_webhook_reads_taps_pins_and_media_counts_only():
                                    NumMedia="2", MediaUrl0="https://x"))  # fmt: skip
     assert parsed is not None
     assert parsed.inbound == Inbound(text="hola", button_id="yes", pin=(19.4, -99.1),
-                                     media_count=2)  # fmt: skip
+                                     media_count=2, media_kind="other")  # fmt: skip
     junk = parse_webhook(inbound(Latitude="north", NumMedia="lots"))
     assert junk is not None
     assert (junk.inbound.pin, junk.inbound.media_count) == (None, 0)
