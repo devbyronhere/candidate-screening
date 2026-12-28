@@ -3,7 +3,7 @@ title: Model timeouts, one retry, Sonnet fallback, then a canned reply
 status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment
-backed_by: [../investigations/claude-api-for-extraction.md]
+backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
 settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model]
 ---
 # Model timeouts, one retry, Sonnet fallback, then a canned reply
@@ -71,7 +71,7 @@ Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
 | `stall_suspect_hours` | 2 | The candidate went quiet this long after a fallback. Flagged "suspected", since a stiff reply may have lost them. Normal nudges still run |
 | `outage_stall_threshold` | 3 in an hour | Several stalls at once means a system problem. Portal banner in v1; an admin alert after the gate |
 
-- **Gate fit:** part of gate item 6. Failures, stalls and recoveries are in the traces and in the report command (after the gate, ranked 4). Hosted tracing and alerts are a pilot idea: [PostHog note](../investigations/observability-posthog.md).
+- **Gate fit:** part of gate item 6. Failures, stalls and recoveries are in the traces and in the report command (after the gate, ranked 4). Hosted tracing and alerts are a pilot idea, one tool only: [observability tools](../investigations/observability-tools.md) (Sentry recommended, Byron to decide).
 - **Cold cache on the fallback: accepted (Byron, 28 Dec).** Prompt caches belong to one model, so Sonnet's first fallback call processes the fixed prompt part (tone guide, examples, rules) from scratch: a fraction of a second slower and a fraction of a cent dearer. After that it stays warm for about 5 minutes, so in an outage only the first fallback is cold. Fallbacks are rare, so we build nothing for it. Rejected: warming Sonnet's cache when Haiku first fails (saves under a second, once), keeping it warm all day (costs money to save almost nothing), a 1-hour cache (only worth it if fallbacks are common). What would change it: traces showing fallbacks are frequent, then warm on first failure.
 - **Still to do:** our own latency test (about 60 calls, under $1) once a Claude API sign-in exists on this machine.
 - Every rung is recorded in the [turn trace](turn-traces-and-event-log.md).

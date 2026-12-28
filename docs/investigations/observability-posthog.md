@@ -6,7 +6,7 @@ strength: Moderate
 status: settled
 feeds_decisions: [../decisions/model-timeouts-and-fallback.md, ../decisions/turn-traces-and-event-log.md, ../decisions/logging-security-privacy.md]
 supersedes: none
-superseded_by: none
+superseded_by: observability-tools.md
 ---
 # PostHog for tracing model calls, errors and timeouts after the MVP
 
