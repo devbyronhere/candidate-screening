@@ -27,14 +27,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from sqlalchemy.engine import Engine
-from sqlmodel import Session
 
 from screening.agent.nudges import window_open
 from screening.agent.state import CandidateState
 from screening.agent.turn import TurnResult
 from screening.agent.wording import Wording
 from screening.clock import Clock
-from screening.db import session_scope
+from screening.db import Session, session_scope
 from screening.models import Candidate, DueItem, Message
 from screening.settings import Settings
 from screening.store import candidates as store
@@ -62,8 +61,8 @@ def retry_wanted(
 ) -> bool:
     """Whether a retry row should still run its turn. Call with the phone lock held. A row
     that shouldn't is closed here, with the reason."""
-    item = session.get(DueItem, item_id)
-    if item is None or item.done_at is not None:
+    item = due.get_open(session, item_id)
+    if item is None:
         return False
     candidate = store.get_candidate(session, message.candidate_id)
     assert message.id is not None
@@ -99,7 +98,7 @@ def before_save(
     try, or flags the candidate when the tries have run out.
     """
     assert candidate.id is not None
-    retry = session.get(DueItem, retry_item_id) if retry_item_id is not None else None
+    retry = due.get(session, retry_item_id) if retry_item_id is not None else None
     for item in due.pending_stall_retries(session, candidate.id):
         if item.id != retry_item_id:
             _close(session, item, "superseded", clock)

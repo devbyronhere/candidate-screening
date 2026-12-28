@@ -8,11 +8,11 @@ The webhook path skips the login and the CSRF check; its route checks Twilio's s
 
 Run it with ``uv run screening-serve`` (screening/run.py), which applies migrations first.
 
-``main`` reads the session signing key from ``SESSION_SECRET``, the phone hashing key from
-``PHONE_HASH_KEY`` and the Twilio account from ``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``,
-and refuses to start without them, so a deploy can't come up half configured. For a quick local
-portal run only, set ``PHONE_HASH_KEY`` and ``PORTAL_LOCAL_DEV=1``: a random session key is made
-for that process, and with no Twilio account the webhook is off and replies are only recorded.
+``main`` reads the session signing key from ``SESSION_SECRET`` and the phone hashing key from
+``PHONE_HASH_KEY``, and refuses to start without them. The Twilio account comes from
+``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``. With neither set, only the portal runs: the
+webhook answers 503, replies are only recorded, and a warning says so at start-up. With just one
+set it refuses to start, since that's a mistake.
 Secrets come from the environment, settings from config/ (settings-yaml-pydantic.md).
 """
 
@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import logging
 import os
-import secrets
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from datetime import timedelta
@@ -53,7 +52,6 @@ from screening.web.webhook import WEBHOOK_PATH, Webhook
 log = logging.getLogger(__name__)
 
 SESSION_SECRET_ENV = "SESSION_SECRET"  # noqa: S105  (the variable's name, not a secret)
-LOCAL_DEV_ENV = "PORTAL_LOCAL_DEV"
 SESSION_COOKIE = "portal_session"
 # A signing key shorter than this is too easy to guess; 32 characters is what
 # ``openssl rand -hex 16`` gives, and the README suggests twice that.
@@ -77,8 +75,9 @@ def create_app(
 ) -> FastAPI:
     """Build the portal. ``clock_panel`` drives the admin Test clock panel (None hides it);
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
-    login sessions (default ``clock``); the app passes real time, so a test clock jump doesn't
-    log everyone out. ``whatsapp`` turns the Twilio webhook on (None answers it with 503)."""
+    login sessions and lockouts (default ``clock``); the app passes real time, so a test clock
+    jump doesn't log everyone out or end a lockout. ``whatsapp`` turns the Twilio webhook on
+    (None answers it with 503)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -106,7 +105,7 @@ def create_app(
         clock=clock,
         authenticator=authenticator,
         throttle=LoginThrottle(
-            clock,
+            session_clock or clock,
             max_failures=settings.login_max_failures,
             lockout=timedelta(minutes=settings.login_lockout_minutes),
         ),
@@ -150,26 +149,20 @@ def session_secret_from_env() -> str:
     secret = os.environ.get(SESSION_SECRET_ENV)
     if secret:
         return secret
-    if os.environ.get(LOCAL_DEV_ENV) == "1":
-        return secrets.token_urlsafe(MIN_SECRET_LENGTH)
     raise RuntimeError(
-        f"Set {SESSION_SECRET_ENV} to a long random value (for example `openssl rand -hex 32`),"
-        f" or {LOCAL_DEV_ENV}=1 for a local run with a throwaway key."
+        f"Set {SESSION_SECRET_ENV} to a long random value (for example `openssl rand -hex 32`)."
     )
 
 
 def twilio_credentials_from_env() -> TwilioCredentials | None:
-    """The Twilio account, or None for a local portal-only run (``PORTAL_LOCAL_DEV=1``)."""
+    """The Twilio account, or None for a run with only the portal."""
     credentials = TwilioCredentials.from_env()
     if credentials is not None:
         return credentials
-    if os.environ.get(LOCAL_DEV_ENV) == "1":
-        log.warning("no Twilio account set: the WhatsApp webhook is off, replies are recorded")
-        return None
-    raise RuntimeError(
-        f"Set {ACCOUNT_SID_ENV} and {AUTH_TOKEN_ENV} from the Twilio console,"
-        f" or {LOCAL_DEV_ENV}=1 for a local portal-only run."
-    )
+    if os.environ.get(ACCOUNT_SID_ENV) or os.environ.get(AUTH_TOKEN_ENV):
+        raise RuntimeError(f"Set both {ACCOUNT_SID_ENV} and {AUTH_TOKEN_ENV}, or neither.")
+    log.warning("no Twilio account set: the WhatsApp webhook is off, replies are only recorded")
+    return None
 
 
 def main() -> FastAPI:

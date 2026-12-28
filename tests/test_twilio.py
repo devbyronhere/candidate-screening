@@ -480,15 +480,14 @@ def test_the_twilio_sender_needs_an_account():
     assert isinstance(make_senders(settings, client).text, TwilioSender)
 
 
-def test_twilio_credentials_come_from_env_and_are_required_unless_local_dev(monkeypatch):
+def test_twilio_credentials_come_from_env_both_or_neither(monkeypatch, caplog):
     monkeypatch.delenv("TWILIO_ACCOUNT_SID", raising=False)
     monkeypatch.delenv("TWILIO_AUTH_TOKEN", raising=False)
-    monkeypatch.delenv("PORTAL_LOCAL_DEV", raising=False)
+    assert twilio_credentials_from_env() is None  # a portal-only run, and it says so
+    assert "webhook is off" in caplog.text
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "ACtest")
     with pytest.raises(RuntimeError, match="TWILIO_AUTH_TOKEN"):
         twilio_credentials_from_env()
-    monkeypatch.setenv("PORTAL_LOCAL_DEV", "1")
-    assert twilio_credentials_from_env() is None
-    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "ACtest")
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", TOKEN)
     credentials = twilio_credentials_from_env()
     assert credentials == CREDENTIALS

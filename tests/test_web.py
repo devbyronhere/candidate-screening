@@ -6,8 +6,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from base64 import b64decode
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -176,8 +178,9 @@ def test_htmx_requests_without_a_login_redirect_the_whole_page(client):
     assert response.headers["HX-Redirect"] == "/login"
 
 
-def test_posts_without_a_login_are_refused(client):
-    assert client.post("/admin/clock/reset").status_code == 401
+@pytest.mark.parametrize("path", ["/admin/clock/reset", "/logout", "/logout-everywhere"])
+def test_posts_without_a_login_are_refused(client, path):
+    assert client.post(path).status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -231,13 +234,50 @@ class _MovingClock:
 def test_a_lockout_ends_after_its_minutes():
     clock = _MovingClock()
     throttle = LoginThrottle(clock, max_failures=2, lockout=timedelta(minutes=15))
-    throttle.failed("ana")
-    throttle.failed("ana")
-    assert throttle.locked("ana")
+    assert throttle.try_attempt("ana")
+    assert throttle.try_attempt("ana")
+    assert not throttle.try_attempt("ana")
     clock.moment += timedelta(minutes=14)
-    assert throttle.locked("ana")
+    assert not throttle.try_attempt("ana")
     clock.moment += timedelta(minutes=2)
-    assert not throttle.locked("ana")
+    assert throttle.try_attempt("ana")
+
+
+def test_a_burst_of_logins_gets_no_more_guesses_than_the_limit(app, client, monkeypatch,
+                                                                web_settings):  # fmt: skip
+    """All of them arrive before the first slow password check is done."""
+    authenticator = app.state.portal.authenticator
+    real, checked = authenticator.check, []
+
+    def slow_check(username: str, password: str):
+        checked.append(password)
+        time.sleep(0.2)
+        return real(username, password)
+
+    monkeypatch.setattr(authenticator, "check", slow_check)
+    token = token_from(client.get("/login").text)
+
+    def guess(n: int) -> int:
+        data = {"username": ADMIN, "password": f"guess-{n}", "csrf_token": token}
+        return client.post("/login", data=data, follow_redirects=False).status_code
+
+    with ThreadPoolExecutor(20) as pool:
+        codes = list(pool.map(guess, range(20)))
+    assert len(checked) == web_settings.login_max_failures
+    assert codes.count(429) == 20 - web_settings.login_max_failures
+
+
+def test_a_test_clock_jump_does_not_end_a_lockout(web_settings, engine, panel):
+    demo, real = _MovingClock(), _MovingClock()
+    app = create_app(web_settings, engine, demo, session_secret=SECRET, clock_panel=panel,
+                     session_clock=real)  # fmt: skip
+    with portal_client(app) as client:
+        for _ in range(web_settings.login_max_failures):
+            assert _try_login(client, ADMIN, "wrong-password") == 401
+        demo.moment += timedelta(hours=25)
+        assert _try_login(client, ADMIN, ADMIN_PW) == 429
+        real.moment += timedelta(minutes=web_settings.login_lockout_minutes + 1)
+        assert _try_login(client, ADMIN, ADMIN_PW) == 303
 
 
 def test_good_login_opens_the_list_and_is_logged(client, engine):
@@ -310,6 +350,15 @@ def test_a_copied_cookie_stops_working_after_logout(app, client):
         assert _logged_in(copy)
         client.post("/logout", data={"csrf_token": token})
         assert not _logged_in(copy)
+
+
+def test_a_copied_cookie_stops_working_after_logging_in_again(app, client):
+    log_in(client)
+    with portal_client(app, dict(client.cookies)) as copy:
+        assert _logged_in(copy)
+        log_in(client, RECRUITER, RECRUITER_PW)
+        assert not _logged_in(copy)
+        assert _logged_in(client)
 
 
 def test_log_out_everywhere_ends_every_session_of_that_recruiter_only(app, client, engine):
@@ -533,6 +582,40 @@ def test_detail_shows_summary_stores_and_the_transcript_in_order(client, engine,
     assert "$0.02" in html
 
 
+def test_a_failed_send_shows_as_not_sent_in_the_transcript(client, engine, people):
+    candidate_id = people["lucia"]
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        store.record_outbound(session, row, "¿Tienes moto?", CLOCK, sent_via="twilio",
+                              status="failed")  # fmt: skip
+        store.record_outbound(session, row, "¿Y coche?", CLOCK, sent_via="twilio",
+                              status="sent")  # fmt: skip
+    log_in(client)
+    html = client.get(f"/candidates/{candidate_id}").text
+    failed_at, delivered_at = html.index("¿Tienes moto?"), html.index("¿Y coche?")
+    failed_item = html[html.rindex("<li", 0, failed_at) : failed_at]
+    delivered_item = html[html.rindex("<li", 0, delivered_at) : delivered_at]
+    assert "msg-failed" in failed_item
+    assert "Not sent" in failed_item
+    assert "msg-failed" not in delivered_item
+    assert "Not sent" not in delivered_item
+    assert "WhatsApp" in delivered_item
+
+
+def test_pins_and_files_are_named_in_the_transcript_not_blank(client, engine, people):
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, people["lucia"])
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SMpin", pin=(40.4188, -3.7074),
+                             attachment="pin")  # fmt: skip
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SMvoice", media_count=1,
+                             attachment="voice")  # fmt: skip
+    log_in(client)
+    html = client.get(f"/candidates/{people['lucia']}").text
+    assert '<div class="body">[location pin]</div>' in html
+    assert '<div class="body">[voice note]</div>' in html
+    assert "40.4188" not in html
+
+
 def test_unknown_candidate_is_404(client):
     log_in(client)
     assert client.get("/candidates/999").status_code == 404
@@ -658,7 +741,7 @@ def test_create_app_refuses_a_short_session_secret(engine, web_settings):
 
 
 def test_the_app_refuses_to_start_without_a_phone_hash_key(monkeypatch):
-    monkeypatch.setenv("PORTAL_LOCAL_DEV", "1")  # not even for a local run
+    monkeypatch.setenv("SESSION_SECRET", SECRET)
     monkeypatch.delenv("PHONE_HASH_KEY")
     with pytest.raises(RuntimeError, match="PHONE_HASH_KEY"):
         app_main()
@@ -666,13 +749,9 @@ def test_the_app_refuses_to_start_without_a_phone_hash_key(monkeypatch):
         store.hash_phone("whatsapp:+34600000001")
 
 
-def test_session_secret_must_be_set_unless_local_dev(monkeypatch):
+def test_session_secret_must_be_set(monkeypatch):
     monkeypatch.delenv("SESSION_SECRET", raising=False)
-    monkeypatch.delenv("PORTAL_LOCAL_DEV", raising=False)
     with pytest.raises(RuntimeError, match="SESSION_SECRET"):
         session_secret_from_env()
-    monkeypatch.setenv("PORTAL_LOCAL_DEV", "1")
-    first, second = session_secret_from_env(), session_secret_from_env()
-    assert first != second  # a throwaway key per process, never a fixed one
     monkeypatch.setenv("SESSION_SECRET", SECRET)
     assert session_secret_from_env() == SECRET

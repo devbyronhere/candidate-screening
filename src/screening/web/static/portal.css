@@ -50,6 +50,10 @@ table.candidates td, table.candidates th { font-size: 0.9rem; }
 .msg-out { align-self: flex-end; background: var(--pico-primary-background); color: var(--pico-primary-inverse); }
 .msg .meta { font-size: 0.75rem; opacity: 0.8; margin-bottom: 0.2rem; }
 .msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A reply that never reached the candidate: faded and dashed, so it can't pass for delivered */
+.msg-failed { opacity: 0.6; border: 1px dashed #a3333d; }
+.msg-failed .body { text-decoration: line-through; }
+.badge.failed { background: #a3333d; color: #fff; }
 
 /* Test clock */
 .clock-banner {

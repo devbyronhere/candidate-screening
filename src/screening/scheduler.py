@@ -30,7 +30,6 @@ from datetime import datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.engine import Engine
-from sqlmodel import Session
 
 from screening import stall_retry
 from screening.agent.gateway import ModelGateway
@@ -40,8 +39,7 @@ from screening.agent.state import CandidateState
 from screening.agent.wording import nudge_text, safe_text
 from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock, run_stored_turn
-from screening.db import session_scope
-from screening.models import DueItem
+from screening.db import Session, session_scope
 from screening.sending import (
     Outbound,
     RecordingSender,
@@ -85,7 +83,7 @@ async def run_tick(
     """Send everything due now. Each row is handled in its own transaction."""
     async with _tick_lock:
         now = clock.now()
-        with Session(engine) as session:
+        with session_scope(engine) as session:
             ids = [item.id for item in due.due_now(session, now) if item.id is not None]
         outcomes: list[TickOutcome] = []
         for item_id in ids:
@@ -105,9 +103,9 @@ async def _run_item(
     gateway: ModelGateway | None,
 ) -> TickOutcome | None:
     try:
-        with Session(engine) as session:
-            item = session.get(DueItem, item_id)
-            if item is None or item.done_at is not None:
+        with session_scope(engine) as session:
+            item = due.get_open(session, item_id)
+            if item is None:
                 return None
             kind, candidate_id = item.kind, item.candidate_id
             phone = _phone(session, candidate_id)
@@ -121,10 +119,10 @@ async def _run_item(
             return await _retry_turn(engine, item_id, settings, clock, senders, gateway)
         async with phone_lock(phone):
             return await _send_nudge(engine, item_id, settings, clock, senders, now)
-    except Exception:
-        # Mark it done so a broken row can't fail every minute; the error goes to the log
-        # by type and row id only.
-        log.exception("due item %s failed", item_id)
+    except Exception as exc:
+        # Mark it done so a broken row can't fail every minute. The type and the row id only: an
+        # error's text can quote the message it was sending.
+        log.error("due item %s failed: %s", item_id, type(exc).__name__)
         return _finish(engine, item_id, clock, now, "error")
 
 
@@ -137,8 +135,8 @@ async def _send_nudge(
     now: datetime,
 ) -> TickOutcome | None:
     with session_scope(engine) as session:
-        item = session.get(DueItem, item_id)
-        if item is None or item.done_at is not None:
+        item = due.get_open(session, item_id)
+        if item is None:
             return None  # done by a turn or another tick while we waited for the lock
         assert item.candidate_id is not None
         row = store.get_candidate(session, item.candidate_id)
@@ -192,20 +190,17 @@ async def _retry_turn(
 ) -> TickOutcome | None:
     """Run a stall_retry row's message again. The turn takes the phone lock and closes the row
     in its own save transaction."""
-    with Session(engine) as session:
-        item = session.get(DueItem, item_id)
-        assert item is not None
-        message_id = int(item.payload["message_id"])
+    with session_scope(engine) as session:
+        message_id = int(due.get(session, item_id).payload["message_id"])
     sent = await run_stored_turn(engine, message_id, gateway=gateway, senders=senders,
                                  settings=settings, clock=clock,
                                  retry_item_id=item_id)  # fmt: skip
-    with Session(engine) as session:
-        item = session.get(DueItem, item_id)
-        assert item is not None
-        if item.done_at is None:
-            # Every path through the turn closes the row; this guards a tick that would
-            # otherwise find it due again straight away.
-            return _finish(engine, item_id, clock, clock.now(), "not_run")
+    # Every path through the turn closes the row; this guards a tick that would otherwise find it
+    # due again straight away.
+    if (left_open := _finish(engine, item_id, clock, clock.now(), "not_run")) is not None:
+        return left_open
+    with session_scope(engine) as session:
+        item = due.get(session, item_id)
         outcome = str(item.payload.get("outcome"))
     return TickOutcome(item_id, item.kind, item.candidate_id, outcome,
                        sent_via=sent.send.sent_via if sent else None)  # fmt: skip
@@ -225,8 +220,8 @@ def _finish(
 ) -> TickOutcome | None:
     """Mark a row done without sending anything, and log why."""
     with session_scope(engine) as session:
-        item = session.get(DueItem, item_id)
-        if item is None or item.done_at is not None:
+        item = due.get_open(session, item_id)
+        if item is None:
             return None
         due.mark_done(session, item, now, outcome)
         detail = {"item_id": item_id, "kind": item.kind, "outcome": outcome}

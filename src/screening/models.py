@@ -6,7 +6,7 @@ uses SQLAlchemy's JSON type, every table has a real primary key, and Alembic own
 
 The candidate's full ``CandidateState`` is stored as JSON and is the agent's source of truth.
 The columns beside it are copies kept for the portal's lists and filters, written on every save.
-Only ``screening.store`` imports this module.
+Only ``screening.store`` queries these tables; other code gets rows from it.
 """
 
 from __future__ import annotations

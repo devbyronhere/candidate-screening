@@ -85,7 +85,7 @@ def login(
     username: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
 ) -> Response:
-    if portal.throttle.locked(username):
+    if not portal.throttle.try_attempt(username):
         # Refused before the password is checked, so guessing stops working entirely.
         with session_scope(portal.engine) as session:
             portal_store.log_portal_event(session, portal.clock, "anonymous", "login_locked")
@@ -98,7 +98,6 @@ def login(
         return render(request, portal, "login.html", context, status_code=429)
     recruiter = portal.authenticator.check(username, password)
     if recruiter is None:
-        portal.throttle.failed(username)
         known = portal.authenticator.recruiter(username) is not None
         with session_scope(portal.engine) as session:
             portal_store.log_portal_event(session, portal.clock, "anonymous", "login_failed",
@@ -197,7 +196,11 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
             for link in portal_store.candidate_stores(session, candidate_id)
         ]
         messages = [
-            {"message": m, "time": portal.local_time(m.created_at, row.country)}
+            {
+                "message": m,
+                "body": store.shown(m),
+                "time": portal.local_time(m.created_at, row.country),
+            }
             for m in store.transcript(session, candidate_id)
         ]
     fields = (summary.data.get("fields", {}) if summary else {}) or {}

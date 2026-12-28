@@ -20,6 +20,7 @@ STATUS_LABELS: dict[str, str] = {
 COUNTRY_LABELS: dict[str, str] = {"ES": "Spain", "MX": "Mexico"}
 
 SENT_VIA_LABELS: dict[str, str] = {
+    "twilio": "WhatsApp",
     "recorded": "Recorded",
     "simulated_template": "Simulated template",
 }

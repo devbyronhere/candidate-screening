@@ -2,13 +2,14 @@
 
 - The agent and llm packages never import a web framework, the ORM or the tables
   (docs/decisions/agent-logic-independent-of-framework.md).
-- Only the llm package imports the Anthropic SDK.
+- Only the llm package imports the Anthropic SDK, and only store/ queries the database.
 - Every setting has a reason and a decision link that exists (CLAUDE.md working rules).
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,20 @@ def test_only_the_llm_package_imports_the_sdk(path: Path):
     if "llm" in path.relative_to(SRC).parts:
         return
     assert not {m for m in _imports(path) if m.startswith("anthropic")}, path.name
+
+
+@pytest.mark.parametrize("path", sorted(SRC.rglob("*.py")), ids=lambda p: p.name)
+def test_only_the_store_talks_to_the_orm(path: Path):
+    """The scheduler, the turns and the portal go through ``store/``, so moving the database or
+    the ORM touches one package. The eval runner is test tooling and reads the tables itself."""
+    where = path.relative_to(SRC).parts
+    if where[0] in ("store", "evals", "models.py", "db.py"):
+        return
+    imports = _imports(path)
+    assert not {m for m in imports if m.startswith(("sqlmodel", "sqlalchemy.orm"))}, path.name
+    # The lookbehind lets the browser's cookie session (``conn.session.get``) through.
+    calls = re.findall(r"(?<!\.)\bsession\.(?:get|exec|execute|add|delete)\(", path.read_text())
+    assert not calls, f"{path.name}: {calls}"
 
 
 def test_every_setting_has_a_reason_and_an_existing_decision():

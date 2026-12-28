@@ -11,6 +11,7 @@ import itertools
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from conftest import ex, make_settings
@@ -421,6 +422,42 @@ async def test_clock_panel_reports_nothing_due_instead_of_raising(engine, settin
 
 
 async def test_scheduler_lifespan_runs_the_tick_while_the_app_runs(engine, settings):
-    hook = scheduler_lifespan(engine, settings, FixedClock(T0), make_senders(settings))
+    world = World(engine, settings)
+    await world.start()
+    clock = FixedClock(T0 + timedelta(hours=settings.whatsapp_window_hours + 2))
+    hook = scheduler_lifespan(engine, settings, clock, world.senders)
+    assert world.pending()
     async with hook():
-        pass
+        for _ in range(100):  # the first tick runs at once, in the background
+            if not world.pending():
+                break
+            await asyncio.sleep(0.02)
+        assert world.pending() == []
+    assert world.outbound()[-1].template is not None  # and it did send
+
+
+async def test_a_due_row_that_breaks_is_closed_and_its_text_stays_out_of_the_logs(
+    engine, settings, monkeypatch, caplog
+):
+    """The error quotes the nudge, as a database error can: with its values, and a name in it."""
+    world = World(engine, settings)
+    await world.start()
+
+    def broken(_session, _row, delivery, _clock, _template=None):
+        raise RuntimeError(f"could not save {delivery.text}")
+
+    monkeypatch.setattr(store, "record_delivery", broken)
+    outcomes = await world.wait(timedelta(hours=settings.whatsapp_window_hours + 2))
+    assert outcomes
+    assert "error" in {o.outcome for o in outcomes}
+    assert world.pending() == []  # closed, so it can't fail again every minute
+    assert "RuntimeError" in caplog.text
+    assert NAME.split()[0] not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+def test_database_errors_leave_the_values_out(engine):
+    with pytest.raises(IntegrityError) as error, session_scope(engine) as session:
+        session.add(Message(candidate_id=999, direction="out", body=f"Hola, {NAME}",
+                            status="sent", created_at=T0))  # fmt: skip
+    assert NAME not in str(error.value)
