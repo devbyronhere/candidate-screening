@@ -89,9 +89,14 @@ def app(web_settings, engine, panel) -> FastAPI:
     return create_app(web_settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
 
 
+def portal_client(app: FastAPI, cookies: dict[str, str] | None = None) -> TestClient:
+    """A test browser on an HTTPS address, since the session cookie is Secure."""
+    return TestClient(app, base_url="https://testserver", cookies=cookies)
+
+
 @pytest.fixture
 def client(app) -> Iterator[TestClient]:
-    with TestClient(app, base_url="https://testserver") as c:
+    with portal_client(app) as c:
         yield c
 
 
@@ -290,7 +295,7 @@ def test_a_recruiter_removed_from_config_loses_access(client, engine, web_settin
     cookies = dict(client.cookies)
     trimmed = load_settings(overrides={"recruiters": recruiters[1:], "test_clock_enabled": True})
     app = create_app(trimmed, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver", cookies=cookies) as other:
+    with portal_client(app, cookies) as other:
         assert other.get("/", follow_redirects=False).status_code == 303
 
 
@@ -309,17 +314,14 @@ def _logged_in(client: TestClient) -> bool:
 
 def test_a_copied_cookie_stops_working_after_logout(app, client):
     token = log_in(client)
-    with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as copy:
+    with portal_client(app, dict(client.cookies)) as copy:
         assert _logged_in(copy)
         client.post("/logout", data={"csrf_token": token})
         assert not _logged_in(copy)
 
 
 def test_log_out_everywhere_ends_every_session_of_that_recruiter_only(app, client, engine):
-    with (
-        TestClient(app, base_url="https://testserver") as laptop,
-        TestClient(app, base_url="https://testserver") as colleague,
-    ):
+    with portal_client(app) as laptop, portal_client(app) as colleague:
         log_in(laptop)
         log_in(colleague, RECRUITER, RECRUITER_PW)
         token = log_in(client)
@@ -346,7 +348,7 @@ def test_log_out_everywhere_needs_the_csrf_token(client):
 def test_an_expired_session_is_refused(web_settings, engine, panel):
     clock = _MovingClock()
     app = create_app(web_settings, engine, clock, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver") as client:
+    with portal_client(app) as client:
         log_in(client)
         lifetime = timedelta(days=web_settings.session_cookie_days)
         clock.moment += lifetime - timedelta(minutes=1)
@@ -360,7 +362,7 @@ def test_sessions_follow_their_own_clock_not_the_test_clock(web_settings, engine
     test_clock, real_clock = _MovingClock(), _MovingClock()
     app = create_app(web_settings, engine, test_clock, session_secret=SECRET, clock_panel=panel,
                      session_clock=real_clock)  # fmt: skip
-    with TestClient(app, base_url="https://testserver") as client:
+    with portal_client(app) as client:
         log_in(client)
         test_clock.moment += timedelta(days=web_settings.session_cookie_days * 2)
         assert _logged_in(client)
@@ -485,7 +487,7 @@ def test_table_partial_for_htmx_pushes_the_list_url(client, people):
 def test_list_is_capped_by_the_setting(client, engine, recruiters, panel, people):
     capped = load_settings(overrides={"recruiters": recruiters, "portal_list_limit": 2})
     app = create_app(capped, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         log_in(other)
         html = other.get("/").text
     assert html.count('href="/candidates/') == 2
@@ -561,7 +563,7 @@ def test_banner_shows_the_offset_on_every_page(client, engine):
 def test_no_banner_when_the_test_clock_is_off(engine, recruiters, panel):
     settings = load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": False})
     app = create_app(settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         log_in(other)
         html = other.get("/").text
         token = token_from(html)
@@ -630,7 +632,7 @@ def test_jump_refuses_amounts_outside_the_limit(client, panel, hours):
 
 def test_panel_hidden_without_a_test_clock(engine, web_settings):
     app = create_app(web_settings, engine, CLOCK, session_secret=SECRET)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         token = log_in(other)
         assert "Test clock panel" not in other.get("/").text
         assert other.post("/admin/clock/reset", data={"csrf_token": token}).status_code == 404
