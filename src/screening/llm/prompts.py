@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.8"
+PROMPT_VERSION = "2026-12-29.9"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -35,10 +35,12 @@ return that one word.
 - Location: location_text is where they live or want to work, as they wrote it, even when it's \
 only a city or a country. Leave out places they say they don't live in, or only come from.
 - Vehicles: own_vehicle and vehicle_type are what they have today. A vehicle they plan to get \
-goes in the plan fields only. "moto" alone is motorbike, "motoneta" or "ciclomotor" is moped, \
-"coche" or "carro" is car, "bici" is bicycle. "scooter" is moped in Mexico. In Spain it's a body \
-shape: with an engine size, up to 50cc is moped and more is motorbike; without one, leave \
-vehicle_type null and list moped and motorbike in vehicle_options. A bare yes to having a \
+goes in the plan fields only. "moto" alone is motorbike, "coche" or "carro" is car, "bici" is \
+bicycle. "moped", "motoneta" or "ciclomotor" is always vehicle_type moped, in both countries, \
+with no vehicle_options. Only the word "scooter" is unclear: in Mexico it's moped, but in Spain \
+it's a body shape, so with an engine size, up to 50cc is moped and more is motorbike; without \
+one, leave vehicle_type null and list moped and motorbike in \
+vehicle_options. A bare yes to having a \
 vehicle says nothing about its type. "Bike", however they spell it and in either language \
 ("baik", "bike", "byke"), is always motorbike or bicycle: unless they add something that settles \
 it, like an engine size, leave vehicle_type null and vehicle_options is exactly those two, never \

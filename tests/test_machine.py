@@ -669,6 +669,13 @@ def test_a_name_on_its_own_does_not_switch_the_language(settings, text, language
     assert chat.state.language == language
 
 
+def test_a_postcode_on_its_own_does_not_switch_the_language(settings):
+    chat = Chat(settings)
+    chat.state.language = "en"
+    chat.say(text="28010", location_text="28010", language="es")
+    assert chat.state.language == "en"
+
+
 def test_language_follows_the_latest_message(settings):
     chat = Chat(settings)
     chat.say(full_name="Lucía Ferrer Gil", language="es")

@@ -159,10 +159,11 @@ def apply_extraction(
         f.keep_me = "no"  # STOP withdraws consent too (talent-pool-keep-me-question.md)
         p.keep_me_pending = False
         return applied
-    # A message that's only a name says nothing about the language: an English speaker called
-    # "Lucía Ferrer Gil" would get the next question in Spanish.
-    only_name = ex.full_name is not None and fold(inbound.text).strip(" .,!") == fold(ex.full_name)
-    if ex.language is not None and ex.language != state.language and not only_name:
+    if (
+        ex.language is not None
+        and ex.language != state.language
+        and not _says_no_language(inbound.text, ex.full_name)
+    ):
         state.language = ex.language
         applied.language_changed = True
 
@@ -318,6 +319,15 @@ def _flag_changed_outcome(
 def _unusable(state: CandidateState, settings: Settings) -> bool:
     vehicle = state.fields.vehicle_type
     return vehicle is not None and not vehicle_allowed(vehicle, settings)
+
+
+def _says_no_language(text: str, full_name: str | None) -> bool:
+    """Only a name, or no words at all, like a postcode. The model still guesses a language for
+    those, and an English speaker called "Lucía Ferrer Gil" got the next question in Spanish."""
+    if not text.strip():
+        return False
+    only_name = full_name is not None and fold(text).strip(" .,!") == fold(full_name)
+    return only_name or not any(c.isalpha() for c in text)
 
 
 # The fields each plan-to-fix question is about, by step id.
