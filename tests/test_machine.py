@@ -609,23 +609,205 @@ def test_naming_the_city_switches_country_and_asks_the_right_to_work_again(setti
 def test_an_answer_about_the_old_country_is_asked_again(settings):
     chat = Chat(settings, country="MX")
     chat.say(full_name="Andrés Pérez Linares", age_18_plus=True, right_to_work="yes")
-    chat.say(location_text="28010")
+    chat.say(location_text="28010, Madrid")
     assert chat.asks == "right_to_work"
     assert chat.state.fields.postcode == "28010"
     # Said in the same message as the move, it's about the new country and stands.
     chat = Chat(settings, country="MX")
     chat.say(full_name="Andrés Pérez Linares", age_18_plus=True)
-    assert chat.say(location_text="28010", right_to_work="yes").id == "store_choice"
+    assert chat.say(location_text="28010 Madrid", right_to_work="yes").id == "store_choice"
+
+
+@pytest.mark.parametrize(
+    ("country", "text"),
+    [("ES", "La Paz"), ("ES", "Sevilla"), ("ES", "Barcelona 08020"), ("MX", "Salamanca"),
+     ("MX", "28010")],
+)  # fmt: skip
+def test_a_name_or_postcode_both_countries_have_asks_instead_of_moving_them(
+    settings, country, text
+):
+    """The two countries share names and five digit postcodes, so one we only know in the other
+    country says nothing. The question comes back naming the country."""
+    chat = Chat(settings, country=country)
+    chat.say(full_name="Andrés Pérez Mora", age_18_plus=True, right_to_work="yes")
+    step = chat.say(location_text=text)
+    assert (step.id, step.kind, step.name_country) == ("location", "reask", True)
+    assert step.facts["unresolved"] == "other_country"
+    assert (chat.state.country, chat.state.fields.right_to_work) == (country, "yes")
+
+
+def test_a_pin_in_the_other_country_moves_them(settings):
+    chat = Chat(settings, country="MX")
+    chat.say(pin=(40.4188, -3.7074))
+    assert chat.state.country == "ES"
+
+
+def test_moving_country_asks_the_licence_again(settings):
+    """A Mexican A1 isn't a Spanish A1, though the letters are the same."""
+    chat = Chat(settings, country="MX")
+    chat.say(full_name="Andrés Pérez Mora", age_18_plus=True, right_to_work="yes",
+             own_vehicle=True, vehicle_type="motorbike", licence_class="A1")  # fmt: skip
+    chat.say(location_text="Madrid 28013")
+    chat.say(right_to_work="yes")
+    assert chat.say(button="store_all").id == "licence_class"
+    assert chat.state.fields.licence_class is None
+    # Said in the same message as the move, it's the new country's licence and stands.
+    chat = Chat(settings, country="MX")
+    chat.say(location_text="Madrid 28013", vehicle_type="motorbike", licence_class="A1")
+    assert chat.state.fields.licence_class == "A1"
 
 
 def test_today_is_the_new_countrys_date_when_the_message_moves_them(settings):
     chat = Chat(settings, country="MX")
     days = {"MX": TODAY, "ES": TODAY + timedelta(days=1)}
     apply_extraction(
-        chat.state, ex(location_text="28010", start_date_text="mañana"), Inbound(), settings,
+        chat.state, ex(location_text="Madrid", start_date_text="mañana"), Inbound(), settings,
         days.__getitem__,
     )  # fmt: skip
     assert chat.state.fields.start_date == TODAY + timedelta(days=2)
+
+
+@pytest.mark.parametrize("surname", ["Ferrer", "Ferrer Gil"])
+def test_a_surname_on_its_own_joins_the_first_name(settings, surname):
+    chat = Chat(settings)
+    assert chat.say(full_name="Lucía").id == "full_name"
+    assert chat.say(full_name=surname).id == "age_18_plus"
+    assert chat.state.fields.full_name == f"Lucía {surname}"
+    assert "incomplete:full_name" not in chat.state.flags
+
+
+def test_the_first_name_said_again_is_not_doubled(settings):
+    chat = Chat(settings)
+    chat.say(full_name="lucia")
+    chat.say(full_name="Lucía Ferrer Gil")
+    assert chat.state.fields.full_name == "Lucía Ferrer Gil"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Ma. Fernanda López Ruiz", "José Ortega y Gasset", "Juan P. García", "Liam O'Brien",
+     "Ana D\u2019Angelo", "María de la O Ruiz"],
+)  # fmt: skip
+def test_real_names_with_short_parts_are_accepted(settings, name):
+    chat = Chat(settings)
+    assert chat.say(full_name=name).id == "age_18_plus"
+    assert chat.state.fields.full_name == name
+
+
+def test_what_they_gave_of_a_name_is_kept_when_we_stop_asking(settings):
+    chat = Chat(settings)
+    assert chat.say(full_name="Juan P.").id == "full_name"
+    assert chat.say(full_name="Juan P.").id == "age_18_plus"
+    assert chat.state.fields.full_name == "Juan P."
+    assert "incomplete:full_name" in chat.state.flags
+
+
+@pytest.mark.parametrize(
+    "again", [{"start_date_text": "pasado mañana"}, {}], ids=["same message", "next message"]
+)
+def test_a_date_they_keep_correcting_to_the_same_day_stops_after_two_tries(settings, again):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped", licence_class="AM", insured_for_rider="yes",
+             availability="weekends", preferred_schedule="flexible", shift_grid=GRID)  # fmt: skip
+    assert chat.say(confirmation="yes").id == "start_date"
+    chat.say(start_date_text="pasado mañana")
+    for _ in range(6):
+        if chat.asks == "start_date_confirm":
+            chat.say(confirmation="no", **again)
+        elif chat.asks == "start_date":
+            chat.say(start_date_text="pasado mañana")
+    assert chat.asks == "experience"
+    assert chat.state.fields.start_date == TODAY + timedelta(days=2)
+    assert "failed_twice:start_date_confirm" in chat.state.flags
+
+
+def test_a_bicycle_is_not_an_own_vehicle_while_bicycles_are_off(settings):
+    """Set by code, so it doesn't depend on how the model reads "tengo una bici"."""
+    for own in (None, True, False):
+        chat = _through_location(settings)
+        assert chat.say(vehicle_type="bicycle", own_vehicle=own).id == "plan_to_fix.vehicle"
+        f = chat.state.fields
+        assert (f.own_vehicle, f.vehicle_type) == (False, "bicycle")
+        chat.say(own_vehicle=False, plan_has_plan=False)
+        assert chat.state.fields.vehicle_type == "bicycle"
+    allowed = make_settings(bicycles_allowed=True)
+    chat = _through_location(allowed)
+    chat.say(vehicle_type="bicycle")
+    assert chat.state.fields.own_vehicle is True
+
+
+def test_no_to_the_read_back_asks_what_to_change(settings):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped", licence_class="AM")
+    _finish_work_fit(chat)
+    step = chat.say(confirmation="no")
+    assert (step.id, step.kind, step.reask_reason) == ("confirm", "reask", "what_to_change")
+    assert (step.options, step.facts) == ([], {})
+    assert chat.state.progress.attempts == {}  # "no" was an answer
+    step = chat.say(experience_years=2)
+    assert (step.id, step.kind) == ("confirm", "confirm")  # the new read-back
+    assert step.facts["readback"]["experience_years"] == 2
+    assert chat.say(confirmation="yes").id == "upload"
+
+
+def test_no_to_the_read_back_with_nothing_to_change_ends(settings):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped", licence_class="AM")
+    _finish_work_fit(chat)
+    for _ in range(3):
+        assert chat.asks == "confirm"
+        chat.say(confirmation="no")
+    assert chat.asks == "upload"
+    assert "failed_twice:confirm" in chat.state.flags
+
+
+def test_a_gate_answer_that_changes_after_the_outcome_is_flagged_not_acted_on(settings):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped", licence_class="AM")
+    _finish_work_fit(chat)
+    chat.say(confirmation="yes")
+    assert chat.state.status == Status.QUALIFIED
+    chat.say(experience_years=4)  # not a gate
+    assert "answers_changed_after_outcome" not in chat.state.flags
+    chat.say(licence_held=False)
+    assert chat.state.status == Status.QUALIFIED
+    assert "answers_changed_after_outcome" in chat.state.flags
+    chat.say(licence_class="AM")  # a slip, put right
+    assert "answers_changed_after_outcome" not in chat.state.flags
+
+
+def test_a_message_from_before_the_question_never_gives_consent(settings):
+    chat = _to_keep_me(settings)
+    early = Inbound(text="Sí, todo bien", before_question=True)
+    apply_extraction(chat.state, ex(confirmation="yes"), early, settings, TODAY)
+    assert chat.state.fields.keep_me == "no"
+    assert chat.state.progress.keep_me_pending
+    assert chat.say(confirmation="yes").id == "done"
+    assert chat.state.fields.keep_me == "yes"
+
+
+@pytest.mark.parametrize(
+    ("button", "early"), [("confirm:yes", False), ("keep_me:yes", True), ("yes", True)]
+)
+def test_a_tap_on_an_older_question_never_gives_consent(settings, button, early):
+    chat = _to_keep_me(settings)
+    tap = Inbound(text="Sí", button_id=button, before_question=early)
+    apply_extraction(chat.state, ex(keep_me="yes", confirmation="yes"), tap, settings, TODAY)
+    assert chat.state.fields.keep_me == "no"
+
+
+def test_a_tap_names_the_question_it_answers(settings):
+    chat = _to_keep_me(settings)
+    assert chat.say(button="keep_me:yes").id == "done"
+    assert chat.state.fields.keep_me == "yes"
+
+
+def test_a_place_sent_before_the_question_still_counts(settings):
+    """Only consent, confirmations and gates need an answer of their own."""
+    chat = _through_basics(settings)
+    early = Inbound(text="28010", before_question=True)
+    apply_extraction(chat.state, ex(location_text="28010"), early, settings, TODAY)
+    assert chat.state.fields.postcode == "28010"
 
 
 def test_one_word_name_is_reasked_then_kept_and_flagged(settings):

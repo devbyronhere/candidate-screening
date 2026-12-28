@@ -94,9 +94,15 @@ _MONTH_PARTS: tuple[tuple[MonthPart, re.Pattern[str]], ...] = (
     ("end", re.compile(r"\b(?:finales|final|fines|fin|late|end)\b")),
 )  # fmt: skip
 
+_PERIOD = r"(semana|mes|a[ñn]o)"
 _RELATIVE_FIXES = (
-    # dateparser reads "el lunes que viene" poorly; rewrite the common forms first.
-    (re.compile(r"\bel\s+(\w+)\s+que\s+viene\b"), r"próximo \1"),
+    # dateparser takes "pasado mañana" for tomorrow, and can't read "la semana que viene" or a
+    # bare "próxima semana"; it does read "dentro de 1 semana".
+    (re.compile(r"\bpasado\s+ma[ñn]ana\b"), "dentro de 2 días"),
+    (re.compile(rf"\b(?:(?:el|la)\s+)?{_PERIOD}\s+(?:que|q)\s+viene\b"), r"dentro de 1 \1"),
+    (re.compile(rf"\b(?:(?:el|la)\s+)?pr[oó]xim[oa]\s+{_PERIOD}\b"), r"dentro de 1 \1"),
+    # It reads "el lunes que viene" poorly too.
+    (re.compile(r"\bel\s+(\w+)\s+(?:que|q)\s+viene\b"), r"próximo \1"),
     (re.compile(r"\ben\s+(\w+)\s+(d[ií]as|semanas|meses)\b"), r"dentro de \1 \2"),
 )
 _NUMBER_WORDS = {
@@ -202,7 +208,6 @@ def _parsed(text: str, today: date) -> ResolvedDate | None:
     parser_settings = {
         "RELATIVE_BASE": datetime.combine(today, time(12)),
         "PREFER_DATES_FROM": "future",
-        "PREFER_DAY_OF_MONTH": "first",
         "RETURN_AS_TIMEZONE_AWARE": False,
     }
     with warnings.catch_warnings():

@@ -9,6 +9,7 @@ nothing the candidate types goes to a third-party geocoder
 |---|---|---|
 | `postcodes.tsv` | Postcode centroids for the Madrid region (28xxx), Mexico City (state 09) and Estado de México (state 15): country, postcode, place, area, lat, lon, accuracy (1 estimated to 6 exact) | [GeoNames postal codes](https://download.geonames.org/export/zip/), downloaded 2026-12-28, trimmed to the two metro areas |
 | `madrid_places.tsv` | Madrid district and barrio names to a postcode, since GeoNames names every Madrid postcode just "Madrid" | Hand table, Assumption: one representative postcode per name, good enough for synthetic stores |
+| `mexico_city_places.tsv` | Mexico City areas people name that GeoNames only has in parts ("Polanco" is five sections) or gives to a small colonia far away ("Del Valle"). It starts with each store's own area and wins over the colonia names | Hand table, Assumption: one representative postcode per name |
 | `city_names.tsv` | The two cities and countries by name. Too wide to match a store, but enough to tell which country the candidate is in, so the agent switches country and still asks for a postcode or neighbourhood | Hand table |
 
 **Credit:** postcode data © GeoNames, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

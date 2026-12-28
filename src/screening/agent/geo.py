@@ -48,16 +48,27 @@ class StoreDistance(BaseModel):
 class LocationLookup:
     """The result of reading a location. ``place`` is None when it couldn't be pinned down;
     ``ambiguous`` is True when a name matched several distinct postcodes. ``country`` is set when
-    they named only the city or country: too wide for a store, but it says where they are."""
+    they named only the city or country: too wide for a store, but it says where they are.
+    ``other_country`` is True when we only know the name or postcode in the other country. The two
+    share both ("La Paz", 08020), so that's a reason to ask, not to move them."""
 
     place: Place | None
     ambiguous: bool = False
     country: Country | None = None
+    other_country: bool = False
+
+
+# How addresses are shortened in Mexico and Spain: "Roma Nte" is Roma Norte.
+_ABBREVIATIONS = {
+    "nte": "norte", "pte": "poniente", "ote": "oriente", "cd": "ciudad", "sta": "santa",
+    "sto": "santo", "col": "colonia", "bo": "barrio",
+}  # fmt: skip
 
 
 def _normalise(text: str) -> str:
     stripped = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9 ]+", " ", stripped.lower()).strip()
+    words = re.sub(r"[^a-z0-9 ]+", " ", stripped.lower()).split()
+    return " ".join(_ABBREVIATIONS.get(word, word) for word in words)
 
 
 class Gazetteer:
@@ -77,6 +88,11 @@ class Gazetteer:
         self._cities = cities
         # A colonia called "Ciudad de México" must never catch someone who just named the city.
         self._names = {name: hits for name, hits in names.items() if name not in cities}
+        self._names_in: dict[Country | None, list[str]] = {
+            None: list(self._names),
+            "ES": [n for n, hits in self._names.items() if any(c == "ES" for c, _ in hits)],
+            "MX": [n for n, hits in self._names.items() if any(c == "MX" for c, _ in hits)],
+        }
 
     @classmethod
     @cache
@@ -95,6 +111,12 @@ class Gazetteer:
         with data.joinpath("madrid_places.tsv").open(encoding="utf-8") as fh:
             for rec in csv.DictReader(fh, delimiter="\t"):
                 names[_normalise(rec["name"])].add(("ES", rec["postcode"]))
+        with data.joinpath("mexico_city_places.tsv").open(encoding="utf-8") as fh:
+            for rec in csv.DictReader(fh, delimiter="\t"):
+                # What people mean by "Del Valle" beats a colonia of that name 30 km away.
+                name = _normalise(rec["name"])
+                names[name] = {h for h in names[name] if h[0] != "MX"}
+                names[name].add(("MX", rec["postcode"]))
         cities: dict[str, Country] = {}
         with data.joinpath("city_names.tsv").open(encoding="utf-8") as fh:
             for rec in csv.DictReader(fh, delimiter="\t"):
@@ -111,35 +133,59 @@ class Gazetteer:
         self, text: str, country_hint: Country | None = None, *, fuzzy_cutoff: float
     ) -> LocationLookup:
         """Read free text: a postcode anywhere in it wins, otherwise a place name.
-        ``fuzzy_cutoff`` is how alike a misspelt name must be, 1 being identical."""
-        for code in _POSTCODE_RE.findall(text):
-            place = self.by_postcode(code, country_hint) or self.by_postcode(code)
-            if place is not None:
-                return LocationLookup(place)
+        ``fuzzy_cutoff`` is how alike a misspelt name must be, 1 being identical.
+
+        Only a city or country they name moves them to the other country. A name or postcode we
+        only know there comes back as ``other_country``, with no place."""
         key = _normalise(text)
         if not key:
             return LocationLookup(None)
         if key in self._cities:
             return LocationLookup(None, country=self._cities[key])
-        hits = self._names.get(key)
-        if hits is None:
-            close = difflib.get_close_matches(key, self._names.keys(), n=1, cutoff=fuzzy_cutoff)
-            hits = self._names[close[0]] if close else None
-        if hits is None:
-            # A known name inside a longer sentence ("vivo en Roma Norte"): longest name wins.
-            padded = f" {key} "
-            contained = [n for n in self._names if len(n) >= 4 and f" {n} " in padded]
-            hits = self._names[max(contained, key=len)] if contained else None
+        said = self._country_named(key, country_hint)
+        country = said or country_hint
+        codes = _POSTCODE_RE.findall(text)
+        for code in codes:
+            place = self.by_postcode(code, country)
+            if place is not None:
+                return LocationLookup(place)
+        hits = self._find(key, country, fuzzy_cutoff)
         if not hits:
-            # "Vivo en Madrid": the city inside a sentence, when it names only one country.
-            named: list[Country] = [c for n, c in self._cities.items() if f" {n} " in f" {key} "]
-            return LocationLookup(None, country=named[0] if len(set(named)) == 1 else None)
-        if country_hint is not None and any(c == country_hint for c, _ in hits):
-            hits = {h for h in hits if h[0] == country_hint}
+            elsewhere = country is not None and (
+                any(self.by_postcode(code) for code in codes)
+                or bool(self._find(key, None, fuzzy_cutoff))
+            )
+            return LocationLookup(None, country=said, other_country=elsewhere and said is None)
         if len(hits) > 1:
-            return LocationLookup(None, ambiguous=True)
-        country, code = next(iter(hits))
-        return LocationLookup(self._by_code[(country, code)])
+            return LocationLookup(None, ambiguous=True, country=said)
+        return LocationLookup(self._by_code[next(iter(hits))])
+
+    def _country_named(self, key: str, hint: Country | None) -> Country | None:
+        """The country of the city they name inside a sentence ("vivo en Madrid"), when it's only
+        one. "Vivo en la Nueva España" is a colonia, not Spain, so names we know come out first."""
+        padded = f" {key} "
+        own = self._contained(key, hint) if hint is not None else None
+        if own is not None:
+            padded = padded.replace(f" {own} ", " ")
+        named: set[Country] = {c for n, c in self._cities.items() if f" {n} " in padded}
+        return named.pop() if len(named) == 1 else None
+
+    def _find(self, key: str, country: Country | None, cutoff: float) -> set[tuple[Country, str]]:
+        """Every postcode a place name could mean, in one country, or in either with None."""
+        names = self._names_in[country]
+        name: str | None = key if key in names else None
+        if name is None:
+            close = difflib.get_close_matches(key, names, n=1, cutoff=cutoff)
+            name = close[0] if close else self._contained(key, country)
+        if name is None:
+            return set()
+        return {h for h in self._names[name] if country is None or h[0] == country}
+
+    def _contained(self, key: str, country: Country | None) -> str | None:
+        """A known name inside a longer sentence ("vivo en Roma Norte"): longest name wins."""
+        padded = f" {key} "
+        found = [n for n in self._names_in[country] if len(n) >= 4 and f" {n} " in padded]
+        return max(found, key=len) if found else None
 
     def nearest(self, lat: float, lon: float) -> Place:
         """Nearest postcode centroid to a pin. The pin itself is never stored."""

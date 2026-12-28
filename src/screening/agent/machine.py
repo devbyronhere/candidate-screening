@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from pydantic import ValidationError
@@ -26,6 +26,7 @@ from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
 from screening.agent.redaction import was_redacted
+from screening.agent.rules import vehicle_allowed
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import (
     AVAILABILITY,
@@ -40,7 +41,9 @@ from screening.agent.steps import (
 from screening.settings import Settings
 from screening.vocab import WEEKDAYS, Attachment, Country, MediaKind, Status, VehicleType
 
-_NAME_WORD = re.compile(r"^[^\W\d_]{2,}(?:[-'][^\W\d_]+)*$", re.UNICODE)
+# "López", "O'Brien" with either apostrophe, and the short forms real names have: "Ma.", "P.", "y".
+_NAME_WORD = re.compile(r"^[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*\.?$", re.UNICODE)
+_SURNAME_PARTICLES = frozenset({"de", "del", "la", "las", "los", "san", "santa"})
 _NAME_MAX_LENGTH = 120  # The database column's length.
 _MAX_EXPERIENCE_YEARS = 60  # A sanity bound on input, not a tunable choice.
 _MAX_LICENCE_YEARS = 70
@@ -55,6 +58,8 @@ class Inbound:
     pin: tuple[float, float] | None = None
     media_count: int = 0
     media_kind: MediaKind | None = None
+    # Sent before our last question reached them, so a bare "sí" can't be an answer to it.
+    before_question: bool = False
 
     @property
     def attachment(self) -> Attachment | None:
@@ -92,9 +97,30 @@ class Applied:
     language_changed: bool = False
     country_changed: bool = False
     clarifying: bool = False  # an ambiguous answer we haven't offered the choices for yet
+    refused_readback: bool = False  # "no" to the read-back; we ask what to change next
 
 
 # --- Applying the extraction ----------------------------------------------------------------------
+
+# Consent, confirmations and gates: a "sí" or "no" settles these, so it has to be an answer to the
+# question itself and never to one before it. A plan-to-fix step is a gate too.
+_NEEDS_OWN_ANSWER = frozenset(
+    {"keep_me", "commute_offer", "age_18_plus", "right_to_work", "own_vehicle", "licence_class",
+     "insured_for_rider", *CONFIRM_STEPS}
+)  # fmt: skip
+
+
+def step_answered(state: CandidateState, inbound: Inbound) -> str | None:
+    """The question this message can answer: the last one we sent, unless the message (or the
+    button they tapped) came from before it."""
+    asked = state.last_step
+    tapped, _, option = (inbound.button_id or "").rpartition(":")
+    if option and tapped and tapped != asked:
+        return None
+    if asked is None or not inbound.before_question:
+        return asked
+    held = asked in _NEEDS_OWN_ANSWER or asked.startswith("plan_to_fix.")
+    return None if held else asked
 
 
 def apply_extraction(
@@ -109,8 +135,15 @@ def apply_extraction(
     ``today`` can be a function of the country, since the same message can move the candidate to
     the other one, where "mañana" may be a different day."""
     applied = Applied()
+    before = state.model_copy(deep=True) if state.progress.outcome_told else None
     f, p = state.fields, state.progress
-    asked = state.last_step
+    asked = step_answered(state, inbound)
+    if inbound.button_id is not None:
+        # The step in front of the option ("confirm:yes") has done its job. A tap on an older
+        # question says nothing: its label is all the text there is.
+        inbound = replace(inbound, button_id=inbound.button_id.rpartition(":")[2])
+        if asked is None and state.last_step is not None:
+            return applied
 
     if ex.opt_out:
         p.opted_out = True
@@ -128,9 +161,10 @@ def apply_extraction(
     ex = _without_planned(with_tapped_answer(ex, inbound.button_id, asked), state, asked)
 
     if ex.full_name is not None:
-        name = _clean_name(ex.full_name)
-        if name is None and _NAME_WORD.match(ex.full_name.strip()):
-            p.one_word_name = ex.full_name.strip()[:_NAME_MAX_LENGTH]
+        said = _joined_name(p.one_word_name, ex.full_name) if asked == "full_name" else ex.full_name
+        name = _clean_name(said)
+        if name is None and (part := _part_of_name(said)) is not None:
+            p.one_word_name = part
         if _set_if_valid(state, applied, "full_name", name, "one_word_or_junk"):
             state.set_flag("incomplete:full_name", False)
     if ex.age_18_plus is not None:
@@ -159,8 +193,12 @@ def apply_extraction(
                 _set(state, applied, "own_vehicle", True)
     if ex.own_vehicle is not None:
         _set(state, applied, "own_vehicle", ex.own_vehicle)
-        if ex.own_vehicle is False and ex.vehicle_type is None:
+        if ex.own_vehicle is False and ex.vehicle_type is None and not _unusable(state, settings):
             f.vehicle_type = None
+    if _unusable(state, settings) and f.own_vehicle is not False:
+        # A bicycle isn't a vehicle they can work with while bicycles are off, so code says no
+        # vehicle and keeps the type for the reason (docs/design.md, section 3).
+        _set(state, applied, "own_vehicle", False)
     if f.own_vehicle is False:
         p.clarify_options = None
     if (f.own_vehicle, f.vehicle_type) != vehicle_before:
@@ -196,7 +234,7 @@ def apply_extraction(
         _set_if_valid(state, applied, "experience_years", years, "out_of_range")
     if ex.experience_platforms is not None:
         platforms = [_platform_id(name, settings) for name in ex.experience_platforms]
-        f.experience_platforms = list(dict.fromkeys(platforms))
+        _set(state, applied, "experience_platforms", list(dict.fromkeys(platforms)))
     if asked == "experience" and f.experience_years is None and f.experience_platforms == []:
         # "None" or "never": no platforms and no years means no experience.
         _set(state, applied, "experience_years", 0.0)
@@ -213,7 +251,14 @@ def apply_extraction(
             f.keep_me = answer
             p.keep_me_pending = False
     if asked in CONFIRM_STEPS and inbound.button_id is None:
-        _apply_confirmation(state, asked, ex.confirmation, applied)
+        said_again = {
+            "start_date_confirm": ex.start_date_text is not None
+            and "start_date" not in applied.rejected,
+            "shift_grid_confirm": ex.shift_grid is not None
+            and "shift_grid" not in applied.rejected,
+        }
+        _apply_confirmation(state, asked, ex.confirmation, applied, settings,
+                            brought_back=said_again.get(asked, False))  # fmt: skip
 
     if ex.preferred_name:
         state.memory.preferred_name = ex.preferred_name.strip()[:60]
@@ -236,7 +281,29 @@ def apply_extraction(
     if "availability" in p.gave_up:
         p.clarify_availability = None
     _flag_not_sure(state, settings)
+    if before is not None:
+        _flag_changed_outcome(state, before, settings, today)
     return applied
+
+
+OUTCOME_CHANGED_FLAG = "answers_changed_after_outcome"
+
+
+def _flag_changed_outcome(
+    state: CandidateState, before: CandidateState, settings: Settings, today: date
+) -> None:
+    """An answer given after the outcome can undo it ("I don't have a licence after all"). The
+    status they were told stays, and a recruiter decides."""
+    was = gates.decide_outcome(before, settings, today)
+    now = gates.decide_outcome(state, settings, today)
+    if (was.status, was.reasons) != (now.status, now.reasons):
+        told = Status.QUALIFIED if state.status == Status.VERIFIED else state.status
+        state.set_flag(OUTCOME_CHANGED_FLAG, (now.status, now.reasons) != (told, state.reasons))
+
+
+def _unusable(state: CandidateState, settings: Settings) -> bool:
+    vehicle = state.fields.vehicle_type
+    return vehicle is not None and not vehicle_allowed(vehicle, settings)
 
 
 # The fields each plan-to-fix question is about, by step id.
@@ -260,6 +327,7 @@ def _without_planned(ex: Extraction, state: CandidateState, asked: str | None) -
         drop.update(_PLAN_STEPS[asked])
     if (
         state.fields.own_vehicle is False
+        and state.fields.vehicle_type is None
         and not ex.own_vehicle
         and ex.vehicle_type in MOTOR_VEHICLES
         and asked not in ("own_vehicle", "vehicle_type")
@@ -328,10 +396,35 @@ def _years_or_none(years: float, most: int) -> float | None:
 
 
 def _clean_name(raw: str) -> str | None:
+    """First name and surname, or None. An initial or a short form is fine beside them, but
+    doesn't count as either: "Juan P." still has no surname."""
     words = raw.split()
-    if len(words) < 2 or not all(_NAME_WORD.match(w) for w in words):
+    whole = [w for w in words if len(w) >= 2 and not w.endswith(".")]
+    if len(whole) < 2 or not all(_NAME_WORD.match(w) for w in words):
+        return None
+    lowered = [w.lower() for w in words]
+    if "y" in lowered:
+        # "Ortega y Gasset": a surname or two, not the second half of a sentence.
+        after = [w for w in lowered[lowered.index("y") + 1 :] if w not in _SURNAME_PARTICLES]
+        if len(after) not in (1, 2):
+            return None
+    return " ".join(words)[:_NAME_MAX_LENGTH]
+
+
+def _part_of_name(raw: str) -> str | None:
+    """What to keep of an answer that isn't a full name, so a recruiter has something."""
+    words = [w for w in raw.split() if _NAME_WORD.match(w)]
+    if not any(len(w) >= 2 for w in words):
         return None
     return " ".join(words)[:_NAME_MAX_LENGTH]
+
+
+def _joined_name(part: str | None, answer: str) -> str:
+    """The answer to "and your surname?" is often only the surname. Put the first name we have in
+    front, unless they said it again."""
+    if part is None or {_squash(w) for w in part.split()} & {_squash(w) for w in answer.split()}:
+        return answer
+    return f"{part} {answer}"
 
 
 def _clean_grid(raw: dict[str, list[str] | None], settings: Settings) -> dict | None:
@@ -365,6 +458,10 @@ def _apply_location(
             # Naming only the city they already gave a postcode in changes nothing.
             too_wide = lookup.ambiguous or named is not None
             state.progress.location_unresolved = "ambiguous" if too_wide else "unknown"
+            if lookup.other_country:
+                # Say which country the jobs are in again, so they can tell us it's the other one.
+                state.progress.location_unresolved = "other_country"
+                state.progress.country_named = False
             applied.rejected["postcode"] = state.progress.location_unresolved
         return
     state.progress.location_unresolved = None
@@ -382,7 +479,8 @@ def _switch_country(state: CandidateState, country: Country, applied: Applied) -
     """What they say wins over the guess from the phone number.
 
     Answers about the old country go: a postcode there, and the right to work, which was asked
-    about the other country ("the right to work in Mexico" says nothing about Spain)."""
+    about the other country ("the right to work in Mexico" says nothing about Spain). So does the
+    licence: a Mexican A1 and a Spanish A1 are different licences with the same letters."""
     state.country = country
     applied.country_changed = True
     state.progress.country_named = False
@@ -396,8 +494,13 @@ def _switch_country(state: CandidateState, country: Country, applied: Applied) -
     state.unconfirm("store_choice")
     f.right_to_work = None
     f.right_to_work_basis = None
+    f.licence_held = None
+    f.licence_class = None
+    f.licence_years_held = None
     p.plans.pop("right_to_work", None)
-    for key in ("postcode", "stores_chosen", "right_to_work", "plan_to_fix.right_to_work"):
+    p.plans.pop("licence", None)
+    for key in ("postcode", "stores_chosen", "right_to_work", "plan_to_fix.right_to_work",
+                "licence_class", "licence_years_held", "plan_to_fix.licence"):  # fmt: skip
         p.attempts.pop(key, None)
         if key in p.gave_up:
             p.gave_up.remove(key)
@@ -423,7 +526,7 @@ def _apply_button(
     elif asked == "commute_offer" and button in YES_NO:
         _apply_commute(state, button == "yes", settings)
     elif asked in CONFIRM_STEPS and button in YES_NO:
-        _apply_confirmation(state, asked, button, applied)
+        _apply_confirmation(state, asked, button, applied, settings)
 
 
 # Steps whose button ids are the answer itself, each named after the extraction field it fills.
@@ -553,21 +656,43 @@ def _apply_plan(
     state.progress.plans[gate] = answer  # type: ignore[index]
 
 
+_CONFIRMED_FIELD = {
+    "shift_grid": "shift_grid", "start_date": "start_date", "store_choice": "stores_chosen",
+}  # fmt: skip
+
+
 def _apply_confirmation(
-    state: CandidateState, asked: str, answer: str | None, applied: Applied
+    state: CandidateState,
+    asked: str,
+    answer: str | None,
+    applied: Applied,
+    settings: Settings,
+    brought_back: bool = False,
 ) -> None:
+    """``brought_back`` is a "no" whose message gave the date or shifts again."""
+    p = state.progress
     what = CONFIRM_STEPS[asked]
     changed = [name for name in applied.learned if name not in ("own_vehicle",)]
+    if what == "readback":
+        # The first "no" is an answer: next we ask what to change. Another one with nothing to
+        # change in it is a failed try, which _count_attempt sees.
+        applied.refused_readback = answer == "no" and not changed and not p.readback_refused
+        p.readback_refused = not changed and (answer == "no" or p.readback_refused)
     if answer == "yes" and not (what == "readback" and changed):
         state.confirm(what)
     elif answer == "no":
         state.unconfirm(what)
-        if what == "shift_grid" and "shift_grid" not in applied.learned:
-            state.fields.shift_grid = None
-        elif what == "start_date" and "start_date" not in applied.learned:
-            state.fields.start_date = None
-        elif what == "store_choice" and "stores_chosen" not in applied.learned:
-            state.fields.stores_chosen = None
+        name = _CONFIRMED_FIELD.get(what)
+        if name is None or name in applied.learned:
+            return
+        value = str(getattr(state.fields, name))
+        if brought_back or p.refused.get(what) == value:
+            # They keep giving what we read as this same value, so asking again goes round in
+            # circles. After the last try it stays, flagged, and a recruiter checks it.
+            _failed_try(state, asked, settings)
+        p.refused[what] = value
+        if asked not in p.gave_up:
+            setattr(state.fields, name, None)
 
 
 def _is_not_an_attempt(
@@ -597,13 +722,17 @@ def _count_attempt(
     id_dropped: bool,
 ) -> None:
     """A failed try is a question we asked that still has no usable answer."""
-    if asked is None or applied.clarifying or applied.country_changed:
+    if asked is None or applied.clarifying or applied.country_changed or applied.refused_readback:
         return
     key = _attempt_key(asked)
-    if key is None or _answered(state, asked, applied):
+    if key is None or key in state.progress.gave_up or _answered(state, asked, applied):
         return
     if _is_not_an_attempt(state, ex, key, settings, id_dropped):
         return
+    _failed_try(state, key, settings)
+
+
+def _failed_try(state: CandidateState, key: str, settings: Settings) -> None:
     p = state.progress
     p.attempts[key] = p.attempts.get(key, 0) + 1
     if p.attempts[key] == 1:
@@ -792,6 +921,9 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
     if missing("experience_years"):
         return _ask(state, "experience")
 
+    if unconfirmed("confirm") and p.readback_refused:
+        # No options: "yes" and "no" don't say what to change.
+        return _ask(state, "confirm", kind="reask", reask_reason="what_to_change")
     if unconfirmed("confirm"):
         return _confirm(state, "confirm", {"readback": readback_facts(state)})
 
@@ -937,7 +1069,10 @@ def readback_facts(state: CandidateState) -> dict:
         "postcode": f.postcode,
         "stores": names,
         # A store vehicle only when a store in reach has one to lend.
-        "vehicle": f.vehicle_type if f.own_vehicle else ("store_vehicle" if supplied else None),
+        # A bicycle isn't an own vehicle while bicycles are off, but it's what they told us.
+        "vehicle": f.vehicle_type
+        if f.own_vehicle or (f.vehicle_type in ("bicycle", "e_bike") and not supplied)
+        else ("store_vehicle" if supplied else None),
         "licence_class": f.licence_class,
         "availability": f.availability,
         "preferred_schedule": f.preferred_schedule,

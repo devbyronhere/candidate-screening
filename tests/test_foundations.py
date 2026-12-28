@@ -98,13 +98,39 @@ def test_postcode_lookup_and_store_distances_match_the_scenarios(settings):
 
 
 @pytest.mark.parametrize(
-    ("text", "postcode"),
-    [("Malasana", "28004"), ("Ciudad Satélite", "53100"), ("vivo en el 28013", "28013")],
-)
-def test_place_names_resolve(text, postcode):
-    place = _lookup(text, "ES").place
+    ("text", "country", "postcode"),
+    [("Malasana", "ES", "28004"), ("vivo en el 28013", "ES", "28013"),
+     ("Chamberí, Madrid", "MX", "28010"), ("Ciudad Satélite", "MX", "53100"),
+     # What people call our store areas, and how addresses are shortened.
+     ("Del Valle", "MX", "03100"), ("vivo en la Del Valle", "MX", "03100"),
+     ("Polanco", "MX", "11560"), ("Coyoacán", "MX", "04000"), ("Iztapalapa", "MX", "09000"),
+     ("Lindavista", "MX", "07300"), ("Azcapotzalco", "MX", "02000"), ("Satélite", "MX", "53100"),
+     ("roma nte", "MX", "06700"), ("en la Roma Nte.", "MX", "06700")],
+)  # fmt: skip
+def test_place_names_resolve(text, country, postcode):
+    place = _lookup(text, country).place
     assert place is not None
     assert place.postcode == postcode
+
+
+def test_every_store_area_in_mexico_is_known_by_name(settings):
+    for store in settings.stores:
+        if store.country == "MX":
+            place = _lookup(store.name.removeprefix("Sazón "), "MX").place
+            assert place is not None, store.name
+            assert place.postcode == store.postcode
+
+
+def test_a_colonia_named_after_a_country_is_not_a_move():
+    place = _lookup("vivo en la Nueva España", "MX").place
+    assert place is not None
+    assert (place.country, place.postcode) == ("MX", "02129")
+
+
+@pytest.mark.parametrize("text", ["La Paz", "Sevilla", "Barcelona 08020"])
+def test_a_place_only_the_other_country_has_is_not_guessed(text):
+    lookup = _lookup(text, "ES")
+    assert (lookup.place, lookup.country, lookup.other_country) == (None, None, True)
 
 
 def test_how_alike_a_misspelt_place_must_be_is_a_setting():
@@ -139,6 +165,12 @@ def test_a_city_name_gives_the_country_but_never_a_place(text, country):
      ("el 1 de febrero", date(2027, 2, 1), False), ("en marzo", date(2027, 3, 1), True),
      ("en dos semanas", date(2027, 1, 27), True),
      ("in two weeks", date(2027, 1, 27), True), ("mañana", date(2027, 1, 14), True),
+     ("pasado mañana", date(2027, 1, 15), True),
+     ("la semana que viene", date(2027, 1, 20), True), ("próxima semana", date(2027, 1, 20), True),
+     ("el mes que viene", date(2027, 2, 13), True), ("el próximo mes", date(2027, 2, 13), True),
+     # Counted months land on the same day, not the 1st.
+     ("en un mes", date(2027, 2, 13), True), ("en dos meses", date(2027, 3, 13), True),
+     ("in a year", date(2028, 1, 13), True),
      # "Now" is an answer in itself (design.md field table), not a day we worked out.
      ("ya", TODAY, False), ("Ya mismo!", TODAY, False), ("right away", TODAY, False),
      ("cuanto antes", TODAY, False), ("now", TODAY, False),

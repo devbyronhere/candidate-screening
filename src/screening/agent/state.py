@@ -89,9 +89,14 @@ class Progress(_Model):
     attempts: dict[str, int] = Field(default_factory=dict)
     redirects: dict[str, int] = Field(default_factory=dict)  # off-topic replies, per field asked
     gave_up: list[str] = Field(default_factory=list)
-    one_word_name: str | None = None  # kept in case they never give a surname
+    # The part of a name we have so far, joined to the surname when it comes and kept if it never
+    # does. Usually one word, as in "Lucía".
+    one_word_name: str | None = None
     keep_me_pending: bool = False  # asked, no answer yet: ``keep_me`` is "no", as silence means no
     confirmed: list[str] = Field(default_factory=list)
+    refused: dict[str, str] = Field(default_factory=dict)  # the value a "no" turned down, per step
+    readback_refused: bool = False  # "no" to the read-back, and not yet what to change
+    question_sent_at: datetime | None = None  # when the last question went out
     plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
     insurance_reasked: bool = False
     commute_answer: bool | None = None
@@ -99,7 +104,7 @@ class Progress(_Model):
     start_date_relative: bool = False
     clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
     clarify_availability: list[Availability] | None = None  # the same for availability
-    location_unresolved: Literal["unknown", "ambiguous"] | None = None
+    location_unresolved: Literal["unknown", "ambiguous", "other_country"] | None = None
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
     upload_link_sent: bool = False
