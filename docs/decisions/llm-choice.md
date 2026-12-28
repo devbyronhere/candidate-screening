@@ -16,7 +16,7 @@ settings: [llm_model, llm_fallback_model]
 
 ## Decision
 - Model name lives in config (`llm_model`), so swapping is one line.
-- If output fails validation twice, fall back to Sonnet 5.6 (`llm_fallback_model`).
+- If a call fails twice, fall back to Sonnet 5.6 (`llm_fallback_model`). "Fail" covers failed validation, timeouts, API errors and refusals; the full ladder is in [timeouts and fallback](model-timeouts-and-fallback.md).
 - Production shortlist:
   - Claude Haiku 5.5 on Bedrock EU or Vertex eu
   - GPT-6 Luna on Azure EU Data Zone

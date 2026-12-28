@@ -5,7 +5,8 @@
 ## Open questions
 | Question | Options or draft | Blocks |
 |---|---|---|
-| Technical decisions (17, proposed) | Byron reviews them on the technical decisions review page, then they are marked agreed or changed | The build |
+| Technical decisions (agent architecture and Claude calls agreed, the rest proposed) | Byron reviews them on the technical decisions review page, then they are marked agreed or changed, with their block in [why we chose it](why-we-chose.md) | The build |
+| Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
 | Settings format: YAML files or `config/defaults.py` | The agreed settings decision says `defaults.py`; the proposed [settings decision](decisions/settings-yaml-pydantic.md) says YAML with Pydantic. Pick one, then update the other | The config folder |
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | When does "qualified, uploads not done" become "not now"? [Outcomes](decisions/outcomes-and-statuses.md) lists unfinished uploads under both | Draft: stays qualified while upload reminders run (`upload_reminder_hours` 24 and 72), becomes not now after the last reminder with no upload | Status rules in the state machine, scheduler due items |

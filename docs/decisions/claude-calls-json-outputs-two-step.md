@@ -1,14 +1,14 @@
 ---
 title: Call Claude with JSON outputs, in two steps per turn
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md]
 settings: [llm_max_tokens]
 ---
 # Call Claude with JSON outputs, in two steps per turn
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions review.
 
 ## At a glance
 - **Decision:** each turn makes two calls. First `messages.parse()` with a Pydantic model extracts fields. Code then decides the next step. A second short call words the reply for that step.

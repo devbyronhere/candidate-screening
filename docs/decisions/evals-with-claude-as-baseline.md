@@ -19,7 +19,7 @@ settings: none
 | Layer | What it checks | LLM needed |
 |---|---|---|
 | Unit tests | Licence table, status rules, settings, parsing, error handling | No |
-| Scripted scenarios (17), one YAML file each | Full conversations with expected fields and outcome | Yes |
+| Scripted scenarios (30 in [evals/scenarios](../../evals/scenarios/README.md), more to add for memory and reply checks), one YAML file each | Full conversations with expected fields and outcome | Yes |
 | Wording variants (3 to 5 per scenario: Spain Spanish, Mexico Spanish, English, typos and slang) | Same expected result whatever the phrasing. About 60 runs | Yes |
 | Simulated candidate (an LLM playing personas, each with a hidden true profile) | Failures we didn't script. Fields still checked exactly against the hidden profile | Yes |
 | Quality rubric | Tone, length, language, clarity | Yes, plus a person |

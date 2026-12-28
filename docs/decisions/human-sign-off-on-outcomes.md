@@ -24,7 +24,7 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_nud
 ## How rejection notices reach the candidate
 - **End of chat:** "Thanks! A recruiter will review your answers and get back to you as soon as possible." No promised number of days and no setting, so there's no promise to break and nothing extra to build.
 - **Daily batch:** recruiters confirm not-eligible drafts in one list, and can confirm several at once.
-- **Daily WhatsApp nudge to recruiters** (default 09:00 local): "12 candidates to review, 3 waiting over 20 h. Open queue ›" The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
+- **Daily WhatsApp nudge to recruiters** (default 09:00 local): "12 candidates to review, 3 waiting over 24 h. Open queue ›" The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
   - Sent as a paid template to every recruiter in `recruiter_nudge_recipients` (all by default), since recruiters work in the portal and rarely message the company number. Nudge types and times are the `recruiter_nudges` list ([recruiter portal and WhatsApp](recruiter-portal-and-whatsapp.md)).
   - Replaces an earlier draft that nudged only recruiters active in the last 24 h, with a fallback group.
 - **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).

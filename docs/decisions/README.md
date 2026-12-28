@@ -66,15 +66,15 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 |---|---|---|---|
 | [Settings live in config, admin panel after the gate](settings-in-config-admin-panel-after-gate.md) | All settings in `config/defaults.py`, no UI in the core | Judgment | Agreed |
 
-## Technical decisions (proposed)
+## Technical decisions
 
-Waiting on Byron's review in the technical decisions review page.
+Being reviewed on the technical decisions review page. Status shows which are agreed so far. The one-line justification for every decision is in [why we chose it](../why-we-chose.md).
 
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
 | [Reply checks and allowed facts](reply-checks-and-allowed-facts.md) | Every reply checked by code; each check off, shadow or enforce; three dropped as too strict; invented facts caught against a set rebuilt every turn | Judgment | Agreed |
 | [Agent architecture, a state machine in code](agent-architecture-state-machine.md) | Code owns stages, gates and outcomes; the model extracts fields and memory and words replies; add-ons for natural replies; candidate memory with typed fields and a model-kept list | Judgment | Agreed |
-| [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Proposed |
+| [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Agreed |
 | [Model timeouts and fallback](model-timeouts-and-fallback.md) | Haiku 5 s with 1 retry, then Sonnet once, then a canned reply | Evidence + Judgment | Proposed |
 | [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Proposed |
 | [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app | Judgment | Proposed |
