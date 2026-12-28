@@ -44,7 +44,13 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     engine = make_engine(load_settings(), _url())
+    sqlite = engine.dialect.name == "sqlite"
     with engine.connect() as connection:
+        if sqlite:
+            # Batch mode rebuilds a table by dropping the old one, which SQLite refuses while
+            # other rows point at it. The pragma does nothing inside a transaction, so commit.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -54,6 +60,10 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        if sqlite and (broken := connection.exec_driver_sql("PRAGMA foreign_key_check").all()):
+            tables = sorted({str(row[0]) for row in broken})
+            raise RuntimeError(f"rows point at missing rows after migrating, in {tables}")
+    engine.dispose()  # the connection above still has foreign keys off
 
 
 if context.is_offline_mode():
