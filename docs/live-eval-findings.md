@@ -5,7 +5,7 @@
 **What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
 
 ## Latest round: every message checked (29 Dec)
-**TL;DR:** 17 of 19 live runs pass with the stricter checks, across 15 scenario files. The two failures are the same thing: the model asked the same question twice in one message. Nothing was recorded, so the replay suite still has one hand-written cassette.
+**TL;DR:** 17 of 19 live runs pass with the stricter checks, across 14 scenario files. The two failures are the same thing: the model asked the same question twice in one message. Nothing was recorded, so the replay suite still has one hand-written cassette.
 
 | What the new checks caught | What we did |
 |---|---|
