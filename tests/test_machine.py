@@ -421,6 +421,85 @@ def test_ambiguous_bike_asks_a_choice_and_does_not_count_as_a_failed_try(setting
     assert chat.state.progress.attempts == {}
 
 
+def _to_availability(settings) -> Chat:
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    chat.say(licence_class="AM")
+    assert chat.say(insured_for_rider="yes").id == "availability"
+    return chat
+
+
+BOTH = ["weekends", "part_time"]
+
+
+def test_availability_that_fits_two_options_asks_which(settings):
+    chat = _to_availability(settings)
+    step = chat.say(availability_options=BOTH)
+    assert (step.id, step.kind, step.options) == (
+        "availability", "clarify", ["part_time", "weekends"],
+    )  # fmt: skip
+    assert chat.state.fields.availability is None  # never guessed
+    assert chat.say(button="weekends").id == "preferred_schedule"
+    assert chat.state.fields.availability == "weekends"
+    assert chat.state.progress.attempts == {}  # offering the choice was free
+    assert chat.state.progress.clarify_availability is None
+
+
+def test_a_guess_beside_the_two_options_is_not_taken(settings):
+    chat = _to_availability(settings)
+    assert chat.say(availability="weekends", availability_options=BOTH).kind == "clarify"
+    assert chat.state.fields.availability is None
+
+
+def test_one_option_is_an_answer_not_a_choice(settings):
+    chat = _to_availability(settings)
+    chat.say(availability="weekends", availability_options=["weekends"])
+    assert chat.state.fields.availability == "weekends"
+
+
+def test_two_options_given_early_are_asked_about_in_their_turn(settings):
+    chat = _through_location(settings)
+    chat.say(own_vehicle=True, vehicle_type="moped", availability_options=BOTH)
+    chat.say(licence_class="AM")
+    step = chat.say(insured_for_rider="yes")
+    assert (step.id, step.kind) == ("availability", "clarify")
+
+
+def test_naming_days_once_we_know_does_not_open_it_again(settings):
+    chat = _to_availability(settings)
+    chat.say(availability="part_time")
+    chat.say(preferred_schedule="evening", availability_options=BOTH)
+    assert chat.state.fields.availability == "part_time"
+
+
+def test_availability_still_unclear_after_the_choices_moves_on(settings):
+    chat = _to_availability(settings)
+    for _ in range(2):
+        assert chat.say(availability_options=BOTH).kind == "clarify"
+    assert chat.say(availability_options=BOTH).id == "preferred_schedule"
+    assert "failed_twice:availability" in chat.state.flags
+    assert chat.state.progress.clarify_availability is None
+
+
+def test_an_unclear_correction_at_the_readback_asks_which(settings):
+    chat = _to_availability(settings)
+    _finish_work_fit(chat)
+    step = chat.say(confirmation="no", availability_options=BOTH)
+    assert (step.id, step.kind) == ("availability", "clarify")
+    chat.say(availability="weekends")
+    assert chat.asks == "confirm"  # read back again with the new value
+    assert chat.step.facts["readback"]["availability"] == "weekends"
+
+
+def test_tapping_a_licence_says_nothing_about_the_vehicle(settings):
+    """The label reads "B (coche)", so the model may see a car in it."""
+    chat = _through_location(settings)
+    assert chat.say(own_vehicle=True, vehicle_type="moped").id == "licence_class"
+    chat.say(ex(licence_class="B", vehicle_type="car", own_vehicle=True), button="B")
+    assert chat.state.fields.licence_class == "B"
+    assert chat.state.fields.vehicle_type == "moped"
+
+
 def test_let_me_choose_reads_numbers_and_confirms(settings):
     chat = _through_basics(settings)
     chat.say(location_text="28010")

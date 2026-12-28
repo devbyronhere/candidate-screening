@@ -22,12 +22,12 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
-| [What the screening asks](screening-questions.md) | 7 brief fields plus vehicle, in your name, insured for you, plan-to-fix follow-ups | Evidence + Judgment | Agreed |
+| [What the screening asks](screening-questions.md) | 7 brief fields plus vehicle, in your name, insured for you, plan-to-fix follow-ups. Availability that fits two options gets a choice question | Evidence + Judgment | Agreed; the availability choice 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it) |
 | [Licence class must match the vehicle, per country](licence-gate-by-vehicle.md) | Per-country licence and vehicle table, bicycles off by default | Evidence | Agreed |
 | [Outcomes and statuses](outcomes-and-statuses.md) | In progress, qualified, verified, not now, not eligible. An unanswered gate is a not eligible draft for a recruiter | Judgment + Evidence | Agreed; unanswered gates 29 Dec 2026 (Byron going over it on the review page; may change) |
 | [Match candidates to stores by straight-line distance](store-matching-by-distance.md) | Neighbourhood, postcode or pin, every store within a max distance per vehicle, offer a commute if none | Evidence + Judgment + Assumption | Agreed |
 | [Recruiter portal first, WhatsApp for nudges](recruiter-portal-and-whatsapp.md) | All recruiter work in a mobile web portal; WhatsApp nudges with counts and links only; candidate contact from the company number; masked calls after the gate | Evidence + Judgment | Agreed |
-| [Journey order, call booking and re-prompts](journey-order-booking-and-reprompts.md) | Required questions, uploads, book a call, optional questions, consent; tunable nudges inside and after the window | Judgment + Evidence | Agreed |
+| [Journey order, call booking and re-prompts](journey-order-booking-and-reprompts.md) | Required questions, uploads, book a call, optional questions, consent; tunable nudges inside and after the window. The silence nudge asks the pending question again | Judgment + Evidence | Agreed; the nudge wording 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it) |
 | [Ask about right to work and age, with proof where it matters](right-to-work-and-age.md) | 18+ and right to work asked in both countries; non-citizens upload proof before a recruiter calls, in both | Evidence + Judgment + Assumption | Agreed |
 | [Each store says whether it supplies the vehicle](vehicle-supply-per-store.md) | v1 supplied or not per store, always ask about own vehicle, mixed fleets in the data model for v2 | Evidence + Judgment + Assumption | Agreed (v1) |
 | [Infer the country from the phone number, and say it out loud](country-from-phone-number.md) | +34 Spain, +52 Mexico, foreign codes mapped, country stated so it can be corrected | Judgment + Assumption | Agreed |

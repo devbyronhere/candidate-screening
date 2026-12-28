@@ -70,7 +70,7 @@ def format_date(value: date, language: Language) -> str:
 
 def format_grid(grid: dict[str, list[str]], language: Language, country: Country) -> str:
     w = Wording.default()
-    joiner = " y " if language == "es" else " and "
+    joiner = f" {w.label('joiners', 'and', language, country)} "
     parts = []
     for day in WEEKDAYS:
         if day in grid:
@@ -87,17 +87,21 @@ def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
     """The read-back as short lines, built from stored values only."""
     w = Wording.default()
     lang, country = state.language, state.country
-    es = lang == "es"
+
+    def label(item: str) -> str:
+        return w.label("readback", item, lang, country)
+
     lines = [f"• {facts['full_name']}" if facts.get("full_name") else None]
     if facts.get("postcode"):
-        lines.append(f"• {'CP' if es else 'Postcode'} {facts['postcode']}")
+        lines.append(f"• {label('postcode')} {facts['postcode']}")
     if facts.get("stores"):
         lines.append(f"• {', '.join(facts['stores'])}")
     vehicle = facts.get("vehicle")
     if vehicle == "store_vehicle":
-        lines.append("• " + ("Vehículo de la tienda" if es else "Store vehicle"))
+        lines.append(f"• {label('store_vehicle')}")
     elif vehicle:
-        licence = f", {facts['licence_class']}" if facts.get("licence_class") else ""
+        held = facts.get("licence_class")
+        licence = f", {w.option(held, lang, country)}" if held else ""
         lines.append(f"• {w.option(vehicle, lang, country)}{licence}")
     if facts.get("availability"):
         avail = w.option(facts["availability"], lang, country)
@@ -107,12 +111,13 @@ def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
         lines.append(f"• {format_grid(facts['shift_grid'], lang, country)}")
     if facts.get("start_date"):
         start = format_date(date.fromisoformat(facts["start_date"]), lang)
-        lines.append(f"• {'Empiezas' if es else 'Start'}: {start}")
+        lines.append(f"• {label('start')}: {start}")
     years = facts.get("experience_years")
     if years is not None:
         apps = ", ".join(facts.get("experience_platforms") or [])
-        exp = f"{years:g} {'años' if es else 'years'}" + (f" ({apps})" if apps else "")
-        lines.append(f"• {'Experiencia' if es else 'Experience'}: {exp}")
+        unit = label("year" if years == 1 else "years")
+        exp = f"{years:g} {unit}" + (f" ({apps})" if apps else "")
+        lines.append(f"• {label('experience')}: {exp}")
     return "\n".join(line for line in lines if line)
 
 
@@ -120,13 +125,23 @@ def first_name(state: CandidateState) -> str:
     return state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
 
 
-def nudge_text(key: str, state: CandidateState) -> str:
-    """A nudge or template, pre-written so it can never invent anything. ``key`` is
-    ``nudge.<rule id>`` or ``template.<template name>``."""
+def _name_part(state: CandidateState) -> str:
+    """The name as the templates take it: ", Lucía", or nothing when we don't have one."""
     name = first_name(state)
-    return Wording.default().text(
-        key, state.language, state.country, name=f", {name}" if name else ""
-    )
+    return f", {name}" if name else ""
+
+
+def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> str:
+    """A nudge or template, pre-written so it can never invent anything. ``key`` is
+    ``nudge.<rule id>`` or ``template.<template name>``. ``pending`` is the question they left
+    unanswered, for a nudge that asks it again; without it, that nudge's open version goes."""
+    w = Wording.default()
+    values = {"name": _name_part(state)}
+    if pending is not None:
+        values["question"] = question_text(pending, state)
+    elif w.has(f"{key}.open"):
+        key = f"{key}.open"
+    return w.text(key, state.language, state.country, **values)
 
 
 def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
@@ -156,22 +171,44 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
         parts["readback"] = format_readback(f["readback"], state)
     if f.get("ready_by"):
         parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang)
+    if step.kind == "outcome" and f.get("reason"):
+        parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
     if step.options:
-        parts["options"] = ", ".join(w.option(o, lang, country) for o in step.options)
+        labels = [w.option(o, lang, country) for o in step.options]
+        parts["options"] = ", ".join(labels)
+        if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
+            joiner = f" {w.label('joiners', 'or', lang, country)} "
+            parts["options"] = joiner.join(label.lower() for label in labels)
     return parts
+
+
+def question_text(step: Step, state: CandidateState) -> str:
+    """The pre-written question or message for a step on its own, with nothing opening it."""
+    w = Wording.default()
+    parts = code_parts(step, state) | {"name": _name_part(state)}
+    parts.setdefault("upload_link", "{upload_link}")
+    key = step.id
+    if step.kind == "outcome" and step.outcome is not None:
+        key = f"outcome.{step.outcome.value}"
+        if "ready_by" in parts and w.has(f"{key}.ready_by"):
+            key = f"{key}.ready_by"
+    elif step.kind == "clarify":
+        key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
+    elif step.reask_reason is not None:
+        key = f"{step.id}.{step.reask_reason}"
+    return w.text(key, state.language, state.country, **parts)
 
 
 def fallback_text(step: Step, state: CandidateState) -> str:
     """The pre-written message for a step, with a link placeholder left for code to fill."""
     w = Wording.default()
-    lang, country = state.language, state.country
-    parts = code_parts(step, state)
-    parts.setdefault("upload_link", "{upload_link}")
-    if step.kind == "outcome" and step.outcome is not None:
-        return w.text(f"outcome.{step.outcome.value}", lang, country, **parts)
-    if step.kind == "clarify":
-        return w.text("clarify", lang, country, **parts)
-    body = w.text(step.id, lang, country, **parts)
-    if step.kind == "reask":
-        return f"{w.text('reask_prefix', lang, country)} {body}"
-    return body
+    opening: list[str] = []
+    if state.last_step is None and step.kind != "waiting":
+        opening.append("ai_notice")
+    elif step.kind == "reask" and step.reask_reason is None:
+        # With a reason, their answer was understood: the question itself says why we ask again.
+        opening.append("reask_prefix")
+    if step.kind == "plan":
+        opening.append("plan_lead")
+    lines = [w.text(key, state.language, state.country) for key in opening]
+    return " ".join([*lines, question_text(step, state)])

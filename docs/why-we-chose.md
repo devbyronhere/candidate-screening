@@ -57,6 +57,7 @@
   - Licence rules depend on the vehicle, so we have to know the vehicle.
   - Insurance that only covers the owner, or excludes delivery work, is a known hidden blocker.
   - Availability goes into a days-by-shifts grid, read back to confirm, so it can be matched to real shifts.
+- **An answer that fits two options (agreed 29 Dec, Byron reviewing):** I chose to ask "part time or weekends?" because "part-time, only weekends" is both, and a guess goes unnoticed until the recruiter's call. The read-back at the end is the confirmation, so nobody gets an extra question.
 - **Not:** the brief's availability categories alone (too coarse to match shifts), or a button per day or shift (7 to 14 taps).
 - **Would change if:** every store supplies vehicles (drop "in your name" and insurance), or a fleet policy covers all riders.
 - **Detail:** [What the screening asks](decisions/screening-questions.md)
@@ -106,6 +107,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
+- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("Shall we carry on? Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18".
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 

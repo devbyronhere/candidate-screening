@@ -57,7 +57,7 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 | Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |
 | Vehicle in your name | Yes or no | Recorded for the recruiter | No |
 | Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`). Skipped for vehicle supplied stores | Yes, own vehicle stores only |
-| Availability | full-time, part-time, weekends | Free text gets mapped, then confirmed | No |
+| Availability | full-time, part-time, weekends | Free text gets mapped to one. If it fits two ("part time, only weekends"), a short choice question asks which, never a guess. The read-back at the end is the confirmation, there's no separate one ([details](decisions/screening-questions.md)) | No |
 | Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and hours, checked against real shifts | Yes if no overlap |
 | Experience | Years (0 is fine) and platforms | "a bit": ask for rough years | No |
 | Start date | A date, or "now" | Relative dates ("next Monday") become a real date and get confirmed. Later than `start_date_max_days` means not now | Yes |
@@ -68,7 +68,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 
 | Case | What the agent does |
 |---|---|
-| **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). On return it picks up at the next missing field, with a one-line recap |
+| **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). The silence nudge asks the pending question again. On return it picks up at the next missing field, with a one-line recap |
 | **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
 | **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |
@@ -96,7 +96,7 @@ At the end, the summary for the recruiter has: status and reason, all fields, fl
 - **One question per message,** unless asking for two linked things ("licence class and how long you've had it?").
 - **Buttons or numbered options** for fixed choices (vehicle, availability, schedule). Free text for name, zone and dates.
 - **Emoji:** at most one, only in the hello and the outcome.
-- **No jargon:** say "licence for motorbikes up to 125cc", not "A1".
+- **No jargon:** say what a licence covers, not just its letter: "A1 (125cc bike)", not "A1". The same letter differs per country: "A" is any motorbike in Spain and a car in Mexico City.
 - **Bad news is short, kind and specific,** with a next step.
 
 The first message, in whichever one language the candidate used (Spanish shown first, it's the default):

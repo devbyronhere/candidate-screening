@@ -57,6 +57,8 @@
 | No vehicle and bicycle only are always not now, even with no plan; the plan question is still asked | The outcomes table lists them as not now | `agent/gates.py` (`ALWAYS_NOT_NOW`) |
 | Outside the area and a start date too far get no plan-to-fix question | Nothing for the candidate to fix; the date gives the ready-by | `agent/gates.py` (`NO_PLAN_QUESTION`) |
 | Start date too far: not now with ready-by = start date minus `start_date_max_days` | So the team contacts them in time for their start | `agent/gates.py` |
+| A "not now" message names one reason, the main one, even when several gates failed (29 Dec) | One clear next step beats a list of problems. The recruiter sees every reason | `config/messages/fallbacks.yaml` (`outcome.not_now`, `reasons`) |
+| Neighbourhood shorthand like "roma nte" isn't always understood (29 Dec, live finding) | If the model copies it as typed, no place matches and the agent asks for the location again. Not fixed: `several-fields-one-message` with typos fails live on it | `agent/geo.py` |
 | Several failed gates: not eligible beats not now, the main reason is the first in journey order, all reasons are kept, ready-by is the latest date | One clear headline, nothing hidden | `agent/gates.py` (`decide_outcome`) |
 | A plan answer we couldn't read counts as not now with no date, never not eligible | A rejection needs a clear "no plan" | `agent/gates.py` |
 | Insurance "no" or "not sure" gets one explicit re-ask; then "no" goes to the plan question and "not sure" passes with the `insurance_not_sure` flag | Many riders don't know their policy wording; a recruiter checks | setting `insurance_reask_enabled`, `agent/gates.py` |

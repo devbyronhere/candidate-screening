@@ -107,7 +107,6 @@ _EN_WORDS = frozenset(
 )  # fmt: skip
 # Only Spanish opens a question or an exclamation, so one of these settles it at any length.
 _ES_MARKS = ("¿", "¡")
-_LANGUAGE_MIN_CHARS = 40  # Below this a word count says nothing.
 
 
 @dataclass
@@ -293,7 +292,7 @@ def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: objec
 
 
 def check_language(
-    reply: Reply, state: CandidateState, facts: AllowedFacts, **_: object
+    reply: Reply, state: CandidateState, facts: AllowedFacts, settings: Settings, **_: object
 ) -> str | None:
     if reply.language != state.language:
         return "wrong_language"
@@ -302,13 +301,16 @@ def check_language(
         text = text.replace(name, " ")
     if state.language == "en" and any(mark in text for mark in _ES_MARKS):
         return "wrong_language"
-    if len(text) < _LANGUAGE_MIN_CHARS:
+    if len(text) < settings.language_check_min_chars:
         return None
     tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
     es = sum(t in _ES_WORDS for t in tokens)
     en = sum(t in _EN_WORDS for t in tokens)
-    wrong = (en >= 3 and en > 2 * es) if state.language == "es" else (es >= 3 and es > 2 * en)
-    return "wrong_language" if wrong else None
+    right, wrong = (es, en) if state.language == "es" else (en, es)
+    enough = wrong >= settings.language_check_min_words
+    return (
+        "wrong_language" if enough and wrong > settings.language_check_min_ratio * right else None
+    )
 
 
 def check_other_numbers(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:

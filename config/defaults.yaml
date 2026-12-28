@@ -196,6 +196,11 @@ max_stores_shown:
   reason: No limit; the store list goes in a plain text message, so there is no 10-row cap.
   decision: docs/decisions/store-matching-by-distance.md
 
+location_fuzzy_cutoff:
+  value: 0.88
+  reason: How alike a misspelt neighbourhood must be to a known one, 1 being identical. High enough that one wrong letter passes and a different place doesn't.
+  decision: docs/decisions/store-matching-by-distance.md
+
 location_pin_allowed:
   value: true
   reason: Accept a WhatsApp location pin; it is converted to the nearest postcode and dropped.
@@ -270,6 +275,21 @@ reply_checks:
     language: enforce
     other_numbers: shadow
   reason: Enforce only the checks that protect against real harm; shadow logs without blocking. Language moved to enforce on 29 Dec after recorded chats sent Spanish questions to an English candidate.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_chars:
+  value: 40
+  reason: The language check counts common Spanish and English words. In a shorter message there are too few to tell, so it's left alone.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_words:
+  value: 3
+  reason: A reply needs at least this many common words of the other language to be called wrong, so "OK, thanks" in a Spanish message passes.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_ratio:
+  value: 2
+  reason: And more than this many times the words of the right language, so a mixed message with a quoted answer or a store name passes.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 public_job_facts:

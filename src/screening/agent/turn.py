@@ -164,6 +164,8 @@ async def _run(
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
     mark("decide", started, step.id)
+    # "Let's pick up where we left off" only when there's something left to pick up.
+    returning = returning and step.kind not in ("outcome", "waiting")
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
@@ -199,7 +201,7 @@ async def _run(
         raw = reply.text
     else:
         raw = fallback_text(step, new_state)
-        if returning and step.kind != "outcome":
+        if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
     text = _fill(raw, parts, upload_link)
@@ -257,7 +259,9 @@ def _extract_request(
 ) -> ExtractRequest:
     asked = None
     if state.last_step:
-        asked = {"id": state.last_step, "options": state.progress.clarify_options or []}
+        p = state.progress
+        options = p.clarify_availability if state.last_step == "availability" else p.clarify_options
+        asked = {"id": state.last_step, "options": options or []}
     known = state.fields.model_dump(mode="json", exclude={"stores_in_reach", "commute_to"})
     return ExtractRequest(
         message=inbound.text,

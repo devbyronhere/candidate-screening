@@ -83,8 +83,13 @@ def test_licence_rules(settings, country, vehicle, licence, years, covers):
 # --- location ---------------------------------------------------------------------------
 
 
+def _lookup(text, hint, cutoff=None):
+    default = make_settings().location_fuzzy_cutoff
+    return Gazetteer.default().lookup(text, hint, fuzzy_cutoff=cutoff or default)
+
+
 def test_postcode_lookup_and_store_distances_match_the_scenarios(settings):
-    place = Gazetteer.default().lookup("28010", "ES").place
+    place = _lookup("28010", "ES").place
     assert place is not None
     distances = store_distances(place, settings.stores)
     assert [(d.name, d.km) for d in distances[:3]] == [
@@ -97,14 +102,19 @@ def test_postcode_lookup_and_store_distances_match_the_scenarios(settings):
     [("Malasana", "28004"), ("Ciudad Satélite", "53100"), ("vivo en el 28013", "28013")],
 )
 def test_place_names_resolve(text, postcode):
-    place = Gazetteer.default().lookup(text, "ES").place
+    place = _lookup(text, "ES").place
     assert place is not None
     assert place.postcode == postcode
 
 
+def test_how_alike_a_misspelt_place_must_be_is_a_setting():
+    assert _lookup("Malasanna", "ES").place is not None
+    assert _lookup("Malasanna", "ES", cutoff=1.0).place is None
+
+
 @pytest.mark.parametrize("text", ["Centro", "Roma", "Santa Cruz"])
 def test_an_ambiguous_place_is_not_guessed(text):
-    lookup = Gazetteer.default().lookup(text, "MX")
+    lookup = _lookup(text, "MX")
     assert lookup.place is None
     assert lookup.ambiguous
 
@@ -116,7 +126,7 @@ def test_an_ambiguous_place_is_not_guessed(text):
 )  # fmt: skip
 def test_a_city_name_gives_the_country_but_never_a_place(text, country):
     for hint in ("ES", "MX"):
-        lookup = Gazetteer.default().lookup(text, hint)
+        lookup = _lookup(text, hint)
         assert (lookup.place, lookup.country) == (None, country)
 
 

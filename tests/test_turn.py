@@ -147,6 +147,45 @@ async def test_failed_reply_uses_the_pre_written_wording(settings):
     assert result.buttons == ["Sí", "No"]
 
 
+async def test_a_name_in_the_first_message_still_gets_the_ai_notice(settings):
+    gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[None])
+    result = await _turn(_state(), "Hola, soy Lucía Ferrer Gil", gateway, settings)
+    assert result.step is not None
+    assert result.step.id == "age_18_plus"
+    assert "asistente virtual (IA)" in result.text
+    assert result.text.endswith("¿Tienes 18 años o más?")
+
+
+@pytest.mark.parametrize("status", [Status.QUALIFIED, Status.NOT_NOW])
+async def test_no_recap_when_there_is_nothing_left_to_pick_up(settings, status):
+    state = _state(last_step="done", status=status)
+    state.fields.keep_me = "yes"
+    state.progress.outcome_told = True
+    gateway = FakeGateway(replies=[None])
+    result = await _turn(state, "hola", gateway, settings, returning=True)
+    assert result.step is not None
+    assert result.step.kind == "waiting"
+    assert "Seguimos donde lo dejamos" not in result.text
+    assert gateway.reply_requests[0].step["returning"] is False
+
+
+async def test_a_recap_opens_a_question_after_a_pause(settings):
+    gateway = FakeGateway(replies=[None])
+    result = await _turn(_state(last_step="full_name"), "hola", gateway, settings, returning=True)
+    assert result.text.startswith("Seguimos donde lo dejamos.")
+
+
+async def test_the_model_sees_the_choices_it_offered_for_availability(settings):
+    state = _state(last_step="availability")
+    state.progress.clarify_availability = ["part_time", "weekends"]
+    gateway = FakeGateway()
+    await _turn(state, "la segunda", gateway, settings)
+    assert gateway.extract_requests[0].asked == {
+        "id": "availability",
+        "options": ["part_time", "weekends"],
+    }
+
+
 async def test_reply_failing_a_check_twice_regenerates_once_then_falls_back(settings):
     bad = _reply("¿Tienes 18 años? Pagamos 9 €/hora.", "age_18_plus")
     gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[bad, bad])

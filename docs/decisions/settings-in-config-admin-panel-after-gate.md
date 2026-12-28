@@ -53,6 +53,7 @@ Every setting named so far:
 | `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there. Default from [comparable chains](../investigations/comparable-chains-rider-ops.md) |
 | `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on. Defaults from [comparable chains](../investigations/comparable-chains-rider-ops.md) | Assumption | Straight-line distance limit from candidate to store |
 | `max_stores_shown` | No limit | Judgment | How many matching stores to list |
+| `location_fuzzy_cutoff` | 0.88 | Judgment | How alike a misspelt neighbourhood must be to a known one, 1 being identical (moved out of the code 29 Dec, [store matching](store-matching-by-distance.md)) |
 | `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
 | `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |
 | `country_from_phone_prefix` | On | Judgment | Starting country from the number's country code |
@@ -83,6 +84,7 @@ Every setting named so far:
 | `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
 | `reply_max_chars_by_step` | Read-back 600, store list 500, outcome 500, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts only the model's text ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs, language. Shadow: step words, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `language_check_min_chars`, `language_check_min_words`, `language_check_min_ratio` | 40, 3, 2 | Judgment | When a reply counts as being in the wrong language: long enough to tell, with at least 3 common words of the other language and more than twice as many as the right one (moved out of the code 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `llm_max_tokens` | 2,048 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it. Raised from 1,024 on 29 Dec, which cut off 5.6% of recorded extraction tries ([Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_effort` | Medium | Evidence + Judgment | Effort sent on every call. Medium is Haiku 5.5's own default, sent explicitly so it's visible; the latency test decides whether low is enough (added in the build, [Claude calls](claude-calls-json-outputs-two-step.md)) |

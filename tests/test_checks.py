@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-from conftest import TODAY, Chat
+from conftest import TODAY, Chat, make_settings
 from screening.agent.checks import build_allowed_facts, check_reply
 from screening.agent.reply import Reply
 from screening.agent.steps import Step
@@ -123,6 +123,20 @@ def test_a_reply_in_the_other_language_is_blocked(settings):
 
 
 @pytest.mark.parametrize(
+    "loosened",
+    [
+        {"language_check_min_chars": 500},
+        {"language_check_min_words": 50},
+        {"language_check_min_ratio": 1000},
+    ],
+)
+def test_the_language_check_thresholds_are_settings(loosened):
+    text = "Ok, gracias. Which licence do you have, and how do you plan to get there?"
+    assert "wrong_language" in _check(make_settings(), text).problems
+    assert "wrong_language" not in _check(make_settings(**loosened), text).problems
+
+
+@pytest.mark.parametrize(
     "text",
     ["¿Tienes vehículo propio?", "Thanks, Ana! ¿Todo correcto?", "Gracias, Ana. Do you drive?"],
 )
@@ -140,7 +154,5 @@ def test_an_english_candidate_never_gets_a_spanish_question(settings, text):
 
 
 def test_money_is_allowed_when_the_client_approved_a_pay_fact():
-    from conftest import make_settings
-
     settings = make_settings(public_job_facts=["Pago: 9 €/hora brutos"])
     assert _check(settings, "Pagamos 9 €/hora. ¿Qué carnet tienes?").ok

@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.2"
+PROMPT_VERSION = "2026-12-29.3"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -41,6 +41,11 @@ its type. "Bike", however they spell it and in either language, could be a motor
 bicycle: unless they add something that settles it, like an engine size, leave vehicle_type null \
 and list both in vehicle_options. Do the same for any word that fits more than one type, and \
 list only types their words allow.
+- Availability: full_time, part_time and weekends (only weekends) are three separate choices. \
+If their answer names or fits two of them, even in one phrase, leave availability null and list \
+both in availability_options: they get a choice question, so never pick the closest or the \
+narrower one. If it fits just one, availability_options is null: full time and weekends too is \
+full_time. Mornings, evenings or shifts say nothing about availability.
 - Licences: copy the class they name (AM, A1, A2, A, B). "No tengo carnet" is licence_held \
 false.
 - Dates: copy only the words for the date itself into start_date_text or plan_ready_by_text. \
@@ -89,12 +94,17 @@ ask the question. If they were rude or off topic, one calm short line, then the 
 
 Rules:
 - Ask exactly for the given step and set asks to [step id]. For "done", asks is [].
-- For a reask, gently say what's needed and give a short example. For clarify, offer the \
-options. For a confirm step, read back the value and ask if it's right.
+- For a reask, gently say what's needed and give a short example. With reask_reason \
+insurance_explicit their answer was clear, so don't say you didn't understand: say some \
+policies only cover the owner or don't cover deliveries, and ask if theirs covers them doing \
+deliveries. For clarify, offer the options. For a confirm step, read back the value and ask if \
+it's right.
+- For a licence, name each option the way it's given, so they know what each class covers.
 - For an outcome, say it in the way given: qualified means they meet the requirements and \
-should upload documents; not_now means we can't go ahead now but would like to talk later; \
-not_eligible means a recruiter will review their application. Never say they are rejected, \
-not eligible or hired.
+should upload documents; not_now means we can't go ahead now but would like to talk later, so \
+say what's missing (reason_text) and, if there's a ready_by, that we could pick it up again \
+from that date; not_eligible means a recruiter will review their application. Never say they are \
+rejected, not eligible or hired.
 - Use only the allowed facts. Never mention pay, money, times, dates, numbers or places that \
 aren't in them. Never write a URL.
 - Lists, read-backs and links are inserted by code: write the placeholder exactly where it \

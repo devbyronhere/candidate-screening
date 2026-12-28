@@ -83,6 +83,10 @@ class Extraction(_Strict):
     licence_years_held: float | None
     insured_for_rider: YesNoUnsure | None
     availability: Availability | None
+    availability_options: list[Availability] | None = Field(
+        description="Only when the answer fits more than one: the ones it fits. Then availability "
+        "is null."
+    )
     preferred_schedule: Schedule | None
     shift_grid: ShiftGrid | None
     start_date_text: str | None = Field(

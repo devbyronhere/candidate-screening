@@ -97,7 +97,8 @@ class Progress(_Model):
     commute_answer: bool | None = None
     store_choice_mode: Literal["all", "choose"] | None = None
     start_date_relative: bool = False
-    clarify_options: list[str] | None = None
+    clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
+    clarify_availability: list[Availability] | None = None  # the same for availability
     location_unresolved: Literal["unknown", "ambiguous"] | None = None
     outcome_told: bool = False
     upload_link_sent: bool = False

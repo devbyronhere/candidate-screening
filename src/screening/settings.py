@@ -163,6 +163,7 @@ class Settings(_Frozen):
     max_distance_km_by_vehicle: dict[VehicleType, float]
     supplied_vehicle_max_distance_km: float = Field(gt=0)
     max_stores_shown: int | None = Field(ge=1)
+    location_fuzzy_cutoff: float = Field(gt=0, le=1)
     location_pin_allowed: bool
     offer_commute_when_none_nearby: bool
     licence_rules: dict[Country, dict[VehicleType, LicenceRule]]
@@ -179,6 +180,9 @@ class Settings(_Frozen):
     reply_max_chars: int = Field(gt=0)
     reply_max_chars_by_step: dict[str, int]
     reply_checks: ReplyChecks
+    language_check_min_chars: int = Field(ge=0)
+    language_check_min_words: int = Field(gt=0)
+    language_check_min_ratio: float = Field(gt=0)
     public_job_facts: tuple[str, ...]
     interactive_messages_enabled: bool
 

@@ -25,7 +25,6 @@ from screening.vocab import Country
 
 _POSTCODE_RE = re.compile(r"(?<!\d)(\d{5})(?!\d)")
 _EARTH_RADIUS_KM = 6371.0088
-_FUZZY_CUTOFF = 0.88
 
 
 @dataclass(frozen=True)
@@ -108,8 +107,11 @@ class Gazetteer:
         matches = [p for (c, code), p in self._by_code.items() if code == postcode]
         return matches[0] if len(matches) == 1 else None
 
-    def lookup(self, text: str, country_hint: Country | None = None) -> LocationLookup:
-        """Read free text: a postcode anywhere in it wins, otherwise a place name."""
+    def lookup(
+        self, text: str, country_hint: Country | None = None, *, fuzzy_cutoff: float
+    ) -> LocationLookup:
+        """Read free text: a postcode anywhere in it wins, otherwise a place name.
+        ``fuzzy_cutoff`` is how alike a misspelt name must be, 1 being identical."""
         for code in _POSTCODE_RE.findall(text):
             place = self.by_postcode(code, country_hint) or self.by_postcode(code)
             if place is not None:
@@ -121,7 +123,7 @@ class Gazetteer:
             return LocationLookup(None, country=self._cities[key])
         hits = self._names.get(key)
         if hits is None:
-            close = difflib.get_close_matches(key, self._names.keys(), n=1, cutoff=_FUZZY_CUTOFF)
+            close = difflib.get_close_matches(key, self._names.keys(), n=1, cutoff=fuzzy_cutoff)
             hits = self._names[close[0]] if close else None
         if hits is None:
             # A known name inside a longer sentence ("vivo en Roma Norte"): longest name wins.

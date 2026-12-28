@@ -34,10 +34,11 @@ from sqlmodel import Session
 
 from screening import stall_retry
 from screening.agent.gateway import ModelGateway
+from screening.agent.machine import pending_step
 from screening.agent.nudges import Phase, still_wanted, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import nudge_text
-from screening.clock import Clock, SystemClock
+from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock, run_stored_turn
 from screening.db import session_scope
 from screening.models import DueItem
@@ -159,7 +160,9 @@ async def _send_nudge(
             return skip("not_wanted")
 
         if phase == "in_window":
-            outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state))
+            today = local_date(clock, settings.country_timezones[state.country])
+            pending = pending_step(state, settings, today)
+            outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state, pending))
         else:
             template = payload["template"]
             outbound = Outbound(to=row.phone, text=nudge_text(f"template.{template}", state),

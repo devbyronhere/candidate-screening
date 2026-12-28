@@ -164,8 +164,7 @@ def apply_extraction(
         _set_if_valid(state, applied, "licence_years_held", years, "out_of_range")
     if ex.insured_for_rider is not None:
         _set(state, applied, "insured_for_rider", ex.insured_for_rider)
-    if ex.availability is not None:
-        _set(state, applied, "availability", ex.availability)
+    _apply_availability(state, ex, asked, applied)
     if ex.preferred_schedule is not None:
         _set(state, applied, "preferred_schedule", ex.preferred_schedule)
     if ex.shift_grid is not None:
@@ -216,6 +215,8 @@ def apply_extraction(
     _count_attempt(state, ex, asked, applied, settings, id_dropped=was_redacted(inbound.text))
     if "vehicle_type" in p.gave_up:
         p.clarify_options = None
+    if "availability" in p.gave_up:
+        p.clarify_availability = None
     _flag_not_sure(state, settings)
     return applied
 
@@ -333,7 +334,9 @@ def _apply_location(
     if inbound.pin is not None and settings.location_pin_allowed:
         lookup = LocationLookup(gazetteer.nearest(*inbound.pin))
     elif ex.location_text:
-        lookup = gazetteer.lookup(ex.location_text, state.country)
+        lookup = gazetteer.lookup(
+            ex.location_text, state.country, fuzzy_cutoff=settings.location_fuzzy_cutoff
+        )
     if lookup is None:
         return
     named = lookup.place.country if lookup.place else lookup.country
@@ -436,17 +439,40 @@ def with_tapped_answer(ex: Extraction, button: str | None, asked: str | None) ->
             if button == "none"
             else {"licence_held": True, "licence_class": button}
         )
+        # The label says what the licence covers, "B (car)", which isn't the vehicle they have.
+        update |= {"own_vehicle": None, "vehicle_type": None, "vehicle_options": None}
     elif asked in _TAP_FIELDS:
         value = _BOOLEAN_TAPS.get(button) if asked in _BOOLEAN_TAP_FIELDS else button
         if value is None:
             return ex
         update = {asked: value}
+        if asked == "availability":
+            update["availability_options"] = None
     else:
         return ex
     try:
         return Extraction.model_validate({**ex.model_dump(), **update})
     except ValidationError:
         return ex
+
+
+def _apply_availability(
+    state: CandidateState, ex: Extraction, asked: str | None, applied: Applied
+) -> None:
+    """One answer that fits two options ("part time, only weekends") gets a choice question, never
+    a guess (docs/decisions/screening-questions.md). Once we have an answer, only the final
+    read-back can open it again: "Saturday and Sunday" said about shifts changes nothing."""
+    f, p = state.fields, state.progress
+    options = sorted(set(ex.availability_options or []), key=AVAILABILITY.index)
+    if len(options) >= 2 and (f.availability is None or asked == "confirm"):
+        # Offering the choices is free. Still unclear after that is a failed try.
+        if asked == "availability" and p.clarify_availability is None:
+            applied.clarifying = True
+        p.clarify_availability = options
+        _set(state, applied, "availability", None)
+    elif ex.availability is not None:
+        _set(state, applied, "availability", ex.availability)
+        p.clarify_availability = None
 
 
 def _apply_store_choice(state: CandidateState, ex: Extraction, applied: Applied) -> None:
@@ -728,6 +754,8 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
             )
 
     if missing("availability"):
+        if p.clarify_availability:
+            return _ask(state, "availability", kind="clarify", options=[*p.clarify_availability])
         return _ask(state, "availability", options=AVAILABILITY)
     if missing("preferred_schedule"):
         return _ask(state, "preferred_schedule", options=SCHEDULE)
@@ -748,6 +776,18 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
         return _confirm(state, "confirm", {"readback": readback_facts(state)})
 
     return _outcome_step(state, settings, today)
+
+
+def pending_step(state: CandidateState, settings: Settings, today: date) -> Step | None:
+    """The question they were last asked and haven't answered, to ask it again in a nudge. None if
+    it isn't the next thing we need any more (a new day can change that), since their reply is
+    still read as the answer to the last question sent."""
+    if state.last_step == "insured_for_rider" and state.progress.insurance_reasked:
+        # Asking the explicit re-ask marks it as asked, which moves next_step past it.
+        state = state.model_copy(deep=True)
+        state.progress.insurance_reasked = False
+    step = next_step(state, settings, today)
+    return step if step.id == state.last_step else None
 
 
 def _after_outcome(state: CandidateState) -> Step:
@@ -868,11 +908,13 @@ def readback_facts(state: CandidateState) -> dict:
         names = [d.name for d in f.stores_in_reach]
     else:
         names = [f.commute_to.name] if f.commute_to else []
+    supplied = any(d.vehicle_supplied for d in f.stores_in_reach)
     return {
         "full_name": f.full_name,
         "postcode": f.postcode,
         "stores": names,
-        "vehicle": f.vehicle_type if f.own_vehicle else "store_vehicle",
+        # A store vehicle only when a store in reach has one to lend.
+        "vehicle": f.vehicle_type if f.own_vehicle else ("store_vehicle" if supplied else None),
         "licence_class": f.licence_class,
         "availability": f.availability,
         "preferred_schedule": f.preferred_schedule,
@@ -890,5 +932,6 @@ __all__ = [
     "finalise_outcome",
     "mark_asked",
     "next_step",
+    "pending_step",
     "readback_facts",
 ]
