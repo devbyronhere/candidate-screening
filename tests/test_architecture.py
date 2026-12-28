@@ -3,7 +3,8 @@
 - The agent and llm packages never import a web framework, the ORM or the tables
   (docs/decisions/agent-logic-independent-of-framework.md).
 - Only the llm package imports the Anthropic SDK, and only store/ queries the database.
-- Every setting has a reason and a decision link that exists (CLAUDE.md working rules).
+- Every setting has a reason and a decision link that exists (CLAUDE.md working rules), and
+  something reads it.
 """
 
 from __future__ import annotations
@@ -67,6 +68,30 @@ def test_every_setting_has_a_reason_and_an_existing_decision():
     entries = read_entries()
     for key, entry in entries.items():
         assert (REPO_ROOT / entry.decision).exists(), f"{key}: {entry.decision} missing"
+
+
+# Read by the eval suite itself (evals/test_scenarios.py), not by the app.
+READ_BY_THE_EVAL_SUITE = {"eval_min_replayed_runs"}
+
+
+def test_every_setting_is_read_somewhere_in_the_code():
+    """A setting nothing reads looks like a switch and does nothing. Its declaration and the
+    start-up checks in settings.py don't count as reading it."""
+    names = set(Settings.model_fields)
+    read = {
+        node.attr
+        for path in SRC.rglob("*.py")
+        if path != SRC / "settings.py"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Attribute)
+    }
+    # A property in settings.py that is read counts for the settings it's built from.
+    for node in ast.walk(ast.parse((SRC / "settings.py").read_text(encoding="utf-8"))):
+        if isinstance(node, ast.FunctionDef) and node.name in read:
+            read |= {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)}
+    assert names - read == READ_BY_THE_EVAL_SUITE
+    suite = (REPO_ROOT / "evals" / "test_scenarios.py").read_text(encoding="utf-8")
+    assert all(name in suite for name in READ_BY_THE_EVAL_SUITE)
 
 
 def test_every_settings_field_is_in_config_and_nothing_extra():

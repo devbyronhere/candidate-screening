@@ -6,7 +6,7 @@ import asyncio
 import subprocess
 import sys
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 from conftest import Chat, ex
 from fakes import FakeGateway
 from screening.agent.machine import Inbound
+from screening.agent.summary import summary_text
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
 from screening.db import make_engine, session_scope
@@ -24,7 +25,7 @@ from screening.models import Candidate, Event, TurnTrace
 from screening.settings import REPO_ROOT
 from screening.store import candidates as store
 from screening.store.clock_offset import get_offset, set_offset
-from screening.vocab import Status
+from screening.vocab import Reason, Status
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
 PHONE = "whatsapp:+34600000001"
@@ -87,7 +88,7 @@ def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, sett
     chat.say(button="store_all")
     with session_scope(engine) as session:
         row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
-        store.save_state(session, row, chat.state, CLOCK)
+        store.save_state(session, row, chat.state, settings, CLOCK)
         candidate_id = row.id
     assert candidate_id is not None
     with Session(engine) as session:
@@ -102,6 +103,32 @@ def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, sett
         assert summary is not None
         assert "Lucía Ferrer Gil" in summary.text
         assert summary.data["fields"]["postcode"] == "28010"
+
+
+def test_the_summary_has_every_line_a_recruiter_needs(settings):
+    state = Chat(settings).state
+    f = state.fields
+    f.full_name, f.postcode, f.stores_chosen = "Lucía Ferrer Gil", "28010", ["es-chamberi"]
+    f.own_vehicle, f.vehicle_type, f.licence_class = True, "moped", "AM"
+    f.availability, f.preferred_schedule = "part_time", "evening"
+    f.start_date, f.experience_years = date(2027, 4, 5), 2
+    f.experience_platforms, f.keep_me = ["glovo"], "yes"
+    state.status, state.reason = Status.NOT_NOW, Reason.START_DATE_TOO_FAR
+    state.ready_by = date(2027, 3, 6)
+    state.flags = ["reasked:full_name"]
+    state.memory.deferred_questions = ["¿Cuánto se cobra?"]
+    assert summary_text(state, settings).splitlines() == [
+        "Lucía Ferrer Gil (ES, es)",
+        "Status: not now, start date too far, ready by 2027-03-06",
+        "Vehicle: moped, licence AM",
+        "Area: 28010, stores: es-chamberi",
+        "Availability: part_time, evening",
+        "Start: 2027-04-05",
+        "Experience: 2 years (glovo)",
+        "Flags: reasked:full_name",
+        "Questions: ¿Cuánto se cobra?",
+        "Keep for future openings: yes",
+    ]
 
 
 def test_a_retried_webhook_is_stored_once(engine, settings):
@@ -170,7 +197,7 @@ def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
         result = asyncio.run(
             run_turn(state, Inbound(text="Lucía Ferrer Gil"), [], gateway, settings, CLOCK)
         )
-        store.save_state(session, row, result.state, CLOCK)
+        store.save_state(session, row, result.state, settings, CLOCK)
         store.save_trace(session, row, result, step_before="full_name", prompt_version="test",
                          message_id=message.id, clock=CLOCK)  # fmt: skip
     with Session(engine) as session:
@@ -184,7 +211,7 @@ def test_status_change_is_logged_as_an_event(engine, settings):
     with session_scope(engine) as session:
         row, state = store.get_or_create(session, PHONE, settings, CLOCK)
         state.status = Status.NOT_NOW
-        store.save_state(session, row, state, CLOCK)
+        store.save_state(session, row, state, settings, CLOCK)
     with Session(engine) as session:
         kinds = [e.kind for e in session.exec(select(Event)).all()]
         assert kinds == ["candidate_created", "status_changed"]
@@ -200,7 +227,7 @@ def test_recruiter_list_filters_by_status_country_and_name(engine, settings):
             row, state = store.get_or_create(session, phone, settings, CLOCK)
             state.fields.full_name = name
             state.status = status
-            store.save_state(session, row, state, CLOCK)
+            store.save_state(session, row, state, settings, CLOCK)
     with Session(engine) as session:
         qualified = store.list_candidates(session, statuses=["qualified"])
         assert {c.full_name for c in qualified} == {"Lucía Ferrer Gil", "Sofía Herrera Luna"}
@@ -218,7 +245,7 @@ def test_name_search_ignores_accents_and_case(engine, settings, query):
         for phone, name in [(PHONE, "Álvaro Peña Gil"), ("whatsapp:+34600000002", "Alba Pérez")]:
             row, state = store.get_or_create(session, phone, settings, CLOCK)
             state.fields.full_name = name
-            store.save_state(session, row, state, CLOCK)
+            store.save_state(session, row, state, settings, CLOCK)
     with Session(engine) as session:
         assert [c.full_name for c in store.list_candidates(session, search=query)] == [
             "Álvaro Peña Gil"

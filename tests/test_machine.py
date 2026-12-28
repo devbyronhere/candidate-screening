@@ -13,6 +13,8 @@ import pytest
 from conftest import TODAY, Chat, ex, make_settings
 from screening.agent.extraction import ShiftGrid
 from screening.agent.machine import Inbound, apply_extraction
+from screening.agent.rules import work_permit_upload_required
+from screening.agent.state import CandidateState
 from screening.vocab import Reason, Status
 
 GRID = ShiftGrid(
@@ -100,11 +102,76 @@ def test_happy_path_spain_moped_one_field_at_a_time(settings):
     assert f.postcode == "28010"
     assert f.stores_chosen == "all"
     assert [(d.name, d.km) for d in f.stores_in_reach][-1] == ("Sazón Carabanchel", 6.4)
-    assert f.work_permit_upload_required is False
+    assert work_permit_upload_required(s, settings) is False
     assert f.shift_grid == {"mon": ["dinner"], "wed": ["dinner"], "thu": ["dinner"],
                             "sat": ["lunch", "dinner"]}  # fmt: skip
     assert f.start_date == date(2027, 1, 18)
     assert f.keep_me is None
+
+
+@pytest.mark.parametrize(
+    ("answer", "required"),
+    [
+        ({"right_to_work": "yes", "right_to_work_basis": "citizen"}, False),
+        ({"right_to_work": "yes", "right_to_work_basis": "permit"}, True),
+        ({"right_to_work": "not_sure"}, True),
+        ({"right_to_work": "yes"}, None),  # not known yet: the recruiter checks
+    ],
+)
+def test_who_uploads_a_work_permit_is_a_setting_per_country(answer, required):
+    only_spain = make_settings(require_work_permit_upload={"ES": True, "MX": False})
+    spain, mexico = Chat(only_spain, country="ES"), Chat(only_spain, country="MX")
+    spain.say(**answer)
+    mexico.say(**answer)
+    assert work_permit_upload_required(spain.state, only_spain) is required
+    assert work_permit_upload_required(mexico.state, only_spain) is False
+
+
+# --- a gate that lets everyone through, and flags for the recruiter ------------------------------
+
+
+def _outcome_with(settings, right_to_work: dict, vehicle: dict) -> CandidateState:
+    """A whole chat where only the right to work and the vehicle change."""
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil", age_18_plus=True)
+    for _ in range(2):  # the second one is the re-ask, when the first said nothing
+        if chat.asks == "right_to_work":
+            chat.say(**right_to_work)
+    if chat.asks == "plan_to_fix.right_to_work":
+        chat.say(plan_has_plan=True, plan_ready_by_text="1 de marzo")
+    chat.say(location_text="28010")
+    chat.say(button="store_all")
+    chat.say(**vehicle)
+    if chat.asks == "plan_to_fix.vehicle":
+        chat.say(plan_has_plan=False)
+    if chat.asks == "licence_class":
+        chat.say(licence_class="B")
+    _finish_work_fit(chat)
+    chat.say(confirmation="yes")
+    return chat.state
+
+
+CITIZEN = {"right_to_work": "yes", "right_to_work_basis": "citizen"}
+CAR = {"own_vehicle": True, "vehicle_type": "car"}
+
+
+def test_no_right_to_work_never_qualifies(settings):
+    assert _outcome_with(settings, CITIZEN, CAR).status == Status.QUALIFIED
+    state = _outcome_with(settings, {"right_to_work": "no"}, CAR)
+    assert (state.status, state.reason) == (Status.NOT_NOW, Reason.NO_RIGHT_TO_WORK)
+    assert state.ready_by == date(2027, 3, 1)
+
+
+def test_an_unanswered_right_to_work_never_qualifies(settings):
+    state = _outcome_with(settings, {}, CAR)
+    assert (state.status, state.reason) == (Status.NOT_ELIGIBLE, Reason.INCOMPLETE_ANSWERS)
+    assert "incomplete:right_to_work" in state.flags
+
+
+def test_only_a_bicycle_is_its_own_reason(settings):
+    """The recruiter and the candidate are told it's the bicycle, not that they have nothing."""
+    state = _outcome_with(settings, CITIZEN, {"vehicle_type": "bicycle"})
+    assert (state.status, state.reason) == (Status.NOT_NOW, Reason.BICYCLE_ONLY)
 
 
 def test_several_fields_in_one_message_skips_ahead(settings):
@@ -510,16 +577,30 @@ def test_let_me_choose_reads_numbers_and_confirms(settings):
     assert chat.say(confirmation="yes").id == "own_vehicle"
 
 
-def test_no_store_in_reach_offers_the_nearest_store():
-    # Alcobendas closed, so a far-north postcode has nothing within reach.
+def _too_far_from_any_store() -> Chat:
+    """Alcobendas closed, so a far-north postcode has nothing within reach."""
     stores = [s.model_dump() for s in make_settings().stores]
     for s in stores:
         if s["id"] == "es-alcobendas":
             s["open"] = False
     chat = _through_basics(make_settings(stores=stores))
-    step = chat.say(location_text="28120")
-    assert step.id == "commute_offer"
-    assert step.facts["nearest"]["name"] == "Sazón Tetuán"
+    assert chat.say(location_text="28120").id == "commute_offer"
+    return chat
+
+
+def test_a_long_commute_they_accept_is_flagged_with_the_store_and_the_distance():
+    chat = _too_far_from_any_store()
+    nearest = chat.step.facts["nearest"]
+    assert chat.say(confirmation="yes").id == "own_vehicle"
+    store = chat.state.fields.commute_to
+    assert store is not None
+    assert (store.store_id, store.name) == ("es-tetuan", nearest["name"])
+    assert chat.state.flags == [f"commute_distance:es-tetuan:{nearest['km']}"]
+
+
+def test_no_store_in_reach_offers_the_nearest_store():
+    chat = _too_far_from_any_store()
+    assert chat.step.facts["nearest"]["name"] == "Sazón Tetuán"
     assert chat.say(confirmation="no").id == "own_vehicle"
     chat.say(own_vehicle=True, vehicle_type="car")
     chat.say(licence_class="B")

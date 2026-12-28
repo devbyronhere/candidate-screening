@@ -428,7 +428,7 @@ def apply_memory_ops(
             item = MemoryItem(
                 id=f"m{memory.next_item_number}",
                 words=None if op.flag == "sensitive" else op.words,
-                interpretation=op.interpretation[:300],
+                interpretation=op.interpretation[: settings.memory_note_max_chars],
                 field=op.field,
                 time_frame=op.time_frame,
                 flag=op.flag,
@@ -444,7 +444,7 @@ def apply_memory_ops(
             if op.op == "resolve":
                 item.status = "resolved"
             elif op.interpretation:
-                item.interpretation = op.interpretation[:300]
+                item.interpretation = op.interpretation[: settings.memory_note_max_chars]
                 item.time_frame = op.time_frame or item.time_frame
             item.updated_at = now
     _trim_memory(state, settings.memory_max_items)

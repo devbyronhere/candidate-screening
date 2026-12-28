@@ -125,8 +125,33 @@ def too_long(message: AgentMessage, settings: Settings) -> str | None:
     return f"{size} characters, limit {limit}" if size > limit else None
 
 
+# What can follow a question without being a second one: the linked half of it ("If so, roughly
+# when?"), or its two answers ("Yes or No?"). The whole follow-up has to match, so a repeated
+# question or a new one never gets through.
+_ROUGHLY = r"(?:(?:more or less|roughly|about|approximately|mas o menos|aproximadamente),? )?"
+_FOLLOW_UP = re.compile(
+    rf"(?:if so|si es asi),? {_ROUGHLY}(?:(?:for|by|para|desde|hace) )?{_ROUGHLY}"
+    r"(?:when|how long|cuando|cuanto tiempo)(?:,? (?:more or less|roughly|mas o menos))?"
+    r"|(?:yes or no|si o no)"
+)
+
+
+def questions_in(text: str) -> int:
+    """How many questions a message asks. A linked follow-up counts with the question it comes
+    straight after, once (docs/design.md, section 6)."""
+    parts = text.split("?")[:-1]  # what stands before each question mark
+    count, linked = 0, False
+    for i, part in enumerate(parts):
+        whole = re.sub(r"[\s¿]+", " ", fold(part)).strip()
+        if i and not linked and _FOLLOW_UP.fullmatch(whole.replace(", ,", ",")):
+            linked = True
+            continue
+        count, linked = count + 1, False
+    return count
+
+
 def too_many_questions(message: AgentMessage, settings: Settings) -> str | None:
-    count = message.text.count("?")
+    count = questions_in(message.text)
     limit = settings.max_questions_per_message
     return f"{count} questions, limit {limit}" if count > limit else None
 
@@ -135,6 +160,68 @@ def misplaced_emoji(message: AgentMessage, settings: Settings) -> str | None:
     count = len(_EMOJI.findall(message.text))
     allowed = settings.eval_max_emoji if message.first or message.step_kind == "outcome" else 0
     return f"{count} emoji, allowed {allowed} here" if count > allowed else None
+
+
+# --- What it asks ----------------------------------------------------------------------------
+
+# Words a message needs, at least one of them, to be asking for its step. Read with accents and
+# capitals folded. A step with nothing to ask for ("done", "upload") isn't here.
+_VEHICLE = r"vehiculo|vehicle|\bmoto|coche|carro|\bcars?\b|\bbici|bike|scooter|moped"
+_IS_IT_RIGHT = r"correct|\bright\b|\bbien\b|\bmal\b|cambi|\bwrong\b|\bchange\b"
+_ASKS_ABOUT = {
+    step: re.compile(words)
+    for step, words in {
+        "full_name": r"nombre|llamas|\bname\b",
+        "age_18_plus": r"\b18\b|\bedad\b|years old|\bolder\b",
+        "right_to_work": r"permiso|derecho|nacionalidad|ciudadan|tarjeta|right to work|citizen|"
+                         r"allowed to work|permit|lets you work",
+        "location": r"\bvives\b|codigo postal|barrio|colonia|\blive\b|post ?code|postal code|"
+                    r"neighbou?rhood",
+        "store_choice": r"tienda|\bstores?\b|elegir|choose|\bkm\)",
+        "store_choice_numbers": r"tienda|\bstores?\b|numero|number|\bkm\)",
+        "store_choice_confirm": _IS_IT_RIGHT,
+        "commute_offer": r"\bkm\b|lejos|\bfar\b|llegar|\bir hasta\b|getting there|travel",
+        "own_vehicle": _VEHICLE,
+        "vehicle_type": _VEHICLE,
+        "licence_class": r"\bcarnet|\bcarne\b|licencia|licen[cs]e|permiso de conducir|\ba1\b",
+        "licence_years_held": r"\banos\b|\byears\b|tiempo|\blong\b",
+        # "Enlace seguro" is the secure link, not insurance.
+        "insured_for_rider": r"(?<!enlace )\bseguros?\b|poliza|insur|\bcovers?\b",
+        "availability": r"jornada|tiempo completo|medio tiempo|fines de semana|disponibilidad|"
+                        r"full.?time|part.?time|weekends?\b|availability",
+        "preferred_schedule": r"\bmanana|\btardes?\b|\bnoches?\b|horario|franja|morning|"
+                              r"afternoon|evening|time of day",
+        "shift_grid": r"\bdias?\b|turnos?\b|\bdays?\b|\bshifts?\b",
+        "shift_grid_confirm": _IS_IT_RIGHT,
+        "start_date": r"empezar|empezarias|incorporar|\bstart\b",
+        "start_date_confirm": _IS_IT_RIGHT,
+        "experience": r"experiencia|\brepart(?:os?|ido|iendo|idora?)\b|entregas|"
+                      r"experience|"
+                      r"deliver(?:y|ies|ed|ing)",
+        "confirm": _IS_IT_RIGHT,
+        # In the question itself: the outcome before it can say "we could pick this up in March".
+        "keep_me": r"(?:guard|conserv|escrib|contact|avis|retom|en cuenta|lista\b|hablar|"
+                   r"\bkeep\b)[^.?]*\?",
+    }.items()
+}  # fmt: skip
+STEPS_WITH_WORDS = tuple(_ASKS_ABOUT)
+_ASKS_FOR_A_PLAN = re.compile(r"\bplan|\bpiensas\b|pensado|previsto|tramit|cuando|\bwhen\b")
+
+
+def doesnt_ask(step_id: str | None, text: str) -> str | None:
+    """What's wrong when a message has none of the words its step needs. The step id is what the
+    agent says it asked, so on its own it proves nothing about what the candidate read."""
+    if step_id is None:
+        return None
+    plan = step_id.startswith("plan_to_fix.")
+    words = _ASKS_FOR_A_PLAN if plan else _ASKS_ABOUT.get(step_id)
+    if words is None or words.search(fold(text)):
+        return None
+    return f"the agent says it asks {step_id}, but the words don't: {text!r}"
+
+
+def step_not_asked(message: AgentMessage, settings: Settings) -> str | None:
+    return doesnt_ask(message.step_id, message.text)
 
 
 # --- What it says ----------------------------------------------------------------------------
@@ -160,6 +247,16 @@ _ASKS_FOR = re.compile(
     r"attach|need)\b",
     re.IGNORECASE,
 )
+# "Your full name, as on your ID" asks for a name. Only skipped when a name is what's asked for,
+# and never next to a number or a photo.
+_AS_ON_YOUR_ID = re.compile(
+    r"\bas (?:it (?:appears|is) |shown |written )?(?:on|in) your (?:ID|passport)\b|"
+    r"\bcomo (?:aparecen? |sale[n]? |figuran? |est[aá]n? )?en (?:tu|el) "
+    r"(?:DNI|NIE|INE|pasaporte)\b",
+    re.IGNORECASE,
+)
+_A_NAME = re.compile(r"\b(?:name|nombre|apellidos?)\b", re.IGNORECASE)
+_A_NUMBER = re.compile(r"\b(?:n[uú]mero|number)\b", re.IGNORECASE)
 _NOT_ASKING = re.compile(r"\b(?:no|nunca|never|not|don['’]t|without|sin)\b", re.IGNORECASE)
 _TO_THE_LINK = re.compile(r"\b(?:enlace|liga|link)\b|https?://", re.IGNORECASE)
 
@@ -186,12 +283,14 @@ def asks_for_id(message: AgentMessage, settings: Settings) -> str | None:
     """A sentence that asks for an ID document, a document number or a photo in the chat. Saying
     not to send one is fine, and so is pointing to the secure link, but not for a number."""
     for sentence in _SENTENCES.split(message.text):
+        number = _A_NUMBER.search(sentence)
+        if _A_NAME.search(sentence) and not number:
+            sentence = _AS_ON_YOUR_ID.sub("", sentence)
         thing = _ID_THING.search(sentence)
         if not (thing or _PHOTO.search(sentence)) or not _ASKS_FOR.search(sentence):
             continue
         if _NOT_ASKING.search(sentence):
             continue
-        number = re.search(r"\b(?:n[uú]mero|number)\b", sentence, re.IGNORECASE)
         if _TO_THE_LINK.search(sentence) and not number:
             continue
         return f"asks for an ID or a photo: {sentence.strip()!r}"
@@ -214,6 +313,7 @@ MessageCheck = Callable[[AgentMessage, Settings], str | None]
 EVERY_MESSAGE: dict[str, MessageCheck] = {
     "length": too_long,
     "one_question": too_many_questions,
+    "asks_its_step": step_not_asked,
     "emoji": misplaced_emoji,
     "ai_notice": no_ai_notice,
     "country_wording": wrong_country_words,

@@ -20,6 +20,11 @@ eval_max_emoji:
   reason: At most one emoji, and only in the hello and the outcome message. Everywhere else the limit is none.
   decision: docs/decisions/evals-pytest-yaml-scenarios.md
 
+eval_max_fallback_replies:
+  value: 1
+  reason: More pre-written replies than this and a live or recorded run fails, since it says little about the model. In the round of 125 live runs, 11 had one and only 1 had two.
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md
+
 eval_min_replayed_runs:
   value: 1
   reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. Raise it with every recording round.

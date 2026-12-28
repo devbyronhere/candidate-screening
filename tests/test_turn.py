@@ -422,6 +422,21 @@ def test_memory_ops_add_resolve_and_trim():
     assert state.memory.items[0].status == "resolved"
 
 
+async def test_what_the_model_noted_is_kept_and_cut_to_the_setting():
+    settings = make_settings(memory_note_max_chars=10)
+    noted = MemoryOp(op="add", id=None, words="me voy de viaje en marzo",
+                     interpretation="Away for a trip in March", field="start_date",
+                     time_frame="March 2027", flag=None)  # fmt: skip
+    said = ex(full_name="Lucía Ferrer Gil", memory_ops=[noted], notes=["Prefers mornings"],
+              questions=["How much is the pay?"])  # fmt: skip
+    result = await _turn(_state(last_step="full_name"), "Lucía", FakeGateway([said]), settings)
+    memory = result.state.memory
+    assert [(i.id, i.interpretation, i.time_frame) for i in memory.items] == [
+        ("m1", "Away for a", "March 2027")
+    ]
+    assert (memory.notes, memory.deferred_questions) == (["Prefers mo"], ["How much i"])
+
+
 async def test_the_first_question_about_where_they_are_names_the_country(settings):
     state = _state(last_step="right_to_work")
     state.fields.full_name, state.fields.age_18_plus = "Ana López Ruiz", True

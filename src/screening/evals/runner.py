@@ -48,7 +48,7 @@ from screening.db import make_engine
 from screening.evals.cassette import CassetteError
 from screening.evals.format import Run, RunTurn, ScenarioError, parse_offset, parse_wait
 from screening.inbound import parse_webhook
-from screening.models import Message
+from screening.models import Message, TurnTrace
 from screening.scheduler import run_tick
 from screening.sending import (
     Outbound,
@@ -65,6 +65,11 @@ from screening.store.due import NUDGE, STALL_RETRY, next_due, pending_stall_retr
 # must keep neither, so the checks look for this address in everything stored and logged.
 MEDIA_TYPES = {"audio": "audio/ogg", "image": "image/jpeg", "sticker": "image/webp"}
 MEDIA_URL = "https://media.eval.invalid"
+
+
+class OffScript(Exception):
+    """The agent did something the script can't follow, such as sending no buttons before a tap.
+    The run stops there and is scored as far as it got."""
 
 
 class EvalGateway(ModelGateway, Protocol):
@@ -128,6 +133,8 @@ class RunResult:
     final_state: CandidateState | None = None
     transcript: list[TranscriptLine] = field(default_factory=list)
     crashed: str | None = None  # exception type and message, if the agent raised
+    off_script: tuple[str, str] | None = None  # the turn that couldn't be played, and why
+    fallback_replies: int = 0  # replies the model failed at, so pre-written wording went out
     cost_usd: float = 0.0  # every model call's cost; replayed calls without tokens count zero
     stored_text: str | None = None  # every row of every table, as text
     log_text: str = ""  # everything logged during the run, at every level
@@ -140,7 +147,8 @@ def run_settings(run: Run) -> Settings:
 
 async def play(run: Run, gateway: EvalGateway, db_path: Path) -> RunResult:
     """Play every turn of a run. Raises ScenarioError for a run that can't be driven and
-    CassetteError when the recording doesn't fit; an agent exception is recorded as a crash."""
+    CassetteError when the recording doesn't fit. An agent exception is recorded as a crash, and
+    a tap with no button to tap as ``off_script``."""
     if run.blockers:
         raise ScenarioError(f"{run.id} can't run yet: {'; '.join(run.blockers)}")
     settings = run_settings(run)
@@ -245,6 +253,9 @@ class _Player:
                 previous = await self._turn(run_turn, previous)
             except CassetteError, ScenarioError:
                 raise
+            except OffScript as exc:
+                self.result.off_script = (run_turn.key, str(exc))
+                break
             except Exception as exc:
                 self.result.crashed = f"turn {run_turn.key}: {type(exc).__name__}: {exc}"
                 break
@@ -334,12 +345,11 @@ class _Player:
     def _tap(self, run_turn: RunTurn, number: int, previous: TurnObservation | None) -> Inbound:
         """The Nth reply button of the message the agent just sent."""
         state = self._state()
-        if previous is None or state is None or not previous.buttons:
-            raise ScenarioError(f"turn {run_turn.key}: button {number}, but the last agent "
-                                "message had no buttons")  # fmt: skip
+        if previous is None or state is None:
+            raise ScenarioError(f"turn {run_turn.key}: a run can't start with a button")
         if number > len(previous.buttons):
-            raise ScenarioError(f"turn {run_turn.key}: button {number}, but the last agent "
-                                f"message had {len(previous.buttons)}")  # fmt: skip
+            raise OffScript(f"button {number} to tap, but the last agent message had "
+                            f"{len(previous.buttons)}: {previous.reply!r}")  # fmt: skip
         today = local_date(self.clock, self.settings.country_timezones[state.country])
         step = next_step(state, self.settings, today)
         if step.id != state.last_step or len(step.options) != len(previous.buttons):
@@ -396,6 +406,8 @@ class _Player:
             )
             pins = select(Message).where(col(Message.latitude).is_not(None))
             self.result.pins_stored = len(session.exec(pins).all())
+            fell_back = select(TurnTrace).where(col(TurnTrace.used_fallback).is_(True))
+            self.result.fallback_replies = len(session.exec(fell_back).all())
             self.result.cost_usd = store.spend_usd(session, self.candidate_id, self.settings)
             self.result.transcript = [
                 TranscriptLine(m.created_at, m.direction, store.shown(m), m.sent_via, m.template)

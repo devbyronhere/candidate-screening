@@ -179,6 +179,7 @@ class Settings(_Frozen):
     # Conversation and replies
     chat_history_max_messages: int = Field(gt=0)
     memory_max_items: int = Field(gt=0)
+    memory_note_max_chars: int = Field(gt=0)
     max_questions_per_message: int = Field(ge=1, le=2)
     reply_max_chars: int = Field(gt=0)
     reply_max_chars_by_step: dict[str, int]
@@ -240,6 +241,7 @@ class Settings(_Frozen):
     eval_max_message_chars: int = Field(gt=0)
     eval_max_list_message_chars: int = Field(gt=0)
     eval_max_emoji: int = Field(ge=0)
+    eval_max_fallback_replies: int = Field(ge=0)
     eval_min_replayed_runs: int = Field(ge=0)
 
     @model_validator(mode="after")

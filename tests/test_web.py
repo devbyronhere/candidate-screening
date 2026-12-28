@@ -144,7 +144,7 @@ def seed(
         if vehicle:
             state.fields.own_vehicle = True
             state.fields.vehicle_type = vehicle
-        store.save_state(session, row, state, CLOCK)
+        store.save_state(session, row, state, settings, CLOCK)
         assert row.id is not None
         return row.id
 
@@ -592,7 +592,7 @@ def test_detail_shows_summary_stores_and_the_transcript_in_order(client, engine,
                           vehicle_supplied=False),
         ]  # fmt: skip
         state.fields.stores_chosen = ["es-chamberi"]
-        store.save_state(session, row, state, CLOCK)
+        store.save_state(session, row, state, web_settings, CLOCK)
         store.record_inbound(session, row, "Hola, quiero trabajar", CLOCK, twilio_sid="SM1")
         store.record_outbound(session, row, "¡Hola! ¿Cómo te llamas?", CLOCK, sent_via="recorded",
                               status="recorded")  # fmt: skip

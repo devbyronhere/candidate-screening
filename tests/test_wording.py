@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from conftest import Chat, ex, make_settings
@@ -249,6 +251,14 @@ def test_the_readback_names_the_delivery_apps_not_their_ids(settings):
 def test_experience_is_said_the_way_people_say_it(years, spanish, english):
     assert format_experience(years, "es", "ES") == spanish
     assert format_experience(years, "en", "ES") == english
+
+
+@pytest.mark.parametrize(("language", "said"), [("es", "1 de febrero"), ("en", "1 February")])
+def test_the_readback_says_the_start_date(language, said):
+    state = _state(language)
+    assert said not in _readback(state)
+    state.fields.start_date = date(2027, 2, 1)
+    assert said in _readback(state)
 
 
 def test_the_readback_never_shows_a_code_word():

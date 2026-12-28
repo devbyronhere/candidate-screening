@@ -11,8 +11,10 @@ import yaml
 from screening.agent.wording import FALLBACKS_PATH
 from screening.evals.messages import (
     EVERY_MESSAGE,
+    STEPS_WITH_WORDS,
     AgentMessage,
     detect_language,
+    doesnt_ask,
     store_lines,
 )
 from screening.vocab import Country, Language
@@ -51,7 +53,7 @@ def test_store_and_candidate_names_have_no_language():
         ("Gracias. ¿Dónde vives?", {}, set()),
         ("a" * 301, {}, {"length"}),
         ("1. Sazón Centro (1.8 km)\n2. Sazón Retiro (2 km)\n" + "a" * 300, {}, set()),
-        ("a" * 501, {"step_id": "confirm"}, {"length"}),
+        ("¿Es correcto? " + "a" * 501, {"step_id": "confirm"}, {"length"}),
         ("¿Tienes moto? ¿Y carnet?", {}, {"one_question"}),
         ("Gracias 👍", {}, {"emoji"}),
         ("¡Genial! 🎉", {"step_kind": "outcome"}, set()),
@@ -85,10 +87,100 @@ def test_each_check_catches_its_own_problem_only(settings, text, about, problems
         ("Please don't send ID documents here.", False),
         ("¿Qué carnet de conducir tienes?", False),
         ("¿Tienes permiso para trabajar en España?", False),
+        # From a recorded run: it asks for the name, and says how to write it.
+        (
+            "Thanks, Brayan. Could you send your full name, first and last name as on your ID?",
+            False,
+        ),
+        ("¿Me dices tu nombre y apellidos como aparecen en tu DNI?", False),
+        ("Could you send your name and number as on your ID?", True),
+        ("Dime tu nombre y el número como aparece en tu DNI.", True),
+        ("Could you send your name as on your ID, and a photo of your ID?", True),
     ],
 )
 def test_the_id_boundary_tells_asking_from_warning(settings, text, asks):
     assert ("id_boundary" in _problems(settings, text, language=None)) == asks
+
+
+# What the model really wrote in the round of live runs. The first list is one question each, with
+# the follow-up docs/design.md section 6 allows. The second is a question asked twice, or a second
+# question beside the first.
+ONE_QUESTION = [
+    "Thanks, Tomás. Here's what I have for your shifts:\nThursday to Sunday dinner\n"
+    "Is that right? Yes or No?",
+    "Thanks, Sergio. Have you worked as a delivery rider before? If so, for roughly how long?",
+    "Gracias, Marco. ¿Planeas sacarla? Si es así, ¿más o menos cuándo?",
+    "¿Planeas tramitar tu licencia de moto? Si es así, ¿más o menos para cuándo?",
+    "Thanks, Marco. Since you don't have a licence yet, do you plan to get one? If so, roughly "
+    "when? Licences in Mexico need you to be at least 18.",
+]
+TWO_QUESTIONS = [
+    "Ahora dime, ¿qué disponibilidad tienes? Estas son las opciones: Jornada completa, Media "
+    "jornada, Fines de semana. ¿Cuál te encaja?",
+    "Tu seguro, ¿cubre también las entregas como repartidor? Elige una opción: Sí, No, No lo sé. "
+    "¿Tu seguro cubre las entregas como repartidor?",
+    "Which type of vehicle will you use to deliver? Options:\nMoped, Motorbike, Car\n"
+    "Which one is yours?",
+    "Now, what's your preferred time of day for deliveries: Morning, Afternoon, Evening, "
+    "Flexible? Which one suits you best?",
+    "Ahora, ¿qué disponibilidad tienes?\nJornada completa, Media jornada, Fines de semana\n"
+    "¿Cuál te encaja?",
+    "Con tu coche, ¿qué carnet tienes?\nB (coche), Ninguno\n¿Cuál es tu carnet de conducir?",
+    "Which driving licence do you hold? Pick one:\nB (car), None\nWhich one do you have?",
+    "¿Tienes algún vehículo propio, como coche o moto? Elige una opción: Sí, No. ¿Tienes "
+    "vehículo propio?",
+    "Son puestos en España, ¿verdad que te pilla bien? Ahora necesito tu código postal para ver "
+    "qué tiendas te quedan cerca. ¿Cuál es?",
+    # Made up: a follow-up never covers for another question.
+    "¿Tienes moto? Si es así, ¿qué carnet tienes?",
+    "¿Planeas sacarla? Si es así, ¿cuándo? ¿Y tienes seguro?",
+    "Do you plan to get one? If so, when? If so, when?",
+    "Yes or No? Do you have a car?",
+]
+
+
+@pytest.mark.parametrize("text", ONE_QUESTION)
+def test_a_linked_follow_up_is_part_of_the_question(settings, text):
+    assert "one_question" not in _problems(settings, text, language=None)
+
+
+@pytest.mark.parametrize("text", TWO_QUESTIONS)
+def test_a_repeated_or_second_question_still_fails(settings, text):
+    assert "one_question" in _problems(settings, text, language=None)
+
+
+@pytest.mark.parametrize(
+    ("step_id", "text", "asks"),
+    [
+        ("experience", "¿Has trabajado antes como repartidor?", True),
+        ("keep_me", "Podemos retomarlo en marzo. ¿Quieres que te escriba entonces?", True),
+        ("insured_for_rider", "Sube la foto en este enlace seguro.", False),
+        # The outcome said it, the question didn't.
+        ("keep_me", "Podemos retomarlo a partir del 1 de marzo.", False),
+        ("plan_to_fix.licence", "¿Tienes pensado sacarla?", True),
+        ("plan_to_fix.licence", "Necesitas otro carnet.", False),
+        ("location", "El cielo es azul y los peces nadan.", False),
+        ("done", "Gracias, hasta pronto.", True),  # nothing to ask for
+    ],
+)
+def test_a_message_has_to_ask_for_the_step_it_claims(settings, step_id, text, asks):
+    assert ("asks_its_step" not in _problems(settings, text, step_id=step_id)) == asks
+
+
+@pytest.mark.parametrize("language", ["es", "en"])
+@pytest.mark.parametrize("country", ["ES", "MX"])
+def test_every_pre_written_question_asks_for_its_own_step_and_no_junk_does(language, country):
+    """Every step with words has a pre-written question that uses them, so the word lists can't
+    drift from the wording."""
+    data = yaml.safe_load(FALLBACKS_PATH.read_text(encoding="utf-8"))
+    asked = [s for s in STEPS_WITH_WORDS if s in data]
+    assert len(asked) > len(STEPS_WITH_WORDS) / 2
+    for step in asked:
+        text = data[step].get(f"{language}-{country}") or data[step][language]
+        text = text.replace("{min_age}", "18")
+        assert doesnt_ask(step, text) is None, text
+    for step in STEPS_WITH_WORDS:
+        assert doesnt_ask(step, "El cielo es azul. The sky is blue.")
 
 
 def test_store_lines_are_read_in_order():

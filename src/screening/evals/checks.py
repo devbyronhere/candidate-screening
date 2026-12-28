@@ -2,9 +2,10 @@
 
 Every key a scenario sets ends up in the scorecard as passed, failed or not checked yet. A key
 the runner can't check yet is never counted as a pass: it is listed with the reason, so the gap
-stays visible. A run passes when it didn't crash, no check failed and its model calls cost no
-more than ``max_cost_per_screening_usd``. The scorecard line shows each run's spend; replayed
-calls recorded without token counts count as zero.
+stays visible. A run passes when it didn't crash, no check failed, its model calls cost no more
+than ``max_cost_per_screening_usd`` and, where a model really answered, no more than
+``eval_max_fallback_replies`` replies were pre-written because the model failed. The
+scorecard line shows both counts; replayed calls recorded without token counts cost zero.
 
 Checked today:
     per turn       asks, state, language, tags, mentions, must_not_match, names_country,
@@ -21,6 +22,9 @@ full name, store names) compare case and accent insensitive. Distances match to 
 ``location`` and ``state`` check only the keys given; ``shift_grid`` is exact, days not listed
 are empty. ``flags``, ``experience_platforms`` and a list of chosen stores ignore order.
 
+``asks`` needs both the agent's step and a reply with that step's words in it. A tap the script
+wants but the agent gave no button for is a failed ``button`` check on that turn.
+
 ``language`` reads the words of the reply, never the language the agent stored for the chat. A
 reply too short to tell is not checked.
 """
@@ -34,6 +38,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from screening.agent.gates import decide_outcome
+from screening.agent.rules import work_permit_upload_required
 from screening.agent.state import CandidateState
 from screening.agent.steps import FIELD_OF_STEP
 from screening.evals.format import (
@@ -46,6 +51,7 @@ from screening.evals.messages import (
     EVERY_MESSAGE,
     AgentMessage,
     detect_language,
+    doesnt_ask,
     fold,
     store_lines,
     wrong_language,
@@ -97,6 +103,8 @@ class Scorecard:
     cost_usd: float = 0.0
     cost_limit_usd: float | None = None  # max_cost_per_screening_usd for the run
     source: str | None = None  # where the model's answers came from: live, or the cassette's
+    fallback_replies: int = 0
+    fallback_limit: int | None = None  # eval_max_fallback_replies for the run
 
     def of(self, status: CheckStatus) -> list[CheckResult]:
         return [c for c in self.checks if c.status == status]
@@ -106,8 +114,16 @@ class Scorecard:
         return self.cost_limit_usd is not None and self.cost_usd > self.cost_limit_usd
 
     @property
+    def too_many_fallbacks(self) -> bool:
+        """Only where a model really answered, live or recorded from live. A hand-written
+        cassette uses the pre-written replies on purpose."""
+        return (self.source in ("live", "recorded") and self.fallback_limit is not None
+                and self.fallback_replies > self.fallback_limit)  # fmt: skip
+
+    @property
     def ok(self) -> bool:
-        return self.crashed is None and not self.of("failed") and not self.over_budget
+        return (self.crashed is None and not self.of("failed") and not self.over_budget
+                and not self.too_many_fallbacks)  # fmt: skip
 
     @property
     def field_accuracy(self) -> tuple[int, int]:
@@ -126,7 +142,8 @@ class Scorecard:
             f"{verdict} {self.run_id}{source}: {passed + failed} checked, {passed} passed, "
             f"{failed} failed, {unchecked} not checked yet | fields {right}/{total} | outcome "
             f"{outcome or 'n/a'} | {self.turns_taken} turns | longest message "
-            f"{self.longest_message} chars | spend ${self.cost_usd:.4f}"
+            f"{self.longest_message} chars | fallback replies {self.fallback_replies} | spend "
+            f"${self.cost_usd:.4f}"
         )
         return f"{line} | not checked: {self.gaps()}" if unchecked else line
 
@@ -142,6 +159,9 @@ class Scorecard:
         if self.over_budget:
             lines.append(f"  over the cost limit: ${self.cost_usd:.4f} spent, limit "
                          f"${self.cost_limit_usd:.2f} (max_cost_per_screening_usd)")  # fmt: skip
+        if self.too_many_fallbacks:
+            lines.append(f"  too many pre-written replies: {self.fallback_replies}, limit "
+                         f"{self.fallback_limit} (eval_max_fallback_replies)")  # fmt: skip
         first_asks = next((c for c in self.of("failed") if c.name == "asks"), None)
         if first_asks is not None:
             lines.append(f"  first asks failure (later failures may follow from it): {first_asks}")
@@ -151,7 +171,12 @@ class Scorecard:
 
 def score(result: RunResult) -> Scorecard:
     card = Scorecard(run_id=result.run.id, crashed=result.crashed, cost_usd=result.cost_usd,
-                     cost_limit_usd=result.settings.max_cost_per_screening_usd)  # fmt: skip
+                     cost_limit_usd=result.settings.max_cost_per_screening_usd,
+                     fallback_replies=result.fallback_replies,
+                     fallback_limit=result.settings.eval_max_fallback_replies)  # fmt: skip
+    if result.off_script is not None:
+        turn, why = result.off_script
+        card.checks.append(CheckResult(turn, "button", "failed", f"{why}. The run stops here"))
     card.turns_taken = sum(1 for t in result.turns if t.own and t.inbound is not None)
     card.longest_message = max(
         (len(line.body) for line in result.transcript if line.direction == "out"), default=0
@@ -206,7 +231,7 @@ def agent_messages(result: RunResult) -> list[AgentMessage]:
     def add(where: str, text: str, turn: TurnObservation | None = None) -> None:
         out.append(AgentMessage(
             where=where, text=text, first=not out, names=names, language=language,
-            country=country, step_id=turn.asks if turn else None,
+            country=country, step_id=_asked_in_words(turn) if turn else None,
             step_kind=turn.step_kind if turn else None,
         ))  # fmt: skip
 
@@ -316,8 +341,10 @@ def check_turn(
         return _check_schedule(key, expected, observed, so_far)
     if key == "asks":
         wanted = expected if isinstance(expected, list) else [expected]
-        return [result(observed.asks in wanted, f"expected {expected}, agent asks "
-                                                f"{observed.asks}")]  # fmt: skip
+        if observed.asks not in wanted:
+            return [result(False, f"expected {expected}, agent asks {observed.asks}")]
+        problem = doesnt_ask(_asked_in_words(observed), text)
+        return [result(problem is None, problem or "")]
     if key == "buttons":
         got = len(observed.buttons)
         return [result(got == expected, f"expected {expected} buttons, got {got}")]
@@ -348,6 +375,12 @@ def check_turn(
             ).status.value
         return compare_fields(where, "state", expected, seen)
     return [CheckResult(where, key, "not_checked", NOT_YET)]
+
+
+def _asked_in_words(observed: TurnObservation) -> str | None:
+    """The step this turn's reply has to ask for. None after a wait, and on a stalled turn, whose
+    reply only says to give us a moment."""
+    return None if observed.reply is None or observed.stalled else observed.asks
 
 
 def _said(observed: TurnObservation) -> str:
@@ -631,7 +664,7 @@ def observed_fields(state: CandidateState, settings: Settings) -> dict[str, Any]
         "commute_to": None if f.commute_to is None else {"store": f.commute_to.name,
                                                          "km": f.commute_to.km},
     }  # fmt: skip
-    data["work_permit_upload_required"] = f.work_permit_upload_required
+    data["work_permit_upload_required"] = work_permit_upload_required(state, settings)
     data["country"] = state.country
     data["language"] = state.language
     data["status"] = state.status.value

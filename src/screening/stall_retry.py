@@ -76,7 +76,7 @@ def retry_wanted(
         _close(session, item, "superseded", clock)
         return False
     if not window_open(candidate.last_inbound_at, clock.now(), settings):
-        _give_up(session, candidate, clock)
+        _give_up(session, candidate, settings, clock)
         _close(session, item, "window_closed", clock)
         return False
     return True
@@ -162,7 +162,7 @@ def _next_try(
     if store.has_newer_inbound(session, message):
         return False  # they wrote again while this ran: that message's own turn answers them
     newly_flagged = STALL_FLAG not in CandidateState.model_validate(candidate.state).flags
-    _give_up(session, candidate, clock)
+    _give_up(session, candidate, settings, clock)
     return newly_flagged and window_open(candidate.last_inbound_at, clock.now(), settings)
 
 
@@ -206,11 +206,11 @@ def _schedule(
     return True
 
 
-def _give_up(session: Session, candidate: Candidate, clock: Clock) -> None:
+def _give_up(session: Session, candidate: Candidate, settings: Settings, clock: Clock) -> None:
     """Keep the stored state as it was, plus the flag, so a recruiter picks the chat up."""
     state = CandidateState.model_validate(candidate.state)
     state.add_flag(STALL_FLAG)
-    store.save_state(session, candidate, state, clock)
+    store.save_state(session, candidate, state, settings, clock)
     store.log_event(session, clock, "agent", "stall_gave_up", candidate.id)
 
 

@@ -206,6 +206,36 @@ def test_a_run_over_the_cost_limit_fails_and_its_spend_is_reported(tmp_path, set
     assert "over the cost limit" in card.report()
 
 
+def test_asks_reads_the_words_not_only_the_step_the_agent_claims(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{asks: full_name}")
+    assert score(result).ok
+    result.turns[1].reply = "El cielo es azul y los peces nadan en el agua."
+    card = score(result)
+    assert {(c.where, c.name) for c in card.of("failed")} == {
+        ("t2", "asks"),
+        ("every message", "asks_its_step"),
+    }
+    assert "age_18_plus" in card.report()
+
+
+@pytest.mark.parametrize(
+    ("source", "over", "ok"),
+    [("live", 0, True), ("live", 1, False), ("recorded", 1, False), ("hand-written", 1, True)],
+)
+def test_pre_written_replies_are_counted_and_too_many_fail_a_model_run(
+    tmp_path, settings, source, over, ok
+):
+    """A run where the model never manages a reply is the pre-written wording passing the evals."""
+    result = _result(tmp_path, settings, "{}", "{}")
+    result.fallback_replies = settings.eval_max_fallback_replies + over
+    card = score(result)
+    card.source = source
+    assert not card.of("failed")
+    assert f"fallback replies {result.fallback_replies}" in card.line()
+    assert card.ok == ok
+    assert ("eval_max_fallback_replies" in card.report()) == (not ok)
+
+
 def test_the_language_check_reads_the_reply_not_the_stored_language(tmp_path, settings):
     result = _result(tmp_path, settings, "{crashed: false}", "{language: es}")
     first = result.turns[0]
@@ -383,6 +413,29 @@ async def test_planned_faults_and_media_run_through_the_real_ladder(tmp_path, se
     checked = {(c.where, c.name) for c in card.of("passed")}
     assert ("t3", "llm_calls.fallback") in checked
     assert ("t4", "tags.holding_message") in checked
+    assert card.fallback_replies == 4  # t1, t2, t3 and t5: every reply the model got wrong
+
+
+async def test_a_tap_with_no_button_to_tap_fails_and_keeps_the_turns_so_far(tmp_path, settings):
+    """The agent asked something else, so the script is out of step. That's a failed check on a
+    run that still gets scored, not a crash that hides everything before it."""
+    faults, turns = MINI.index("fixtures:"), MINI.index("turns:")
+    tap = MINI[:faults] + MINI[turns : MINI.index("  - id: t3")] + dedent("""\
+          - {id: t3, button: 5, expect: {asks: right_to_work}}
+          - {id: t4, say: "Sí", expect: {asks: location}}
+        expect: {crashed: false}
+        """)  # fmt: skip
+    tap = tap.replace(", llm_calls: {primary: 2, fallback: 0}, model_used: primary", "")
+    (tmp_path / "mini.yaml").write_text(tap, encoding="utf-8")
+    (run,) = resolve_runs(load_scenario(tmp_path / "mini.yaml"), tmp_path)
+    gateway = RecordingGateway(FaultyGateway(settings, [], client=_ScriptedModel()), run)
+    result = await play(run, gateway, tmp_path / "mini.db")
+    assert (result.crashed, [t.key for t in result.turns]) == (None, ["t1", "t2"])
+    card = score(result)
+    assert [(c.where, c.name) for c in card.of("failed")] == [("t3", "button")]
+    assert ("t2", "asks") in {(c.where, c.name) for c in card.of("passed")}
+    assert ("t4", "asks") in {(c.where, c.name) for c in card.of("not_checked")}
+    assert card.line().startswith("FAIL")
 
 
 def _gateway(**turns: TurnCalls) -> ReplayGateway:

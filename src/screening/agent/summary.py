@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from screening.agent.rules import work_permit_upload_required
 from screening.agent.state import CandidateState
+from screening.settings import Settings
 
 _FIELD_ORDER = (
     "full_name", "age_18_plus", "right_to_work", "right_to_work_basis", "postcode",
@@ -20,7 +22,7 @@ _FIELD_ORDER = (
 )  # fmt: skip
 
 
-def summary_data(state: CandidateState) -> dict[str, Any]:
+def summary_data(state: CandidateState, settings: Settings) -> dict[str, Any]:
     f = state.fields
     fields = f.model_dump(mode="json")
     stores = [d.model_dump(mode="json") for d in f.stores_in_reach]
@@ -33,7 +35,7 @@ def summary_data(state: CandidateState) -> dict[str, Any]:
         "language": state.language,
         "fields": {name: fields[name] for name in _FIELD_ORDER},
         "stores_in_reach": stores,
-        "work_permit_upload_required": f.work_permit_upload_required,
+        "work_permit_upload_required": work_permit_upload_required(state, settings),
         "flags": list(state.flags),
         "questions_for_recruiter": list(state.memory.deferred_questions),
         "notes": list(state.memory.notes),
@@ -45,9 +47,9 @@ def summary_data(state: CandidateState) -> dict[str, Any]:
     }
 
 
-def summary_text(state: CandidateState) -> str:
+def summary_text(state: CandidateState, settings: Settings) -> str:
     """A short plain-English summary for the portal and the export."""
-    d = summary_data(state)
+    d = summary_data(state, settings)
     f = d["fields"]
     lines = [f"{f['full_name'] or 'Name not given'} ({d['country']}, {d['language']})"]
     status = d["status"].replace("_", " ")

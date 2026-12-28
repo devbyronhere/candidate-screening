@@ -246,6 +246,11 @@ memory_max_items:
   reason: Free-form memory items sent to the model, newest kept; never-drop items sit outside the cap.
   decision: docs/decisions/agent-architecture-state-machine.md
 
+memory_note_max_chars:
+  value: 300
+  reason: Where one stored note, question or memory item is cut. A sentence or two fits, and a pasted wall of text can't fill every later model call.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
 max_questions_per_message:
   value: 1
   reason: One question per message for v1; pairing two short questions is an A/B test for later.

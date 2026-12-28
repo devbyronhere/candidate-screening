@@ -66,15 +66,6 @@ class Fields(_Model):
     experience_platforms: list[str] | None = None
     keep_me: Literal["yes", "no"] | None = None
 
-    @property
-    def work_permit_upload_required(self) -> bool | None:
-        """Non-citizens upload proof of work authorisation. None until we know which they are."""
-        if self.right_to_work == "not_sure":
-            return True
-        if self.right_to_work_basis is None:
-            return None
-        return self.right_to_work_basis == "permit"
-
 
 class PlanAnswer(_Model):
     """The answer to one plan-to-fix question."""

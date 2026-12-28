@@ -246,7 +246,7 @@ async def _run_locked(
                 # Anything stored by now was written before they could read this question.
                 stored = store.transcript(session, loaded.candidate_id)
                 result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
-                store.save_state(session, row, result.state, clock)
+                store.save_state(session, row, result.state, settings, clock)
                 store.forget_pins(session, message)
             if sent is not None:
                 store.record_delivery(session, row, sent, clock)

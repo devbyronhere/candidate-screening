@@ -274,7 +274,7 @@ async def test_a_candidate_with_an_outcome_is_not_nudged(engine, settings):
         row = store.get_candidate(session, world.candidate_id)
         state = store.load_state(session, world.candidate_id)
         state.status = Status.NOT_NOW
-        store.save_state(session, row, state, world.clock)
+        store.save_state(session, row, state, settings, world.clock)
     outcomes = await world.wait(timedelta(hours=2))
     assert [(o.rule_id, o.outcome) for o in outcomes] == [("silence", "not_wanted")]
 
@@ -403,6 +403,19 @@ async def test_start_scheduler_adds_one_interval_job(engine, settings):
         assert (job.max_instances, job.coalesce) == (1, True)
     finally:
         scheduler.shutdown(wait=False)
+
+
+async def test_starting_the_scheduler_queues_a_message_a_restart_cut_off(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    message_id = store_inbound(engine, phone=PHONE, inbound=Inbound(text=NAME),
+                               twilio_sid="SM-cut", settings=settings,
+                               clock=world.clock)  # fmt: skip
+    scheduler = start_scheduler(engine, settings, world.clock, world.senders)
+    scheduler.shutdown(wait=False)  # before its first tick: only what start-up queued is there
+    assert [n.payload["message_id"] for n in world.pending() if n.kind == "stall_retry"] == [
+        message_id
+    ]
 
 
 # The test clock

@@ -274,10 +274,12 @@ def apply_extraction(
         state.memory.contact_time = ex.contact_time.strip()[:60]
     for note in ex.notes:
         if note.strip():
-            state.memory.notes.append(note.strip()[:300])
+            state.memory.notes.append(note.strip()[: settings.memory_note_max_chars])
     for question in ex.questions:
         if question.strip():
-            state.memory.deferred_questions.append(question.strip()[:300])
+            state.memory.deferred_questions.append(
+                question.strip()[: settings.memory_note_max_chars]
+            )
 
     if not inbound.media_count:
         # A voice note may well hold the answer. Not being able to read it is our limit, so it's

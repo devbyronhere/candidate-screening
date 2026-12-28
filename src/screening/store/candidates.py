@@ -93,7 +93,9 @@ def load_state(session: Session, candidate_id: int) -> CandidateState:
     return CandidateState.model_validate(get_candidate(session, candidate_id).state)
 
 
-def save_state(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+def save_state(
+    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+) -> None:
     """Store the state and refresh the filter columns, the store links and the summary."""
     before = row.status
     f = state.fields
@@ -113,7 +115,7 @@ def save_state(session: Session, row: Candidate, state: CandidateState, clock: C
     row.updated_at = clock.now()
     session.add(row)
     _save_stores(session, row, state)
-    _save_summary(session, row, state, clock)
+    _save_summary(session, row, state, settings, clock)
     if before != row.status:
         detail = {"from": before, "to": row.status, "reason": row.reason}
         log_event(session, clock, "agent", "status_changed", row.id, detail)
@@ -137,12 +139,14 @@ def _save_stores(session: Session, row: Candidate, state: CandidateState) -> Non
                                    distance_km=commute.km, chosen=True, commute=True))  # fmt: skip
 
 
-def _save_summary(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+def _save_summary(
+    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+) -> None:
     assert row.id is not None
     summary = session.get(Summary, row.id) or Summary(candidate_id=row.id, text="", data={},
                                                       generated_at=clock.now())  # fmt: skip
-    summary.text = summary_text(state)
-    summary.data = summary_data(state)
+    summary.text = summary_text(state, settings)
+    summary.data = summary_data(state, settings)
     summary.generated_at = clock.now()
     session.add(summary)
 
