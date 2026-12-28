@@ -7,7 +7,6 @@
 |---|---|---|
 | Technical decisions (agent architecture and Claude calls agreed, the rest proposed) | Byron reviews them on the technical decisions review page, then they are marked agreed or changed, with their block in [why we chose it](why-we-chose.md) | The build |
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
-| Settings format: YAML files or `config/defaults.py` | The agreed settings decision says `defaults.py`; the proposed [settings decision](decisions/settings-yaml-pydantic.md) says YAML with Pydantic. Pick one, then update the other | The config folder |
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | When does "qualified, uploads not done" become "not now"? [Outcomes](decisions/outcomes-and-statuses.md) lists unfinished uploads under both | Draft: stays qualified while upload reminders run (`upload_reminder_hours` 24 and 72), becomes not now after the last reminder with no upload | Status rules in the state machine, scheduler due items |
 | Distance defaults: per vehicle or per country? [Store matching](decisions/store-matching-by-distance.md) sets them per vehicle (car 12 km), the [comparable chains](investigations/comparable-chains-rider-ops.md) note talks per country (moto 10 km Spain, 12 km Mexico) | Draft: keep per vehicle, add an optional per-country override | Shape of `max_distance_km_by_vehicle` in config |
@@ -26,7 +25,7 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Verified candidates rank higher:** set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
 - [ ] **Start date limit:** find a source or reasoning for 30 days, and settle whether it's Judgment or Assumption, since the decision and settings table disagree ([start date](decisions/start-date-and-ready-soon.md)).
 - [ ] **Country from phone number:** back the foreign-code mapping with evidence, or keep it labelled as an assumption with an on-site check ([country](decisions/country-from-phone-number.md)).
-- [ ] **Settings in config:** expand the two-bullet "why", once the YAML or `defaults.py` question is settled ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- [ ] **Settings in config:** expand the two-bullet "why" ([settings](decisions/settings-in-config-admin-panel-after-gate.md)). The format is settled: YAML, changed only by a push ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
 ### When the code starts

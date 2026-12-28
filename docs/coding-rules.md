@@ -19,6 +19,7 @@
 ## To collect before the build (from other agreed decisions)
 Listed here so nothing is missed when the stub is finished:
 - Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
 - Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key and demo passwords come from Railway variables, never the repo. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
 - Inbound handling keyed on `MessageSid`, so retries and the catch-up job never process a message twice ([webhook](decisions/twilio-webhook-ack-then-reply.md)).

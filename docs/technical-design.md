@@ -112,7 +112,6 @@ document       id, candidate_id, kind, path, mime, size, uploaded_at, reviewed_b
 upload_token   token_hash, candidate_id, expires_at, used_at
 due_item       id, kind, candidate_id or recruiter_id, due_at, payload, done_at
 recruiter      id, name, email, password_hash, phone, muted
-setting_override key, value, changed_by, changed_at   (empty until the admin panel)
 memory_item    id, candidate_id, words or message_id, asked, interpretation, field, time_frame,
                status, pinned, flag, created_at, updated_at
 turn_trace     id, candidate_id, message_id, step_before, step_after, prompt_version, model,
@@ -163,7 +162,7 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Scheduler | In-app tick over a due-items table | [scheduler-in-app-due-items.md](decisions/scheduler-in-app-due-items.md) |
 | Document uploads | Files on the volume, behind login, single-use links | [document-upload-storage.md](decisions/document-upload-storage.md) |
 | Portal login | Password plus signed session cookie | [portal-login-password-session.md](decisions/portal-login-password-session.md) |
-| Settings | YAML in config/ with Pydantic, database overrides later | [settings-yaml-pydantic.md](decisions/settings-yaml-pydantic.md) |
+| Settings | YAML in config/ with Pydantic, changed only by a push (no database overrides) | [settings-yaml-pydantic.md](decisions/settings-yaml-pydantic.md) |
 | Evals and tests | pytest with YAML scenarios, simulated candidate opt-in | [evals-pytest-yaml-scenarios.md](decisions/evals-pytest-yaml-scenarios.md) |
 | Logging, security, privacy | Redacted structured logs, signature check, secrets in env | [logging-security-privacy.md](decisions/logging-security-privacy.md) |
 | Python tooling | Python 3.13, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |

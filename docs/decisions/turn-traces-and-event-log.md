@@ -24,12 +24,13 @@ settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggreg
 | Table | One row per | Holds |
 |---|---|---|
 | `turn_trace` | Agent turn | message id; state and step before and after; prompt version; model used and whether the fallback ran; extraction output; validation result; memory changes; allowed facts snapshot ([reply checks](reply-checks-and-allowed-facts.md)); reply; every check result including shadow fires; regenerate or fallback used; tokens, cost, time taken |
-| `event` | Anything else that happens | status changes, nudges and templates sent, uploads, bookings, recruiter actions, settings changes, timeouts. Replaces the `audit` table |
+| `event` | Anything else that happens | status changes, nudges and templates sent, uploads, bookings, recruiter actions, deploys with their config version, timeouts. Replaces the `audit` table |
 
 ## Design rules
 - **In the database, not the logs.** Same login, retention and deletion as the transcript. `log_message_bodies` stays off.
 - **Point to messages, don't copy them,** so personal data isn't duplicated.
 - **Store prompt versions, not full prompts.** Version plus the traced inputs rebuild any prompt exactly.
+- **Store the config version** (the git commit the app runs) on every trace. Settings change only by a push ([settings as YAML](settings-yaml-pydantic.md)), so the commit says exactly which settings a turn ran on.
 - **Anonymised totals outlive retention.** Counts and rates survive deletion (`aggregate_retention`), personal rows don't.
 - **Real time plus the test clock offset** on every trace and event, so jumps in the demo don't confuse later analysis ([test clock](sender-interface-and-simulated-templates.md)).
 - **Privacy notice** gets a line on service improvement, for the client's data protection officer to agree.
@@ -47,7 +48,7 @@ settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggreg
 | Report command: totals for a date range to a Markdown file | After the gate, 4 | Cheap once traces exist; good demo ("what 30 eval runs tell us") |
 | Report page in the portal, sent on a schedule | v2 | The Analytics idea, now with trace data behind it |
 | Model-written improvement suggestions every N conversations or weekly | v2 | Needs real volume and a human review step |
-| Tuning settings automatically from the data | Pilot | Needs real data and client sign-off |
+| Tuning settings automatically from the data | Pilot | Needs real data and client sign-off; any change arrives as a pull request to `config/`, never a live edit |
 
 ## Settings
 `trace_enabled` (on), `trace_store_allowed_facts` (on), `report_default_days` (7), `aggregate_retention` (keep). See the [settings table](settings-in-config-admin-panel-after-gate.md).

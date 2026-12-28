@@ -1,37 +1,46 @@
 ---
-title: Settings as YAML in config, validated with Pydantic
-status: proposed
-date: 2026-12-27
+title: Settings as YAML in config, validated with Pydantic, changed only by a push
+status: agreed
+date: 2026-12-28
 basis: Judgment
 backed_by: none
 settings: none
 ---
-# Settings as YAML in config, validated with Pydantic
+# Settings as YAML in config, validated with Pydantic, changed only by a push
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026. Option A without the database overrides: no live tuning.
 
 ## At a glance
-- **Decision:** defaults and their one-line reasons live in YAML files in `config/`. They load into typed Pydantic models at start-up. Later, the admin panel writes overrides to the database on top.
-- **Why:** readable, reviewable defaults in git with the reasons beside them, typos caught at start-up, and a clean path to admin edits.
+- **Decision:** defaults and their one-line reasons live in YAML files in `config/`. They load into typed Pydantic models at start-up. **There are no database overrides and no live tuning.** To change a setting, edit the YAML and push; Railway redeploys in a few minutes.
+- **Why:** the repo is always the truth. What git says is what the app runs, so there is no drift between the two.
 - **Basis:** Judgment.
-- **What would change it:** Byron preferring Python defaults, as the agreed [settings decision](settings-in-config-admin-panel-after-gate.md) currently says.
+- **What would change it:** a client who needs non-developers to tune settings themselves. Then reconsider overrides, with the safeguards listed below.
 
-**Note on the agreed decision:** [settings in config](settings-in-config-admin-panel-after-gate.md) names `config/defaults.py`. If this proposal is agreed, that file changes to `config/*.yaml` plus a Pydantic loader. The rule stays the same: every tunable value is a setting, and there's no admin panel until the gate passes.
+This replaces `config/defaults.py` in the [settings in config](settings-in-config-admin-panel-after-gate.md) decision. The rule there stays: every tunable value is a setting.
 
 ## Options
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
-| **A. YAML in config/, Pydantic validation, database overrides later** | Defaults visible in the repo; typos caught at start-up; the admin panel needs no migration of defaults | Two layers once overrides exist | Config-heavy apps |
-| B. Python defaults file (`config/defaults.py`) | No loader; types from code | Reasons sit in comments, less readable for a non-developer; the admin panel must copy defaults out | Small apps |
-| C. Environment variables only | 12-factor simple | Lists and per-store tables don't fit; no reasons beside values | Secrets and a few flags |
+| **A. YAML in config/, Pydantic validation, changed only by a push** | Repo is always the truth, no drift; defaults and reasons readable in git; typos caught at start-up; change history is git history | Only a developer can change a setting, and a change takes a redeploy | Our case |
+| A with database overrides (the first proposal) | Non-developers tune live, no deploy | Two layers: the live value can differ from the repo; debugging checks two places | A client whose ops team tunes settings |
+| B. Python defaults file (`config/defaults.py`) | No loader; types from code | Reasons sit in comments, less readable for a non-developer | Small apps |
+| C. Environment variables only | 12-factor simple | Lists and per-store tables don't fit; no reasons beside values; drift between environments | Secrets and a few flags |
 | D. Database only | Admin-ready | Defaults hidden from the repo; needs seeding | Multi-tenant SaaS |
 
+## How we got here (28 Dec)
+- **Proposed:** YAML defaults, with database overrides an admin could edit in SQLAdmin, so the client could tune behaviour live.
+- **The con, explained:** two layers. The YAML could say 1 h while the app uses 2 h; debugging means checking two places; tests must ignore the overrides. Safeguards were offered (default shown beside each override, one-click reset, settings recorded per trace).
+- **Byron's call:** "I would rather not have live tuning and have to push up if that means no drift." Live tuning isn't worth the drift.
+- **Chosen:** A without overrides.
+
 ## Chosen and why
-**A.**
+**A, changed only by a push.**
 - Each entry holds the value, the reason and a link to its decision, which is exactly what the [working rules](../../CLAUDE.md) ask for.
 - Lists and tables (`in_window_nudges`, `stores`, `max_distance_km_by_vehicle`) fit YAML naturally.
-- Secrets never go in YAML. They come from env (see [logging and privacy](logging-security-privacy.md)).
-- Evals load a test YAML on top of the defaults to switch settings per scenario.
+- **No drift from env either:** environment variables hold secrets only (see [logging and privacy](logging-security-privacy.md)), never settings. Otherwise Railway variables would become a hidden second layer.
+- **Anything in `config/` is read-only in the app.** The admin can show settings, stores and recruiters with their reasons, but not edit them ([web framework](web-framework-fastapi.md)).
+- Every turn trace records the config version (the git commit the app runs), so any conversation can be matched to the exact settings it ran on ([turn traces](turn-traces-and-event-log.md)).
+- Evals load a test YAML on top of the defaults to switch settings per scenario. That layer exists only in tests.
 
 ## Risks
-- Low. A bad value stops the app at start-up, which is the point. See [risks](../risks.md).
+- Low. A bad value stops the app at start-up, which is the point. A change needs a developer and a redeploy of a few minutes, accepted for no drift. See [risks](../risks.md).

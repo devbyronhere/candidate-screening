@@ -47,7 +47,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - **WhatsApp, candidate first:** reach is 91 to 95% in both countries, and a chat they start skips the cold call that 60% ignore ([channels](investigations/channels-whatsapp-vs-sms.md)).
 - **Code owns the rules:** every gate and outcome is plain, testable code, so a bad model answer can only ever mean "ask again", never "reject" ([technical design](technical-design.md)).
 - **Compliance designed in, not bolted on:** no IDs in chat, a human on every rejection, separate consent for the talent pool.
-- **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so the client tunes them without code ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
+- **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so tuning one is a one-line YAML change and a push, never a code change. No live tuning, so the repo is always the truth ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
 - **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [ideas list](ideas.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](../README.md#built-to-extend)).
 
 ---
@@ -290,6 +290,11 @@ ad link ─► WhatsApp chat (24 h window open)
 > "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Starting with a worker would have meant Postgres, a queue and a second service on day one, for a single server that doesn't need them. I wrote the jobs queue-ready instead, so the later move is setting up infrastructure, not rewriting logic."
 - **Follow-up, "Isn't nudging every 60 s slow?":** only timed jobs wait for the tick, at most a minute late, and the shortest rule is an hour of silence. Replies run straight away.
 - Links: [scheduler](decisions/scheduler-in-app-due-items.md).
+
+**"Why can't the client change settings in the app?"** (agreed, 28 Dec)
+> "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on."
+- **If pushed:** a change is a one-line edit and a deploy of a few minutes. If a client's ops team needs to tune settings themselves, database overrides can come back, with the default shown beside each override and a one-click reset.
+- Links: [settings as YAML](decisions/settings-yaml-pydantic.md).
 
 **"How is the portal secured? Why not SSO?"** (agreed, 28 Dec)
 > "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."

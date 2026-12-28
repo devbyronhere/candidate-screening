@@ -9,10 +9,12 @@ settings: all, listed below
 # Settings live in config, admin panel comes after the gate
 
 ## At a glance
-- **Decision:** The core reads every setting from `config/defaults.py`. There's no settings UI until the gate passes.
+- **Decision:** The core reads every setting from `config/*.yaml`, validated with Pydantic ([settings as YAML](settings-yaml-pydantic.md)). There's no settings UI until the gate passes.
 - **Why:** A real admin panel is needed in the end, but it isn't on the gate. Config keeps the behaviour switchable now without the UI cost.
 - **Basis:** Judgment.
 - **What would change it:** The gate passing early.
+
+**Updated 28 Dec (Byron):** `config/defaults.py` became `config/*.yaml`. Settings are **never edited in the app**: no database overrides, no live tuning. A change is an edit to the YAML and a push, so the repo is always the truth. After the gate, the admin panel may *show* settings with their reasons, read-only. Detail and reasons: [settings as YAML](settings-yaml-pydantic.md).
 
 ## Decision
 

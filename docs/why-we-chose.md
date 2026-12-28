@@ -229,13 +229,13 @@
 ## Settings
 
 ### Settings in config, admin panel after the gate · Agreed
-- **I chose:** every setting read from `config/defaults.py`, no settings UI until the gate passes.
+- **I chose:** every setting read from `config/*.yaml` (was `config/defaults.py`), no settings UI until the gate passes, and never any live editing.
 - **Because:**
   - Anything resting on an assumption or real behaviour is a setting, so the client can tune it later.
   - Settings in one file are easy to test and show in the video.
   - A real admin panel isn't on the gate.
-- **Conflict:** the proposed YAML settings decision would replace `config/defaults.py` with `config/*.yaml` plus a Pydantic loader.
-- **Would change if:** the gate passes early. The panel is a strong extra for the demo.
+- **Settled 28 Dec:** YAML with a Pydantic loader replaces `config/defaults.py`, changed only by a push.
+- **Would change if:** the gate passes early. Then a read-only settings page is a strong extra for the demo.
 - **Detail:** [Settings live in config, admin panel after the gate](decisions/settings-in-config-admin-panel-after-gate.md)
 
 ## Technical decisions
@@ -415,15 +415,16 @@
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
 
-### Settings as YAML, validated with Pydantic · Proposed
-- **I chose:** defaults and reasons in `config/*.yaml`, loaded into Pydantic models at start-up, database overrides later.
+### Settings as YAML, validated with Pydantic · Agreed
+- **I chose:** defaults and reasons in `config/*.yaml`, loaded into Pydantic models at start-up, changed only by a push. No database overrides, no live tuning.
 - **Because:**
-  - Each entry holds the value, the reason and a link to its decision, readable in git.
-  - Typos are caught at start-up.
+  - The repo is always the truth: what git says is what the app runs, so there's no drift.
+  - Live tuning wasn't worth the drift. A change is a YAML edit and a push, a few minutes on Railway, and git history is the change log.
+  - Each entry holds the value, the reason and a link to its decision, readable in git. Typos are caught at start-up.
   - Lists and tables like `stores` and `max_distance_km_by_vehicle` fit YAML naturally.
-- **Not:** a Python defaults file. Reasons sit in comments, and the admin panel must copy defaults out.
-- **Conflict:** the agreed settings decision still names `config/defaults.py`. Agreeing this one replaces it.
-- **Would change if:** Byron prefers Python defaults.
+- **Not:** database overrides, which let the live value differ from the repo. Not a Python defaults file, where reasons sit in comments. Not env vars for settings, which would be a hidden second layer (env holds secrets only).
+- **What to say:** "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on."
+- **Would change if:** a client needs non-developers to tune settings themselves.
 - **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)
 
 ### Evals in pytest from YAML scenarios · Proposed

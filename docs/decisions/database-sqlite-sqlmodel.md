@@ -11,7 +11,7 @@ settings: none
 Status: agreed by Byron on 28 Dec 2026: SQLite now, managed Postgres for the pilot (Supabase by default), with the portability rules below enforced in the build.
 
 ## At a glance
-- **Decision:** one SQLite file on the host's volume, in WAL mode, with SQLModel (SQLAlchemy plus Pydantic) for the models. Candidates, messages, bookings, due items and later setting overrides all live there, plus the [test clock](sender-interface-and-simulated-templates.md) offset (one row, so the webhook and scheduler read the same time and it survives a restart).
+- **Decision:** one SQLite file on the host's volume, in WAL mode, with SQLModel (SQLAlchemy plus Pydantic) for the models. Candidates, messages, bookings and due items all live there (settings don't: they stay in `config/*.yaml` with no database overrides, [settings as YAML](settings-yaml-pydantic.md)), plus the [test clock](sender-interface-and-simulated-templates.md) offset (one row, so the webhook and scheduler read the same time and it survives a restart).
 - **Why:** zero setup, one file to back up, trivial to seed and reset with synthetic data. SQLModel keeps the same models usable on Postgres later.
 - **Basis:** Judgment. Free managed databases pause or expire (Evidence, [hosting](../investigations/hosting.md)).
 - **What would change it:** the pilot, or needing more than one machine.
