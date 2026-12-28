@@ -25,6 +25,7 @@ from screening.agent.dates import resolve_date
 from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
+from screening.agent.redaction import was_redacted
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import (
     AVAILABILITY,
@@ -212,7 +213,7 @@ def apply_extraction(
         if question.strip():
             state.memory.deferred_questions.append(question.strip()[:300])
 
-    _count_attempt(state, ex, asked, applied, settings)
+    _count_attempt(state, ex, asked, applied, settings, id_dropped=was_redacted(inbound.text))
     if "vehicle_type" in p.gave_up:
         p.clarify_options = None
     _flag_not_sure(state, settings)
@@ -524,14 +525,17 @@ def _apply_confirmation(
             state.fields.stores_chosen = None
 
 
-def _is_not_an_attempt(state: CandidateState, ex: Extraction, key: str, settings: Settings) -> bool:
+def _is_not_an_attempt(
+    state: CandidateState, ex: Extraction, key: str, settings: Settings, id_dropped: bool
+) -> bool:
     """Whether an unanswered question wasn't even tried, so it mustn't use up a try
     (docs/design.md sections 2 and 4). A question to us never counts: a recruiter answers it and
-    we ask again. Off-topic or rude input gets ``max_redirects_per_field`` polite redirects, then
-    counts, so the chat can't go round in circles."""
+    we ask again. Off-topic or rude input, or an ID number we took out, gets
+    ``max_redirects_per_field`` polite redirects, then counts, so the chat can't go round in
+    circles."""
     if any(q.strip() for q in ex.questions):
         return True
-    if not ex.off_topic:
+    if not ex.off_topic and not id_dropped:
         return False
     redirects = state.progress.redirects
     redirects[key] = redirects.get(key, 0) + 1
@@ -544,6 +548,8 @@ def _count_attempt(
     asked: str | None,
     applied: Applied,
     settings: Settings,
+    *,
+    id_dropped: bool,
 ) -> None:
     """A failed try is a question we asked that still has no usable answer."""
     if asked is None or applied.clarifying or applied.country_changed:
@@ -551,7 +557,7 @@ def _count_attempt(
     key = _attempt_key(asked)
     if key is None or _answered(state, asked, applied):
         return
-    if _is_not_an_attempt(state, ex, key, settings):
+    if _is_not_an_attempt(state, ex, key, settings, id_dropped):
         return
     p = state.progress
     p.attempts[key] = p.attempts.get(key, 0) + 1

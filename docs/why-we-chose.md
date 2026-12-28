@@ -44,6 +44,8 @@
   - The WhatsApp Business Policy says "Don't share or ask people to share ... personal ID card numbers".
   - The enforcement ladder runs up to a permanent ban. Losing the number stops all screening for the client.
   - WhatsApp Flows don't get around it, they still run inside WhatsApp.
+- **When someone types an ID number anyway (agreed 29 Dec, Byron reviewing):** I chose to take the number out before the message is stored or sent to Claude, and keep the rest, because the same message usually answers the question too. The reply says not to send it here and points to the secure link.
+- **Not:** dropping the whole message, which makes them repeat a good answer.
 - **Would change if:** written guidance from Meta or the provider that a document type is allowed.
 - **Detail:** [What stays in WhatsApp and what leaves it](decisions/whatsapp-boundary.md)
 

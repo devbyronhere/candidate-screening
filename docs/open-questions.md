@@ -27,6 +27,8 @@
 | Stalled-turn retries need the model on the tick | The scheduler gets the Claude gateway only when Twilio is set up. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
 | Several quick messages | Answered as separate turns, in order, not read together in one turn | `conversation.py` |
 | Which media gets deleted | All of it, photos and voice notes, unread, since code can't tell an ID photo apart. The agent doesn't yet answer a photo with the upload link | setting `delete_inbound_media`, `inbound.py` |
+| There's no upload page, so no upload link (added 29 Dec) | A typed ID number gets "documents go through a secure link, later on". The qualified message still has the bare `{upload_link}` placeholder in it, and needs the page or different wording before a real candidate sees it | `agent/turn.py`, `config/messages/fallbacks.yaml` |
+| A typed ID number stays in Twilio's own message log (added 29 Dec) | Default taken: we clean our copy only. Twilio can blank a message's text through its API, which would close the gap | `store/candidates.py` (`record_inbound`) |
 | A tap recovered by the catch-up job | Twilio's list API has no `ButtonPayload`, so a missed tap is read as its label text | `inbound.py` (`catch_up`) |
 | The first catch-up on a fresh database | Only sets the checkpoint, so it never replays an account's older messages. A message sent before the very first start is not recovered | `inbound.py` (`catch_up`) |
 | Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from screening.agent.dates import resolve_date
+from screening.agent.redaction import has_id_number
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
@@ -35,12 +36,15 @@ _PHOTO_REQ_RE = re.compile(
     r"\b(foto|fotos|photo|photos|imagen|picture|captura|selfie)\b",
     re.IGNORECASE,
 )
-# ID numbers: Spanish DNI and NIE, Mexican CURP.
-_ID_NUMBER_RES = (
-    re.compile(r"\b\d{8}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[XYZ]\d{7}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d\b", re.IGNORECASE),
+# Words that mean "in this chat", so not the upload link. "Aquí tienes" and "here's" only
+# introduce something.
+_IN_CHAT_RE = re.compile(
+    r"\b(aqu[ií](?!\s+(tienes|est[aá]n?|te|va)\b)|ac[aá]|chat|whatsapp|este mensaje|this message|"
+    r"here(?!\s*('s|’s|is\b|are\b|you go)))\b",
+    re.IGNORECASE,
 )
+_ID_NUMBER_WORD_RE = re.compile(r"\b(n[uú]mero|number)\b", re.IGNORECASE)
+_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 # Definite outcome statements; a recruiter signs off on any rejection first.
 _REJECTION_RE = re.compile(
     r"(no (has sido|fuiste|eres) (seleccionad|apt|elegible)|has sido (rechazad|descartad)|"
@@ -223,15 +227,21 @@ def check_length(reply: Reply, step: Step, settings: Settings, **_: object) -> s
 
 
 def check_id_requests(reply: Reply, **_: object) -> str | None:
-    if "{upload_link}" in reply.text:
-        return None
-    text = reply.text
-    return "id_request" if _ID_DOC_RE.search(text) or _PHOTO_REQ_RE.search(text) else None
+    """Sentence by sentence, so an upload link somewhere in the message doesn't excuse asking for
+    a photo in the chat. A sentence may name a document only when it sends them to the link and
+    nowhere else. The number itself is never asked for, link or not."""
+    for sentence in _SENTENCE_RE.split(reply.text):
+        names_id = _ID_DOC_RE.search(sentence) is not None
+        if not names_id and not _PHOTO_REQ_RE.search(sentence):
+            continue
+        to_the_link = "{upload_link}" in sentence and not _IN_CHAT_RE.search(sentence)
+        if not to_the_link or (names_id and _ID_NUMBER_WORD_RE.search(sentence)):
+            return "id_request"
+    return None
 
 
 def check_id_numbers(reply: Reply, **_: object) -> str | None:
-    text = _without_placeholders(reply.text)
-    return "id_number" if any(r.search(text) for r in _ID_NUMBER_RES) else None
+    return "id_number" if has_id_number(_without_placeholders(reply.text)) else None
 
 
 def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
@@ -350,7 +360,8 @@ FIX_HINTS = {
     "unknown_placeholder": "Use only the placeholders you were given.",
     "asks_mismatch": "Ask only for the given step, and set asks to exactly that step id.",
     "too_long": "Make it a little shorter.",
-    "id_request": "Don't ask for ID documents or photos in the chat.",
+    "id_request": "Don't ask for ID documents, ID numbers or photos in the chat. If you were given "
+    "{upload_link}, a sentence that mentions a document must point to that link and nowhere else.",
     "id_number": "Don't repeat ID numbers.",
     "outcome_hired": "Don't say they are hired; a recruiter decides.",
     "outcome_rejection": "Don't tell them they are rejected; a recruiter reviews first.",

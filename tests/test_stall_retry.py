@@ -132,6 +132,18 @@ async def test_running_a_retry_twice_sends_once(engine, settings):
     assert [r.payload["outcome"] for r in _retry_rows(world)] == ["sent"]
 
 
+async def test_a_retry_sees_the_redacted_message_and_still_explains(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    world.gateway.extractions.append(None)
+    await world.inbound("sí, mi DNI es 00000000T", "SM-stall")
+    world.gateway.extractions.append(ex(age_18_plus=True))
+    await world.wait(timedelta(minutes=2))
+
+    assert world.gateway.extract_requests[-1].message == "sí, mi DNI es [ID number removed]"
+    assert "enlace seguro" in world.outbound()[-1].body
+
+
 async def test_a_new_message_before_the_retry_supersedes_it(engine, settings):
     world = World(engine, settings)
     await _stall(world)

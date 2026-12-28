@@ -18,7 +18,7 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
@@ -508,6 +508,39 @@ async def test_catch_up_skips_stored_messages_and_answers_missed_ones(world: Wor
     assert query.url.params["To"] == SANDBOX
     overlap = timedelta(minutes=world.settings.inbound_reconcile_overlap_minutes)
     assert query.url.params["DateSent>"] == (T0 - overlap).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _whole_database(engine) -> str:
+    """Every value in every table, as text."""
+    with engine.connect() as connection:
+        return "\n".join(
+            str(tuple(row))
+            for table in SQLModel.metadata.sorted_tables
+            for row in connection.execute(table.select())
+        )
+
+
+async def test_a_typed_id_number_is_never_stored_or_sent_to_the_model(world: World, caplog):
+    with session_scope(world.engine) as session:
+        checkpoints.put(session, CATCH_UP_JOB, T0)
+    await world.post(inbound("SM1", "Soy español, mi DNI es 00000000T"))  # the webhook
+    page = {"messages": [listed("SM2", "y el NIE X1234567L", T0 + timedelta(minutes=2))],
+            "next_page_uri": None}  # fmt: skip
+    world.twilio.routes[("GET", MESSAGES_PATH)] = lambda _r: httpx.Response(200, json=page)
+    await catch_up(world.processor, world.twilio.client(world.settings),
+                   now=T0 + timedelta(minutes=5))  # the catch-up job  # fmt: skip
+    await world.processor.drain()
+
+    assert [m.body for m in world.messages("in")] == [
+        "Soy español, mi DNI es [ID number removed]", "y el NIE [ID number removed]",
+    ]  # fmt: skip
+    assert len(world.gateway.extract_requests) == 2
+    seen = f"{world.gateway.extract_requests} {world.gateway.reply_requests}"
+    for number in ("00000000", "1234567L"):
+        assert number not in _whole_database(world.engine)
+        assert number not in seen
+        assert number not in caplog.text
+    assert all("enlace seguro" in m.body for m in world.messages("out"))
 
 
 async def test_catch_up_follows_every_page(world: World):

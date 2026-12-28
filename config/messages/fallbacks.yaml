@@ -14,6 +14,15 @@ holding:
   es: "Un segundo…"
   en: "One second…"
 
+# Opens the reply when the candidate typed an ID number, which was taken out before it was stored
+# (docs/decisions/whatsapp-boundary.md). The second one is for when there's no upload link to give.
+id_boundary.link:
+  es: "Por tu seguridad, mejor no envíes números de documento por aquí: lo he quitado y no lo hemos guardado. Los documentos van solo por este enlace seguro: {upload_link}"
+  en: "To keep you safe, please don't send ID numbers here: I've removed it and we haven't kept it. Documents only go through this secure link: {upload_link}"
+id_boundary.no_link:
+  es: "Por tu seguridad, mejor no envíes números de documento por aquí: lo he quitado y no lo hemos guardado. Si hace falta algún documento, irá por un enlace seguro, más adelante."
+  en: "To keep you safe, please don't send ID numbers here: I've removed it and we haven't kept it. If we need any documents, they'll go through a secure link later on."
+
 full_name:
   es: "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón para el puesto de repartidor. Para empezar, ¿cómo te llamas? Nombre y apellidos, por favor."
   en: "Hi! I'm Grupo Sazón's virtual assistant (AI) for the delivery rider job. To start, what's your full name?"

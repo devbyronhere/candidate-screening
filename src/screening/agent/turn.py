@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
@@ -30,6 +30,7 @@ from screening.agent.machine import (
     mark_asked,
     next_step,
 )
+from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
 from screening.agent.steps import Step
@@ -110,7 +111,13 @@ async def _run(
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
     today = local_date(clock, settings.country_timezones[state.country])
-    recent = list(history)[-settings.chat_history_max_messages :]
+    # The store already took ID numbers out. Doing it again here covers any other caller and any
+    # message stored before that rule, so none can reach the model.
+    inbound = replace(inbound, text=redact(inbound.text))
+    recent = [
+        HistoryMessage(m.role, redact(m.text))
+        for m in list(history)[-settings.chat_history_max_messages :]
+    ]
     chat = [{"role": m.role, "text": m.text} for m in recent]
 
     def mark(name: str, started: float, result: str) -> None:
@@ -196,6 +203,8 @@ async def _run(
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
     text = _fill(raw, parts, upload_link)
+    if was_redacted(inbound.text):
+        text = f"{_id_boundary_text(new_state, step, upload_link)} {text}"
     if step.upload_link and upload_link:
         new_state.progress.upload_link_sent = True
     mark_asked(new_state, step)
@@ -213,6 +222,18 @@ async def _run(
         allowed_facts=facts.snapshot() if settings.trace_store_allowed_facts else None,
         applied=applied,
     )
+
+
+def _id_boundary_text(state: CandidateState, step: Step, upload_link: str | None) -> str:
+    """The line that opens the reply when they typed an ID number: not here, documents go through
+    the secure link. Pre-written, so it's said every time and never asks for the number. With no
+    link to give yet it says one comes later, rather than sending an empty one."""
+    wording = Wording.default()
+    if upload_link and not step.upload_link:
+        return wording.text(
+            "id_boundary.link", state.language, state.country, upload_link=upload_link
+        )
+    return wording.text("id_boundary.no_link", state.language, state.country)
 
 
 def _start_holding(
@@ -262,7 +283,7 @@ def _reply_request(
     placeholders = sorted(
         PLACEHOLDERS & set(parts) | ({"upload_link"} if step.upload_link else set())
     )
-    memory = state.memory.model_dump(mode="json", exclude={"next_item_number"})
+    memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
     return ReplyRequest(
         step=json.loads(step.model_dump_json(exclude={"facts"}))

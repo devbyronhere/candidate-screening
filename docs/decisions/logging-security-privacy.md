@@ -35,7 +35,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - `log_message_bodies` is off. The transcript lives in the database, behind login, not in logs.
 - Phone numbers are hashed in logs. No document file names or ID numbers in logs, ever.
 - The signature is checked against the exact public URL (Evidence). A failed check returns 403 and stores nothing.
-- Prompt injection: candidate text goes inside a clearly marked data block, the model has no tools, and every field is validated in code (Evidence).
+- Prompt injection: candidate text goes inside a clearly marked data block, the model has no tools, and every field is validated in code (Evidence). Angle brackets in the message, the history and the memory are escaped, so nobody can type a closing tag and write outside the block (29 Dec).
 - No real candidate data anywhere in the repo, per the working rules.
 
 **For production:** suggest an observability service only if the client signs a data agreement with it and it processes in the EU. We assumed no agreement, so we chose logs only.

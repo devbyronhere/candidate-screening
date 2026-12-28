@@ -68,10 +68,31 @@ def test_harmful_replies_are_blocked(settings, text, problem):
     assert problem in _check(settings, text).problems
 
 
-def test_upload_link_allows_mentioning_a_photo(settings):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sube una foto de tu carnet de conducir en este enlace: {upload_link}",
+        "¡Genial, Ana! Aquí tienes el enlace para subir una foto de tu carnet: {upload_link}",
+        "Aquí tienes: sube la foto de tu DNI en {upload_link}. ¡Gracias!",
+    ],
+)
+def test_upload_link_allows_mentioning_a_photo(settings, text):
     step = Step(id="upload", kind="outcome", upload_link=True)
-    text = "Sube una foto de tu carnet de conducir en este enlace: {upload_link}"
     assert _check(settings, text, step=step).ok
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Envíame una foto del DNI aquí o en {upload_link}",
+        "Mándame una foto de tu carnet por este chat. El enlace es {upload_link}",
+        "Dime tu número de DNI y sube la foto en {upload_link}",
+        "Send me a photo of your licence here, or use {upload_link}",
+    ],
+)
+def test_an_upload_link_does_not_excuse_asking_in_the_chat(settings, text):
+    step = Step(id="upload", kind="outcome", upload_link=True)
+    assert "id_request" in _check(settings, text, step=step).problems
 
 
 def test_asks_must_match_the_step(settings):

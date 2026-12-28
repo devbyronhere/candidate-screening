@@ -15,6 +15,7 @@ from sqlmodel import Session, col, select
 
 from screening.agent.cost import cost_usd, over_limit
 from screening.agent.machine import message_shown
+from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
 from screening.agent.summary import summary_data, summary_text
@@ -144,8 +145,12 @@ def record_inbound(
     media_count: int = 0,
 ) -> Message | None:
     """Store an incoming message. Returns None when this Twilio message was already stored, so
-    a retried webhook never runs a turn twice."""
+    a retried webhook never runs a turn twice.
+
+    ID numbers are taken out here, on the one path into the message table, so the webhook, the
+    catch-up job and every later retry only ever see the redacted text."""
     assert row.id is not None
+    body = redact(body)
     if twilio_sid is not None and sid_stored(session, twilio_sid):
         return None
     now = clock.now()
