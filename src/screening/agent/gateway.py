@@ -35,6 +35,8 @@ class Attempt:
     result: Literal["ok"] | FailureKind
     input_tokens: int | None = None  # None when no reply arrived (a timeout, an API error)
     output_tokens: int | None = None
+    cache_read_tokens: int | None = None  # prompt-cache hits, billed below the input price
+    cache_write_tokens: int | None = None  # prompt-cache writes, billed above it
 
 
 @dataclass

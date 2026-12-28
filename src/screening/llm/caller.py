@@ -158,9 +158,12 @@ class ModelCaller:
                     ms = int((stopwatch.elapsed() - t) * 1000)
                     tokens_in = getattr(usage[0], "input_tokens", None)
                     tokens_out = getattr(usage[0], "output_tokens", None)
+                    cache_read = getattr(usage[0], "cache_read_input_tokens", None)
+                    cache_write = getattr(usage[0], "cache_creation_input_tokens", None)
                     attempts.append(
-                        Attempt(name, model, n, ms, result, tokens_in, tokens_out)  # type: ignore[arg-type]
-                    )
+                        Attempt(name, model, n, ms, result, tokens_in, tokens_out,  # type: ignore[arg-type]
+                                cache_read, cache_write)
+                    )  # fmt: skip
 
                 request: dict[str, Any] = {
                     "model": model,

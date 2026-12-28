@@ -114,6 +114,8 @@ class TokenPrice(_Frozen):
 
     input: float = Field(ge=0)
     output: float = Field(ge=0)
+    cache_read: float = Field(ge=0)
+    cache_write: float = Field(ge=0)
 
 
 class Settings(_Frozen):

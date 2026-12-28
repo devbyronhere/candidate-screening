@@ -8,6 +8,7 @@ from textwrap import dedent
 
 import pytest
 
+from screening.agent.cost import cost_usd
 from screening.agent.extraction import empty_extraction
 from screening.agent.gateway import ExtractRequest
 from screening.agent.state import CandidateState
@@ -161,6 +162,22 @@ def test_a_crash_fails_the_run_and_asks_again_is_caught(tmp_path, settings):
     assert "CRASH" in card.line()
 
 
+def test_a_run_over_the_cost_limit_fails_and_its_spend_is_reported(tmp_path, settings):
+    result = _result(tmp_path, settings, expect_end="{crashed: false}",
+                     turn_expect="{asks: full_name}")  # fmt: skip
+    result.cost_usd = 0.0153
+    card = score(result)
+    assert card.ok
+    assert "spend $0.0153" in card.line()
+
+    result.cost_usd = settings.max_cost_per_screening_usd + 0.01
+    card = score(result)
+    assert not card.of("failed")  # every check passed, the spend alone fails it
+    assert not card.ok
+    assert "FAIL" in card.line()
+    assert "over the cost limit" in card.report()
+
+
 def _gateway(**turns: TurnCalls) -> ReplayGateway:
     return ReplayGateway(Cassette(scenario="s", path="main", variant="base",
                                   source="hand-written", turns=turns))  # fmt: skip
@@ -168,6 +185,18 @@ def _gateway(**turns: TurnCalls) -> ReplayGateway:
 
 REQUEST = ExtractRequest(message="x", asked=None, known={}, history=[], today="2027-01-13",
                          country="ES", language="es")  # fmt: skip
+
+
+async def test_a_replayed_call_without_token_counts_costs_nothing(settings):
+    recorded = [{"call": "extract", "model": "claude-haiku-5-5", "attempt": 1, "ms": 900,
+                 "result": "ok", "input_tokens": 2_000, "output_tokens": 300}]  # fmt: skip
+    gateway = _gateway(t1=TurnCalls(extract=[Call(value={}), Call(value={}, attempts=recorded)]))
+    gateway.begin_turn("t1")
+    hand_written = await gateway.extract(REQUEST, 1.0)
+    with_tokens = await gateway.extract(REQUEST, 1.0)
+    gateway.end_turn()
+    assert cost_usd(hand_written.attempts, settings) == 0.0
+    assert cost_usd(with_tokens.attempts, settings) == pytest.approx(0.00035)
 
 
 async def test_replay_fills_a_partial_extraction_and_replays_failures():
