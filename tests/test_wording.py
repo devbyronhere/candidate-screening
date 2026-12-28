@@ -169,7 +169,7 @@ def test_the_readback_labels_come_from_the_messages_file():
 def test_the_nudge_asks_the_pending_question_again():
     step = Step(id="own_vehicle", kind="reask")
     text = nudge_text("nudge.silence", _state(), step)
-    assert text == "¿Seguimos, Lucía? ¿Tienes vehículo propio para repartir?"
+    assert text == "Seguimos cuando quieras, Lucía. ¿Tienes vehículo propio para repartir?"
 
 
 def test_a_nudge_with_nothing_to_repeat_asks_nothing():

@@ -42,7 +42,7 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **Outside the window:** one paid utility template (about USD 0.02) inviting them to carry on. Their reply opens a new 24 h window, so everything after that is cheap again (no Meta fee up to 1,000 service messages a month per number, see the [24 h window](whatsapp-first-24h-window.md) pricing note).
 
 **The silence nudge asks the pending question again.** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
-- "¿Seguimos, Lucía? ¿Tienes 18 años o más?", not just "¿Seguimos?".
+- "Seguimos cuando quieras, Lucía. ¿Tienes 18 años o más?", not just "¿Seguimos?". It opens with a statement, so the message keeps to one question and a "sí" can only answer that one.
 - **Why:** the next message is read as the answer to the last question. A "sí" to a bare "shall we carry on?" would have been saved as "yes, I'm over 18".
 - If there's no question to repeat, the nudge has no question mark either, so there's nothing to say yes to.
 - **On return,** "let's pick up where we left off" only opens a message that asks something. Not on an outcome, and not when we're only waiting for them.

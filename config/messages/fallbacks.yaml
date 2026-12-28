@@ -93,6 +93,7 @@ licence_class:
   en: "Which driving licence do you have? Options: {options}."
 licence_years_held:
   es: "¿Cuántos años hace que tienes el carnet B?"
+  es-MX: "¿Cuántos años hace que tienes la licencia B?"
   en: "How many years have you held your B licence?"
 insured_for_rider:
   es: "¿Tu seguro cubre repartir con el vehículo?"
@@ -122,8 +123,8 @@ start_date_confirm:
   es: "Entonces podrías empezar el {start_date}. ¿Correcto?"
   en: "So you could start on {start_date}. Right?"
 experience:
-  es: "¿Has repartido antes? Si es así, ¿cuánto tiempo y con qué apps?"
-  en: "Have you done deliveries before? If so, for how long and with which apps?"
+  es: "¿Has repartido antes? Si es así, dime cuánto tiempo y con qué apps."
+  en: "Have you done deliveries before? If so, tell me how long and with which apps."
 confirm:
   es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
   en: "Here's what I have:\n{readback}\nIs everything right?"
@@ -137,18 +138,18 @@ plan_to_fix.age:
   es: "¿Cuándo cumples {min_age}?"
   en: "When do you turn {min_age}?"
 plan_to_fix.right_to_work:
-  es: "¿Estás tramitando el permiso? Si es así, ¿para cuándo lo esperas?"
-  en: "Are you applying for a permit? If so, when do you expect it?"
+  es: "¿Estás tramitando el permiso? Si es así, dime para cuándo lo esperas."
+  en: "Are you applying for a permit? If so, tell me when you expect it."
 plan_to_fix.vehicle:
-  es: "¿Tienes pensado conseguir un vehículo? Si es así, ¿para cuándo?"
-  en: "Are you planning to get a vehicle? If so, by when?"
+  es: "¿Tienes pensado conseguir un vehículo? Si es así, dime para cuándo."
+  en: "Are you planning to get a vehicle? If so, tell me by when."
 plan_to_fix.licence:
-  es: "¿Tienes pensado sacarte el carnet que hace falta? Si es así, ¿para cuándo?"
-  es-MX: "¿Tienes pensado sacar la licencia que hace falta? Si es así, ¿para cuándo?"
-  en: "Are you planning to get the licence you'd need? If so, by when?"
+  es: "¿Tienes pensado sacarte el carnet que hace falta? Si es así, dime para cuándo."
+  es-MX: "¿Tienes pensado sacar la licencia que hace falta? Si es así, dime para cuándo."
+  en: "Are you planning to get the licence you'd need? If so, tell me by when."
 plan_to_fix.insurance:
-  es: "¿Podrías ampliar el seguro para repartir? Si es así, ¿para cuándo?"
-  en: "Could you extend your insurance to cover deliveries? If so, by when?"
+  es: "¿Podrías ampliar el seguro para repartir? Si es así, dime para cuándo."
+  en: "Could you extend your insurance to cover deliveries? If so, tell me by when."
 
 outcome.qualified:
   es: "¡Genial{name}! Cumples los requisitos. Último paso: sube tus documentos en este enlace: {upload_link}"
@@ -184,10 +185,11 @@ done:
 
 # Nudges and the after-window template (docs/decisions/journey-order-booking-and-reprompts.md).
 # The silence nudge asks the pending question again, because the next message is read as its answer:
-# "sí" to a bare "shall we carry on?" would have become "yes, I'm over 18".
+# "sí" to a bare "shall we carry on?" would have become "yes, I'm over 18". It opens with a
+# statement, so the message holds one question and a "sí" can only answer that one.
 nudge.silence:
-  es: "¿Seguimos{name}? {question}"
-  en: "Shall we carry on{name}? {question}"
+  es: "Seguimos cuando quieras{name}. {question}"
+  en: "We can carry on whenever you like{name}. {question}"
 # When there's no question to repeat. No question mark, so there's nothing to say yes to.
 nudge.silence.open:
   es: "Seguimos cuando quieras{name}. Te quedan pocas preguntas para terminar tu solicitud."
