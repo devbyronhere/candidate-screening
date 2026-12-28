@@ -34,7 +34,7 @@ Rules that go with it:
 - New ideas go on [the ideas list](../ideas.md) with the client problem they solve. They don't get built yet.
 - Research never blocks the build. If a fact is missing, write it down as an assumption in [the assumptions list](../assumptions.md) and keep going.
 - Research agents are cheap, so spawn them freely. Byron's time is the scarce thing and goes to the core.
-- Once the gate passes, pick 1 or 2 extras from the ideas list. The first pick is the live queue and callbacks.
+- Once the gate passes, build the "After the gate" items on the [ideas list](../ideas.md) in rank order, as time allows: peak-shift fit score, then masked calls, then the live queue and callbacks (agreed 28 Dec, replacing the live queue as first pick).
 
 ## Why
 - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.

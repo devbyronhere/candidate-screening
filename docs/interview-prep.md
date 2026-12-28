@@ -307,7 +307,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **TL;DR:** finish the 9-point gate first. Then the live queue, then the pilot upgrades.
 
-- **After the gate, first picks:** live queue and callbacks, peak-shift fit score (cheap because the availability grid exists), masked calls so recruiters don't expose their own number.
+- **After the gate, in order:** 1. peak-shift fit score (cheap because the availability grid exists, and it ties screening to the client's staffing need), 2. masked calls so recruiters don't expose their own number, 3. live queue and callbacks. See [ideas](ideas.md).
 - **Then:** AI document pre-checks labelled "assistive, not proof", a full admin panel with a change log, weekly recruiter digest.
 - **For a pilot:** a production WhatsApp sender after Meta verification, Postgres in the EU, photos in a private bucket, a queue and worker, recruiter SSO, an EU-hosted model with a signed DPA.
 - **v2:** WhatsApp Flows for fixed-choice answers with a text fallback, mixed vehicle fleets, WhatsApp calls on the company number.
