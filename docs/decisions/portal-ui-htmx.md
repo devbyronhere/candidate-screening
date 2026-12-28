@@ -32,6 +32,8 @@ Status: agreed by Byron on 28 Dec 2026, for the reasons below plus portability t
 - One template per component to stop partials sprawling.
 - A few Playwright checks at phone size on top of TestClient tests.
 
+**Added by the test clock design (28 Dec):** when `test_clock_enabled` is on, admins see a **Test clock** panel (Next event, presets, a custom amount, Reset) and every page shows a banner with the offset, such as "Test clock: +25 h". Simulated template sends appear in the transcript labelled **Simulated**, with the text, category and cost ([sender interface](sender-interface-and-simulated-templates.md)). Recruiters don't see the panel.
+
 ## Also chosen for portability to Django (Byron, 28 Dec)
 - **The situation we're simulating:** a deadline tomorrow, then improve, with a later move of the web and back office to Django if this becomes a real product ([web framework](web-framework-fastapi.md)).
 - **Why A ports best:** Django templates look almost the same as Jinja, and Django can run Jinja directly. HTMX is widely used with Django. So templates and HTMX carry over, and only the routes become Django views.

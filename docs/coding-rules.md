@@ -23,3 +23,4 @@ Listed here so nothing is missed when the stub is finished:
 - No ID numbers or document photos in WhatsApp ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
 - Pin SQLAdmin, since it's still 0.x ([web framework](decisions/web-framework-fastapi.md)).
 - Synthetic data only.
+- Time comes from the `Clock`, never `datetime.now()` or `time.time()` outside the clock module; in-turn timers use a monotonic stopwatch. Enforce with ruff's banned-API rule ([test clock](decisions/sender-interface-and-simulated-templates.md)).

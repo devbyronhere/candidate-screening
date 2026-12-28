@@ -34,6 +34,8 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - The inbound catch-up, every `inbound_reconcile_minutes` (5) and on start-up ([webhook](twilio-webhook-ack-then-reply.md)).
 - Twilio send retries at 5 min, 30 min and 2 h. The 10 s and 1 min retries are too fine for a 60 s tick, so they run inside the background turn.
 
+**Since the test clock design (28 Dec):** a [test clock](sender-interface-and-simulated-templates.md) jump runs a tick at once, so anything now due fires straight away. **Next event** reads the earliest open row in the due-items table and jumps to its time. Jumps go forward only.
+
 **Since the hosting decision (28 Dec):** the scheduler runs in-process, so the [Railway](hosting-railway-always-on.md) service must never sleep (Hobby plan, serverless off). Every redeploy restarts it, so due items live in the database and the start-up pass picks up anything that fell due during the restart. An in-flight 10 s or 1 min send retry is lost on restart, and the 5 min retry covers it.
 
 ## Risks

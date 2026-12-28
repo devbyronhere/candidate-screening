@@ -31,6 +31,7 @@ settings: [trace_enabled, trace_store_allowed_facts, report_default_days, aggreg
 - **Point to messages, don't copy them,** so personal data isn't duplicated.
 - **Store prompt versions, not full prompts.** Version plus the traced inputs rebuild any prompt exactly.
 - **Anonymised totals outlive retention.** Counts and rates survive deletion (`aggregate_retention`), personal rows don't.
+- **Real time plus the test clock offset** on every trace and event, so jumps in the demo don't confuse later analysis ([test clock](sender-interface-and-simulated-templates.md)).
 - **Privacy notice** gets a line on service improvement, for the client's data protection officer to agree.
 
 ## What it gives us

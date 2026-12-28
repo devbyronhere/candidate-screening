@@ -39,5 +39,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - **Left out on purpose:** the Twilio webhooks. They're checked by Twilio's signature instead ([logging and privacy](logging-security-privacy.md)), and CSRF doesn't apply to server-to-server calls.
 - **Tests:** a form post without the token is refused, on a portal page and on an admin page.
 
+**Added by the test clock design (28 Dec):** the Test clock panel is admin-only, and its buttons are form posts, so they carry the CSRF token like any other form. Each jump is written to the admin audit table ([sender interface](sender-interface-and-simulated-templates.md)).
+
 ## Risks
 - Low with synthetic data. Hand-rolled login must not reach real candidate data without SSO or a review. See [risks](../risks.md).

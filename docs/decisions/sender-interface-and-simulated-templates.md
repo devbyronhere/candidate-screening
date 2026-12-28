@@ -4,7 +4,7 @@ status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md]
-settings: [simulated_templates, test_clock_enabled, test_clock_presets]
+settings: [simulated_templates, test_clock_enabled, test_clock_presets, test_clock_max_jump_hours]
 ---
 # One sender interface, simulated templates on the sandbox, and a test clock
 
@@ -38,6 +38,9 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
   - **Reset:** back to zero, for a fresh run on reseeded data.
 - After each jump, a scheduler tick runs at once so anything due fires straight away. Forward only, since going back would break message order.
 - A banner on every portal page shows the offset ("Test clock: +25 h").
+- **Two kinds of time.** Clock time (with the offset) is for anything with a date: the 24 h window, due items, upload link expiry, the stale-reply check, retention. Elapsed time inside a turn (the 10 s holding message, the 60 s turn budget, the 10 s and 1 min send retries) uses a real stopwatch, so a jump never cuts a live turn short (Judgment).
+- **Custom jumps are capped** at `test_clock_max_jump_hours` (168, a week), so a typo can't jump months and set off the retention purge on demo data (Judgment).
+- **Traces and events store real time plus the offset at that moment,** so analysis afterwards isn't confused by jumps. The transcript shows clock time, which is what the demo needs.
 - Twilio's real window doesn't move. Our code picks the sender from our clock, so after a jump it routes to the simulated sender. That's the logic we want to show.
 
 **Demo flow:** chat on WhatsApp and stop replying; **Next event** sends the real in-window nudge to the phone; **Next event** again closes the window, so the template nudge is simulated, shown in the transcript with its text, category and cost; reply on WhatsApp and a new window opens and the chat resumes; optionally **Next event** again for the 72 h reminder and "not now".

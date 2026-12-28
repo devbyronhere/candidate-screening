@@ -32,6 +32,7 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - The scorecard (field accuracy, outcome, turns, re-asks, message length, language) prints after each run.
 - Model calls can be recorded once and replayed, so CI runs without an API key.
 - Passing runs export sample conversations to `samples/`.
+- Scenarios move time with the same [test clock](sender-interface-and-simulated-templates.md) as the demo: a step like `advance: 25h` or `advance: next_event`, then checks on what was sent and through which sender. Scenarios cover the in-window nudge (real sender), the window closing (simulated template), a reply reopening the window, and a jump during a live turn not cutting it short.
 
 ## Risks
 - Model misreads fields: wording variants in scenarios catch it early. See [risks](../risks.md).

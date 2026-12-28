@@ -87,6 +87,7 @@ Every setting named so far:
 | `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_enabled` | On in evals and the demo, off in production | Judgment | Lets the 24 h window and nudges be fast-forwarded; shows the admin Test clock panel in the portal (agreed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_presets` | +1 h, +24 h, +25 h | Judgment | Preset jump buttons on the Test clock panel, beside Next event and a custom amount ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump months and trigger the retention purge on demo data ([sender interface](sender-interface-and-simulated-templates.md)) |
 | `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails (proposed, [buttons and lists](interactive-messages-with-text-fallback.md)) |
 | `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders (proposed, [scheduler](scheduler-in-app-due-items.md)) |
 | `upload_max_mb` | 10 | Judgment | Largest upload accepted per file (proposed, [upload storage](document-upload-storage.md)) |

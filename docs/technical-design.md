@@ -132,7 +132,8 @@ src/screening/
   agent/           state machine, fields, gates, outcomes, summary
   llm/             Claude client, prompts, extraction and reply schemas, failure ladder
   senders/         Sender interface, TwilioSender, SimulatedTemplateSender, render helpers
-  scheduler.py     due-items tick, clock interface
+  scheduler.py     due-items tick
+  clock.py         Clock interface: real clock, test clock (stored offset); the only place that reads system time
   portal/          recruiter routes, login, templates/, static/
   uploads/         upload page, token check, image handling
   store/           load and save functions; the only code that touches SQLModel
