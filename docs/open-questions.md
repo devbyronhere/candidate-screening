@@ -1,11 +1,29 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test (now with a [setup checklist](setup-twilio-and-deploy.md)), the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. The hand-in steps are first, in [Now](#now-29-dec). After that: the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+
+## Now (29 Dec)
+**To-dos for Byron, in order:**
+- [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
+- [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
+- [ ] **Check the Twilio sandbox number** in the console against `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml). The trial account showed a different one.
+- [ ] **Set the env vars and deploy** ([checklist](setup-twilio-and-deploy.md), about 30 minutes on Railway).
+- [ ] **Test on WhatsApp:** the smoke test in the checklist, then one practice run of each chat in the [demo script](demo-script.md).
+- [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
+- [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
+- [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
+
+**Three calls to make:**
+
+| Call | What the code does now | The other option |
+|---|---|---|
+| A start date nobody can read, asked twice | Ends as a draft for a recruiter, not qualified, because the start date is a must-have ([outcomes](decisions/outcomes-and-statuses.md)) | Qualified with a flag. Kinder to someone who's vague, but "qualified" stops meaning every must-have passed |
+| How the silence nudge opens | "Seguimos cuando quieras", then the question | "¿Seguimos?", then the question. Warmer, but it's two questions, so a "sí" is unclear |
+| Two questions in one message | The prompt asks for one and the evals fail a run with two, but code lets it through to the candidate | Block it in code. Always one question, but a simple count of question marks also blocks natural replies like "¿Tienes carnet? ¿De qué tipo?" ([reply checks](decisions/reply-checks-and-allowed-facts.md)) |
 
 ## Open questions
 | Question | Options or draft | Blocks |
 |---|---|---|
-| Technical decisions (agent architecture and Claude calls agreed, the rest proposed) | Byron reviews them on the technical decisions review page, then they are marked agreed or changed, with their block in [why we chose it](why-we-chose.md) | The build |
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
 | Which Twilio account runs the WhatsApp demo? (28 Dec) The new trial account has a sandbox (+1 737 250 8034), but trial testers must have a number from the signup country (+62), which Byron doesn't have to hand, and only one tester at a time. The main upgraded account shows no WhatsApp sandbox we could find | Parked. Build and test the webhook offline against Twilio's request format, record sample conversations through the simulated sender. Later: upgrade the trial (risk: the sandbox may disappear on upgrade, as it seems to have on the main account) or register a real WhatsApp sender | A live WhatsApp demo, the day-one sandbox test |
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
@@ -146,11 +164,11 @@ New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window
 
 ## To-dos
 
-### Now (29 Dec)
-- [ ] **Byron: go through the code review decisions page** (14 calls from the lens review, each built as recommended on 29 Dec) and mark agree, change or discuss. Changes get made after. Owner: Byron. Due: 29 Dec.
+What to do today is at the top, in [Now](#now-29-dec).
 
-### Before we build (after all technical decisions are reviewed)
-Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions. Add to this list as the review turns up more.
+### After the hand-in
+Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions.
+- [ ] **Postcodes outside the two areas we loaded:** some Spanish postcodes also exist in Mexico (08500 is near Barcelona and in Mexico City), so that candidate is switched to Mexico. Seen on 29 Dec in a check of the state machine, not fixed.
 - [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
 - [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
 - [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
@@ -162,9 +180,8 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Settings in config:** expand the two-bullet "why" ([settings](decisions/settings-in-config-admin-panel-after-gate.md)). The format is settled: YAML, changed only by a push ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
-### When the code starts
+### Live checks still to do
 - [ ] Day-one Twilio test: stop the server, send a sandbox message, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
 - [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI; time a sandbox message round trip to the 200.
 - [x] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)). Done in `src/screening/data/`.
-- [ ] First real Claude calls, once Byron has signed in: the latency test (about 60 calls, under $1) and a check that `messages.parse()` with `output_config.effort` behaves on Haiku 5.5 as the fakes assume ([timeouts](decisions/model-timeouts-and-fallback.md)).
-- [ ] Next build steps: webhook and sender, scheduler (nudges), recruiter portal, eval runner ([technical design](technical-design.md)).
+- [ ] The latency test (about 60 calls, under $1), to check the timeouts against real numbers ([timeouts](decisions/model-timeouts-and-fallback.md)). First real calls are done ([live findings](live-eval-findings.md)).

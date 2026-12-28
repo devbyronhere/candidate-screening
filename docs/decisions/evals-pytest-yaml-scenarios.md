@@ -56,6 +56,7 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - **Every message is checked,** not only the turns a file mentions: length, one question, emoji, AI notice, country wording, ID boundary, internals, unfilled placeholders, language. The language check reads the words sent, not the language the agent stored.
 - **Gaps are named.** The scorecard line ends with what wasn't checked.
 - **Model faults** (`llm_faults`) are injected below our own retry and fallback code, so a run goes through the real ladder.
+- **How we got here:** the only cassette was written by hand and its pass looked like a model result. The code review flagged it, so the rule and the label came in together.
 
 ## Risks
 - Model misreads fields: wording variants in scenarios catch it early. See [risks](../risks.md).

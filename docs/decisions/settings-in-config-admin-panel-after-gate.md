@@ -69,15 +69,15 @@ Every setting named so far:
 | `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
 | `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
-| `llm_connect_timeout_seconds` | 5 | Judgment | Connection problems fail fast and retry (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_timeout_seconds` | 30 | Judgment | Time per try; conservative so a slow healthy answer isn't cut off (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `turn_budget_seconds` | 60 | Judgment | Cap on the whole fallback ladder for one turn (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `holding_message_after_seconds` | 10 | Judgment | Send "Un segundo…" once if a reply is slow (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_connect_timeout_seconds` | 5 | Judgment | Connection problems fail fast and retry ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_timeout_seconds` | 30 | Judgment | Time per try; conservative so a slow healthy answer isn't cut off ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `turn_budget_seconds` | 60 | Judgment | Cap on the whole fallback ladder for one turn ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `holding_message_after_seconds` | 10 | Judgment | Send "Un segundo…" once if a reply is slow ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
@@ -100,20 +100,20 @@ Every setting named so far:
 | `month_part_days` | Start 1, middle 15, end 25 | Assumption | The day a month with no day stands for, like "early March" (added 29 Dec, [start date](start-date-and-ready-soon.md)) |
 | `experience_platforms` | Each platform with the names people use for it: Glovo, Uber Eats, Just Eat, Rappi, DiDi Food, Deliveroo | Evidence | Delivery apps recognised in the experience answer; anything else is stored as "other" (added in the build, [screening questions](screening-questions.md)) |
 | `sqlite_busy_timeout_ms` | 5,000 | Judgment | How long a second writer waits for SQLite's single write lock before failing (added in the build, [database](database-sqlite-sqlmodel.md)) |
-| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
-| `inbound_reconcile_minutes` | 5 | Judgment | How often the catch-up job lists inbound messages from Twilio to find any missed while our server was down; also runs on start-up (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `inbound_reconcile_minutes` | 5 | Judgment | How often the catch-up job lists inbound messages from Twilio to find any missed while our server was down; also runs on start-up ([webhook](twilio-webhook-ack-then-reply.md)) |
 | `twilio_webhook_overrides` | Retry up to 3 times on connect failure, timeout or 5xx, within 15 s | Evidence + Judgment | Twilio's webhook retry settings, set on the URL; defaults retry only a connect failure, once ([inbound delivery](../investigations/twilio-inbound-delivery.md)) |
 | `twilio_send_retry_schedule` | 10 s, 1 min, 5 min, 30 min, 2 h | Judgment | Staggered retries for a Twilio 429 or 5xx on send, to ride out an outage; never past the 24 hour window; flagged for a recruiter after the 5 min retry fails (agreed, [webhook](twilio-webhook-ack-then-reply.md)) |
-| `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
+| `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered ([sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_enabled` | On (evals and the hand-in demo). Production sets it to off in config | Judgment | Lets the 24 h window and nudges be fast-forwarded; shows the admin Test clock panel in the portal (agreed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_presets` | +1 h, +24 h, +25 h | Judgment | Preset jump buttons on the Test clock panel, beside Next event and a custom amount ([sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump months and trigger the retention purge on demo data ([sender interface](sender-interface-and-simulated-templates.md)) |
-| `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails (proposed, [buttons and lists](interactive-messages-with-text-fallback.md)) |
-| `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders (proposed, [scheduler](scheduler-in-app-due-items.md)) |
-| `upload_max_mb` | 10 | Judgment | Largest upload accepted per file (proposed, [upload storage](document-upload-storage.md)) |
-| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server (proposed, [upload storage](document-upload-storage.md)) |
-| `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
-| `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
+| `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails ([buttons and lists](interactive-messages-with-text-fallback.md)) |
+| `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders ([scheduler](scheduler-in-app-due-items.md)) |
+| `upload_max_mb` | 10 | Judgment | Largest upload accepted per file ([upload storage](document-upload-storage.md)) |
+| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
+| `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders ([upload storage](document-upload-storage.md)) |
+| `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then ([upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |
 | `login_max_failures` | 5 | Judgment | Wrong passwords in a row before a username is locked (agreed, [portal login](portal-login-password-session.md)) |
 | `login_lockout_minutes` | 15 | Judgment | How long the lockout lasts, and how far back failures count (agreed, [portal login](portal-login-password-session.md)) |
@@ -132,7 +132,7 @@ Every setting named so far:
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |
 | `report_default_days` | 7 | Judgment | Date range for the report command when none is given ([turn traces](turn-traces-and-event-log.md)) |
 | `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion; personal rows don't ([turn traces](turn-traces-and-event-log.md)) |
-| `log_message_bodies` | Off | Judgment | Message text in logs at info level; the transcript lives in the database (proposed, [logging and privacy](logging-security-privacy.md)) |
+| `log_message_bodies` | Off | Judgment | Message text in logs at info level; the transcript lives in the database ([logging and privacy](logging-security-privacy.md)) |
 
 ## Why
 - Settings in one file are easy to test and easy to show in the video.

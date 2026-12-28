@@ -22,6 +22,7 @@ Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative tim
 - **429:** we wait as long as the API asks, once, if that fits Haiku's share. No wait given, or a long one: straight to Sonnet, which has its own limit.
 - **Token budget raised:** `llm_max_tokens` 1,024 to 2,048, and `llm_retry_max_tokens` 2,048 to 4,096. In our recorded live runs 90 of 1,607 Haiku extraction tries (5.6%) were cut off at 1,024, and the longest good one used 1,573 (Evidence, our cassettes). You pay for tokens used, not for the limit.
 - **Not:** keeping the SDK retry with a shorter timeout. The retry would still be missing from the trace and ignore the budget.
+- **How we got here:** the code review added up the timeouts and found Sonnet could never run after two slow Haiku tries, which broke the ladder agreed the day before.
 
 ## What was built (29 Dec)
 **TL;DR:** the ladder, the holding message and now the stalled-turn retries. The suspected-stall flag and the outage check are not built yet.

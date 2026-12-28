@@ -12,7 +12,7 @@
 - Each item says what it is, why it matters, where it was decided, and a rough size.
 - Sizes are T-shirt sizes and always Judgment: **XS** an hour or two, **S** hours, **M** a day, **L** several days, **XL** weeks (usually waiting on someone else).
 - Items marked **(Judgment)** in the "What" column come only from our judgment, not from a decision or the ideas we wrote down earlier.
-- The platform is built so each item plugs in without a rewrite: settings for every tunable value, a trace of every turn, one sender interface, and a data model with room to grow. See [built to extend](../README.md#built-to-extend).
+- The platform is built so each item plugs in without a rewrite: settings for every tunable value, a trace of every turn, one sender interface, and a data model with room to grow. See [built to extend](technical-design.md#built-to-extend).
 
 ## 1. Production ready (before a pilot with real candidates)
 
@@ -63,7 +63,7 @@
 | **AI document pre-checks,** labelled assistive, not proof | Recruiters spend time on blurry, expired or wrong-class licences | [document checks](decisions/onboarding-document-checks.md), [check confidence](investigations/document-check-confidence.md) | M |
 | **Upload to jump the queue** | Recruiters want ready people first; candidates want to be seen sooner | [verification in ranking](decisions/verification-in-ranking.md) | S |
 | **WhatsApp Flows for fixed choices** (vehicle, licence class, availability), never the only path, rolled out as an A/B test | Tapping is faster than typing; needs a full WhatsApp Business account first | [Flows reliability](investigations/whatsapp-flows-reliability.md), [screening questions](decisions/screening-questions.md) | M |
-| **Ask availability against each store's real shift needs** | Answers match real demand, so recruiters can book straight away | [screening questions](decisions/screening-questions.md) | M |
+| **Match availability to each store's real shifts,** with a gate when nothing overlaps. We already collect and confirm days and shifts. Needs the client's shift data | Answers match real demand, so recruiters can book straight away | [screening questions](decisions/screening-questions.md) | M |
 
 ## 3. Later, optional
 

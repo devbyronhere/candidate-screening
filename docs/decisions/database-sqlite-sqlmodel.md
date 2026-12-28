@@ -54,6 +54,7 @@ Later:    the same Postgres under Django     (Django's preferred database)
 - **Why:** half the names have an accent and recruiters won't type it. SQLite only lower-cases plain letters, so "álvaro" didn't even find "Álvaro", (Evidence, run on SQLite). Postgres lower-cases it but still keeps the accent (Judgment, not run).
 - **Not:** folding in Python after the query. It breaks the list limit, since the filter would run on an already cut list.
 - A migration adds the column and fills it for the candidates already there.
+- **How we got here:** the first search used the database's own lower-casing, and the code review found it missed names with accents.
 
 ## Rules that keep the move cheap (enforced in the build)
 These go into [coding rules](../coding-rules.md), each with how it's enforced.

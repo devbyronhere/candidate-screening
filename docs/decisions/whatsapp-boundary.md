@@ -49,6 +49,8 @@ Rules:
 
 **Why redact, not drop the whole message (Judgment):** "Sí, soy española, mi DNI es..." answers the question too. Dropping it would make them say it all again.
 
+**How we got here:** the rule was "delete it and reply with the link", but the first build stored the message as typed and sent it to Claude. The code review caught that, so the number now comes out before either happens.
+
 **Known limits:**
 - Eight bare digits with no letter and no document word stay, since they could be anything.
 - A phone number straight after "INE" or "pasaporte" with nothing between goes too, since nine or ten digits there can be the document. Judgment: losing a phone number we already have costs less than keeping an ID number.

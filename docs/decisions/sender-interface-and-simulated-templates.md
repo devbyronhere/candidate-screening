@@ -27,6 +27,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 **A.**
 - `simulated_templates` is on while on the sandbox. Every simulated send shows in the portal transcript with a clear "simulated template" label, the category and the cost.
 - `test_clock_enabled` is on in the repo's config, for evals and the hand-in demo, so "25 hours later" runs in seconds. **Production sets it to `false` in `config/nudges.yaml`.** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+  - **How we got here:** the code review pointed out it's on in the only config we have, while the docs promised off in production. It stays on because this repo is the demo and only admins see the panel, so the production value is written down here.
 
 **How the test clock works (agreed with Byron, 28 Dec):**
 - Every part of the code asks a `Clock` for "now", never the system time: the window check, the scheduler tick, nudges, retries and upload link expiry.

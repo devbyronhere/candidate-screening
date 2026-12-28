@@ -26,6 +26,7 @@ Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may c
 - **Recruiters live in config** (`config/portal.yaml`): name, role and the argon2 hash of the password. The password itself is nowhere in the repo or on Railway.
 - **The demo hash is public if the repo is**, so the demo password is long and random. Guessing it from an argon2 hash isn't practical, and the data behind it is synthetic (Judgment).
 - The demo password goes in the hand-in notes for reviewers.
+- **How we got here:** the code review questioned the local-dev switch, and found the hash in config while this page still said demo passwords were Railway variables. We dropped the switch and changed the page: only the hash is in the repo, behind a long random password. Moving it out would add a setup step for little gain on synthetic data.
 
 ## At a glance
 - **Decision:** recruiters are seeded from config with argon2 password hashes. Login sets a signed session cookie (Secure, HttpOnly, SameSite=Lax) that lasts `session_cookie_days` (7). Every form has a CSRF token.
