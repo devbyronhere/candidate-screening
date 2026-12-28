@@ -174,12 +174,17 @@ class Outcome:
     ready_by: date | None
 
 
-def decide_outcome(state: CandidateState, settings: Settings, today: date) -> Outcome:
+def decide_outcome(
+    state: CandidateState, settings: Settings, today: date, *, so_far: bool = False
+) -> Outcome:
     """The outcome once the read-back is confirmed. Not eligible is only ever a draft that a
-    recruiter confirms (docs/decisions/human-sign-off-on-outcomes.md)."""
+    recruiter confirms (docs/decisions/human-sign-off-on-outcomes.md). ``so_far`` is the same
+    rules mid-chat: gates not answered yet don't count, and with no fail it's in progress."""
     results = evaluate(state, settings, today).values()
     fails = [r for r in results if r.status == "fail"]
-    pending = any(r.status == "pending" for r in results)
+    pending = any(r.status == "pending" for r in results) and not so_far
+    if so_far and not fails:
+        return Outcome(Status.IN_PROGRESS, None, [], None)
     if not fails and not pending:
         return Outcome(Status.QUALIFIED, None, [], None)
     not_eligible: list[Reason] = []

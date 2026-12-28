@@ -4,3 +4,23 @@ eval_turn_gap_seconds:
   value: 30
   reason: How far the fake clock moves before a scenario turn that sets no `after`; the scenario format's default (evals/scenarios/README.md).
   decision: docs/decisions/evals-pytest-yaml-scenarios.md
+
+eval_max_message_chars:
+  value: 300
+  reason: The longest message the evals accept, as the candidate gets it. The design asks for messaging, not email.
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md
+
+eval_max_list_message_chars:
+  value: 500
+  reason: The same limit for a store list or the read-back, which hold several lines of facts.
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md
+
+eval_max_emoji:
+  value: 1
+  reason: At most one emoji, and only in the hello and the outcome message. Everywhere else the limit is none.
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md
+
+eval_min_replayed_runs:
+  value: 1
+  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. Raise it with every recording round.
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md

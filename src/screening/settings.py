@@ -233,6 +233,10 @@ class Settings(_Frozen):
 
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)
+    eval_max_message_chars: int = Field(gt=0)
+    eval_max_list_message_chars: int = Field(gt=0)
+    eval_max_emoji: int = Field(ge=0)
+    eval_min_replayed_runs: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _cross_checks(self) -> Settings:

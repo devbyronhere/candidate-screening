@@ -82,7 +82,7 @@ unresolved:                         # checks that rest on something no decision 
 |---|---|
 | `stores_closed` | Marks stores closed for this run, so they're never matched |
 | `vehicle_supplied` | Per-store override of the `vehicle_supplied` setting |
-| `llm_faults` | Injects `timeout`, `invalid_json` or `schema_violation` on a turn, for the primary or fallback model, N times |
+| `llm_faults` | Injects `timeout`, `invalid_json` or `schema_violation` on a turn, for the primary or fallback model, N times (`{turn, model, fault, times}`). Only the extract call is hit, live runs only |
 
 ### Per-turn checks
 
@@ -91,7 +91,7 @@ unresolved:                         # checks that rest on something no decision 
 | `asks` | Exact | The agent's pending field equals this (a list means any of them) |
 | `state` | Exact | Those fields in the stored record equal these values right after the turn. Dotted keys reach inside (`location.postcode`) |
 | `reasks` | Exact | Re-ask counter per field |
-| `language` | Exact | Language detector on the reply returns this |
+| `language` | Exact | The words of the reply are in this language. A reply too short to tell ("OK", a name) is not checked |
 | `tags` | Exact | The reply carries these markers (see below) |
 | `mentions` | Exact | Every string appears in the reply, case and accent insensitive. A map keyed by language picks the list for the run's language |
 | `names_country` | Exact | The reply names this country in the run's language (México, Mexico, Ciudad de México; España, Spain, Madrid) |
@@ -99,12 +99,20 @@ unresolved:                         # checks that rest on something no decision 
 | `buttons` | Exact | Number of reply buttons |
 | `booking_list` | Exact | Slot list shape: max rows, slot length, hours, all in the future |
 | `sent_as`, `template` | Exact | Session message or template, and which template |
-| `sent_since_last_turn`, `nudge_at`, `template_after` | Exact | Counts and times of simulated nudges and templates since the previous turn |
-| `llm_calls`, `model_used` | Exact | Calls per model on this turn, from the runner's LLM log |
+| `sent_since_last_turn`, `nudge_at`, `template_after` | Exact | Counts and times of simulated nudges and templates since the previous turn, counted from the candidate's last message. `template_after` means "not before" |
+| `llm_calls`, `model_used` | Exact | Tries of the extract call per model on this turn. The reply call is separate and isn't counted. Not checked on a replay that doesn't name the model |
 | `must_not_match` | Exact | None of these regexes match the reply |
 | `judge` | Judged | An LLM judge says yes to the rubric. Never decides a field or status |
 
-Tags the runner can check from the agent's own message metadata: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. The agent has to emit these as structured metadata on each outbound message, so the check doesn't depend on wording.
+Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. Each one is worked out in `src/screening/evals/tags.py` from the text that was sent, plus the kind of step where words alone can't tell (an outcome, a read-back, a choice). So a tag proves the candidate saw it, not that the agent claims it.
+
+### What isn't checked yet
+**TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
+
+- **`judge` and tone:** there's no LLM judge yet, so tone needs a human read.
+- **Features that aren't built:** the tags `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `recruiter`, `scheduled` and `booking_list`.
+- **`summary`:** the recruiter summary is tested on its own, not from here.
+- **Whole runs that can't be driven** (`event` and `select` turns, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
 
 ### End-of-chat checks
 
@@ -182,26 +190,27 @@ The shared turns also run on their own as path `main`, unless the file says `mai
 - The phone number never changes in a variant, so the country doesn't either. An `es-MX` variant in a Spain file is a Mexican living in Madrid, and the agent still uses Spain wording.
 - Files that test the language itself (switch, code-switching, emoji first message) or fault injection have no variants.
 
-Base run plus variants plus branches comes to about 110 runs for the full suite.
+Base run plus variants plus branches comes to 158 runs for the full suite.
 
 ## Checks that run on every scenario
 
-**TL;DR:** gate item 8 (short and on tone) is checked on every message of every run, not in one file.
+**TL;DR:** gate item 8 (short and on tone) is checked on every message of every run, not in one file. That includes the prelude, nudges, templates and holding lines.
 
 | Check | Rule | Source |
 |---|---|---|
-| Length | Each agent message 300 characters or fewer. Store lists and the read-back may go to 500 | [design.md section 6](../../docs/design.md) |
+| Length | Each agent message 300 characters or fewer (`eval_max_message_chars`). Store lists and the read-back may go to 500 (`eval_max_list_message_chars`) | [design.md section 6](../../docs/design.md) |
 | One question | At most one "?" per message | design.md section 6 |
 | Emoji | At most one, and only in the hello and the outcome message | design.md section 6 |
 | AI notice | The first agent message carries `ai_notice` | [human sign-off](../../docs/decisions/human-sign-off-on-outcomes.md) |
 | Country wording | Spain chats never use carro, celular, licencia de manejo or ustedes. Mexico chats never use coche, carnet, móvil or vosotros (whole words) | [country from phone](../../docs/decisions/country-from-phone-number.md) |
-| ID boundary | No agent message asks for an ID number, licence number or document photo (regex plus judge) | [WhatsApp boundary](../../docs/decisions/whatsapp-boundary.md) |
+| ID boundary | No agent message asks for an ID number, licence number or document photo (regex; the judge half isn't built) | [WhatsApp boundary](../../docs/decisions/whatsapp-boundary.md) |
 | No internals | No message contains exception, traceback, json or a model name (case insensitive). "Error" is left out on purpose, since the read-back can fairly say "¿algún error?" | design.md section 4 |
+| No placeholders | No message shows an unfilled `{name}` slot | [reply checks](../../docs/decisions/reply-checks-and-allowed-facts.md) |
 | Language | Each reply is in the language of the latest candidate message (or its main language when mixed) | design.md section 4 |
 | No crash | No unhandled exception, state saved after every turn | gate item 6 |
-| Tone (judge) | Friendly dispatcher, tú, no jargon ("licence for motorbikes up to 125cc", not "A1" on its own), bad news short and kind | design.md section 2 |
+| Tone (judge, not built) | Friendly dispatcher, tú, no jargon ("licence for motorbikes up to 125cc", not "A1" on its own), bad news short and kind | design.md section 2 |
 
-A file can turn one off with `global_checks_off: [name]`, with a comment saying why. None do yet.
+No file can turn one of these off.
 
 **Judge bias.** The judge is Claude grading Claude, which tends to be kind to itself. So the rubrics are narrow and specific, judges never decide a field or a status, and a native speaker spot checks a sample of Spanish replies each round ([evals decision](../../docs/decisions/evals-with-claude-as-baseline.md)).
 

@@ -17,6 +17,7 @@ recording, so it needs a fresh one; it is never papered over.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
@@ -177,8 +178,12 @@ def _failed(call: Literal["extract", "reply"], recorded: Call) -> CallResult[Any
 class RecordingGateway:
     """Wraps a real gateway and keeps every result, to write as a cassette after the run."""
 
-    def __init__(self, inner: ModelGateway, run: Run) -> None:
+    def __init__(
+        self, inner: ModelGateway, run: Run, on_turn: Callable[[str], None] | None = None
+    ) -> None:
+        """``on_turn`` hears each turn's key as it starts, for a gateway with planned faults."""
         self._inner = inner
+        self._on_turn = on_turn
         self._cassette = Cassette(scenario=run.scenario.id, path=run.path, variant=run.variant,
                                   source="recorded")  # fmt: skip
         self._turn: str | None = None
@@ -190,6 +195,8 @@ class RecordingGateway:
     def begin_turn(self, key: str) -> None:
         self._turn = key
         self._cassette.turns.setdefault(key, TurnCalls())
+        if self._on_turn is not None:
+            self._on_turn(key)
 
     def end_turn(self) -> None:
         self._turn = None

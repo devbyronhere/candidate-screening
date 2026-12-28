@@ -25,6 +25,7 @@ from screening.evals.format import Run, all_runs
 from screening.evals.pytest_plugin import record_scorecard
 from screening.evals.runner import EvalGateway, play, run_settings
 from screening.evals.samples import export
+from screening.settings import load_settings
 
 # Runs that fail because the agent and the scenario disagree, each logged as an open question.
 # Strict xfail: the scorecard still shows FAIL, and the test turns red the day it passes, so the
@@ -50,10 +51,11 @@ def _skip_if_blocked(run: Run) -> None:
 
 
 async def _play_and_check(
-    run: Run, gateway: EvalGateway, tmp_path: Path, request: pytest.FixtureRequest
+    run: Run, gateway: EvalGateway, source: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
     result = await play(run, gateway, tmp_path / "eval.db")
     card = score(result)
+    card.source = source
     record_scorecard(request.config, card)
     if card.ok and request.config.getoption("--export-samples"):
         export(result)
@@ -66,18 +68,29 @@ async def test_scenario(run: Run, tmp_path: Path, request: pytest.FixtureRequest
     path = cassette_path(run)
     if not path.exists():
         pytest.skip("no cassette recorded yet (record with --live --record-cassettes)")
-    await _play_and_check(run, ReplayGateway(load_cassette(path, run)), tmp_path, request)
+    cassette = load_cassette(path, run)
+    await _play_and_check(run, ReplayGateway(cassette), cassette.source, tmp_path, request)
+
+
+def test_enough_runs_have_a_cassette() -> None:
+    """A run with no cassette is skipped, so without a floor the suite could go green on nothing.
+    Raise ``eval_min_replayed_runs`` with every recording round."""
+    replayed = [r.id for r in all_runs() if not r.blockers and cassette_path(r).exists()]
+    floor = load_settings().eval_min_replayed_runs
+    assert len(replayed) >= floor, f"{len(replayed)} runs can replay, the floor is {floor}"
 
 
 @pytest.mark.live
 @pytest.mark.parametrize("run", RUNS)
 async def test_scenario_live(run: Run, tmp_path: Path, request: pytest.FixtureRequest) -> None:
     _skip_if_blocked(run)
-    from screening.llm.gateway import ClaudeGateway  # only here: needs a key and the network
+    from screening.llm.faults import FaultyGateway, PlannedFault  # only here: needs a key
 
-    gateway = RecordingGateway(ClaudeGateway(run_settings(run)), run)
+    plan = [PlannedFault(**f.model_dump()) for f in run.scenario.fixtures.llm_faults]
+    model = FaultyGateway(run_settings(run), plan)  # with no faults planned, the real gateway
+    gateway = RecordingGateway(model, run, on_turn=model.begin_turn)
     try:
-        await _play_and_check(run, gateway, tmp_path, request)
+        await _play_and_check(run, gateway, "live", tmp_path, request)
     finally:
         if request.config.getoption("--record-cassettes"):
             save_cassette(gateway.cassette, cassette_path(run))

@@ -67,6 +67,8 @@ class InboundResult:
     # their ids as buttons.
     buttons: list[str] = field(default_factory=list)
     step_id: str | None = None
+    step_kind: str | None = None
+    reask_reason: str | None = None
     stalled: bool = False
     holding_sent: bool = False
 
@@ -216,6 +218,8 @@ async def run_stored_turn(
             send=sent.result,
             buttons=[] if sent.blocked else result.buttons,
             step_id=result.step.id if result.step else None,
+            step_kind=result.step.kind if result.step else None,
+            reask_reason=result.step.reask_reason if result.step else None,
             stalled=result.stalled,
             holding_sent=holding_sent,
         )

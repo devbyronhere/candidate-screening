@@ -13,7 +13,7 @@ doesn't exist) carries ``blockers``, so it is skipped with the reason instead of
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -30,7 +30,7 @@ BASE = "base"
 
 # Turn kinds in the format, and the ones the runner drives today.
 ACTIONS = ("say", "button", "select", "location", "media", "event", "wait")
-DRIVEN_ACTIONS = frozenset({"say", "button", "location", "wait"})
+DRIVEN_ACTIONS = frozenset({"say", "button", "location", "media", "wait"})
 
 _OFFSET = re.compile(r"^\+(\d+(?:\.\d+)?)([smhd])$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
@@ -219,10 +219,19 @@ class Unresolved(_Strict):
     note: str
 
 
+class LlmFault(_Strict):
+    """The model fails on this turn, ``times`` calls in a row, starting with the extract call."""
+
+    turn: str
+    model: Literal["primary", "fallback"]
+    fault: Literal["timeout", "invalid_json", "schema_violation"]
+    times: int = Field(default=1, ge=1)
+
+
 class Fixtures(_Strict):
     stores_closed: Any = None
     vehicle_supplied: Any = None
-    llm_faults: Any = None
+    llm_faults: list[LlmFault] = Field(default_factory=list)
 
 
 class Scenario(_Strict):
@@ -275,6 +284,9 @@ class Scenario(_Strict):
             raise ValueError(f"{MAIN!r} is the name of the shared path, not a branch")
         by_branch = {b.id: {t.id for t in b.turns} for b in self.branches}
         every_turn = shared.union(*by_branch.values())
+        for fault in self.fixtures.llm_faults:
+            if fault.turn not in every_turn:
+                raise ValueError(f"llm_faults: no turn {fault.turn!r}")
         for variant in self.variants:
             for key in variant.say:
                 if "." in key:
@@ -319,6 +331,7 @@ class RunTurn:
     turn: Turn  # with the variant's wording applied
     own: bool  # False for prelude turns, whose checks don't run
     expect: dict[str, Any] = field(default_factory=dict)  # only the keys the file sets
+    language: Language | None = None  # set once a variant has switched the candidate's language
 
 
 @dataclass(frozen=True)
@@ -340,6 +353,16 @@ class Run:
     @property
     def unresolved(self) -> list[Unresolved]:
         return list(self.scenario.unresolved)
+
+    def languages(self) -> list[Language]:
+        """The language the script expects after each turn: the file's, until a turn's own
+        ``language`` check or a variant changes it."""
+        current: Language = self.scenario.language or "es"
+        out: list[Language] = []
+        for run_turn in self.turns:
+            current = run_turn.expect.get("language") or run_turn.language or current
+            out.append(current)
+        return out
 
 
 def resolve_runs(scenario: Scenario, directory: Path = SCENARIOS_DIR) -> list[Run]:
@@ -464,7 +487,8 @@ def _apply_variant(
             switched = True
         if switched and variant.language is not None and "language" in expect:
             expect["language"] = variant.language
-        out.append(RunTurn(key=run_turn.key, turn=turn, own=run_turn.own, expect=expect))
+        language = variant.language if switched else None
+        out.append(replace(run_turn, turn=turn, expect=expect, language=language))
     return out, changed
 
 
@@ -505,7 +529,7 @@ def _blockers(scenario: Scenario, turns: list[RunTurn], settings: dict[str, Any]
         blockers.append("recruiter tool scenarios (seed, recruiter_actions) aren't driven yet")
     if not turns:
         blockers.append("no candidate turns")
-    for name in ("stores_closed", "vehicle_supplied", "llm_faults"):
+    for name in ("stores_closed", "vehicle_supplied"):
         if getattr(scenario.fixtures, name) is not None:
             blockers.append(f"fixture {name!r} isn't supported yet")
     kinds = sorted({t.turn.action for t in turns} - DRIVEN_ACTIONS)
