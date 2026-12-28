@@ -167,33 +167,46 @@ def misplaced_emoji(message: AgentMessage, settings: Settings) -> str | None:
 # Words a message needs, at least one of them, to be asking for its step. Read with accents and
 # capitals folded. A step with nothing to ask for ("done", "upload") isn't here.
 _VEHICLE = r"vehiculo|vehicle|\bmoto|coche|carro|\bcars?\b|\bbici|bike|scooter|moped"
-_IS_IT_RIGHT = r"correct|\bright\b|\bbien\b|\bmal\b|cambi|\bwrong\b|\bchange\b"
+_IS_IT_RIGHT = (
+    r"correct|\bright\b|\bbien\b|\bmal\b|cambi|\bwrong\b|\bchange\b|\bes asi\b|de acuerdo|"
+    r"\bconfirm|look good|all good|\bok(?:ay)?\?|\b(?:that|this|date) works?\b|"
+    # "¿Cuál te encaja?" picks from a list, so it doesn't count.
+    r"(?<!cual )\bte (?:funciona|va|viene|vale|sirve|encaja|cuadra)\b"
+)
 _ASKS_ABOUT = {
     step: re.compile(words)
     for step, words in {
-        "full_name": r"nombre|llamas|\bname\b",
-        "age_18_plus": r"\b18\b|\bedad\b|years old|\bolder\b",
-        "right_to_work": r"permiso|derecho|nacionalidad|ciudadan|tarjeta|right to work|citizen|"
-                         r"allowed to work|permit|lets you work",
-        "location": r"\bvives\b|codigo postal|barrio|colonia|\blive\b|post ?code|postal code|"
+        "full_name": r"nombre|llamas|apellido|\bname\b|surname",
+        "age_18_plus": r"\b18\b|\bedad\b|years old|\bolder\b|\bage\b|\badult|"
+                       r"cuantos anos tienes|how old",
+        "right_to_work": r"permiso|derecho|nacionalidad|ciudadan|tarjeta|residencia|mexican[oa]\b|"
+                         r"espanol[a]?\b|right to work|citizen|nationality|residence|mexican\b|"
+                         r"spanish\b|allowed to work|legally|permit|lets you work",
+        "location": r"\bvives\b|codigo postal|\bc\.?p\b|barrio|colonia|municipio|alcaldia|"
+                    r"\bzona\b|\blive\b|\bbased\b|post ?code|postal code|zip code|\barea\b|"
                     r"neighbou?rhood",
-        "store_choice": r"tienda|\bstores?\b|elegir|choose|\bkm\)",
-        "store_choice_numbers": r"tienda|\bstores?\b|numero|number|\bkm\)",
+        "store_choice": r"tienda|sucursal|\bstores?\b|elegir|choose|\bkm\)",
+        "store_choice_numbers": r"tienda|sucursal|\bstores?\b|numero|number|\bkm\)",
         "store_choice_confirm": _IS_IT_RIGHT,
-        "commute_offer": r"\bkm\b|lejos|\bfar\b|llegar|\bir hasta\b|getting there|travel",
+        "commute_offer": r"\bkm\b|lejos|\bfar\b|llegar|\bir hasta\b|desplaz|traslad|"
+                         r"getting there|get there|travel|commut",
         "own_vehicle": _VEHICLE,
         "vehicle_type": _VEHICLE,
-        "licence_class": r"\bcarnet|\bcarne\b|licencia|licen[cs]e|permiso de conducir|\ba1\b",
-        "licence_years_held": r"\banos\b|\byears\b|tiempo|\blong\b",
+        "licence_class": r"\bcarnet|\bcarne\b|licencia|licen[cs]e|permiso de conducir|\ba1\b|"
+                         r"\bpermiso (?:a[12m]?|b)\b|que permiso\b",
+        "licence_years_held": r"\banos\b|\byears\b|tiempo|\blong\b|desde cuando|since when",
         # "Enlace seguro" is the secure link, not insurance.
-        "insured_for_rider": r"(?<!enlace )\bseguros?\b|poliza|insur|\bcovers?\b",
-        "availability": r"jornada|tiempo completo|medio tiempo|fines de semana|disponibilidad|"
-                        r"full.?time|part.?time|weekends?\b|availability",
+        "insured_for_rider": r"(?<!enlace )\bseguros?\b|poliza|asegurad|\bcubr|\bcobertura|insur|"
+                             r"\bcover(?:s|ed|age)?\b|\bpolicy\b",
+        "availability": r"jornada|tiempo completo|medio tiempo|fin(?:es)? de semana|disponib|"
+                        r"full.?time|part.?time|weekends?\b|availability|available",
         "preferred_schedule": r"\bmanana|\btardes?\b|\bnoches?\b|horario|franja|morning|"
-                              r"afternoon|evening|time of day",
+                              r"afternoon|evening|time.of.day|time slot|schedule|\bhours\b|"
+                              r"(?:momento|parte) del dia",
         "shift_grid": r"\bdias?\b|turnos?\b|\bdays?\b|\bshifts?\b",
         "shift_grid_confirm": _IS_IT_RIGHT,
-        "start_date": r"empezar|empezarias|incorporar|\bstart\b",
+        "start_date": r"empezar|empiez|comenzar|comienz|incorpora|\bstart(?:ing)?\b|\bbegin\b|"
+                      r"fecha de inicio|join us",
         "start_date_confirm": _IS_IT_RIGHT,
         "experience": r"experiencia|\brepart(?:os?|ido|iendo|idora?)\b|entregas|"
                       r"experience|"
@@ -205,7 +218,13 @@ _ASKS_ABOUT = {
     }.items()
 }  # fmt: skip
 STEPS_WITH_WORDS = tuple(_ASKS_ABOUT)
-_ASKS_FOR_A_PLAN = re.compile(r"\bplan|\bpiensas\b|pensado|previsto|tramit|cuando|\bwhen\b")
+# The second half only counts inside the question: "you need to get one" isn't asking.
+_ASKS_FOR_A_PLAN = re.compile(
+    r"\bplan|\bpiensas\b|pensado|previsto|tramit|cuando|\bwhen\b|que fecha|what date|"
+    r"(?:\bcumpl|\bturn(?:ing)?\b|\bvas a\b|sacar|sacart|consegui|obten|renovar|ampliar|"
+    r"en camino|\bidea de\b|going to|intend|\bget(?:ting)?\b|applying|renew|extend|on the way)"
+    r"[^.?]*\?"
+)
 
 
 def doesnt_ask(step_id: str | None, text: str) -> str | None:

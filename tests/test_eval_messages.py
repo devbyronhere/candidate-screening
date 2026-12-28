@@ -159,6 +159,22 @@ def test_a_repeated_or_second_question_still_fails(settings, text):
         ("keep_me", "Podemos retomarlo a partir del 1 de marzo.", False),
         ("plan_to_fix.licence", "¿Tienes pensado sacarla?", True),
         ("plan_to_fix.licence", "Necesitas otro carnet.", False),
+        ("plan_to_fix.licence", "Necesitas sacarte otro carnet. ¿Te gusta el azul?", False),
+        # From live runs: ordinary wording the lists didn't know at first.
+        ("full_name", "Gracias, Brayan. ¿Me compartes también tu apellido?", True),
+        ("plan_to_fix.age", "¿Cumplirás los 18 más adelante?", True),
+        ("preferred_schedule", "Thanks, Tomás. Which schedule works best for you?", True),
+        ("licence_class", "Se necesita el permiso B (coche). ¿Tienes ese permiso?", True),
+        ("start_date_confirm", "Anoto el lunes 18 de enero. ¿Esa fecha te funciona?", True),
+        ("start_date_confirm", "Estas son las opciones. ¿Cuál te encaja?", False),
+        # From a live run: the experience question sent on the insurance step.
+        (
+            "insured_for_rider",
+            "Have you ever done delivery work before? Tell me if so, and how long and with "
+            "which apps.",
+            False,
+        ),
+        ("insured_for_rider", "¿Tienes experiencia en reparto?", False),
         ("location", "El cielo es azul y los peces nadan.", False),
         ("done", "Gracias, hasta pronto.", True),  # nothing to ask for
     ],
