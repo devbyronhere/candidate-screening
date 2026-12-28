@@ -80,6 +80,25 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
 
+### Eval runner (28 Dec, second build)
+**TL;DR:** the runner had to read the scenario format in places the README doesn't settle. One finding is a real agent gap: a button tap with no text is lost on yes or no steps.
+
+| Rule the runner assumes, or what it found | Why, or what it means | Where it lives |
+|---|---|---|
+| **Finding:** with under 18 and no licence, the agent asks the licence plan; the scenario expects the age date to cover it and asks insurance next | Needs Byron's call. Kept as a strict expected failure until then | `evals/test_scenarios.py` (`KNOWN_FINDINGS`) |
+| **Finding:** a tap with no text only reaches the agent on store choice, commute and confirm steps, so a yes or no tap on, say, `age_18_plus` is lost | Fix with the webhook: send the button label as text, or read every tap in code | `agent/machine.py`, the webhook |
+| A tap is sent as the button's label (the text) plus its option id, as Twilio sends Body and ButtonPayload | Matches what Twilio delivers | `screening/evals/` |
+| `provisional_outcome` (9 files) isn't stored by the agent, so it's not checked | Could come from `gates.decide_outcome`; not decided | scenario files |
+| Two scenarios use settings that don't exist (`start_date_auto_promote`, `verified_first_default`), so they're skipped | Come with their features | scenario files |
+| About 25 keys used in scenario files aren't in the format README; they load and show as not checked | README to catch up, or the files to drop them | `evals/scenarios/README.md` |
+| A branch's `expect` deep-merges with the top-level one: maps combine, lists and plain values are replaced | Our reading of "merged key by key" | `screening/evals/` |
+| `fields.language` follows the variant (an `en` variant expects `en`) | Otherwise "a variant never changes an expected field" contradicts the language check | `screening/evals/` |
+| `experience_platforms` and chosen stores compare in any order; `stores_in_reach` stays nearest first | The README only says this for flags | `screening/evals/` |
+| The language check reads the reply language the agent set, not a detector on the text | The reply checks already enforce they match | `screening/evals/` |
+| A variant that rewords nothing on a path makes no run; variant wording never touches a prelude | Avoids duplicate runs | `screening/evals/` |
+| The suite resolves to 158 runs, not about 110 as the README estimates | More branches and variants than counted | `evals/scenarios/README.md` |
+| New setting `eval_turn_gap_seconds` (30): the clock gap before a turn that sets none | The format's default | `config/evals.yaml` |
+
 New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window_hours`, `in_window_nudges`, `outside_window_nudges`, `reprompt_enabled_by_stage`, `recap_after_silence_minutes`, `scheduler_tick_seconds`, `simulated_templates`, `template_cost_usd`, `test_clock_enabled`, `test_clock_presets`, `test_clock_max_jump_hours`, `recruiters`, `session_cookie_days`, `portal_list_limit`.
 
 ## To-dos
