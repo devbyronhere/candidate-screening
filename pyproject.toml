@@ -3,7 +3,7 @@ name = "screening"
 version = "0.1.0"
 description = "WhatsApp screening agent and recruiter tool for Grupo Sazón (fictional), hiring delivery drivers in Spain and Mexico."
 readme = "README.md"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "anthropic>=1.0",
     "pydantic>=2.10",
@@ -46,7 +46,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
 src = ["src", "tests", "evals"]
 # Docs keep their code samples as written; ruff only owns the Python files.
 extend-exclude = ["docs", "*.md"]

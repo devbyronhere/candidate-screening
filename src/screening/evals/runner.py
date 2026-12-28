@@ -158,7 +158,7 @@ class _Player:
         for run_turn in self.run.turns:
             try:
                 previous = await self._turn(run_turn, previous)
-            except (CassetteError, ScenarioError):
+            except CassetteError, ScenarioError:
                 raise
             except Exception as exc:
                 self.result.crashed = f"turn {run_turn.key}: {type(exc).__name__}: {exc}"

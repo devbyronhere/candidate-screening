@@ -31,7 +31,7 @@ The aim is to meet the client's need as fast as possible with a small, sound cor
 | Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
 
 ## Setup
-Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.13 for you.
+Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
 
 ```bash
 uv sync                      # install

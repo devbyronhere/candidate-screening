@@ -108,7 +108,7 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
 - [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
 - [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
-- [ ] **Python tooling:** give real reasons for uv, ruff and Python 3.13 beyond "modern and fast" ([tooling](decisions/python-tooling-uv-ruff.md)).
+- [x] **Python tooling:** give real reasons for uv, ruff and the Python version beyond "modern and fast". Done 28 Dec: moved to 3.14 with the reasons in the [tooling decision](decisions/python-tooling-uv-ruff.md) and its block in [why we chose it](why-we-chose.md).
 - [ ] **FastAPI:** add evidence, not only judgment, for picking it over Flask and Django ([framework](decisions/web-framework-fastapi.md)).
 - [ ] **Verified candidates rank higher:** set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
 - [ ] **Start date limit:** find a source or reasoning for 30 days, and settle whether it's Judgment or Assumption, since the decision and settings table disagree ([start date](decisions/start-date-and-ready-soon.md)).

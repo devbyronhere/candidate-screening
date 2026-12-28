@@ -472,11 +472,15 @@
 - **Would change if:** the client already uses one of these tools, or won't sign a second data agreement. Then Sentry alone.
 - **Detail:** [observability tools](investigations/observability-tools.md), [evals in pytest](decisions/evals-pytest-yaml-scenarios.md)
 
-### Python 3.13 with uv, ruff and pytest · Agreed
-- **I chose:** Python 3.13, uv, ruff, pytest and a `src/` layout.
+### Python 3.14 with uv, ruff and pytest · Agreed
+- **I chose:** Python 3.14, uv, ruff, pytest and a `src/` layout.
 - **Because:**
-  - Modern, fast, one command to set up, which keeps the README short.
+  - 3.14 is the newest Python with over a year of library support. 3.15 is only about 2.5 months old, and libraries with compiled parts (pydantic, uvloop, argon2) can lag a new Python by a few months.
+  - I tested before switching: the whole suite passed on 3.14 with no code changes.
+  - uv is like pnpm plus nvm in one: it installs Python itself, makes the environment and keeps a lockfile, so setup is one command.
+  - ruff is linter and formatter in one, and its rules do real work here: they ban `datetime.now()` outside the clock module and flag security and timezone mistakes.
   - Reviewers judge a repo in its first minute.
-- **Not:** Poetry. Well known, but slower.
+- **Not:** Poetry, well known but slower. pip with requirements.txt, no lockfile by default. Python 3.15, too new. Python 3.13, no gain over 3.14.
+- **What to say:** "I'm on Python 3.14: the newest version with a year of library support. 3.15 is only a couple of months old, and libraries with compiled code can lag. I ran the suite on 3.14 before switching. uv gives one-command setup with a lockfile, and ruff enforces rules that matter here, like no system clock outside the clock module."
 - **Would change if:** the client's own Python standard.
-- **Detail:** [Python 3.13 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)
+- **Detail:** [Python 3.14 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)

@@ -46,7 +46,7 @@ class Authenticator:
         stored = recruiter.password_hash if recruiter else self._dummy_hash
         try:
             self._hasher.verify(stored, password)
-        except (VerificationError, InvalidHashError):
+        except VerificationError, InvalidHashError:
             return None
         return recruiter
 

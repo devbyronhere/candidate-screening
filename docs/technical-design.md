@@ -165,7 +165,7 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Settings | YAML in config/ with Pydantic, changed only by a push (no database overrides) | [settings-yaml-pydantic.md](decisions/settings-yaml-pydantic.md) |
 | Evals and tests | pytest with YAML scenarios, simulated candidate opt-in | [evals-pytest-yaml-scenarios.md](decisions/evals-pytest-yaml-scenarios.md) |
 | Logging, security, privacy | Redacted structured logs, signature check, secrets in env | [logging-security-privacy.md](decisions/logging-security-privacy.md) |
-| Python tooling | Python 3.13, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |
+| Python tooling | Python 3.14, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |
 
 ## Pilot upgrade path
 **Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for errors and alerts, Langfuse for prompts and evals. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).
