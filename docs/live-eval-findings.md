@@ -2,6 +2,8 @@
 
 **TL;DR:** the first live run stopped at turn one. The Claude API refuses the extraction schema: it has 28 nullable fields at the top level and the limit is 16. So every real extract call fails with a 400, the agent falls back to its holding message, and no scenario can pass live. Reply calls work. Total spent: under $0.01. No cassettes were kept, so the replay suite is unchanged. The fix is small and sits in `agent/extraction.py` or `llm/`; it's below with how we'd know it worked.
 
+**What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
+
 ## At a glance
 | | |
 |---|---|

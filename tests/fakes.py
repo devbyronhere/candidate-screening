@@ -30,13 +30,28 @@ def message(parsed: Any, stop_reason: str = "end_turn") -> SimpleNamespace:
     return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed)
 
 
+def text_message(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
+    """A plain reply, as ``messages.create`` returns it for a schema sent in the prompt."""
+    return SimpleNamespace(
+        stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)]
+    )
+
+
 class FakeMessages:
+    """Both SDK methods play back the same script; each call records which method it used."""
+
     def __init__(self, outcomes: list[Any]) -> None:
         self.outcomes = deque(outcomes)
         self.calls: list[dict[str, Any]] = []
 
     async def parse(self, **kwargs: Any) -> Any:
-        self.calls.append(kwargs)
+        return self._play("parse", kwargs)
+
+    async def create(self, **kwargs: Any) -> Any:
+        return self._play("create", kwargs)
+
+    def _play(self, method: str, kwargs: dict[str, Any]) -> Any:
+        self.calls.append({"method": method, **kwargs})
         outcome = self.outcomes.popleft()
         if isinstance(outcome, Exception):
             raise outcome
