@@ -1,0 +1,165 @@
+"""The candidate's state as the agent sees it: plain Pydantic objects, no database.
+
+``store/`` loads and saves this; the agent only ever receives and returns it.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from screening.agent.geo import StoreDistance
+from screening.vocab import (
+    Availability,
+    Country,
+    Language,
+    LicenceClass,
+    Reason,
+    RightToWorkBasis,
+    Schedule,
+    Status,
+    VehicleType,
+    Weekday,
+    YesNoUnsure,
+)
+
+Gate = Literal["age", "right_to_work", "area", "vehicle", "licence", "insurance", "start_date"]
+GATES: tuple[Gate, ...] = (
+    "age",
+    "right_to_work",
+    "area",
+    "vehicle",
+    "licence",
+    "insurance",
+    "start_date",
+)
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+
+class Fields(_Model):
+    """Screening answers as language-neutral ids. None means not known yet."""
+
+    full_name: str | None = None
+    age_18_plus: bool | None = None
+    right_to_work: YesNoUnsure | None = None
+    right_to_work_basis: RightToWorkBasis | None = None
+    postcode: str | None = None
+    stores_in_reach: list[StoreDistance] = Field(default_factory=list)
+    stores_chosen: Literal["all"] | list[str] | None = None
+    commute_to: StoreDistance | None = None
+    own_vehicle: bool | None = None
+    vehicle_type: VehicleType | None = None
+    licence_held: bool | None = None
+    licence_class: LicenceClass | None = None
+    licence_years_held: float | None = None
+    insured_for_rider: YesNoUnsure | None = None
+    availability: Availability | None = None
+    preferred_schedule: Schedule | None = None
+    shift_grid: dict[Weekday, list[str]] | None = None
+    start_date: date | None = None
+    experience_years: float | None = None
+    experience_platforms: list[str] | None = None
+    keep_me: Literal["yes", "no"] | None = None
+
+    @property
+    def work_permit_upload_required(self) -> bool | None:
+        """Non-citizens upload proof of work authorisation. None until we know which they are."""
+        if self.right_to_work == "not_sure":
+            return True
+        if self.right_to_work_basis is None:
+            return None
+        return self.right_to_work_basis == "permit"
+
+
+class PlanAnswer(_Model):
+    """The answer to one plan-to-fix question."""
+
+    has_plan: bool | None = None
+    ready_by: date | None = None
+
+
+class Progress(_Model):
+    """What the conversation has done so far, beyond the field values."""
+
+    attempts: dict[str, int] = Field(default_factory=dict)
+    gave_up: list[str] = Field(default_factory=list)
+    confirmed: list[str] = Field(default_factory=list)
+    plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
+    insurance_reasked: bool = False
+    commute_answer: bool | None = None
+    store_choice_mode: Literal["all", "choose"] | None = None
+    start_date_relative: bool = False
+    clarify_options: list[str] | None = None
+    location_unresolved: Literal["unknown", "ambiguous"] | None = None
+    outcome_told: bool = False
+    upload_link_sent: bool = False
+    opted_out: bool = False
+
+
+class MemoryItem(_Model):
+    """One entry in the candidate memory (docs/decisions/agent-architecture-state-machine.md)."""
+
+    id: str
+    words: str | None = None
+    message_id: str | None = None
+    asked: str | None = None
+    interpretation: str
+    field: str | None = None
+    time_frame: str | None = None
+    status: Literal["open", "resolved"] = "open"
+    pinned: bool = False
+    flag: Literal["sensitive", "manipulation"] | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    @property
+    def never_drop(self) -> bool:
+        return self.pinned or self.flag == "manipulation"
+
+
+class Memory(_Model):
+    """Typed fields that code acts on, plus a growing list for everything else."""
+
+    preferred_name: str | None = None
+    contact_time: str | None = None
+    deferred_questions: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    items: list[MemoryItem] = Field(default_factory=list)
+    next_item_number: int = 1
+
+
+class CandidateState(_Model):
+    """Everything the agent needs about one candidate between turns."""
+
+    phone: str
+    country: Country
+    language: Language
+    status: Status = Status.IN_PROGRESS
+    reason: Reason | None = None
+    reasons: list[Reason] = Field(default_factory=list)
+    ready_by: date | None = None
+    flags: list[str] = Field(default_factory=list)
+    fields: Fields = Field(default_factory=Fields)
+    progress: Progress = Field(default_factory=Progress)
+    memory: Memory = Field(default_factory=Memory)
+    last_step: str | None = None
+
+    def add_flag(self, flag: str) -> None:
+        if flag not in self.flags:
+            self.flags.append(flag)
+
+    def is_confirmed(self, what: str) -> bool:
+        return what in self.progress.confirmed
+
+    def confirm(self, what: str) -> None:
+        if what not in self.progress.confirmed:
+            self.progress.confirmed.append(what)
+
+    def unconfirm(self, what: str) -> None:
+        if what in self.progress.confirmed:
+            self.progress.confirmed.remove(what)

@@ -1,0 +1,24 @@
+# Which licence classes cover which vehicle, per country. Evidence: Spanish DGT and CDMX SEMOVI
+# rules, in docs/investigations/vehicle-and-licence-rules.md. Check before each new market.
+
+licence_rules:
+  value:
+    ES:
+      moped: {classes: [AM, A1, A2, A, B]}
+      motorbike: {classes: [A1, A2, A], b_with_years: 3}
+      car: {classes: [B]}
+      bicycle: {classes: [], none_needed: true}
+      e_bike: {classes: [], none_needed: true}
+    MX:
+      moped: {classes: [A1, A2]}
+      motorbike: {classes: [A1, A2]}
+      car: {classes: [A]}
+      bicycle: {classes: [], none_needed: true}
+      e_bike: {classes: [], none_needed: true}
+  reason: Delivering on the wrong licence is a legal and insurance risk. In Spain a B licence covers a 125cc only once held 3 years.
+  decision: docs/decisions/licence-gate-by-vehicle.md
+
+supplied_vehicle_type:
+  value: moped
+  reason: A store-supplied vehicle is treated as a moped for the licence check (AM, A1 or B in Spain; A1 or A2 in Mexico City).
+  decision: docs/decisions/vehicle-supply-per-store.md
