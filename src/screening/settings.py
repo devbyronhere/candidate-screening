@@ -109,6 +109,13 @@ class RecruiterConfig(_Frozen):
     admin: bool = False
 
 
+class TokenPrice(_Frozen):
+    """US dollars per million tokens for one model."""
+
+    input: float = Field(ge=0)
+    output: float = Field(ge=0)
+
+
 class Settings(_Frozen):
     # Models and calls
     llm_model: str
@@ -123,6 +130,8 @@ class Settings(_Frozen):
     llm_schema_in_prompt_calls: list[Literal["extract", "reply"]]
     turn_budget_seconds: float = Field(gt=0)
     holding_message_after_seconds: float = Field(gt=0)
+    llm_price_usd_per_million_tokens: dict[str, TokenPrice] = Field(min_length=1)
+    max_cost_per_screening_usd: float = Field(gt=0)
 
     # Language and country
     default_language: Language
@@ -213,6 +222,9 @@ class Settings(_Frozen):
         for nudge in self.outside_window_nudges:
             if nudge.category not in self.template_cost_usd:
                 raise ValueError(f"template_cost_usd has no price for {nudge.category!r}")
+        for model in (self.llm_model, self.llm_fallback_model):
+            if model not in self.llm_price_usd_per_million_tokens:
+                raise ValueError(f"llm_price_usd_per_million_tokens has no price for {model!r}")
         names = [r.username for r in self.recruiters]
         if len(names) != len(set(names)):
             raise ValueError("recruiter usernames must be unique")

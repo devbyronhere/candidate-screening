@@ -95,6 +95,7 @@ class RunResult:
     final_state: CandidateState | None = None
     transcript: list[TranscriptLine] = field(default_factory=list)
     crashed: str | None = None  # exception type and message, if the agent raised
+    cost_usd: float = 0.0  # every model call's cost; replayed calls without tokens count zero
 
 
 def run_settings(run: Run) -> Settings:
@@ -260,6 +261,7 @@ class _Player:
         if self.candidate_id is None:
             return
         with Session(self.engine) as session:
+            self.result.cost_usd = store.spend_usd(session, self.candidate_id, self.settings)
             self.result.transcript = [
                 TranscriptLine(m.created_at, m.direction, m.body, m.sent_via, m.template)
                 for m in store.transcript(session, self.candidate_id)

@@ -8,8 +8,8 @@ Three short transactions, so SQLite is never locked while the model thinks:
                   read the history                                              commit
     (b) turn  ──► run_turn, no transaction open; a slow turn sends the holding
                   message and stores it in its own transaction
-    (c) save  ──► send the reply, then store the state, the reply, the trace and
-                  a fresh nudge plan                                            commit
+    (c) save  ──► send the reply, then store the state, the reply, the trace, the
+                  spend check and a fresh nudge plan                            commit
 
 Turns for one phone run one at a time (``phone_lock``), so two quick messages can't both
 read the same state and overwrite each other. The scheduler takes the same lock before it
@@ -123,6 +123,8 @@ async def handle_inbound(
             store.save_trace(session, row, result, step_before=stored.state.last_step,
                              prompt_version=PROMPT_VERSION, message_id=stored.message_id,
                              clock=clock)  # fmt: skip
+            # Over the spend limit: flag it for a recruiter once, and carry on talking.
+            store.check_cost_limit(session, row, settings, clock)
             # Every message opens a new window, stalled or not, so the plan starts again.
             assert row.last_inbound_at is not None
             plan = plan_nudges(result.state, row.last_inbound_at, settings)

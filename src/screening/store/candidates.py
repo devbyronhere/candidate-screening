@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from screening.agent.cost import cost_usd, over_limit
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
 from screening.agent.summary import summary_data, summary_text
@@ -214,6 +215,39 @@ def save_trace(
     )
     session.add(trace)
     return trace
+
+
+COST_LIMIT_FLAG = "cost_limit_reached"
+
+
+def spend_usd(session: Session, candidate_id: int, settings: Settings) -> float:
+    """What every model call in this candidate's turn traces has cost so far."""
+    traces = session.exec(select(TurnTrace).where(TurnTrace.candidate_id == candidate_id)).all()
+    return cost_usd((a for t in traces for a in t.attempts), settings)
+
+
+def check_cost_limit(session: Session, row: Candidate, settings: Settings, clock: Clock) -> bool:
+    """Flag the candidate for a recruiter the first time their spend passes the limit.
+
+    Never stops the conversation: a candidate must not hit a dead end because of our costs.
+    The flag goes into the stored state too, so later turns keep it and it fires only once.
+    Returns True when it fired. Reason codes only in the event, never message text.
+    """
+    assert row.id is not None
+    if COST_LIMIT_FLAG in row.flags:
+        return False
+    session.flush()  # count the trace this turn just added
+    spent = spend_usd(session, row.id, settings)
+    if not over_limit(spent, settings):
+        return False
+    state = CandidateState.model_validate(row.state)
+    state.add_flag(COST_LIMIT_FLAG)
+    row.state = state.model_dump(mode="json")
+    row.flags = list(state.flags)
+    session.add(row)
+    detail = {"spent_usd": round(spent, 4), "limit_usd": settings.max_cost_per_screening_usd}
+    log_event(session, clock, "agent", COST_LIMIT_FLAG, row.id, detail)
+    return True
 
 
 def log_event(

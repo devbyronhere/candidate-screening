@@ -65,6 +65,22 @@ holding_message_after_seconds:
   reason: Send one short holding message if a reply is slow, so it never feels like silence.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
+llm_price_usd_per_million_tokens:
+  value:
+    claude-haiku-5-5:
+      input: 0.10
+      output: 0.50
+    claude-sonnet-5-6:
+      input: 2.00
+      output: 10.00
+  reason: Claude API list prices as of Dec 2026, used to turn each call's token counts into dollars. A model missing here is charged at the dearest price listed.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
+max_cost_per_screening_usd:
+  value: 1.0
+  reason: Byron's call. A screening measures about 1.5 cents, so $1 only catches runaway retry loops. Over it, evals fail and a live chat is flagged for a recruiter, never stopped.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
 # --- Language and country -----------------------------------------------------------------------
 
 default_language:

@@ -2,7 +2,9 @@
 
 Every key a scenario sets ends up in the scorecard as passed, failed or not checked yet. A key
 the runner can't check yet is never counted as a pass: it is listed with the reason, so the gap
-stays visible. A run passes when it didn't crash and no check failed.
+stays visible. A run passes when it didn't crash, no check failed and its model calls cost no
+more than ``max_cost_per_screening_usd``. The scorecard line shows each run's spend; replayed
+calls recorded without token counts count as zero.
 
 Checked today:
     per turn   asks, state, language, buttons, sent_since_last_turn
@@ -67,13 +69,19 @@ class Scorecard:
     crashed: str | None = None
     turns_taken: int = 0
     longest_message: int = 0
+    cost_usd: float = 0.0
+    cost_limit_usd: float | None = None  # max_cost_per_screening_usd for the run
 
     def of(self, status: CheckStatus) -> list[CheckResult]:
         return [c for c in self.checks if c.status == status]
 
     @property
+    def over_budget(self) -> bool:
+        return self.cost_limit_usd is not None and self.cost_usd > self.cost_limit_usd
+
+    @property
     def ok(self) -> bool:
-        return self.crashed is None and not self.of("failed")
+        return self.crashed is None and not self.of("failed") and not self.over_budget
 
     @property
     def field_accuracy(self) -> tuple[int, int]:
@@ -90,13 +98,16 @@ class Scorecard:
             f"{verdict} {self.run_id}: {passed + failed} checked, {passed} passed, {failed} "
             f"failed, {unchecked} not checked yet | fields {right}/{total} | outcome "
             f"{outcome or 'n/a'} | {self.turns_taken} turns | longest message "
-            f"{self.longest_message} chars"
+            f"{self.longest_message} chars | spend ${self.cost_usd:.4f}"
         )
 
     def report(self) -> str:
         lines = [self.line()]
         if self.crashed:
             lines.append(f"  crashed: {self.crashed}")
+        if self.over_budget:
+            lines.append(f"  over the cost limit: ${self.cost_usd:.4f} spent, limit "
+                         f"${self.cost_limit_usd:.2f} (max_cost_per_screening_usd)")  # fmt: skip
         first_asks = next((c for c in self.of("failed") if c.name == "asks"), None)
         if first_asks is not None:
             lines.append(f"  first asks failure (later failures may follow from it): {first_asks}")
@@ -105,7 +116,8 @@ class Scorecard:
 
 
 def score(result: RunResult) -> Scorecard:
-    card = Scorecard(run_id=result.run.id, crashed=result.crashed)
+    card = Scorecard(run_id=result.run.id, crashed=result.crashed, cost_usd=result.cost_usd,
+                     cost_limit_usd=result.settings.max_cost_per_screening_usd)  # fmt: skip
     card.turns_taken = sum(1 for t in result.turns if t.own and t.inbound is not None)
     card.longest_message = max(
         (len(line.body) for line in result.transcript if line.direction == "out"), default=0
