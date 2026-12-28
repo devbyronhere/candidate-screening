@@ -146,10 +146,7 @@ class EndExpect(_Strict):
     history: Any = None
     derived: Any = None
     booking: Any = None
-    provisional_outcome: Any = None
-    ready_by: Any = None
-    reason: Any = None
-    candidate_told: Any = None
+    provisional_outcome: OutcomeExpect | None = None  # before it's told; not stored yet
     transcript: Any = None
     logs: Any = None
     scheduled_not_affected_by_keep_me: Any = None

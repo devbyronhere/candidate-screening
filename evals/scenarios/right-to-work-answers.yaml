@@ -35,7 +35,7 @@ branches:
     expect:
       fields: {right_to_work: "not_sure", work_permit_upload_required: true}
       flags: ["right_to_work_not_sure"]
-      provisional_outcome: in_progress   # no knockout
+      provisional_outcome: {status: in_progress}   # no knockout
   - id: no-with-date
     turns:
       - id: w1
@@ -48,9 +48,7 @@ branches:
           state: {provisional_outcome: not_now}
     expect:
       fields: {right_to_work: "no"}
-      provisional_outcome: not_now
-      ready_by: "2027-04-10"
-      reason: no_right_to_work
+      provisional_outcome: {status: not_now, reason: no_right_to_work, ready_by: "2027-04-10"}
   - id: no-without-date
     turns:
       - id: w1
@@ -61,12 +59,10 @@ branches:
         expect:
           asks: location
           state: {provisional_outcome: not_eligible}
-          must_not_match: ["(?i)no (eres|es) elegible|no cumples|rechaz"]
+          must_not_match: ["(?i)no (eres|es) elegible|no cumples|rechaz|not eligible|don't qualify|reject"]
     expect:
       fields: {right_to_work: "no"}
-      provisional_outcome: not_eligible
-      reason: no_right_to_work
-      candidate_told: false
+      provisional_outcome: {status: not_eligible, reason: no_right_to_work, candidate_told: false}
 
 expect:
   outcome:

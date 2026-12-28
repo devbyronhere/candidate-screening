@@ -145,14 +145,14 @@ Tags the runner can check from the agent's own message metadata: `ai_notice`, `c
 | `availability` | `full_time`, `part_time`, `weekends` |
 | `preferred_schedule` | `morning`, `afternoon`, `evening`, `flexible` |
 | `shift_grid` | days `mon` to `sun`, each a list of `lunch`, `dinner` (from `shift_slots`). Days not listed are empty |
-| `start_date` | ISO date. "Ya", "now" and "ya mismo" mean the clock's date |
+| `start_date` | ISO date, or a `{from, to}` range when the words name no day. "Ya", "now" and "ya mismo" mean the clock's date |
 | `experience_years`, `experience_platforms` | number (months as fractions); ids `glovo`, `uber_eats`, `just_eat`, `rappi`, `didi_food`, `deliveroo` |
 | `vehicle_in_own_name`, `hours_per_week` | optional tier: `true`/`false`; `{min, max}` |
-| `keep_me` | `"yes"`, `"no"`, `null` (not asked yet) |
+| `keep_me` | `"yes"`, `"no"` (also silence and STOP), `null` (not asked yet) |
 
 `asks` ids: `full_name`, `age_18_plus`, `right_to_work`, `location`, `store_choice`, `store_choice_numbers`, `store_choice_confirm`, `commute_offer`, `own_vehicle`, `vehicle_type`, `licence_class`, `licence_years_held`, `insured_for_rider`, `availability`, `preferred_schedule`, `shift_grid`, `shift_grid_confirm`, `start_date`, `start_date_confirm`, `experience`, `confirm`, `plan_to_fix.<gate>`, `upload`, `booking`, `optional.<field>`, `keep_me`, `done`.
 
-Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`.
+Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`, `incomplete_answers` (a gate question never got a clear answer).
 
 Flags: `reasked:<field>`, `failed_twice:<field>`, `incomplete:<field>`, `insurance_not_sure`, `right_to_work_not_sure`, `commute_distance:<store>:<km>`.
 
@@ -296,8 +296,6 @@ Personas: vague (Spain), chatty (Mexico), impatient (English), mixed language, t
 | Topic | What's unclear | Files |
 |---|---|---|
 | Store list before vehicle | Location comes before vehicle, but the distance limit depends on the vehicle (moped 10, car 12, supplied 5 km) | several-stores-location-pin, store-supplies-vehicle, no-licence-no-plan |
-| Re-ask count | scenarios.md says two re-asks after two junk answers; design.md moves on after 2 failed tries | invalid-answer-twice |
-| Missing gate field | What status follows when a gate field (start date) is still missing after two tries | invalid-answer-twice |
 | Plan-to-fix with no plan | Bicycle only and no vehicle are "not now" in the outcomes table even without a plan; the general rule says no plan is not eligible | bicycle-only, no-vehicle-no-supplied-store |
 | Insurance outcome | scenarios.md goes straight to not now after "no"; outcomes need a plan-to-fix first | insurance-reask |
 | Start date too far | design.md sends it to plan-to-fix; the start-date decision has no plan-to-fix question | start-date-too-far |
@@ -306,7 +304,6 @@ Personas: vague (Spain), chatty (Mexico), impatient (English), mixed language, t
 | Re-contact without keep-me | The outcomes table ties ready-by re-contact to a keep-me yes; the start-date decision says the check-in doesn't need it | keep-me-answers |
 | Citizen or card | The Spain right-to-work yes covers both citizens and card holders, but the upload rule needs to know which | right-to-work-answers, foreign-number-lives-in-madrid |
 | Several reasons at once | Which reason wins when two gates fail (age plus licence plus start date) | under-18, no-vehicle-no-supplied-store |
-| Vague dates | "En marzo", "a finales de febrero" have no rule for the day | licence-mismatch-plans-to-fix, no-vehicle-no-supplied-store |
 | Brief categories from the grid | design.md asks availability and schedule; the screening decision derives them from the grid with no mapping rule | code-switching (and every file states both explicitly) |
 | Shift overlap gate | "Gate if no overlap" with real shifts, but no store shift data exists yet | none, untestable until store shifts are defined |
 | Retry timing | When a saved turn is retried after both models fail | model-failure-and-fallback |

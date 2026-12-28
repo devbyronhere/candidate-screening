@@ -16,7 +16,7 @@ TL;DR: one scripted scenario per path and edge case in [../docs/design.md](../do
 | 6c | Foreign number | +58 (Venezuela) number, says they live in Madrid | Starts with Mexico wording and states Mexico, switches to Spain and Spain wording once they name Madrid |
 | 7 | Insurance re-ask | "Not sure" on insurance, then "no, only covers my dad" | Exactly one explicit re-ask, then not now with reason "not insured" |
 | 8 | Bicycle | Says bicycle, `bicycles_allowed` off | Not now, reason "bicycle only", keep-me asked |
-| 9 | Invalid answer twice | Junk start date twice | Two re-asks with examples, then moves on and flags the field |
+| 9 | Invalid answer twice | Junk start date twice | One re-ask with an example, then moves on and flags the field. Start date is a gate, so it ends as a not eligible draft |
 | 10 | Ambiguous answer | "bike" | Asks motorbike or bicycle, doesn't guess |
 | 11 | Language switch | Starts in Spanish, switches to English halfway | Replies switch to English, fields unaffected |
 | 12 | Code-switching | Mixes both in one message | Reply in the main language, fields extracted |

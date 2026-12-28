@@ -37,6 +37,14 @@ def test_number_date_and_bool_rules():
     assert matches(None, None, "keep_me")
 
 
+def test_a_date_range_includes_both_ends_and_needs_a_date():
+    march = {"from": "2027-03-01", "to": "2027-03-07"}
+    assert matches(march, "2027-03-01", "start_date")
+    assert matches(march, "2027-03-07", "start_date")
+    assert not matches(march, "2027-03-08", "start_date")
+    assert not matches(march, None, "start_date")
+
+
 def test_maps_lists_and_order():
     assert matches({"postcode": "28010"}, {"postcode": "28010", "stores_chosen": "all"}, "location")
     grid = {"mon": ["dinner"], "sat": ["lunch", "dinner"]}

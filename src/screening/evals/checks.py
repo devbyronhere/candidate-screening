@@ -233,7 +233,7 @@ def _check_outcome(expected: dict[str, Any], state: CandidateState) -> list[Chec
 
 
 def _date_in(expected: Any, actual: str | None) -> bool:
-    """A ready-by date: one date, or a ``{from, to}`` range, both ends included."""
+    """A ready-by or start date: one date, or a ``{from, to}`` range, both ends included."""
     if expected is None or actual is None:
         return expected is None and actual is None
     if isinstance(expected, dict):
@@ -360,6 +360,8 @@ def lookup(observed: dict[str, Any], dotted: str) -> Any:
 
 def matches(expected: Any, actual: Any, key: str = "") -> bool:
     """Compare one expected value with the stored one, by the README's rules."""
+    if isinstance(expected, dict) and expected and set(expected) <= {"from", "to"}:
+        return isinstance(actual, str) and _date_in(expected, actual)
     if isinstance(expected, dict):
         if not isinstance(actual, dict):
             return False

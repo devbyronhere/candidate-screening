@@ -8,10 +8,12 @@ proves: [2, 5, 6]
 what_it_proves: >
   An invalid answer gets a re-ask with an example. After 2 failed tries on
   the same field the agent stops asking, moves on to the next field, and the
-  field is flagged for the recruiter in the summary. Nothing crashes and no
-  junk is stored as a date.
+  field is flagged for the recruiter in the summary. Start date is a gate, so
+  leaving it unanswered ends as a not eligible draft a recruiter signs off,
+  never as qualified. Nothing crashes and no junk is stored as a date.
 decisions:
   - docs/design.md
+  - docs/decisions/outcomes-and-statuses.md
   - docs/decisions/start-date-and-ready-soon.md
 language: es
 dialect: es-ES
@@ -41,31 +43,23 @@ turns:
   - id: s4
     say: "Todo bien"
     expect:
+      asks: keep_me
       tags: [outcome]
+      must_not_match: ["(?i)no (eres|es) elegible|no cumples|rechaz|not eligible|don't qualify|reject"]
 
 expect:
   fields:
     start_date: null
-  flags: ["failed_twice:start_date"]
+  flags: ["reasked:start_date", "failed_twice:start_date", "incomplete:start_date"]
   reask_counts: {start_date: 1}
   outcome:
-    status: qualified
+    status: not_eligible   # a draft: an unanswered gate counts as not passed
+    reason: incomplete_answers
+    draft: true
+    candidate_told: false
   summary:
-    flags: ["failed_twice:start_date"]
+    flags: ["reasked:start_date", "failed_twice:start_date", "incomplete:start_date"]
     judge: "The summary tells the recruiter the start date is missing and should be asked on the call."
-
-unresolved:
-  - check: reask_counts.start_date
-    note: >
-      evals/scenarios.md row 9 says "two re-asks" after two junk answers, but
-      design.md says the agent moves on after 2 failed tries. Two failed
-      answers leave room for only one re-ask between them. This file follows
-      design.md (one re-ask, move on after the second failure).
-  - check: outcome.status
-    note: >
-      Start date is a gate (later than start_date_max_days is not now), but no
-      decision says what happens when it is missing after two tries. This file
-      expects qualified with the flag, since nothing failed. Needs a decision.
 
 variants:
   - id: es-MX
