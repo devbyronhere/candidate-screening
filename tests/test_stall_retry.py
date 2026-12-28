@@ -78,6 +78,33 @@ async def test_retries_that_keep_failing_give_up_and_flag(engine, settings):
         assert STALL_FLAG in store.get_candidate(session, world.candidate_id).flags
 
 
+async def test_a_stalled_turn_gets_no_silence_nudge(engine, settings):
+    """They are waiting on us, not quiet: no nudge while retries run, or after giving up."""
+    world = World(engine, settings)
+    await world.say("hola")  # plans a silence nudge
+    assert {item.kind for item in world.pending()} == {"nudge"}
+    world.gateway.extractions.append(None)
+    await world.inbound(NAME, "SM-stall")
+    assert {item.kind for item in world.pending()} == {STALL_RETRY}
+    world.gateway.extractions.extend([None] * len(settings.stalled_turn_retry_minutes))
+    sent_before = len(world.outbound())
+    outcomes = await world.wait(timedelta(hours=3))  # past the silence nudge's time
+
+    assert not [o for o in outcomes if o.kind == "nudge"]
+    assert len(world.outbound()) == sent_before
+    assert world.pending() == []
+
+
+async def test_a_retry_that_works_plans_nudges_from_its_reply(engine, settings):
+    world = World(engine, settings)
+    await _stall(world)
+    world.gateway.extractions.append(ex(full_name=NAME))
+    await world.wait(timedelta(minutes=2))
+    outcomes = await world.wait(timedelta(hours=2))
+
+    assert [o.rule_id for o in outcomes if o.kind == "nudge" and o.outcome == "sent"] == ["silence"]
+
+
 async def test_a_later_message_that_works_clears_the_flag(engine):
     settings = make_settings(stalled_turn_retry_minutes=[])
     world = World(engine, settings)

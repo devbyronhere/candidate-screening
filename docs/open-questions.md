@@ -125,6 +125,9 @@ New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window
 
 ## To-dos
 
+### Now (29 Dec)
+- [ ] **Byron: go through the code review decisions page** (14 calls from the lens review, each built as recommended on 29 Dec) and mark agree, change or discuss. Changes get made after. Owner: Byron. Due: 29 Dec.
+
 ### Before we build (after all technical decisions are reviewed)
 Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions. Add to this list as the review turns up more.
 - [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
