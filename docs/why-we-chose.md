@@ -380,6 +380,7 @@
   - the turn can freeze after we answer Twilio, so no reply
 - **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
 - **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
+- **Service settings by hand in the dashboard (29 Dec, Byron to review):** I chose this over a `railway.json` because Railway ignores that file for new services, and its replacement needs an npm toolchain in a Python repo. The cost is that those few settings aren't in git, so the setup checklist lists them.
 - **The container runs as root (29 Dec, Byron to review):** I chose to keep it because Railway mounts the volume as root, so another user can't write the database. For the pilot it should start as root, then drop to an app user.
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
