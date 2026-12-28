@@ -2,6 +2,8 @@
 
 **TL;DR:** Good ideas we're not building yet, sorted by when. Each one names the client problem it solves.
 
+**Why this list exists:** the MVP is deliberately small so it meets the client's need fast, but it's built so each idea below plugs into it without a rewrite: settings for every tunable value, a trace of every turn, one sender interface, and a data model with room to grow. This list shows where the platform goes next and what each step builds on. See [built to extend](../README.md#built-to-extend).
+
 **Rule:** everything here waits until the [9-point gate](decisions/core-first-gate.md) passes. Then build the "After the gate" items in rank order, as time allows before hand-in.
 
 **When:**

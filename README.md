@@ -10,6 +10,12 @@ A WhatsApp screening agent and a recruiter tool for Grupo Sazón, a (fictional) 
 ## The approach in one line
 The candidate messages first on WhatsApp, the agent collects everything inside the free 24-hour window, and only qualified candidates reach a recruiter, ranked, with a summary.
 
+## Built to extend
+The aim is to meet the client's need as fast as possible with a small, sound core, then add the rest on top without rebuilding it.
+- **The core** is what the [9-point gate](docs/decisions/core-first-gate.md) checks: screening on WhatsApp, the three outcomes, nudges, the recruiter portal and evals.
+- **The seams are built in from day one**, so later features plug in rather than force a rewrite: every tunable value is a setting, every turn is traced, there's one sender interface, the store and vehicle data model already allows mixed fleets, and hosted observability can be added on top of the traces.
+- **Everything else is on the [ideas list](docs/ideas.md)**, sorted by when (after the gate, v2, pilot), each with the client problem it solves and the decision it builds on.
+
 ## Where to look
 | You want | Go to |
 |---|---|

@@ -48,6 +48,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Code owns the rules:** every gate and outcome is plain, testable code, so a bad model answer can only ever mean "ask again", never "reject" ([technical design](technical-design.md)).
 - **Compliance designed in, not bolted on:** no IDs in chat, a human on every rejection, separate consent for the talent pool.
 - **Every guess is a setting:** distances, timings, retention and thresholds live in config with a reason, so the client tunes them without code ([settings](decisions/settings-in-config-admin-panel-after-gate.md), [YAML and Pydantic](decisions/settings-yaml-pydantic.md)).
+- **A small core built to extend:** meet the client's need fast, then add features without a rewrite. Traces, settings, one sender interface and a roomy data model are the seams; the [ideas list](ideas.md) shows what plugs in next, after the gate, in v2 and in a pilot (for example hosted observability on top of the traces) ([built to extend](../README.md#built-to-extend)).
 
 ---
 
