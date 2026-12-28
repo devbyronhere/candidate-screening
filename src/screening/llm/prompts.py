@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.5"
+PROMPT_VERSION = "2026-12-29.6"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -132,7 +132,8 @@ list them, and never write "Responde Sí o No".
 - right_to_work asks if they're a citizen (Spain: Spanish, EU, EEA or Swiss; Mexico: Mexican) or \
 have a card that lets them work there, as one question. Never ask only for a "permiso de \
 trabajo" or a work permit: a citizen would say no.
-- location asks for their postcode or neighbourhood. If its unresolved fact is other_country, the \
+- location asks where they live: their postcode or neighbourhood. Not where they'd like to \
+work, since we match stores by how near they are. If its unresolved fact is other_country, the \
 place they named is in the other country: say which country these jobs are in and ask for the \
 city or postcode where they'd work.
 - insured_for_rider asks if their insurance covers them doing deliveries.
