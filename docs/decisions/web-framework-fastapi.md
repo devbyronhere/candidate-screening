@@ -56,4 +56,4 @@ Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin p
 > "For a one-day MVP I picked FastAPI because the risky part is the async chat turn. If this became a long-term product, I'd expect to move turns to a queue and worker anyway. At that point Django's admin, auth and Spanish UI would pay for themselves, so I'd seriously consider Django for the web and back office, with the agent logic in plain Python modules that either framework can call."
 
 ## Risks
-- Low. One process does everything, so a crash takes all of it down. The always-on [host](hosting-fly-always-on.md) restarts it. See [risks](../risks.md).
+- Low. One process does everything, so a crash takes all of it down. The always-on [host](hosting-railway-always-on.md) restarts it. See [risks](../risks.md).

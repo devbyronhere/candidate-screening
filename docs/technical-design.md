@@ -1,6 +1,6 @@
 # Technical design
 
-**TL;DR:** one FastAPI service on one always-on Fly.io machine. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite and document photos live on a Fly volume. Templates the sandbox can't send go through a simulated sender behind the same interface.
+**TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite and document photos live on a Railway volume. Templates the sandbox can't send go through a simulated sender behind the same interface.
 
 Status: proposed, pending Byron's review. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
 
@@ -12,7 +12,7 @@ flowchart LR
   R[Recruiter on phone] --> P
   C --> U
 
-  subgraph Fly[Fly.io machine, Frankfurt, always on]
+  subgraph Host[Railway service, Amsterdam, always on]
     W[Webhook route<br>signature check, store, 200]
     A[Agent state machine<br>fields, gates, outcomes]
     L[Claude client<br>Haiku 5.5, Sonnet 5.6 fallback]
@@ -23,7 +23,7 @@ flowchart LR
     U[Upload page<br>single-use link]
     P[Recruiter portal<br>Jinja + HTMX, login]
     CFG[Settings<br>config/*.yaml + Pydantic]
-    subgraph Vol[Fly volume]
+    subgraph Vol[Railway volume]
       DB[(SQLite, WAL)]
       F[Uploaded photos]
     end
@@ -156,7 +156,7 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Web framework | FastAPI | [web-framework-fastapi.md](decisions/web-framework-fastapi.md) |
 | Recruiter portal UI | Jinja templates + HTMX, one CSS layer | [portal-ui-htmx.md](decisions/portal-ui-htmx.md) |
 | Database | SQLite on the volume, via SQLModel | [database-sqlite-sqlmodel.md](decisions/database-sqlite-sqlmodel.md) |
-| Hosting | One always-on Fly.io machine in Frankfurt | [hosting-fly-always-on.md](decisions/hosting-fly-always-on.md) |
+| Hosting | One always-on Railway service in Amsterdam, Fly.io as fallback | [hosting-railway-always-on.md](decisions/hosting-railway-always-on.md) |
 | Sending and the sandbox gap | One sender interface, simulated templates, test clock | [sender-interface-and-simulated-templates.md](decisions/sender-interface-and-simulated-templates.md) |
 | Buttons and lists | Interactive, numbered text fallback behind a setting | [interactive-messages-with-text-fallback.md](decisions/interactive-messages-with-text-fallback.md) |
 | Scheduler | In-app tick over a due-items table | [scheduler-in-app-due-items.md](decisions/scheduler-in-app-due-items.md) |

@@ -32,14 +32,14 @@ Status: agreed by Byron on 28 Dec 2026: SQLite now, managed Postgres for the pil
 - We assumed no stated cloud (as in [which LLM](llm-choice.md)), so we chose SQLite now with SQLModel to keep the move to Postgres a config change plus a migration.
 
 ## How we got here (28 Dec)
-- **Byron's worry:** "one machine only" sounded like the app would only run on his laptop, so reviewers couldn't use it. **Correction:** it means one *server*. The SQLite file sits on the always-on Fly machine in Frankfurt, and reviewers use the app over the internet like any website. What SQLite can't do is serve two servers side by side, which only matters at pilot scale.
+- **Byron's worry:** "one machine only" sounded like the app would only run on his laptop, so reviewers couldn't use it. **Correction:** it means one *server*. The SQLite file sits on the always-on server (first planned as Fly in Frankfurt, now [Railway](hosting-railway-always-on.md) in Amsterdam), and reviewers use the app over the internet like any website. What SQLite can't do is serve two servers side by side, which only matters at pilot scale.
 - **Supabase vs Neon, if hosted:** checked against their docs ([free tiers](../investigations/hosted-postgres-free-tiers.md)). Neon Free is out: our 60 s scheduler keeps it awake 24/7 and uses up its 100 CU-hours a month in about 16.7 days, so it would be suspended around mid-January. Supabase Free works (the scheduler's queries count as activity), but has no backups, needs the IPv4 pooler from Fly, and still pauses if the app ever stops. So if hosted, Supabase.
 - **Why not Supabase right now:** the pause risk and a reminder to babysit it; no backups on Free; more setup on a tight deadline (an extra account, the pooler, a network hop).
 - **Chosen:** the same pattern as the [web framework](web-framework-fastapi.md) and [portal](portal-ui-htmx.md): the simplest solid thing for tomorrow, built so the later move is cheap.
 
 ## The path
 ```
-Hand-in:  SQLite file on the Fly server      (no account, no pause, nothing to babysit)
+Hand-in:  SQLite file on the Railway server  (no extra account, no pause, nothing to babysit)
 Pilot:    Postgres in Frankfurt              (Supabase is the likely pick; paid plan, so no pause and with backups)
 Later:    the same Postgres under Django     (Django's preferred database)
 ```
@@ -61,8 +61,8 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 | Recruiter portal | Jinja + HTMX | Same templates and HTMX, as Django views |
 | Agent | Plain Python modules | Unchanged |
 | Background turns | asyncio task | Queue and worker |
-| Database | SQLite on the Fly server | Managed Postgres in the EU (Supabase by default, or the client's cloud) |
-| Uploads | Fly disk | Private bucket (Supabase Storage, or S3 or R2) |
+| Database | SQLite on the Railway server | Managed Postgres in the EU (Supabase by default, or the client's cloud) |
+| Uploads | Railway volume | Private bucket (Supabase Storage, or S3 or R2) |
 | Monitoring | Our own traces | Sentry |
 
 **How Byron frames it in the interview:**

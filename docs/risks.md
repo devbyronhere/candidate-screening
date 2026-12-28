@@ -20,10 +20,10 @@ Status: proposed, pending Byron's review. Likelihood and impact are Judgment. Th
 | Sandbox session expires 3 days after joining, mid-review | High | High | Rejoin before the demo and before the review; join step scripted in the README | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, [Twilio sandbox](investigations/twilio-sandbox-limits.md) |
 | Sandbox sends at most one message every 3 s | Certain | Low | One message per turn | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, [Twilio sandbox](investigations/twilio-sandbox-limits.md) |
 | Cost notes assume in-window messages are free; Meta changed this on 1 Oct 2026 | Certain | Low | Correct the cost notes in the design and assumptions | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, [Twilio sandbox](investigations/twilio-sandbox-limits.md) |
-| Server asleep or restarted | Low | High | Always-on machine; messages stored before processing; restart-safe scheduler | [Hosting](decisions/hosting-fly-always-on.md) | Evidence, [hosting](investigations/hosting.md) |
+| Server asleep or restarted | Low | High | Always-on Railway service (Hobby, sleeping off); messages stored before processing; restart-safe scheduler; catch-up job for messages missed while down | [Hosting](decisions/hosting-railway-always-on.md) | Evidence, [hosting](investigations/hosting.md) |
 | Restart mid-turn kills the background task | Low | Low | Message is already stored; replay unanswered messages on start-up | [Webhook](decisions/twilio-webhook-ack-then-reply.md) | Judgment |
-| Single Fly volume is lost (no replication) | Low | High | Back up the database and uploads before hand-in | [Database](decisions/database-sqlite-sqlmodel.md) | Evidence, [hosting](investigations/hosting.md) |
-| Fly's free plan is new (Nov 2026), so the bill surprises us | Low | Low | Check the bill the day after deploy; Railway Hobby ($5) as drop-in | [Hosting](decisions/hosting-fly-always-on.md) | Evidence (moderate), [hosting](investigations/hosting.md) |
+| Single volume is lost | Low | High | Back up the database and uploads before hand-in | [Database](decisions/database-sqlite-sqlmodel.md) | Evidence, [hosting](investigations/hosting.md) |
+| Railway platform outage during review (8 h on 19 May 2026) | Low | Medium | Twilio stores messages and the catch-up job processes them; Fly.io as a straight swap | [Hosting](decisions/hosting-railway-always-on.md) | Evidence (third-party), [Railway vs Fly](investigations/hosting-railway-vs-fly.md) |
 | Phone camera capture varies; some browsers ignore `capture` | Medium | Low | Falls back to the file picker; test on a real iPhone and Android | [Uploads](decisions/document-upload-storage.md) | Evidence, [portal stack](investigations/portal-stack.md) |
 | Licence photos leak (most sensitive data we hold) | Low | High | Single-use links, behind login, EXIF stripped, outside static, purge at retention end | [Uploads](decisions/document-upload-storage.md) | Judgment |
 | Portal looks plain to a reviewer | Medium | Medium | Design pass on the queue and candidate card | [Portal UI](decisions/portal-ui-htmx.md) | Judgment |
@@ -37,5 +37,5 @@ Each takes under an hour and turns a weak-evidence risk into a known.
 1. **Interactive messages from the sandbox.** Send our own quick reply and list picker through the Content API. Log the full inbound payload when each is tapped.
 2. **List reply field names.** From those logs, confirm which fields carry the tapped row (`ButtonPayload`, `InteractiveData` or something else) and pin them in a unit test.
 3. **Claude rate limits.** Top up, then fire a burst of parallel calls on Haiku 5.5 and Sonnet 5.6. Note the tier and any 429s.
-4. **Fly webhook timing.** Deploy a hello-world FastAPI app to Fly, point the sandbox at it, and time the round trip from send to 200.
+4. **Railway webhook timing.** Deploy a hello-world FastAPI app to Railway, point the sandbox at it, and time the round trip from send to 200.
 5. **Sandbox join date.** Note when each test number joined, so we rejoin before the 3-day expiry lands on the review.

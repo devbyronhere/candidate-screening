@@ -4,7 +4,7 @@ question: Can the agreed design run on Vercel (which Byron knows), or does Fly.i
 date: 2026-12-28
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/hosting-fly-always-on.md, ../decisions/scheduler-in-app-due-items.md, ../decisions/database-sqlite-sqlmodel.md, ../decisions/document-upload-storage.md, ../decisions/twilio-webhook-ack-then-reply.md]
+feeds_decisions: [../decisions/hosting-railway-always-on.md, ../decisions/scheduler-in-app-due-items.md, ../decisions/database-sqlite-sqlmodel.md, ../decisions/document-upload-storage.md, ../decisions/twilio-webhook-ack-then-reply.md]
 supersedes: none
 superseded_by: none
 ---

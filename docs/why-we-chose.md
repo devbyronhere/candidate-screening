@@ -336,7 +336,7 @@
 - **Detail:** [Agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)
 
 ### SQLite on a volume, through SQLModel · Agreed
-- **I chose:** one SQLite file on the always-on Fly server, WAL mode, SQLModel for the models. Managed Postgres in the EU for the pilot, Supabase by default.
+- **I chose:** one SQLite file on the always-on Railway server, WAL mode, SQLModel for the models. Managed Postgres in the EU for the pilot, Supabase by default.
 - **Because:**
   - Zero setup, can't pause, trivial to seed and reset with synthetic data. Reviewers reach it over the internet like any website.
   - SQLModel keeps the move to Postgres a connection string change plus copying data, and only `store/` touches the database.
@@ -347,14 +347,17 @@
 - **Would change if:** the pilot, needing more than one server, or a client cloud (then their managed Postgres instead of Supabase).
 - **Detail:** [SQLite on a volume, through SQLModel](decisions/database-sqlite-sqlmodel.md)
 
-### Host on one always-on Fly.io machine · Proposed
-- **I chose:** one always-on Fly.io machine in Frankfurt with a volume. Railway Hobby as the drop-in fallback.
+### Host on one always-on Railway service · Agreed
+- **I chose:** one always-on Railway Hobby service in Amsterdam with a volume, deployed on git push. Fly.io in Frankfurt as the fallback.
 - **Because:**
-  - A sleeping free server misses Twilio's 15 second window, and ephemeral disks wipe the database.
-  - It has to stay up at least two weeks after hand-in so reviewers can try it.
-- **Not:** Render free. Sleeps after 15 min, about 1 min to wake, no disk.
-- **Would change if:** the first Fly bill shows real charges, or the client names a cloud.
-- **Detail:** [Host on one always-on Fly.io machine](decisions/hosting-fly-always-on.md)
+  - It runs the design unchanged: background turn, scheduler, SQLite on a volume, one instance.
+  - Railway and Fly were much of a muchness for us. Railway won on time: git-push deploys like Vercel, which I know, and about 30 minutes to set up against 1 to 2 hours on Fly, on a deadline day.
+  - $5 a month is nothing for a demo, and I can cancel after review.
+  - Its weak spot, outages (8 hours in May 2026), is covered: Twilio stores messages and our catch-up job processes them when we're back.
+- **Not:** Vercel, which I know best. It's serverless, so no disk, no scheduler, and replies could freeze after we answer Twilio: 3 to 5 days of redesign. Not Fly, by a hair: Frankfurt and a steadier record, but slower to set up.
+- **What to say:** "Railway and Fly were much of a muchness for this app. Both run it unchanged on one always-on server with a disk in the EU. I went with Railway because time was the scarcest thing I had: it deploys on git push like Vercel, which I already know, so setup was about half an hour instead of one to two. Its outage record is weaker, but the design already covers that, because Twilio keeps messages while we're down and a catch-up job processes them. Fly stays as a straight swap since there's no Railway-specific code."
+- **Would change if:** Railway outages during review, or the client names a cloud.
+- **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
 ### One sender interface, simulated templates, test clock · Proposed
 - **I chose:** all outbound messages go through one interface. Real in-window sends, labelled simulated templates on the sandbox, and a clock that fast-forwards the 24 h window.

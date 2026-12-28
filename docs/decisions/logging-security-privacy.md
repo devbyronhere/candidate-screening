@@ -11,7 +11,7 @@ settings: [log_message_bodies]
 Status: proposed, waiting on Byron's review in the technical decisions review page.
 
 ## At a glance
-- **Decision:** structured JSON logs with hashed phone numbers and no message bodies at info level. Twilio's `RequestValidator` on every webhook. Secrets in `fly secrets` and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.
+- **Decision:** structured JSON logs with hashed phone numbers and no message bodies at info level. Twilio's `RequestValidator` on every webhook. Secrets in Railway variables and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.
 - **Why:** GDPR, the AEPD's record on fines and our [WhatsApp boundary](whatsapp-boundary.md) rule. Reviewers will ask, and these controls are cheap.
 - **Basis:** Evidence for the signature check and prompt-injection advice ([Twilio sandbox](../investigations/twilio-sandbox-limits.md), [Claude API note](../investigations/claude-api-for-extraction.md)), Judgment for the logging rules.
 - **What would change it:** a client data agreement allowing an observability service.

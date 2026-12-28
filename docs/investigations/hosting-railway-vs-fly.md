@@ -4,7 +4,7 @@ question: With $5 a month not a concern, is Railway or Fly.io the better host fo
 date: 2026-12-28
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/hosting-fly-always-on.md]
+feeds_decisions: [../decisions/hosting-railway-always-on.md]
 supersedes: none
 superseded_by: none
 ---
