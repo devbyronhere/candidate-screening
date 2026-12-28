@@ -335,14 +335,16 @@
 - **Would change if:** never. Even if we stay on FastAPI, the testing benefit keeps it worth having.
 - **Detail:** [Agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)
 
-### SQLite on a volume, through SQLModel · Proposed
-- **I chose:** one SQLite file on the host's volume, WAL mode, SQLModel for the models.
+### SQLite on a volume, through SQLModel · Agreed
+- **I chose:** one SQLite file on the always-on Fly server, WAL mode, SQLModel for the models. Managed Postgres in the EU for the pilot, Supabase by default.
 - **Because:**
-  - Zero setup, one file to back up, trivial to seed and reset with synthetic data.
-  - Free managed databases pause or expire.
-  - SQLModel keeps the move to Postgres a config change plus a migration.
-- **Not:** managed Postgres now. Free tiers pause, and it's another account and network hop.
-- **Would change if:** the pilot, or needing more than one machine.
+  - Zero setup, can't pause, trivial to seed and reset with synthetic data. Reviewers reach it over the internet like any website.
+  - SQLModel keeps the move to Postgres a connection string change plus copying data, and only `store/` touches the database.
+  - Postgres is also what a later Django move wants.
+- **Not:** Supabase Free now (pauses if the app stops, no backups, more setup). Not Neon Free at all: our 60 s scheduler would use up its compute in about 16.7 days.
+- **Rules that keep the move cheap:** Alembic migrations from day one, no SQLite-only habits, a Postgres CI run before the pilot. Enforced through [coding rules](coding-rules.md).
+- **What to say:** "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
+- **Would change if:** the pilot, needing more than one server, or a client cloud (then their managed Postgres instead of Supabase).
 - **Detail:** [SQLite on a volume, through SQLModel](decisions/database-sqlite-sqlmodel.md)
 
 ### Host on one always-on Fly.io machine · Proposed

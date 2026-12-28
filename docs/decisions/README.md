@@ -81,7 +81,7 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app; SQLAdmin for the admin panel instead of switching to Django | Judgment | Agreed |
 | [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end; ports almost as-is to Django later | Evidence + Judgment | Agreed |
 | [Agent logic independent of the framework](agent-logic-independent-of-framework.md) | Agent works on plain Pydantic objects; small storage functions do the saving, so a later Django move leaves the agent alone | Judgment | Agreed |
-| [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | One file, WAL mode, same models move to Postgres for the pilot | Judgment | Proposed |
+| [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | SQLite on the Fly server now; managed Postgres for the pilot (Supabase by default); migrations and portable types enforced so the move stays cheap | Evidence + Judgment | Agreed |
 | [Host on one always-on Fly.io machine](hosting-fly-always-on.md) | Frankfurt, never sleeps, volume for data; Railway Hobby as fallback | Evidence + Judgment + Assumption | Proposed |
 | [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock | Evidence + Judgment | Proposed |
 | [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one | Evidence + Assumption | Proposed |

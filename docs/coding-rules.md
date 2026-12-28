@@ -1,0 +1,25 @@
+# Coding rules
+
+**Status: stub.** Finished before the build starts (it's on the "Before we build" list in [open questions](open-questions.md)). Every rule comes from an agreed decision, says how it's enforced, and links its source. When the code exists, CLAUDE.md points here.
+
+**TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
+
+## Portability: database and framework
+| Rule | How it's enforced | Source |
+|---|---|---|
+| Migrations from day one with Alembic. No `create_all()` outside tests | CI fails if models and migrations differ (`alembic check`) | [database](decisions/database-sqlite-sqlmodel.md) |
+| No SQLite-only habits: every column typed with a length, SQLAlchemy types not raw SQLite SQL, timezone-aware UTC times, SQLAlchemy's JSON type, a real primary key on every table | Code review; the Postgres test run below | [database](decisions/database-sqlite-sqlmodel.md) |
+| Tests take the database URL from a setting, so the suite can run on Postgres. One CI job on Postgres before the pilot at the latest | CI job | [database](decisions/database-sqlite-sqlmodel.md) |
+| `agent/` and `llm/` never import FastAPI, SQLModel or `models.py`; they work on Pydantic objects | ruff banned-imports rule, or a test that fails on the import | [agent logic](decisions/agent-logic-independent-of-framework.md) |
+| Only `store/` touches SQLModel | Same check | [agent logic](decisions/agent-logic-independent-of-framework.md) |
+
+## To collect before the build (from other agreed decisions)
+Listed here so nothing is missed when the stub is finished:
+- Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
+- Inbound handling keyed on `MessageSid`, so retries and the catch-up job never process a message twice ([webhook](decisions/twilio-webhook-ack-then-reply.md)).
+- No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).
+- Buttons, lists and links built by code, never by the model ([reply checks](decisions/reply-checks-and-allowed-facts.md)).
+- No ID numbers or document photos in WhatsApp ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
+- Pin SQLAdmin, since it's still 0.x ([web framework](decisions/web-framework-fastapi.md)).
+- Synthetic data only.

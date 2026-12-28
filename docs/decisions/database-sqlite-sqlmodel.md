@@ -1,14 +1,14 @@
 ---
 title: SQLite on a persistent volume, through SQLModel
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Judgment
 backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
 settings: none
 ---
 # SQLite on a persistent volume, through SQLModel
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026: SQLite now, managed Postgres for the pilot (Supabase by default), with the portability rules below enforced in the build.
 
 ## At a glance
 - **Decision:** one SQLite file on the host's volume, in WAL mode, with SQLModel (SQLAlchemy plus Pydantic) for the models. Candidates, messages, bookings, due items and later setting overrides all live there.
@@ -20,7 +20,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
 | **A. SQLite on a volume, SQLModel** | No extra service; fast; easy seed and reset; same models move to Postgres | One writer at a time (fine for the demo); one machine only | Demos and single-instance apps |
-| B. Managed Postgres (Neon or Supabase, EU) | Production-grade, scales out | Free tiers pause or suspend; another account and network hop | The pilot |
+| B. Managed Postgres (Supabase in the EU; Neon Free ruled out) | Production-grade, scales out | Supabase Free pauses if the app stops and has no backups; Neon Free runs out of compute in about 16.7 days with our scheduler; another account and network hop | The pilot |
 | C. JSON files | Simplest possible | No queries for portal filters; easy to corrupt | Throwaway prototypes |
 
 ## Chosen and why
@@ -30,6 +30,45 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 - Suggest the client's own managed Postgres if they already run one (AWS RDS, Azure, Cloud SQL), in the EU.
 - Suggest Neon or Supabase in the EU if they have no preference.
 - We assumed no stated cloud (as in [which LLM](llm-choice.md)), so we chose SQLite now with SQLModel to keep the move to Postgres a config change plus a migration.
+
+## How we got here (28 Dec)
+- **Byron's worry:** "one machine only" sounded like the app would only run on his laptop, so reviewers couldn't use it. **Correction:** it means one *server*. The SQLite file sits on the always-on Fly machine in Frankfurt, and reviewers use the app over the internet like any website. What SQLite can't do is serve two servers side by side, which only matters at pilot scale.
+- **Supabase vs Neon, if hosted:** checked against their docs ([free tiers](../investigations/hosted-postgres-free-tiers.md)). Neon Free is out: our 60 s scheduler keeps it awake 24/7 and uses up its 100 CU-hours a month in about 16.7 days, so it would be suspended around mid-January. Supabase Free works (the scheduler's queries count as activity), but has no backups, needs the IPv4 pooler from Fly, and still pauses if the app ever stops. So if hosted, Supabase.
+- **Why not Supabase right now:** the pause risk and a reminder to babysit it; no backups on Free; more setup on a tight deadline (an extra account, the pooler, a network hop).
+- **Chosen:** the same pattern as the [web framework](web-framework-fastapi.md) and [portal](portal-ui-htmx.md): the simplest solid thing for tomorrow, built so the later move is cheap.
+
+## The path
+```
+Hand-in:  SQLite file on the Fly server      (no account, no pause, nothing to babysit)
+Pilot:    Postgres in Frankfurt              (Supabase is the likely pick; paid plan, so no pause and with backups)
+Later:    the same Postgres under Django     (Django's preferred database)
+```
+- **Why the move is cheap:** SQLModel works with both, so moving is mostly a change of connection string plus copying the data across. Only the `store/` folder touches the database ([agent logic independent of the framework](agent-logic-independent-of-framework.md)), so the agent doesn't change. Django is happiest on Postgres, so the pilot step also sets up the Django move.
+- **Supabase is the default host, not a fixed choice.** Under Django, Supabase is only a Postgres host (Django brings its own login and admin); Supabase Storage for uploads is the extra we'd still use. If the client already runs AWS, Azure or Google Cloud, use their managed Postgres in the EU instead. Our code doesn't care: it's standard Postgres behind one storage layer.
+- **Paid Supabase** removes the pause and adds backups. Price not checked today (Assumption: about $25 a month).
+
+## Rules that keep the move cheap (enforced in the build)
+These go into [coding rules](../coding-rules.md), each with how it's enforced.
+1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests.
+2. **No SQLite-only habits:** declare every column type and length, use SQLAlchemy types (not raw SQLite SQL), store times as timezone-aware UTC, use SQLAlchemy's JSON type rather than SQLite JSON functions, and give every table a real primary key.
+3. **A CI run against Postgres before the pilot** catches anything that slipped through. Possible earlier: the test suite can take its database URL from a setting, so one job runs it on Postgres.
+4. **Only `store/` touches SQLModel** (from the agent logic decision).
+
+## Future stack, as planned
+| Part | Hand-in | Long-term product |
+|---|---|---|
+| Web and back office | FastAPI + SQLAdmin | Django + Django admin, if the back office grows |
+| Recruiter portal | Jinja + HTMX | Same templates and HTMX, as Django views |
+| Agent | Plain Python modules | Unchanged |
+| Background turns | asyncio task | Queue and worker |
+| Database | SQLite on the Fly server | Managed Postgres in the EU (Supabase by default, or the client's cloud) |
+| Uploads | Fly disk | Private bucket (Supabase Storage, or S3 or R2) |
+| Monitoring | Our own traces | Sentry |
+
+**How Byron frames it in the interview:**
+> "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
+>
+> "Long term I'd expect Django on managed Postgres in the EU. Supabase is my default host, but if the client already runs AWS or Azure I'd use their Postgres. The code doesn't care, because it's standard Postgres behind one storage layer."
 
 ## Risks
 - Volume lost: one volume is one machine with no replication. Back up the database and uploads before hand-in. See [risks](../risks.md).

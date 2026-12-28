@@ -168,6 +168,8 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Python tooling | Python 3.13, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |
 
 ## Pilot upgrade path
+**Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for monitoring. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).
+
 - Postgres in the EU, photos in a private bucket with signed links.
 - A queue and worker for turns and nudges, so a web restart drops nothing.
 - Then consider Django for the web and back office (admin, auth, Spanish UI), with turns in the worker. The agent logic has no framework imports, so only routes and admin change ([web framework](decisions/web-framework-fastapi.md#long-term-path-django-becomes-the-likely-pick-byron-28-dec)). Step by step: Django alongside FastAPI on the same database, Django admin replaces SQLAdmin, the portal's templates and HTMX port to Django views, then the webhook, then the storage functions ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).

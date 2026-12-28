@@ -250,6 +250,14 @@ ad link ─► WhatsApp chat (24 h window open)
 - **Why Jinja and HTMX over React here:** it ports to Django almost as-is, while Streamlit, NiceGUI and Reflex would be rewritten.
 - Links: [agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md), [portal UI](decisions/portal-ui-htmx.md).
 
+**"Why SQLite? Isn't that a toy? What's the long-term stack?"** (agreed, 28 Dec)
+> "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
+>
+> "Long term I'd expect Django on managed Postgres in the EU. Supabase is my default host, but if the client already runs AWS or Azure I'd use their Postgres. The code doesn't care, because it's standard Postgres behind one storage layer."
+- **Why not hosted now:** Neon Free would run out of compute in about 16.7 days because our scheduler keeps it awake; Supabase Free has no backups and pauses if the app ever stops.
+- **How the move stays cheap, and enforced:** Alembic migrations from day one, no SQLite-only types or SQL, a Postgres CI run, only `store/` touches the database. All in the [coding rules](coding-rules.md).
+- Links: [database](decisions/database-sqlite-sqlmodel.md), research: [free tiers](investigations/hosted-postgres-free-tiers.md).
+
 **"Who runs the conversation, your code or the model?"**
 - Our code. A state machine holds the required fields and gates. Each turn: the model extracts fields, code validates and picks the next step, the model words the reply for that step.
 - So every rule is testable code, and bad model output is caught by validation and becomes a re-ask, never an action.
