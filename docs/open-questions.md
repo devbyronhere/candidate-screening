@@ -15,4 +15,18 @@
 | About 18 flow rules the eval scenarios found unclear (store list before vehicle, re-ask count, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
 
 ## To-dos
-- [ ] When the code starts: ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)).
+
+### Before we build (after all technical decisions are reviewed)
+Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions. Add to this list as the review turns up more.
+- [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
+- [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
+- [ ] **Python tooling:** give real reasons for uv, ruff and Python 3.13 beyond "modern and fast" ([tooling](decisions/python-tooling-uv-ruff.md)).
+- [ ] **FastAPI:** add evidence, not only judgment, for picking it over Flask and Django ([framework](decisions/web-framework-fastapi.md)).
+- [ ] **Verified candidates rank higher:** set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
+- [ ] **Start date limit:** find a source or reasoning for 30 days, and settle whether it's Judgment or Assumption, since the decision and settings table disagree ([start date](decisions/start-date-and-ready-soon.md)).
+- [ ] **Country from phone number:** back the foreign-code mapping with evidence, or keep it labelled as an assumption with an on-site check ([country](decisions/country-from-phone-number.md)).
+- [ ] **Settings in config:** expand the two-bullet "why", once the YAML or `defaults.py` question is settled ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
+
+### When the code starts
+- [ ] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)).
