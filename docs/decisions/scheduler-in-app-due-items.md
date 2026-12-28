@@ -21,6 +21,16 @@ Status: agreed by Byron on 28 Dec 2026. A for the hand-in, C (a worker with a qu
 - **Restart safety comes from the table, not the scheduler.** A and B both survive a restart because due items are database rows. B only moves the trigger outside the app; if the app is down when the cron fires, the call fails and the next one catches up. So B adds nothing for us.
 - **What C adds:** more than one server without double sends (A's real ceiling: two servers would both tick), slow jobs kept off the web process, built-in retries and job visibility.
 - **Byron's justification:** "A for now, C later for scaling. For this demo A is perfect."
+- **Why not start with C, if we'll move anyway?** Byron asked this. The move isn't a port of everything:
+
+  | Part | In the move to C |
+  |---|---|
+  | Job logic (nudges, reminders, retries, purge) | Kept; each wrapped as a task, a line or two |
+  | Due-items table, Clock and test clock, scenario tests | Kept |
+  | The APScheduler tick, about 50 lines | Replaced by a tick that enqueues |
+
+  Most of the 1 to 2 days is new infrastructure C needs whenever it's built. Starting with C would force it tomorrow: Postgres (a worker is a second service and a Railway volume attaches to one service only, so it can't share the SQLite file), a queue service, a second Railway service, row locking, and the test clock across two processes. About 1 to 1.5 extra days on hand-in day (Judgment), for a single server that doesn't need it. The expensive part to retrofit, queue-ready jobs, is done from day one through the coding rules.
+- **Agreed:** A now for the demo, C later. Not much to port over when we need to scale.
 
 ## Moving to C later
 About 1 to 2 days (Judgment), best done together with the [webhook](twilio-webhook-ack-then-reply.md)'s move to a queue and after the [move to Postgres](database-sqlite-sqlmodel.md).

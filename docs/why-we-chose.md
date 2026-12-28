@@ -383,8 +383,10 @@
 - **Because:**
   - Nothing extra to host, and state lives in the database, so a restart loses nothing.
   - One minute is fine because the shortest rule is about an hour of silence. Replies don't wait for the tick.
+  - Not much to port when we need to scale. Job logic, the due-items table, the clock and the tests all carry over; only the ~50-line tick is replaced. The rest of the move is infrastructure a worker needs whenever it's built.
+  - Starting with a worker would force Postgres, a queue and a second service on hand-in day (a Railway volume can't be shared by two services), about 1 to 1.5 extra days for one server that doesn't need it.
 - **Not:** external cron, which is no more restart-safe than the table. Not a worker with a queue yet: it's for more than one server, which the demo doesn't have.
-- **What to say:** "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Jobs are plain, idempotent functions, so moving them onto a queue is a day or two."
+- **What to say:** "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Jobs are plain, idempotent functions, so moving them onto a queue is a day or two. Starting with a worker would have meant Postgres, a queue and a second service on day one, for a single server that doesn't need them. I wrote the jobs queue-ready instead, so the later move is setting up infrastructure, not rewriting logic."
 - **Would change if:** more than one app instance, which would double-send.
 - **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
 
