@@ -42,6 +42,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
   - **Stale reply rule:** if the candidate has written since the failed send, the old reply is dropped and a fresh turn runs with everything they've said.
   - **Closing window rule:** a retry never lands after the 24 hour window closes, because free-form messages aren't allowed then. Retries stop and the candidate moves to the template nudge (simulated in the sandbox) and the recruiter.
   - Every attempt is an event row and timed in the trace.
+  - **Why we don't worry about inbound messages during a Twilio outage (Byron, 28 Dec):** if Twilio is down, we stop receiving candidates' messages too. Those are expected to arrive once Twilio is back, and any that arrive are stored at once. A new message then supersedes the failed reply under the stale reply rule: the old reply is dropped and a fresh turn answers everything. Basis: Assumption, that Twilio or Meta hold and redeliver inbound messages after an outage; not checked against their docs ([assumptions](../assumptions.md)).
 - **New, proposed: delivery status.** Twilio's status callback (sent, delivered, read, failed) goes to a second small webhook and into the event log. A failed delivery is treated like a failed send.
 - **Every send is timed** in the [turn trace](turn-traces-and-event-log.md). In a pilot, the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
 
