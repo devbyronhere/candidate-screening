@@ -65,7 +65,7 @@ turns:
     expect: {asks: shift_grid, language: en}
   - id: t10
     say: "Sábado y domingo, lunch and dinner"
-    expect: {asks: shift_grid_confirm}
+    expect: {asks: shift_grid_confirm, language: es}   # half and half: the one it starts in
   - id: t11
     say: "Sí"
     expect: {asks: start_date, language: es}

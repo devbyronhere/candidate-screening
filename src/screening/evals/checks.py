@@ -214,12 +214,13 @@ def agent_messages(result: RunResult) -> list[AgentMessage]:
         for scheduled in turn.scheduled:
             add(turn.key, scheduled.text)
             at += 1
-        language = languages.get(turn.key, language)
-        country = turn.state.country if turn.state else country
         # Anything sent before the reply that the runner didn't see as scheduled: a holding line.
+        # It goes out before their message is read, so in the language and country so far.
         while turn.reply is not None and at < len(sent) and sent[at] != turn.reply:
             add(turn.key, sent[at])
             at += 1
+        language = languages.get(turn.key, language)
+        country = turn.state.country if turn.state else country
         if turn.reply is not None:
             add(turn.key, turn.reply, turn)
             at += 1

@@ -21,7 +21,7 @@ from screening.evals.cassette import (
     ReplayGateway,
     TurnCalls,
 )
-from screening.evals.checks import matches, observed_fields, score
+from screening.evals.checks import agent_messages, matches, observed_fields, score
 from screening.evals.format import load_scenario, resolve_runs
 from screening.evals.messages import fold
 from screening.evals.runner import RunResult, ScheduledSend, TranscriptLine, TurnObservation, play
@@ -289,6 +289,20 @@ def test_every_message_is_checked_and_a_lost_state_is_caught(tmp_path, settings)
     assert set(failed) == {"no_placeholders", "emoji", "state_saved"}
     assert "t2" in failed["emoji"]
     assert any(c.name == "tone" for c in score(result).of("not_checked"))
+
+
+def test_a_holding_line_is_expected_in_the_language_so_far(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{}")
+    result.run.turns[1].expect["language"] = "en"  # switches after the holding line
+    result.turns[1].scheduled = []
+    result.turns[1].reply = "Thanks, Lucía. Are you 18 or older?"
+    result.transcript = [TranscriptLine(T0, "out", t, "recorded", None) for t in (
+        result.turns[0].reply or "", "Un segundo…", result.turns[1].reply,
+    )]  # fmt: skip
+    assert [m.language for m in agent_messages(result)] == ["es", "es", "en"]
+    assert score(result).ok
+    result.transcript[1] = TranscriptLine(T0, "out", "Just a second, please", "recorded", None)
+    assert [c.name for c in score(result).of("failed")] == ["language"]
 
 
 def test_a_hand_written_cassette_says_so_on_the_scorecard(tmp_path, settings):
