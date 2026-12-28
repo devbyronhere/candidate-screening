@@ -41,7 +41,7 @@ send(reply, buttons=build_buttons(step))
 | Check | Mode | Why |
 |---|---|---|
 | Valid schema | Enforce | Nothing works without it |
-| `asks` equals the intended step | Enforce | The core of option A's safety: the model can't drift to another step |
+| `asks` equals the intended step | Enforce | The core of option A's safety: the model can't drift to another step. The goodbye and the upload message ask nothing, so an empty `asks` passes there (29 Dec) |
 | Per-step length limit | Enforce | Cheap and clear. A limit per step type, because the read-back and store lists are naturally longer. Counts the message as they get it, code-built lists included, the upload link not (changed 29 Dec: the evals caught outcomes and read-backs over the design's limits) |
 | No ID or photo requests in the chat | Enforce | WhatsApp policy ([boundary](whatsapp-boundary.md)). Blocks only requests to send an ID or photo in the chat, or mentions of identity documents (DNI, NIE, CURP, INE). Checked sentence by sentence (29 Dec): a sentence may name a document only if it has the upload link and doesn't also say "here" or "in this chat". So "sube una foto de tu carnet de conducir en este enlace" passes and "mándamela aquí o en este enlace" doesn't. Asking for the ID number itself is always blocked |
 | No ID numbers in the reply | Enforce | Echoing a typed DNI would be bad. Runs before links are inserted, so upload tokens can't trigger it |
@@ -69,6 +69,7 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 | Emoji only in the hello and the outcome, one at most | Code takes out any other. The words are fine without it, so there's no second model call |
 | Lists start on their own line | Code adds the line break when the model writes `{stores}` or `{readback}` mid-sentence |
 | Consent is asked in the agreed words | The [keep-me question](talent-pool-keep-me-question.md) goes after the model's text, word for word. Goodbyes and the reply to STOP are pre-written too, so nobody is promised a call |
+| A question of theirs gets a reply | Code hands the model the questions in their message. If its reply fails the checks, the pre-written one opens with "Eso te lo dirá un reclutador." |
 | Buttons aren't typed out as well | Choices that go out as buttons aren't handed to the model, except the two in "do you mean A or B?" |
 | No upload link yet, no promise of one | With no link configured, the step says so. Both the model and the pre-written wording say a recruiter will send a secure link |
 

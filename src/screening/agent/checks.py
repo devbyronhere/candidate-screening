@@ -229,7 +229,8 @@ def _without_placeholders(text: str) -> str:
 
 
 def check_asks(reply: Reply, step: Step, **_: object) -> str | None:
-    allowed = ([], ["done"]) if step.id == "done" else ([step.id],)
+    # The goodbye and the upload message are statements, so asking nothing is right there.
+    allowed = ([], [step.id]) if step.id in ("done", "upload") else ([step.id],)
     return None if reply.asks in allowed else "asks_mismatch"
 
 
@@ -430,7 +431,8 @@ FIX_HINTS = {
     "id_number": "Don't repeat ID numbers.",
     "outcome_hired": "Don't say they are hired; a recruiter decides.",
     "outcome_rejection": "Don't tell them they are rejected; a recruiter reviews first.",
-    "invented_money": "Don't mention pay or money.",
+    "invented_money": "Don't mention pay or money, not even the word. If they asked about it, "
+    "say a recruiter will answer that.",
     "invented_time": "Don't mention times that weren't given to you.",
     "invented_date": "Only mention dates from the allowed facts.",
     "invented_url": "Never write a URL; use {upload_link} only where given.",
