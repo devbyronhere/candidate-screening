@@ -1,6 +1,6 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test (now with a [setup checklist](setup-twilio-and-deploy.md)), the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
 
 ## Open questions
 | Question | Options or draft | Blocks |
@@ -14,6 +14,25 @@
 | How many eval scenarios does gate item 9 need? The gate says about 15, the [evals decision](decisions/evals-with-claude-as-baseline.md) says 17, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
 | About 18 flow rules the eval scenarios found unclear (store list before vehicle, re-ask count, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
 | The rules the build had to assume (28 Dec) | Listed with where they live in the code in [build assumptions](#build-assumptions-28-dec) below. Each is a setting or one small function, so a change is cheap | Nothing yet: the build runs on the drafts |
+
+## Twilio webhook build (29 Dec)
+**TL;DR:** choices the webhook, sender and catch-up build made where no decision said, each the conservative option, plus what's left out. Byron agrees or changes each.
+
+| Question or gap | What the code does now | Where it lives |
+|---|---|---|
+| Which sandbox number replies come from | `twilio_whatsapp_from` is the usual sandbox number, +1 415 523 8886. The trial account showed +1 737 250 8034, so check it on the console and change the setting if needed. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
+| Failed sends aren't retried | Stored as failed with Twilio's error code and logged. `twilio_send_retry_schedule` isn't built | `twilio_api.py` |
+| A restart mid-turn | The message is stored but its turn isn't rerun on start-up. The candidate's next message gets a turn as usual | `conversation.py` (`run_stored_turn` skips only messages with a trace) |
+| Several quick messages | Answered as separate turns, in order, not read together in one turn | `conversation.py` |
+| Which media gets deleted | All of it, photos and voice notes, unread, since code can't tell an ID photo apart. The agent doesn't yet answer a photo with the upload link | setting `delete_inbound_media`, `inbound.py` |
+| A tap recovered by the catch-up job | Twilio's list API has no `ButtonPayload`, so a missed tap is read as its label text | `inbound.py` (`catch_up`) |
+| The first catch-up on a fresh database | Only sets the checkpoint, so it never replays an account's older messages. A message sent before the very first start is not recovered | `inbound.py` (`catch_up`) |
+| Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
+| `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
+| The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
+| Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
+| `DATABASE_URL` | Alembic's env honours it, the app doesn't (it uses `database_url`). Don't set it on Railway, or migrations and the app would use different files | `migrations/env.py`, `db.py` |
+| The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.

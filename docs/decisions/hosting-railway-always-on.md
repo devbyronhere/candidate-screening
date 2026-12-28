@@ -4,11 +4,13 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/hosting.md, ../investigations/hosting-fly-vs-vercel.md, ../investigations/hosting-railway-vs-fly.md, ../investigations/hosted-postgres-free-tiers.md]
-settings: none
+settings: [server_host, server_port]
 ---
 # Host on one always-on Railway service in Amsterdam
 
 Status: agreed by Byron on 28 Dec 2026. This replaces the earlier proposal of Fly.io in Frankfurt, which is now the fallback.
+
+**Deploy prep built (29 Dec), not deployed:** a `Dockerfile` (Python 3.14 slim plus uv, nothing Railway-specific) and `railway.json` (Dockerfile build, one replica, health check on `/healthz`). The start command is `uv run screening-serve`: migrations, then the app on `PORT` with the scheduler and the catch-up inside. The SQLite file is `data/screening.db` under the app folder (`database_url`), so the volume mounts at `/app/data`. Steps and env var names: [setup checklist](../setup-twilio-and-deploy.md). The image wasn't built locally (no Docker running), so the first Railway build is its first test.
 
 ## At a glance
 - **Decision:** one Railway Hobby service ($5 a month, card on file) in the EU West region (Amsterdam), always on, with one volume for SQLite and uploads. Deployed from GitHub on push, using our Dockerfile. Secrets in Railway variables. Fly.io in Frankfurt is the fallback.

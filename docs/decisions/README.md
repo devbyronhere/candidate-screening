@@ -16,7 +16,7 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
 | [Design the flow around the WhatsApp 24 hour window](whatsapp-first-24h-window.md) | Candidate starts the chat, AI collects everything and hands off inside the window | Evidence + Judgment | Agreed |
-| [What stays in WhatsApp and what leaves it](whatsapp-boundary.md) | Conversation in chat, document photos and ID numbers never | Evidence | Agreed |
+| [What stays in WhatsApp and what leaves it](whatsapp-boundary.md) | Conversation in chat, document photos and ID numbers never; media sent in chat is deleted from Twilio unread | Evidence | Agreed |
 
 ## Screening flow
 
@@ -77,19 +77,19 @@ Being reviewed on the technical decisions review page. Status shows which are ag
 | [Agent architecture, a state machine in code](agent-architecture-state-machine.md) | Code owns stages, gates and outcomes; the model extracts fields and memory and words replies; add-ons for natural replies; candidate memory with typed fields and a model-kept list | Judgment | Agreed |
 | [Call Claude with JSON outputs, in two steps](claude-calls-json-outputs-two-step.md) | `messages.parse()` with Pydantic to extract, code decides, a second call words the reply; no forced tool use | Evidence + Judgment | Agreed |
 | [Model timeouts and fallback](model-timeouts-and-fallback.md) | Conservative timeouts (30 s per try, 60 s per turn, holding message at 10 s), retries by failure type, Sonnet, then pre-written or canned wording; stalled turns retried, then flagged for a recruiter | Evidence + Judgment | Agreed |
-| [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock | Evidence + Judgment | Agreed |
+| [Answer Twilio's webhook at once, reply via REST](twilio-webhook-ack-then-reply.md) | Store, return 200, run the turn in the background, per-candidate lock; catch-up job for messages missed while down. Built 29 Dec, sandbox test to do | Evidence + Judgment | Agreed |
 | [One FastAPI service](web-framework-fastapi.md) | Webhook, upload page, booking and portal in one async app; SQLAdmin for the admin panel instead of switching to Django | Judgment | Agreed |
 | [Recruiter portal in Jinja and HTMX](portal-ui-htmx.md) | Server-rendered mobile pages, one CSS layer, no separate front end; ports almost as-is to Django later | Evidence + Judgment | Agreed |
 | [Agent logic independent of the framework](agent-logic-independent-of-framework.md) | Agent works on plain Pydantic objects; small storage functions do the saving, so a later Django move leaves the agent alone | Judgment | Agreed |
 | [SQLite on a volume, through SQLModel](database-sqlite-sqlmodel.md) | SQLite on the Railway server now; managed Postgres for the pilot (Supabase by default); migrations and portable types enforced so the move stays cheap | Evidence + Judgment | Agreed |
-| [Host on one always-on Railway service](hosting-railway-always-on.md) | Railway Hobby in Amsterdam, never sleeps, volume for data, git-push deploys; Fly.io in Frankfurt as fallback | Evidence + Judgment | Agreed |
-| [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock | Evidence + Judgment | Agreed |
-| [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one | Evidence + Assumption | Agreed |
+| [Host on one always-on Railway service](hosting-railway-always-on.md) | Railway Hobby in Amsterdam, never sleeps, volume for data, git-push deploys; Fly.io in Frankfurt as fallback. Dockerfile and railway.json ready, not deployed | Evidence + Judgment | Agreed |
+| [One sender interface, simulated templates, test clock](sender-interface-and-simulated-templates.md) | Real in-window sends, labelled simulated templates on the sandbox, fast-forward clock. Twilio sender built 29 Dec | Evidence + Judgment | Agreed |
+| [Buttons and lists with a text fallback](interactive-messages-with-text-fallback.md) | Quick replies and list pickers, numbered text behind a setting; test on day one. Quick replies built 29 Dec, falling back to text if refused | Evidence + Assumption | Agreed |
 | [In-app scheduler over a due-items table](scheduler-in-app-due-items.md) | One-minute tick, restart-safe because state is in the database; a worker with a queue for the pilot | Judgment + Evidence | Agreed |
 | [Store document uploads on our own volume](document-upload-storage.md) | Behind login, type and size checks, EXIF stripped, purged at retention end | Judgment + Evidence | Agreed |
 | [Portal login with password and session cookie](portal-login-password-session.md) | argon2 hashes, Secure HttpOnly cookie, CSRF tokens, sessions revocable on the server; SSO for the pilot | Evidence + Judgment | Agreed |
 | [Settings as YAML, validated with Pydantic](settings-yaml-pydantic.md) | Defaults and reasons in `config/*.yaml`, changed only by a push, no database overrides (no drift); replaces `config/defaults.py` | Judgment | Agreed |
 | [Evals in pytest from YAML scenarios](evals-pytest-yaml-scenarios.md) | One runner, exact checks, simulated candidate behind a flag; Langfuse planned for the pilot beside it | Judgment + Evidence | Agreed |
 | [Turn traces and event log](turn-traces-and-event-log.md) | Every turn's reasoning and every event recorded in the database from day one; report command after the gate; reports and suggestions v2 | Judgment | Agreed |
-| [Redacted logs, signed webhooks, secrets in env](logging-security-privacy.md) | Hashed numbers, no bodies in logs, signature check, candidate text as data | Evidence + Judgment | Agreed |
+| [Redacted logs, signed webhooks, secrets in env](logging-security-privacy.md) | Hashed numbers, no bodies in logs, signature check (built 29 Dec), candidate text as data | Evidence + Judgment | Agreed |
 | [Python 3.14 with uv, ruff and pytest](python-tooling-uv-ruff.md) | Newest Python with a year of library support, one-command setup, src layout, pyright in CI | Evidence + Judgment | Agreed |
