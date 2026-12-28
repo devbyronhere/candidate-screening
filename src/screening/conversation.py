@@ -1,19 +1,21 @@
 """One incoming WhatsApp message, from storing it to sending the reply. No HTTP here: the webhook
-acknowledges Twilio and then calls ``handle_inbound``
-(docs/decisions/twilio-webhook-ack-then-reply.md).
+stores the message with ``store_inbound``, acknowledges Twilio, then runs ``run_stored_turn`` on
+the stored message id in the background (docs/decisions/twilio-webhook-ack-then-reply.md).
+``handle_inbound`` does both in one call, for evals and tests.
 
 Three short transactions, so SQLite is never locked while the model thinks:
 
-    (a) store ──► get or create the candidate, store the message once per Twilio SID,
-                  read the history                                              commit
-    (b) turn  ──► run_turn, no transaction open; a slow turn sends the holding
-                  message and stores it in its own transaction
+    (a) store ──► get or create the candidate, store the message once per Twilio SID  commit
+    (b) turn  ──► read the state and the history before this message, then run_turn
+                  with no transaction open; a slow turn sends the holding message and
+                  stores it in its own transaction
     (c) save  ──► send the reply, then store the state, the reply, the trace, the
-                  spend check and a fresh nudge plan                            commit
+                  spend check and a fresh nudge plan                                  commit
 
 Turns for one phone run one at a time (``phone_lock``), so two quick messages can't both
 read the same state and overwrite each other. The scheduler takes the same lock before it
-nudges, so a nudge never lands in the middle of a turn.
+nudges, so a nudge never lands in the middle of a turn. A message whose turn already ran (it
+has a trace) is skipped, so running the same stored id twice sends nothing twice.
 """
 
 from __future__ import annotations
@@ -25,15 +27,16 @@ from weakref import WeakValueDictionary
 
 from sqlalchemy.engine import Engine
 
+from screening import stall_retry
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
-from screening.agent.turn import HistoryMessage, run_turn
+from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.clock import Clock
 from screening.db import session_scope
 from screening.llm.prompts import PROMPT_VERSION
-from screening.sending import Outbound, Senders, SendResult, send_safely
+from screening.sending import Button, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
@@ -57,8 +60,8 @@ class InboundResult:
     candidate_id: int
     reply: str
     send: SendResult
-    # Quick-reply labels for the step. The sender sends text only for now, so they are
-    # returned for the caller and not added to the text.
+    # Quick-reply labels for the step, in the order of its options. The sender gets them with
+    # their ids as buttons.
     buttons: list[str] = field(default_factory=list)
     step_id: str | None = None
     stalled: bool = False
@@ -66,9 +69,10 @@ class InboundResult:
 
 
 @dataclass(frozen=True)
-class _Stored:
+class _Loaded:
     candidate_id: int
-    message_id: int
+    phone: str
+    inbound: Inbound
     state: CandidateState
     history: list[HistoryMessage]
     previous_inbound_at: datetime | None
@@ -85,54 +89,121 @@ async def handle_inbound(
     settings: Settings,
     clock: Clock,
 ) -> InboundResult | None:
-    """Run one turn for a message. None means this Twilio message was already handled."""
+    """Store a message and run its turn. None means this Twilio message was already handled."""
+    message_id = store_inbound(
+        engine, phone=phone, inbound=inbound, twilio_sid=twilio_sid, settings=settings,
+        clock=clock,
+    )  # fmt: skip
+    if message_id is None:
+        return None
+    return await run_stored_turn(
+        engine, message_id, gateway=gateway, senders=senders, settings=settings, clock=clock
+    )
+
+
+def store_inbound(
+    engine: Engine,
+    *,
+    phone: str,
+    inbound: Inbound,
+    twilio_sid: str | None,
+    settings: Settings,
+    clock: Clock,
+) -> int | None:
+    """Store a message once per Twilio SID and return its id; None if it was already stored.
+    Synchronous with no awaits, so two webhook calls in one event loop can't interleave here."""
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, phone, settings, clock)
+        message = store.record_inbound(
+            session, row, inbound.text, clock, twilio_sid=twilio_sid,
+            button_id=inbound.button_id, pin=inbound.pin, media_count=inbound.media_count,
+        )  # fmt: skip
+        if message is None:
+            return None
+        session.flush()
+        assert message.id is not None
+        return message.id
+
+
+async def run_stored_turn(
+    engine: Engine,
+    message_id: int,
+    *,
+    gateway: ModelGateway,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+    retry_item_id: int | None = None,
+) -> InboundResult | None:
+    """Run the turn for a stored message: a plain function on an id, so it can become a queue
+    task later. None means its turn already ran.
+
+    ``retry_item_id`` is a stall_retry row (see ``screening.stall_retry``): no holding message,
+    the reply opens with "perdona la espera", and a retry that stalls again sends nothing."""
+    with session_scope(engine) as session:
+        message = store.get_message(session, message_id)
+        phone = store.get_candidate(session, message.candidate_id).phone
     async with phone_lock(phone):
-        stored = _store_inbound(engine, phone, inbound, twilio_sid, settings, clock)
-        if stored is None:
+        loaded = _load(engine, message_id, settings, retry_item_id, clock)
+        if loaded is None:
             return None
         holding_sent = False
 
         async def on_slow(text: str) -> None:
             nonlocal holding_sent
             holding_sent = True
-            await _send_and_record(engine, stored.candidate_id, phone, text, senders, clock)
+            await _send_and_record(engine, loaded.candidate_id, phone, text, senders, clock)
 
         result = await run_turn(
-            stored.state,
-            inbound,
-            stored.history,
+            loaded.state,
+            loaded.inbound,
+            loaded.history,
             gateway,
             settings,
             clock,
-            returning=returning_after_silence(stored.previous_inbound_at, clock.now(), settings),
-            on_slow=on_slow,
+            returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
+            on_slow=None if retry_item_id is not None else on_slow,
         )
 
-        # They just wrote, so the window is open and free text can go.
-        outbound = Outbound(to=phone, text=result.text)
-        sender = senders.pick(outbound, window_open=True)
-        assert sender is not None, "a free-text reply inside the window always has a sender"
-        sent = await send_safely(sender, outbound)
+        text = result.text
+        if retry_item_id is not None and not result.stalled:
+            text = stall_retry.resume_text(result, text)
+        sent: SendResult | None = None
+        if retry_item_id is None or not result.stalled:
+            # The window is open: they just wrote, or the retry checked it.
+            outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
+            sender = senders.pick(outbound, window_open=True)
+            assert sender is not None, "a free-text reply inside the window always has a sender"
+            sent = await send_safely(sender, outbound)
 
         with session_scope(engine) as session:
-            row = store.get_candidate(session, stored.candidate_id)
+            row = store.get_candidate(session, loaded.candidate_id)
+            stall_retry.before_save(session, row, result, message_id=message_id,
+                                    retry_item_id=retry_item_id,
+                                    send_status=sent.status if sent else None,
+                                    settings=settings, clock=clock)  # fmt: skip
             if not result.stalled:
                 store.save_state(session, row, result.state, clock)
-            store.record_outbound(session, row, result.text, clock,
-                                  sent_via=sent.sent_via, status=sent.status)  # fmt: skip
-            store.save_trace(session, row, result, step_before=stored.state.last_step,
-                             prompt_version=PROMPT_VERSION, message_id=stored.message_id,
+            if sent is not None:
+                store.record_outbound(session, row, text, clock,
+                                      sent_via=sent.sent_via, status=sent.status)  # fmt: skip
+            store.save_trace(session, row, result, step_before=loaded.state.last_step,
+                             prompt_version=PROMPT_VERSION, message_id=message_id,
                              clock=clock)  # fmt: skip
             # Over the spend limit: flag it for a recruiter once, and carry on talking.
             store.check_cost_limit(session, row, settings, clock)
-            # Every message opens a new window, stalled or not, so the plan starts again.
+            # Every message opens a new window, so the plan starts again. A stalled turn gets
+            # none: the candidate is waiting on us, and its retries answer them.
             assert row.last_inbound_at is not None
-            plan = plan_nudges(result.state, row.last_inbound_at, settings)
-            due.replace_nudges(session, stored.candidate_id, plan, row.last_inbound_at)
+            plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
+                                                         settings)  # fmt: skip
+            due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
+        if sent is None:
+            return None
         return InboundResult(
-            candidate_id=stored.candidate_id,
-            reply=result.text,
+            candidate_id=loaded.candidate_id,
+            reply=text,
             send=sent,
             buttons=result.buttons,
             step_id=result.step.id if result.step else None,
@@ -141,28 +212,46 @@ async def handle_inbound(
         )
 
 
-def _store_inbound(
-    engine: Engine,
-    phone: str,
-    inbound: Inbound,
-    twilio_sid: str | None,
-    settings: Settings,
-    clock: Clock,
-) -> _Stored | None:
+def _load(
+    engine: Engine, message_id: int, settings: Settings, retry_item_id: int | None, clock: Clock
+) -> _Loaded | None:
+    """Read what the turn needs, fresh, once the lock is held."""
     with session_scope(engine) as session:
-        row, state = store.get_or_create(session, phone, settings, clock)
-        assert row.id is not None
-        previous = row.last_inbound_at
-        # Read before storing the new message: run_turn adds the new message itself.
-        history = store.history(session, row.id, settings.chat_history_max_messages)
-        message = store.record_inbound(
-            session, row, inbound.text, clock, twilio_sid=twilio_sid, button_id=inbound.button_id
-        )
-        if message is None:
+        message = store.get_message(session, message_id)
+        if retry_item_id is not None and not stall_retry.retry_wanted(
+            session, retry_item_id, message, settings, clock
+        ):
             return None
-        session.flush()
-        assert message.id is not None
-        return _Stored(row.id, message.id, state, history, previous)
+        if store.turn_ran(session, message_id):
+            return None
+        row = store.get_candidate(session, message.candidate_id)
+        assert row.id is not None
+        pin = (
+            (message.latitude, message.longitude)
+            if message.latitude is not None and message.longitude is not None
+            else None
+        )
+        inbound = Inbound(text=message.body, button_id=message.button_id, pin=pin,
+                          media_count=message.media_count)  # fmt: skip
+        return _Loaded(
+            candidate_id=row.id,
+            phone=row.phone,
+            inbound=inbound,
+            state=CandidateState.model_validate(row.state),
+            history=store.history_before(session, message, settings.chat_history_max_messages),
+            previous_inbound_at=store.inbound_before(session, message),
+        )
+
+
+def _buttons(result: TurnResult) -> tuple[Button, ...]:
+    """Pair each label with its option id, which comes back as the tap's ButtonPayload."""
+    if not result.buttons or result.step is None:
+        return ()
+    options = result.step.options
+    if len(options) != len(result.buttons):
+        return ()
+    pairs = zip(options, result.buttons, strict=True)
+    return tuple(Button(id=option, label=label) for option, label in pairs)
 
 
 async def _send_and_record(

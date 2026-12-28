@@ -3,22 +3,25 @@ the test clock banner and admin panel, and the security headers."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from base64 import b64decode
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
 from argon2 import PasswordHasher
 from fastapi import FastAPI
-from sqlmodel import Session, SQLModel, select
+from itsdangerous import TimestampSigner
+from sqlmodel import Session, select
 from starlette.testclient import TestClient
 
 from screening.agent.geo import StoreDistance
 from screening.clock import FixedClock
-from screening.db import make_engine, session_scope
-from screening.models import Event
+from screening.db import session_scope
+from screening.models import Event, PortalSession
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
 from screening.store.clock_offset import set_offset
@@ -50,14 +53,6 @@ def web_settings(recruiters) -> Settings:
     return load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": True})
 
 
-@pytest.fixture
-def engine(web_settings, tmp_path: Path):
-    engine = make_engine(web_settings, f"sqlite:///{tmp_path / 'web.db'}")
-    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
-    yield engine
-    engine.dispose()
-
-
 class FakePanel:
     def __init__(self) -> None:
         self.calls: list[tuple[str, float | None]] = []
@@ -85,9 +80,14 @@ def app(web_settings, engine, panel) -> FastAPI:
     return create_app(web_settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
 
 
+def portal_client(app: FastAPI, cookies: dict[str, str] | None = None) -> TestClient:
+    """A test browser on an HTTPS address, since the session cookie is Secure."""
+    return TestClient(app, base_url="https://testserver", cookies=cookies)
+
+
 @pytest.fixture
 def client(app) -> Iterator[TestClient]:
-    with TestClient(app, base_url="https://testserver") as c:
+    with portal_client(app) as c:
         yield c
 
 
@@ -97,15 +97,16 @@ def token_from(html: str) -> str:
     return match.group(1)
 
 
+def _try_login(client: TestClient, username: str, password: str) -> int:
+    """Post the login form with a fresh CSRF token and return the status code."""
+    token = token_from(client.get("/login").text)
+    data = {"username": username, "password": password, "csrf_token": token}
+    return client.post("/login", data=data, follow_redirects=False).status_code
+
+
 def log_in(client: TestClient, username: str = ADMIN, password: str = ADMIN_PW) -> str:
     """Log in and return the new session's CSRF token."""
-    token = token_from(client.get("/login").text)
-    response = client.post(
-        "/login",
-        data={"username": username, "password": password, "csrf_token": token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303, response.text
+    assert _try_login(client, username, password) == 303
     return token_from(client.get("/").text)
 
 
@@ -197,12 +198,6 @@ def test_wrong_login_is_refused_and_logged_without_the_password(client, engine, 
     assert password not in str(event.detail)
 
 
-def _try_login(client: TestClient, username: str, password: str) -> int:
-    token = token_from(client.get("/login").text)
-    data = {"username": username, "password": password, "csrf_token": token}
-    return client.post("/login", data=data, follow_redirects=False).status_code
-
-
 def test_too_many_wrong_passwords_lock_the_username(client, engine, web_settings):
     for _ in range(web_settings.login_max_failures):
         assert _try_login(client, ADMIN, "wrong-password") == 401
@@ -291,8 +286,99 @@ def test_a_recruiter_removed_from_config_loses_access(client, engine, web_settin
     cookies = dict(client.cookies)
     trimmed = load_settings(overrides={"recruiters": recruiters[1:], "test_clock_enabled": True})
     app = create_app(trimmed, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver", cookies=cookies) as other:
+    with portal_client(app, cookies) as other:
         assert other.get("/", follow_redirects=False).status_code == 303
+
+
+# Server-side sessions, so a copied cookie can be cut off
+
+
+def _cookie_session(client: TestClient) -> dict[str, Any]:
+    """What the signed session cookie holds, read the way Starlette reads it."""
+    signed = client.cookies[SESSION_COOKIE].encode()
+    return json.loads(b64decode(TimestampSigner(SECRET).unsign(signed)))
+
+
+def _logged_in(client: TestClient) -> bool:
+    return client.get("/", follow_redirects=False).status_code == 200
+
+
+def test_a_copied_cookie_stops_working_after_logout(app, client):
+    token = log_in(client)
+    with portal_client(app, dict(client.cookies)) as copy:
+        assert _logged_in(copy)
+        client.post("/logout", data={"csrf_token": token})
+        assert not _logged_in(copy)
+
+
+def test_log_out_everywhere_ends_every_session_of_that_recruiter_only(app, client, engine):
+    with portal_client(app) as laptop, portal_client(app) as colleague:
+        log_in(laptop)
+        log_in(colleague, RECRUITER, RECRUITER_PW)
+        token = log_in(client)
+        page = client.get("/").text
+        assert 'action="/logout-everywhere"' in page
+        response = client.post(
+            "/logout-everywhere", data={"csrf_token": token}, follow_redirects=False
+        )
+        assert (response.status_code, response.headers["location"]) == (303, "/login")
+        assert not _logged_in(client)
+        assert not _logged_in(laptop)
+        assert _logged_in(colleague)
+    with Session(engine) as session:
+        event = session.exec(select(Event).where(Event.kind == "logout_everywhere")).one()
+    assert (event.actor, event.detail) == (ADMIN, {"sessions": 2})
+
+
+def test_log_out_everywhere_needs_the_csrf_token(client):
+    log_in(client)
+    assert client.post("/logout-everywhere").status_code == 403
+    assert _logged_in(client)
+
+
+def test_an_expired_session_is_refused(web_settings, engine, panel):
+    clock = _MovingClock()
+    app = create_app(web_settings, engine, clock, session_secret=SECRET, clock_panel=panel)
+    with portal_client(app) as client:
+        log_in(client)
+        lifetime = timedelta(days=web_settings.session_cookie_days)
+        clock.moment += lifetime - timedelta(minutes=1)
+        assert _logged_in(client)
+        clock.moment += timedelta(minutes=1)
+        assert not _logged_in(client)
+
+
+def test_sessions_follow_their_own_clock_not_the_test_clock(web_settings, engine, panel):
+    """A test clock jump past the session lifetime doesn't log the recruiter out."""
+    test_clock, real_clock = _MovingClock(), _MovingClock()
+    app = create_app(web_settings, engine, test_clock, session_secret=SECRET, clock_panel=panel,
+                     session_clock=real_clock)  # fmt: skip
+    with portal_client(app) as client:
+        log_in(client)
+        test_clock.moment += timedelta(days=web_settings.session_cookie_days * 2)
+        assert _logged_in(client)
+        real_clock.moment += timedelta(days=web_settings.session_cookie_days)
+        assert not _logged_in(client)
+
+
+def test_the_session_id_is_stored_hashed(client, engine):
+    log_in(client)
+    cookie = _cookie_session(client)
+    assert set(cookie) == {"session_id", "csrf_token"}
+    session_id = cookie["session_id"]
+    with Session(engine) as session:
+        row = session.exec(select(PortalSession)).one()
+    assert row.id_hash == hashlib.sha256(session_id.encode()).hexdigest()
+    assert session_id not in row.id_hash
+    assert (row.username, row.created_at, row.revoked_at) == (ADMIN, CLOCK.now(), None)
+
+
+def test_logout_marks_the_session_revoked(client, engine):
+    token = log_in(client)
+    client.post("/logout", data={"csrf_token": token})
+    with Session(engine) as session:
+        row = session.exec(select(PortalSession)).one()
+    assert row.revoked_at == CLOCK.now()
 
 
 # CSRF
@@ -392,7 +478,7 @@ def test_table_partial_for_htmx_pushes_the_list_url(client, people):
 def test_list_is_capped_by_the_setting(client, engine, recruiters, panel, people):
     capped = load_settings(overrides={"recruiters": recruiters, "portal_list_limit": 2})
     app = create_app(capped, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         log_in(other)
         html = other.get("/").text
     assert html.count('href="/candidates/') == 2
@@ -468,7 +554,7 @@ def test_banner_shows_the_offset_on_every_page(client, engine):
 def test_no_banner_when_the_test_clock_is_off(engine, recruiters, panel):
     settings = load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": False})
     app = create_app(settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         log_in(other)
         html = other.get("/").text
         token = token_from(html)
@@ -537,7 +623,7 @@ def test_jump_refuses_amounts_outside_the_limit(client, panel, hours):
 
 def test_panel_hidden_without_a_test_clock(engine, web_settings):
     app = create_app(web_settings, engine, CLOCK, session_secret=SECRET)
-    with TestClient(app, base_url="https://testserver") as other:
+    with portal_client(app) as other:
         token = log_in(other)
         assert "Test clock panel" not in other.get("/").text
         assert other.post("/admin/clock/reset", data={"csrf_token": token}).status_code == 404

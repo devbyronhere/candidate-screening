@@ -25,6 +25,12 @@
             <button type="submit" class="secondary outline small">Log out</button>
           </form>
         </li>
+        <li>
+          <form method="post" action="/logout-everywhere" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary outline small">Log out everywhere</button>
+          </form>
+        </li>
       </ul>
       {% endif %}
     </nav>

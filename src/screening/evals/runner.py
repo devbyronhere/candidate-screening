@@ -171,12 +171,15 @@ class _Player:
     async def _turn(self, run_turn: RunTurn, previous: TurnObservation | None) -> TurnObservation:
         turn = run_turn.turn
         self.scheduled = []
+        # Model calls while time passes (a stalled-turn retry) belong to this turn's key.
+        self.gateway.begin_turn(run_turn.key)
         if turn.wait is not None:
             target = parse_wait(turn.wait)
             if isinstance(target, timedelta):
                 await self._pass_time(self.clock.now() + target)
             else:
                 await self._pass_time(target)
+            self.gateway.end_turn()
             state = self._state()
             return TurnObservation(
                 key=run_turn.key, own=run_turn.own, action="wait", inbound=None,
@@ -189,7 +192,6 @@ class _Player:
         await self._pass_time(self.clock.now() + gap)
         scheduled = list(self.scheduled)
         inbound = self._inbound(run_turn, previous)
-        self.gateway.begin_turn(run_turn.key)
         result = await handle_inbound(
             self.engine, phone=self.phone, inbound=inbound, twilio_sid=f"SMeval{next(self._sids)}",
             gateway=self.gateway, senders=self.senders, settings=self.settings, clock=self.clock,
@@ -239,9 +241,9 @@ class _Player:
         try:
             while (due_at := self._next_due()) is not None and due_at <= target:
                 self.clock.advance(max(due_at - self.clock.now(), timedelta(0)))
-                await run_tick(self.engine, self.settings, self.clock, self.senders)
+                await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
             self.clock.advance(target - self.clock.now())
-            await run_tick(self.engine, self.settings, self.clock, self.senders)
+            await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
         finally:
             self.ticking = False
 

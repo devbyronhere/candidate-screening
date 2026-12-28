@@ -9,10 +9,9 @@ from __future__ import annotations
 import asyncio
 import itertools
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
@@ -27,7 +26,7 @@ from screening.clock_control import (
     reset,
 )
 from screening.conversation import InboundResult, handle_inbound
-from screening.db import make_engine, session_scope
+from screening.db import session_scope
 from screening.models import DueItem, Event, Message, TurnTrace
 from screening.scheduler import (
     TickOutcome,
@@ -52,14 +51,6 @@ from screening.vocab import Status
 T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
 PHONE = "whatsapp:+34600000013"
 NAME = "Lucía Ferrer Gil"
-
-
-@pytest.fixture
-def engine(settings, tmp_path: Path):
-    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
-    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
-    yield engine
-    engine.dispose()
 
 
 class World:
@@ -115,7 +106,7 @@ class World:
         return outcomes + await self.tick()
 
     async def tick(self) -> list[TickOutcome]:
-        return await run_tick(self.engine, self.settings, self.clock, self.senders)
+        return await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
 
     def _next(self) -> DueItem | None:
         with Session(self.engine) as session:
@@ -307,7 +298,8 @@ async def test_a_stalled_turn_sends_hold_and_leaves_the_state(engine, settings):
         assert (state.last_step, state.fields.full_name) == ("full_name", None)
         assert session.exec(select(TurnTrace.stalled)).all() == [False, True]
     assert world.outbound()[-1].body == result.reply
-    assert len(world.pending()) == 3  # their message still opened a new window
+    # No nudges while they wait on us: only the first retry of the stalled turn.
+    assert [item.kind for item in world.pending()] == ["stall_retry"]
 
 
 async def test_a_slow_turn_sends_and_stores_the_holding_message(engine):

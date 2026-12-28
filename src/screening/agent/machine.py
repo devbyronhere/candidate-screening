@@ -22,7 +22,7 @@ from screening.agent import gates
 from screening.agent.dates import resolve_date
 from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
-from screening.agent.reach import in_area, nearest_store, refresh_reach, uses_own_vehicle
+from screening.agent.reach import in_area, nearest_store, refresh_reach
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.steps import (
     AVAILABILITY,
@@ -124,14 +124,8 @@ def apply_extraction(
         if ex.licence_held is False:
             f.licence_class = None
     if ex.licence_years_held is not None:
-        years = ex.licence_years_held
-        _set_if_valid(
-            state,
-            applied,
-            "licence_years_held",
-            years if 0 <= years <= _MAX_LICENCE_YEARS else None,
-            "out_of_range",
-        )
+        years = _years_or_none(ex.licence_years_held, _MAX_LICENCE_YEARS)
+        _set_if_valid(state, applied, "licence_years_held", years, "out_of_range")
     if ex.insured_for_rider is not None:
         _set(state, applied, "insured_for_rider", ex.insured_for_rider)
     if ex.availability is not None:
@@ -145,9 +139,8 @@ def apply_extraction(
     if ex.start_date_text is not None and asked not in _PLAN_STEPS:
         _apply_start_date(state, ex.start_date_text, today, applied)
     if ex.experience_years is not None:
-        years = ex.experience_years
-        valid = years if 0 <= years <= _MAX_EXPERIENCE_YEARS else None
-        _set_if_valid(state, applied, "experience_years", valid, "out_of_range")
+        years = _years_or_none(ex.experience_years, _MAX_EXPERIENCE_YEARS)
+        _set_if_valid(state, applied, "experience_years", years, "out_of_range")
     if ex.experience_platforms is not None:
         known = set(settings.experience_platforms)
         platforms = [pl if pl in known else "other" for pl in ex.experience_platforms]
@@ -202,6 +195,10 @@ def _set_if_valid(
         return False
     _set(state, applied, name, value)
     return True
+
+
+def _years_or_none(years: float, most: int) -> float | None:
+    return years if 0 <= years <= most else None
 
 
 def _clean_name(raw: str) -> str | None:
@@ -274,17 +271,20 @@ def _apply_button(
         _apply_confirmation(state, asked, button, applied)
 
 
-# Steps whose button ids are the answer itself, by the extraction field they fill. Store
-# choice, the commute offer and the confirm steps have their own handling in _apply_button.
-_TAP_FIELDS = {
-    "age_18_plus": "age_18_plus",
-    "own_vehicle": "own_vehicle",
-    "vehicle_type": "vehicle_type",
-    "insured_for_rider": "insured_for_rider",
-    "availability": "availability",
-    "preferred_schedule": "preferred_schedule",
-    "keep_me": "keep_me",
-}
+# Steps whose button ids are the answer itself, each named after the extraction field it fills.
+# Store choice, the commute offer and the confirm steps have their own handling in _apply_button.
+_TAP_FIELDS = frozenset(
+    {
+        "age_18_plus",
+        "own_vehicle",
+        "vehicle_type",
+        "insured_for_rider",
+        "availability",
+        "preferred_schedule",
+        "keep_me",
+    }
+)
+_BOOLEAN_TAP_FIELDS = frozenset({"age_18_plus", "own_vehicle"})
 _BOOLEAN_TAPS = {"yes": True, "no": False}
 
 
@@ -304,12 +304,10 @@ def with_tapped_answer(ex: Extraction, button: str | None, asked: str | None) ->
             else {"licence_held": True, "licence_class": button}
         )
     elif asked in _TAP_FIELDS:
-        name = _TAP_FIELDS[asked]
-        is_bool = name in ("age_18_plus", "own_vehicle")
-        value = _BOOLEAN_TAPS.get(button) if is_bool else button
+        value = _BOOLEAN_TAPS.get(button) if asked in _BOOLEAN_TAP_FIELDS else button
         if value is None:
             return ex
-        update = {name: value}
+        update = {asked: value}
     else:
         return ex
     try:
@@ -724,5 +722,4 @@ __all__ = [
     "mark_asked",
     "next_step",
     "readback_facts",
-    "uses_own_vehicle",
 ]

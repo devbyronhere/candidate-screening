@@ -4,11 +4,29 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/hosting.md, ../investigations/twilio-inbound-delivery.md]
-settings: [send_min_interval_seconds]
+settings: [send_min_interval_seconds, twilio_whatsapp_from, twilio_http_timeout_seconds, inbound_reconcile_enabled, inbound_reconcile_minutes, inbound_reconcile_overlap_minutes, inbound_reconcile_page_size]
 ---
 # Answer Twilio's webhook at once, reply through the REST API
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. The conversation service already built does the inside of this; the webhook route waits on a working Twilio sandbox.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline; the live sandbox test is still to do ([setup checklist](../setup-twilio-and-deploy.md)).
+
+## What was built (29 Dec)
+**TL;DR:** option A as written, plus the catch-up job and restart recovery. Send retries and the status callback are not built yet.
+
+| Part | Built as |
+|---|---|
+| Route | `POST /twilio/whatsapp` (`web/webhook.py`): signature check, store by `MessageSid`, 200 with empty TwiML, turn in a background task. Outside the portal login and the CSRF check |
+| Turn on a stored id | `run_stored_turn` in `conversation.py`, a plain function on a message id. Skips a message that already has a trace, so a rerun sends nothing |
+| Taps, pins, media | `ButtonPayload` becomes the tap's id; `Latitude` and `Longitude` are stored on the message; media is counted only (see [WhatsApp boundary](whatsapp-boundary.md)) |
+| Sandbox spacing | The Twilio sender waits `send_min_interval_seconds` (3) between any two sends |
+| Catch-up job | `inbound.py`: at start-up and every `inbound_reconcile_minutes` (5), lists inbound messages to our number since the last run, minus `inbound_reconcile_overlap_minutes` (10), and stores and answers any `MessageSid` we don't have. The checkpoint is a database row in real time. The very first run only sets it, so a fresh database never replays an account's history. Runs as its own loop in the app, not a scheduler due item, since it needs no rows and no test clock |
+| Run command | `uv run screening-serve` runs migrations, then uvicorn with the scheduler and the catch-up inside |
+| Restart recovery | `stall_retry.py` (`queue_interrupted`): at start-up, each candidate's latest message from the last 24 h with no trace gets a stall retry row due now, so the first tick runs it through `run_stored_turn`, the same path as a [stalled turn](model-timeouts-and-fallback.md). A stalled trace doesn't count as answered, so a stalled message can be rerun |
+
+**Not built yet** (listed in [open questions](../open-questions.md)):
+- `twilio_send_retry_schedule`: a failed send is stored as failed, with Twilio's error code, and not retried.
+- Two quick messages are answered as two turns, in order, not read together in one turn.
+- The status callback webhook and `twilio_webhook_overrides`.
 
 ## At a glance
 - **Decision:** the webhook checks the signature, stores the message and returns 200 straight away. A background task then runs the turn and sends the reply with the Twilio API.

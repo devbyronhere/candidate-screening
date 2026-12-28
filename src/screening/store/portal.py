@@ -10,8 +10,9 @@ from screening.clock import Clock
 from screening.models import Candidate, CandidateStore, Event
 from screening.store.candidates import log_event
 
-# The event table's actor column is shorter than a recruiter username may be, so a long
-# username is clipped rather than failing the insert on Postgres.
+# The actor column now fits any recruiter username (both allow 64). Clipping to its length
+# stays as a guard, so a future mismatch shortens the log entry rather than failing the
+# insert on Postgres.
 _ACTOR_MAX: int = Event.__table__.c.actor.type.length  # type: ignore[attr-defined]
 
 

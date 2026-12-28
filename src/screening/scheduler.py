@@ -13,6 +13,10 @@ when it no longer applies:
     stale          the candidate wrote since it was planned; their message made a new plan
     not_wanted     they reached an outcome or opted out
     window_closed  a free nudge whose window has closed; free text can't go any more
+
+A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
+model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
+next tick that has one.
 """
 
 from __future__ import annotations
@@ -28,11 +32,13 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
+from screening import stall_retry
+from screening.agent.gateway import ModelGateway
 from screening.agent.nudges import Phase, still_wanted, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import nudge_text
 from screening.clock import Clock, SystemClock
-from screening.conversation import phone_lock
+from screening.conversation import phone_lock, run_stored_turn
 from screening.db import session_scope
 from screening.models import DueItem
 from screening.sending import (
@@ -45,6 +51,7 @@ from screening.sending import (
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
+from screening.twilio_api import TwilioClient, TwilioSender
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +75,11 @@ class TickOutcome:
 
 
 async def run_tick(
-    engine: Engine, settings: Settings, clock: Clock, senders: Senders
+    engine: Engine,
+    settings: Settings,
+    clock: Clock,
+    senders: Senders,
+    gateway: ModelGateway | None = None,
 ) -> list[TickOutcome]:
     """Send everything due now. Each row is handled in its own transaction."""
     async with _tick_lock:
@@ -77,7 +88,7 @@ async def run_tick(
             ids = [item.id for item in due.due_now(session, now) if item.id is not None]
         outcomes: list[TickOutcome] = []
         for item_id in ids:
-            outcome = await _run_item(engine, item_id, settings, clock, senders, now)
+            outcome = await _run_item(engine, item_id, settings, clock, senders, now, gateway)
             if outcome is not None:
                 outcomes.append(outcome)
         return outcomes
@@ -90,6 +101,7 @@ async def _run_item(
     clock: Clock,
     senders: Senders,
     now: datetime,
+    gateway: ModelGateway | None,
 ) -> TickOutcome | None:
     try:
         with Session(engine) as session:
@@ -98,10 +110,14 @@ async def _run_item(
                 return None
             kind, candidate_id = item.kind, item.candidate_id
             phone = _phone(session, candidate_id)
-        if kind != due.NUDGE:
+        if kind not in (due.NUDGE, due.STALL_RETRY):
             return _finish(engine, item_id, clock, now, "unknown_kind")
         if phone is None:
             return _finish(engine, item_id, clock, now, "no_candidate")
+        if kind == due.STALL_RETRY:
+            if gateway is None:
+                return None  # left for a tick that can call the model
+            return await _retry_turn(engine, item_id, settings, clock, senders, gateway)
         async with phone_lock(phone):
             return await _send_nudge(engine, item_id, settings, clock, senders, now)
     except Exception:
@@ -164,6 +180,35 @@ async def _send_nudge(
                            sent_via=sent.sent_via, cost_usd=sent.cost_usd)  # fmt: skip
 
 
+async def _retry_turn(
+    engine: Engine,
+    item_id: int,
+    settings: Settings,
+    clock: Clock,
+    senders: Senders,
+    gateway: ModelGateway,
+) -> TickOutcome | None:
+    """Run a stall_retry row's message again. The turn takes the phone lock and closes the row
+    in its own save transaction."""
+    with Session(engine) as session:
+        item = session.get(DueItem, item_id)
+        assert item is not None
+        message_id = int(item.payload["message_id"])
+    sent = await run_stored_turn(engine, message_id, gateway=gateway, senders=senders,
+                                 settings=settings, clock=clock,
+                                 retry_item_id=item_id)  # fmt: skip
+    with Session(engine) as session:
+        item = session.get(DueItem, item_id)
+        assert item is not None
+        if item.done_at is None:
+            # Every path through the turn closes the row; this guards a tick that would
+            # otherwise find it due again straight away.
+            return _finish(engine, item_id, clock, clock.now(), "not_run")
+        outcome = str(item.payload.get("outcome"))
+    return TickOutcome(item_id, item.kind, item.candidate_id, outcome,
+                       sent_via=sent.send.sent_via if sent else None)  # fmt: skip
+
+
 def _phone(session: Session, candidate_id: int | None) -> str | None:
     if candidate_id is None:
         return None
@@ -188,32 +233,46 @@ def _finish(
         return TickOutcome(item_id, item.kind, item.candidate_id, outcome)
 
 
-def make_senders(settings: Settings) -> Senders:
-    """The senders the app runs with. Free text is recorded until the Twilio sender lands with
-    the webhook; templates are simulated, since no real template sender exists yet."""
+def make_senders(
+    settings: Settings, client: TwilioClient | None = None, *, allow_recording: bool = False
+) -> Senders:
+    """The senders the app runs with, picked by ``text_sender``. Free text goes through Twilio,
+    or is only recorded (tests, evals, and a local run with ``allow_recording`` and no Twilio
+    account). Templates are simulated, since the sandbox can't send ours."""
     if not settings.simulated_templates:
         raise RuntimeError(
             "simulated_templates is off but no real template sender exists yet; turn it on "
             "(docs/decisions/sender-interface-and-simulated-templates.md)"
         )
-    return Senders(text=RecordingSender(), template=SimulatedTemplateSender(settings))
+    template = SimulatedTemplateSender(settings)
+    if settings.text_sender == "recorded" or (client is None and allow_recording):
+        return Senders(text=RecordingSender(), template=template)
+    if client is None:
+        raise RuntimeError("text_sender is twilio but no Twilio account is set")
+    return Senders(text=TwilioSender(client, settings), template=template)
 
 
 def start_scheduler(
-    engine: Engine, settings: Settings, clock: Clock, senders: Senders
+    engine: Engine,
+    settings: Settings,
+    clock: Clock,
+    senders: Senders,
+    gateway: ModelGateway | None = None,
 ) -> AsyncIOScheduler:
     """Start the interval tick. Call from inside the running event loop (the app's start-up).
 
-    The first tick runs at once, so anything that fell due while the app was down goes out
-    straight away. APScheduler's own timing is real time, not the test clock: a jump runs its
-    own tick, so the interval never needs to know about the offset.
+    Messages whose turn a restart cut off get a retry row first. The first tick runs at once,
+    so those, and anything that fell due while the app was down, go out straight away.
+    APScheduler's own timing is real time, not the test clock: a jump runs its own tick, so
+    the interval never needs to know about the offset.
     """
+    stall_retry.queue_interrupted(engine, settings, clock)
     scheduler = AsyncIOScheduler()
     scheduler.add_job(
         run_tick,
         "interval",
         seconds=settings.scheduler_tick_seconds,
-        args=[engine, settings, clock, senders],
+        args=[engine, settings, clock, senders, gateway],
         id="due_items_tick",
         max_instances=1,
         coalesce=True,
@@ -224,13 +283,17 @@ def start_scheduler(
 
 
 def scheduler_lifespan(
-    engine: Engine, settings: Settings, clock: Clock, senders: Senders
+    engine: Engine,
+    settings: Settings,
+    clock: Clock,
+    senders: Senders,
+    gateway: ModelGateway | None = None,
 ) -> Callable[[], AbstractAsyncContextManager[None]]:
     """A start-up and shutdown hook for the web app: the tick runs while the app does."""
 
     @asynccontextmanager
     async def lifespan() -> AsyncIterator[None]:
-        scheduler = start_scheduler(engine, settings, clock, senders)
+        scheduler = start_scheduler(engine, settings, clock, senders, gateway)
         try:
             yield
         finally:
