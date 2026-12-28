@@ -8,6 +8,8 @@ Effort is rough: S (hours), M (a day), L (several days).
 
 | Idea | Client problem it solves | Effort | Status | Link |
 |---|---|---|---|---|
+| Full naturalness judge: run on every scenario and simulated chat, judge with a non-Claude model, and calibrate its scores against a sample rated by people | The v1 judge only covers a subset and is Claude judging Claude, so it may go easy on scripted replies | M | v2. v1 runs a light judge on a subset with exact checks primary | [agent architecture](decisions/agent-architecture-state-machine.md) |
+| Ask two short questions per message (`max_questions_per_message` 2), rolled out as an A/B test on completion time and drop-off | Fewer turns to finish a screening | S | v2. The setting exists, left at 1 in v1 | [agent architecture](decisions/agent-architecture-state-machine.md) |
 | Masked calls: "Call" makes Twilio ring the recruiter, then bridges to the candidate from a company number | Recruiters on personal phones don't expose their own number | M | First add-on after the gate | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
 | Weekly recruiter digest on WhatsApp (sign-ups, calls done, conversion versus last week) | Keeps the team pointed at the numbers without opening the portal | S | After the gate. Totals only | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
 | Read-only recruiter WhatsApp assistant ("who's next?", "my calls today") | Quick answers on the go | M | v2. Counts, times and links only, every action stays in the portal | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) |
