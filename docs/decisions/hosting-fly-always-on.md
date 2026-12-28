@@ -3,7 +3,7 @@ title: Host on one always-on Fly.io machine in Frankfurt
 status: proposed
 date: 2026-12-27
 basis: Evidence + Judgment + Assumption
-backed_by: [../investigations/hosting.md]
+backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
 settings: none
 ---
 # Host on one always-on Fly.io machine in Frankfurt
