@@ -168,7 +168,7 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Python tooling | Python 3.13, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |
 
 ## Pilot upgrade path
-**Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for monitoring. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).
+**Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for errors and alerts, Langfuse for prompts and evals. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).
 
 **The order is fixed, because the first two block the third:**
 ```mermaid

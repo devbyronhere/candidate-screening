@@ -456,9 +456,21 @@
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
-- **Not:** Sentry or Logfire. Another processor of personal data.
+- **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)
+
+### Observability for the pilot: Sentry plus Langfuse · Chosen
+- **I chose:** two hosted tools for the pilot, split by job. Sentry for errors, our own step timings and Slack alerts. Langfuse for the Claude calls, scores on real conversations, prompt versions and comparing eval runs. Neither in the MVP.
+- **Because:**
+  - The biggest pilot risk is a silent failure: a background turn crashes and the candidate gets no reply. Sentry is best at catching that and telling us within minutes, for about $29 a month in its EU region.
+  - Langfuse covers what Sentry doesn't: how real conversations score over time, and which prompt version did better. It sits beside the pytest evals, not instead of them.
+  - They don't overlap if the spans are split: model calls go to Langfuse only, so nothing is stored twice.
+  - Both build on what exists: our trace tables, and the Anthropic SDK's own spans, which carry no message text.
+- **Not:** Logfire or PostHog. Logfire overlaps Sentry, and its Anthropic tracing can't drop message text. PostHog's funnels duplicate our own event table, and it costs the most. Not three tools, since Sentry, Logfire and PostHog do the same job.
+- **What to say:** "For the pilot I'd add Sentry for crashes and alerts, and Langfuse for prompts and evals. Each does what it's best at, and I'd split the spans so nothing's stored twice. Message text stays off in both, in EU regions, under a data agreement with the client. Not in the MVP, because any hosted tool is another processor of candidate data."
+- **Would change if:** the client already uses one of these tools, or won't sign a second data agreement. Then Sentry alone.
+- **Detail:** [observability tools](investigations/observability-tools.md), [evals in pytest](decisions/evals-pytest-yaml-scenarios.md)
 
 ### Python 3.13 with uv, ruff and pytest · Agreed
 - **I chose:** Python 3.13, uv, ruff, pytest and a `src/` layout.

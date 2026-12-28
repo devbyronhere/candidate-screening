@@ -21,7 +21,7 @@ Status: proposed, waiting on Byron's review in the technical decisions review pa
 |---|---|---|---|
 | **A. Redacted structured logs, signature check, secrets in env** | Covers the common review questions; no extra service | Debugging needs the database, not logs | Ours |
 | B. Plain logs | Easy debugging | Personal data in logs | Never with real data |
-| C. Add Sentry or Logfire | Great visibility | Another processor of personal data | The pilot, with a data agreement |
+| C. Add a hosted tool | Great visibility | Another processor of personal data | The pilot, with a data agreement: Sentry plus Langfuse, chosen 28 Dec ([observability tools](../investigations/observability-tools.md)) |
 
 ## Chosen and why
 **A.**

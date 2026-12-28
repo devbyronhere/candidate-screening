@@ -13,7 +13,8 @@ superseded_by: none
 ## At a glance
 - **Suggest Sentry if** the biggest pilot risk is a silent failure (a background turn crashes and a candidate gets no reply) and we want to hear about it in Slack within minutes. **Suggest Logfire if** the main pilot work is tuning (timeouts, cost, prompts) and someone will write SQL over spans. **Suggest PostHog only if** the client already uses it or wants product analytics on the recruiter portal.
 - **We assumed** silent failures matter more than ad hoc analysis, and that our own `turn_trace` and `event` tables already give us the funnel and the tuning numbers. **So we chose Sentry** (Team plan, EU region in Frankfurt), with message text never sent.
-- **One tool is enough.** All three cover errors, traces and alerts well enough for a pilot. Running two or three would duplicate the same spans to more processors of candidate data. The owner's view holds.
+- **One of these three is enough.** All three cover errors, traces and alerts well enough for a pilot. Running two or three would duplicate the same spans to more processors of candidate data. The owner's view holds.
+- **Plus Langfuse, chosen by Byron on 28 Dec.** Langfuse does a different job (prompt versions, scores, eval runs) and has no error tracking, so it joins Sentry rather than replacing it. Split the spans so nothing is stored twice: Sentry gets errors, our own step timings and alerts; Langfuse gets the Claude calls and scores. Message text off in both, EU regions, a data agreement for each. About $29 plus about $143 a month at pilot volume. See [also considered: Langfuse](#also-considered-langfuse) and [evals in pytest](../decisions/evals-pytest-yaml-scenarios.md). Judgment.
 - **Not in the MVP.** Any hosted tool is another processor of candidate data and needs a data agreement with the client.
 - **Strength:** Moderate. Read from public docs and pricing pages on 28 Dec 2026, none tried. Volumes are our estimate.
 
@@ -122,7 +123,8 @@ Thresholds are starting points (Judgment). Our own latency test and pilot traces
 - **What it is:** open-source LLM observability, OTel based. Takes the Anthropic SDK through OpenTelemetry instrumentation (Evidence, [Langfuse Anthropic](https://langfuse.com/integrations/model-providers/anthropic)).
 - **Licence and hosting:** MIT except the `ee` folders (Evidence, [LICENSE](https://github.com/langfuse/langfuse/blob/main/LICENSE)). Self-host needs Postgres, ClickHouse, Redis and S3 storage, a lot for one Fly machine (Evidence, [self-hosting](https://langfuse.com/self-hosting)). EU cloud region.
 - **Cost:** a unit is each trace, observation or score. About 8 units a turn = 1.6M units, about $143 a month on Core ($29 plus overage) (Evidence for prices, [Langfuse pricing](https://langfuse.com/pricing); Assumption for units per turn).
-- **Verdict:** better than all three for prompt work (evals, prompt versions, scores), but no error tracking. It would be a second tool, not the one. Revisit if prompt tuning becomes the main pilot job (Judgment).
+- **Verdict:** better than all three for prompt work (evals, prompt versions, scores), but no error tracking. It would be a second tool, not the one (Judgment).
+- **Update, 28 Dec:** Byron chose it as that second tool, beside Sentry, once Langfuse was planned for the pilot evals. The pair splits by job, so it doesn't go against "one of the three is enough".
 
 ## Evidence by tool
 All read on 28 Dec 2026.
