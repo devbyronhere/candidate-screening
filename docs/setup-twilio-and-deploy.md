@@ -31,7 +31,7 @@ your phone ──WhatsApp──► Twilio sandbox ──POST──► https://<h
 | `SESSION_SECRET` | Make one: `openssl rand -hex 32` |
 | `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32`. Keep the same one for a database: a new key gives the same phone a different hash |
 
-The app refuses to start if `SESSION_SECRET`, `PHONE_HASH_KEY` or a Twilio one is missing.
+The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or if only one of the two Twilio ones is set. With neither Twilio one it starts with the webhook off and logs a warning, so check both are there.
 
 - Locally: put them in `.env` (git ignores it) and `set -a; source .env; set +a` in the terminal you start the app from.
 - On Railway: the service's **Variables** tab.

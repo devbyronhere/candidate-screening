@@ -89,13 +89,12 @@ Six small probe calls on Haiku 5.5, each with the user message "Hola, soy Ana".
 - **Smallest fix.** Add input and output tokens to `Attempt`, filled in `llm/caller.py` from `message.usage`. Then a live round prices itself from its cassettes.
 - **How we'd know.** A caller unit test with a fake usage block checks the numbers land on the attempt.
 
-## Projected cost of a full live round
-**Basis: Assumption**, over-estimated on purpose, until a real round measures it.
+## Cost of a full live round
+**Basis: Evidence** for the cost per run (measured 29 Dec, once the extraction fix was in), **Judgment** for the round.
 
-- **Measured.** System prompts are 658 tokens (extract) and 662 (reply). A 28-field schema with no system prompt costs about 1,100 input tokens.
-- **Assumed per call.** 3,000 input tokens (system, schema, history, the turn) and 500 output tokens (thinking counts toward output).
-- **Per run.** About 20 turns, 2 calls each: 120,000 in and 20,000 out, so about $0.022 at Haiku 5.5 prices ($0.10 in, $0.50 out per million).
-- **Full round.** 158 runs comes to about $3.50, under a $5 cap. Fallback calls to Sonnet 5.6 ($2 in, $10 out) are the main risk. Measure the first run before batching.
+- **Per run.** About $0.015, priced from the tokens each call reports (Haiku 5.5 at $0.10 in and $0.50 out per million).
+- **Full round.** 158 runs at that price comes to about $2.40. Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
+- **Before it was measured** we guessed $0.022 a run and $3.50 a round, on purpose a bit high.
 
 ## Cost
 **Basis: Evidence** for the token counts, **Assumption** that 400s aren't billed.

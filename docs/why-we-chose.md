@@ -385,6 +385,7 @@
   - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
   - A production sender needs Meta business verification, which "can take several weeks".
   - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
+  - I left the test clock on in config because the hand-in is the demo. Production sets `test_clock_enabled` to false (29 Dec, agreed, Byron is reviewing it).
 - **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is real. After 24 hours only Meta-approved templates are allowed, and the sandbox can't send ours, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
 - **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
 - **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
@@ -433,7 +434,8 @@
 - **What to say:** "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
 - **Not:** magic links. Need an email provider and are awkward for reviewers.
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
-- **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a cookie alone can't be taken back, so a copied cookie worked for 7 days. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
+- **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a copied cookie working for 7 days isn't acceptable, even on a demo, and a cookie alone can't be taken back. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
+- **Where the secrets live (29 Dec, agreed, Byron is reviewing it):** I chose to keep the demo account's argon2 hash in config because recruiters are seeded from there and the password is long and random, so the hash is no use to anyone. The signing key is always an environment variable. I dropped the local-dev switch because a switch that loosens security can end up on in a deploy.
 - **What to say about revoking:** "The cookie only carries a session id. The server keeps a hashed copy, so logging out, or logging out everywhere, kills even a stolen cookie, and a database leak gives no live sessions."
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)

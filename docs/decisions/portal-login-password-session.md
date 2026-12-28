@@ -17,9 +17,14 @@ Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SS
   - **CSRF tokens:** a hidden code on every form, so another site can't make a logged-in recruiter's browser submit one.
 - **How it ties in:** the CSRF tokens are the one CSRF layer agreed for the portal, admin and upload form; the cookie is the one session the portal and SQLAdmin share; the admin and recruiter roles ride on that session, which is how the Test clock panel stays admin-only.
 - **Agreed:** A. Standard and well tested, and secure enough for synthetic data.
+- **Turning point on sessions (reason agreed 29 Dec 2026, Byron is reviewing it on the decisions review page and may change it):** revoking was first left for the pilot, then built the same day, because a copied cookie working for 7 days isn't acceptable, even on a demo.
 
 ## Where the secrets live
-- The session signing key and the demo accounts' passwords are Railway variables, never in the repo ([hosting](hosting-railway-always-on.md), [logging and privacy](logging-security-privacy.md)). Recruiter names and roles are seeded from config; only their argon2 hashes are stored.
+Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+
+- **The session signing key** is a Railway variable, never in the repo ([hosting](hosting-railway-always-on.md), [logging and privacy](logging-security-privacy.md)). There's no way to start without one: a local run makes a random one on the command line. The old `PORTAL_LOCAL_DEV` switch is gone, since a switch that loosens security can end up on in a deploy.
+- **Recruiters live in config** (`config/portal.yaml`): name, role and the argon2 hash of the password. The password itself is nowhere in the repo or on Railway.
+- **The demo hash is public if the repo is**, so the demo password is long and random. Guessing it from an argon2 hash isn't practical, and the data behind it is synthetic (Judgment).
 - The demo password goes in the hand-in notes for reviewers.
 
 ## At a glance
@@ -55,7 +60,7 @@ Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SS
 
 ## Update: login lockout and HSTS (agreed by Byron, 28 Dec)
 **TL;DR:** the portal build left two gaps. Byron asked for both to be closed. Session revoking was first left for the pilot, then built the same day (next section).
-- **Login lockout:** after `login_max_failures` (5) wrong passwords for one username within `login_lockout_minutes` (15), that username is refused for 15 minutes without the password being checked. A good login clears the count. Counted per username, not per IP, because many recruiters behind one office or proxy address could share an IP. Kept in memory, which suits the single always-on service; a restart clears it (Judgment).
+- **Login lockout:** after `login_max_failures` (5) wrong passwords for one username within `login_lockout_minutes` (15), that username is refused for 15 minutes without the password being checked. A good login clears the count. Counted per username, not per IP, because many recruiters behind one office or proxy address could share an IP. Kept in memory, which suits the single always-on service; a restart clears it (Judgment). Each try counts before its password is checked, so a burst sent at once gets no extra guesses, and it runs on real time, so a test clock jump can't end a lockout.
 - **HSTS:** every response tells the browser to use HTTPS only for this host for `hsts_max_age_days` (365). No `includeSubDomains`, since the Railway host is a subdomain we don't own.
 - **Built 28 Dec (Byron's call):** revoking a session on the server. It was first left for the pilot, since the session lived entirely in the signed cookie and a copied cookie worked until it expired. Byron asked for it now. How it works is in the next section.
 
@@ -77,7 +82,8 @@ logout ──► this row revoked          "Log out everywhere" ──► every 
 - **No `last_seen_at`:** keeping it would mean a database write on every click, and nothing reads it yet. Expiry runs from `created_at`. Add it, throttled by a setting, if a "your sessions" list is ever wanted (Judgment).
 - **Cost:** one primary-key read per request. Fine for one always-on service on SQLite or Postgres (Judgment).
 - **Old cookies:** a cookie from before this change has no session id, so it simply means logged out.
-- **Tests** in `tests/test_web.py`: a copied cookie stops working after logout, "Log out everywhere" ends other sessions of that recruiter only and needs the CSRF token, an expired session is refused, a test clock jump doesn't expire one, and the id is stored hashed.
+- **Logging in again** ends the session that browser had, so a copy of the old cookie dies too.
+- **Tests** in `tests/test_web.py`: a copied cookie stops working after logout and after a new login, "Log out everywhere" ends other sessions of that recruiter only and needs the CSRF token, an expired session is refused, a test clock jump doesn't expire one, and the id is stored hashed.
 
 ## Risks
 - Low with synthetic data. Hand-rolled login must not reach real candidate data without SSO or a review. See [risks](../risks.md).
