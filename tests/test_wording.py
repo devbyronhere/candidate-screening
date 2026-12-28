@@ -9,7 +9,13 @@ from conftest import Chat, ex
 from screening.agent.machine import pending_step, readback_facts
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.agent.wording import Wording, fallback_text, format_readback, nudge_text
+from screening.agent.wording import (
+    Wording,
+    fallback_text,
+    format_grid,
+    format_readback,
+    nudge_text,
+)
 from screening.settings import load_settings
 from screening.twilio_api import QUICK_REPLY_MAX_TITLE
 from screening.vocab import Country, Language, Reason, Status
@@ -130,6 +136,25 @@ def test_plan_questions_use_mexican_wording_in_mexico(gate):
 
 def _readback(state: CandidateState) -> str:
     return format_readback(readback_facts(state), state)
+
+
+def test_a_run_of_days_with_the_same_shifts_is_said_as_a_range():
+    both = ["lunch", "dinner"]
+    week = {day: both for day in ("mon", "tue", "wed", "thu", "fri")} | {"sun": ["lunch"]}
+    assert format_grid(week, "es", "ES") == "lunes a viernes comida y cena, domingo comida"
+    assert format_grid(week, "en", "ES") == "Monday to Friday lunch and dinner, Sunday lunch"
+    pair = {"sat": both, "sun": both}
+    assert format_grid(pair, "es", "ES") == "sábado comida y cena, domingo comida y cena"
+    assert format_grid({"mon": both, "tue": both, "thu": both}, "es", "ES").count(",") == 2
+
+
+def test_the_readback_names_the_delivery_apps_not_their_ids(settings):
+    state = _state()
+    state.fields.experience_years = 2
+    state.fields.experience_platforms = list(settings.experience_platforms)
+    text = format_readback(readback_facts(state), state)
+    assert "Just Eat" in text
+    assert "_" not in text
 
 
 def test_the_readback_says_store_vehicle_only_when_a_store_can_lend_one(settings):

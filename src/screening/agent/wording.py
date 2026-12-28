@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from functools import cache
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -69,13 +70,19 @@ def format_date(value: date, language: Language) -> str:
 
 
 def format_grid(grid: dict[str, list[str]], language: Language, country: Country) -> str:
+    """The days and shifts in words. Three or more days in a row with the same shifts are said as
+    a range ("lunes a viernes comida y cena"): a full week is too long for a message otherwise."""
     w = Wording.default()
     joiner = f" {w.label('joiners', 'and', language, country)} "
     parts = []
-    for day in WEEKDAYS:
-        if day in grid:
-            slots = joiner.join(w.label("slots", s, language, country) for s in grid[day])
-            parts.append(f"{w.label('days', day, language, country)} {slots}")
+    for slots, run in groupby(WEEKDAYS, key=grid.get):
+        if slots is None:
+            continue
+        names = [w.label("days", day, language, country) for day in run]
+        if len(names) >= 3:
+            names = [f"{names[0]} {w.label('joiners', 'to', language, country)} {names[-1]}"]
+        shifts = joiner.join(w.label("slots", s, language, country) for s in slots)
+        parts += [f"{name} {shifts}" for name in names]
     return ", ".join(parts)
 
 
@@ -114,7 +121,8 @@ def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
         lines.append(f"• {label('start')}: {start}")
     years = facts.get("experience_years")
     if years is not None:
-        apps = ", ".join(facts.get("experience_platforms") or [])
+        platforms = facts.get("experience_platforms") or []
+        apps = ", ".join(w.label("platforms", p, lang, country) for p in platforms)
         unit = label("year" if years == 1 else "years")
         exp = f"{years:g} {unit}" + (f" ({apps})" if apps else "")
         lines.append(f"• {label('experience')}: {exp}")
@@ -201,6 +209,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
     elif step.reask_reason is not None:
         key = f"{step.id}.{step.reask_reason}"
+    elif step.name_country:
+        key = f"{step.id}.name_country"
     if not step.upload_link and w.has(f"{key}.no_link"):
         key = f"{key}.no_link"
     return w.text(key, state.language, state.country, **parts)

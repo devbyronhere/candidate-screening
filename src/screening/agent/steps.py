@@ -36,6 +36,7 @@ class Step(BaseModel):
     outcome: Status | None = None
     outcome_reason: Reason | None = None
     upload_link: bool = False
+    name_country: bool = False  # this message has to say which country the jobs are in
 
     @property
     def length_key(self) -> str:
@@ -68,6 +69,10 @@ FIELD_OF_STEP: dict[str, str] = {
     "start_date": "start_date",
     "experience": "experience_years",
 }
+
+# The questions about where they are. The first one to go out names the country we took from their
+# number, so a wrong guess gets corrected (docs/decisions/country-from-phone-number.md).
+PLACE_STEPS = ("location", "store_choice", "commute_offer")
 
 # Yes or no steps, and what a "yes" confirms.
 CONFIRM_STEPS: dict[str, str] = {

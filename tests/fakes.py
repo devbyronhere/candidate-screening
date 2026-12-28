@@ -98,7 +98,9 @@ class FakeGateway:
             value = self.replies.pop(0)
         else:
             step = request.step
-            value = Reply(text=f"[{step['id']}]", asks=[step["id"]], language="es", acknowledges=[])
+            country = f"{request.parts['country_name']} " if step["name_country"] else ""
+            text = f"{country}[{step['id']}]"
+            value = Reply(text=text, asks=[step["id"]], language="es", acknowledges=[])
         return _result("reply", value)
 
 

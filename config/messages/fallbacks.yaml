@@ -67,6 +67,18 @@ location:
   es: "¿Dónde vives? Me vale el código postal o el barrio."
   es-MX: "¿Dónde vives? Me sirve el código postal o la colonia."
   en: "Where do you live? Your postcode or neighbourhood is fine."
+# The first question about where they are names the country, so they can put us right.
+location.name_country:
+  es: "Los puestos son en {country_name}. ¿Dónde vives? Me vale el código postal o el barrio."
+  es-MX: "Los puestos son en {country_name}. ¿Dónde vives? Me sirve el código postal o la colonia."
+  en: "These jobs are in {country_name}. Where do you live? Your postcode or neighbourhood is fine."
+store_choice.name_country:
+  es: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
+  es-MX: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
+  en: "These stores in {country_name} are near you:\n{stores}\nAre all of them OK, or would you like to choose?"
+commute_offer.name_country:
+  es: "No tenemos tiendas muy cerca de ti. La más cercana en {country_name} es {nearest_name}, a {nearest_km} km. ¿Te vendría bien ir hasta allí?"
+  en: "We don't have stores very close to you. The nearest in {country_name} is {nearest_name}, {nearest_km} km away. Would getting there work for you?"
 store_choice:
   es: "Estas tiendas te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
   es-MX: "Estas tiendas te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
@@ -275,9 +287,17 @@ readback:
   experience: {es: "Experiencia", en: "Experience"}
   year: {es: "año", en: "year"}
   years: {es: "años", en: "years"}
+platforms:
+  glovo: {es: "Glovo", en: "Glovo"}
+  just_eat: {es: "Just Eat", en: "Just Eat"}
+  uber_eats: {es: "Uber Eats", en: "Uber Eats"}
+  rappi: {es: "Rappi", en: "Rappi"}
+  didi_food: {es: "DiDi Food", en: "DiDi Food"}
+  deliveroo: {es: "Deliveroo", en: "Deliveroo"}
 joiners:
   and: {es: "y", en: "and"}
   or: {es: "o", en: "or"}
+  to: {es: "a", en: "to"}
 
 days:
   mon: {es: "lunes", en: "Monday"}

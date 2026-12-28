@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
-from conftest import ex, make_settings
+from conftest import Chat, ex, make_settings
 from fakes import FakeGateway
-from screening.agent.extraction import MemoryOp
+from screening.agent.extraction import MemoryOp, ShiftGrid
 from screening.agent.machine import Inbound
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
@@ -201,6 +202,7 @@ async def test_store_list_placeholder_is_filled_by_code(settings):
     state.fields.full_name = "Lucía Ferrer Gil"
     state.fields.age_18_plus = True
     state.fields.right_to_work = "yes"
+    state.progress.country_named = True  # the question about where they live said it
     reply = _reply("Estas tiendas te quedan cerca:\n{stores}\n¿Te valen todas?", "store_choice")
     gateway = FakeGateway(extractions=[ex(location_text="28010")], replies=[reply])
     result = await _turn(state, "28010", gateway, settings)
@@ -415,6 +417,82 @@ def test_memory_ops_add_resolve_and_trim():
                        time_frame=None, flag=None)  # fmt: skip
     apply_memory_ops(state, [resolve], now, settings)
     assert state.memory.items[0].status == "resolved"
+
+
+async def test_the_first_question_about_where_they_are_names_the_country(settings):
+    state = _state(last_step="right_to_work")
+    state.fields.full_name, state.fields.age_18_plus = "Ana López Ruiz", True
+    says_it = ex(right_to_work="yes", right_to_work_basis="citizen")
+    silent = _reply("¿En qué código postal vives?", "location")
+    result = await _turn(state, "sí", FakeGateway([says_it], [silent, silent]), settings)
+    assert result.problems == ["country_not_named"]
+    assert "España" in result.text  # the pre-written question, which names it
+    # Said once: the next question about the area doesn't repeat it.
+    again = await _turn(result.state, "por ahí", FakeGateway([ex()], [silent]), settings)
+    assert not again.used_fallback
+    # They live in the other country: the new one is named, and the old answers are asked again.
+    moved = await _turn(result.state, "en Ciudad de México", FakeGateway(
+        [ex(location_text="Ciudad de México")]), settings)  # fmt: skip
+    assert moved.state.country == "MX"
+    assert not moved.state.progress.country_named
+
+
+async def test_emoji_only_stay_in_the_hello_and_the_outcome(settings):
+    hello = _reply("¡Hola! 👋🏽 Soy una IA 🙂. ¿Cómo te llamas?", "full_name")
+    first = await _turn(_state(), "hola", FakeGateway([ex()], [hello]), settings)
+    assert first.text == "¡Hola! 👋🏽 Soy una IA. ¿Cómo te llamas?"
+    later = _reply("Jaja, te entiendo 😊 ¿Tienes 18 años o más? ❤️", "age_18_plus")
+    second = await _turn(
+        first.state, "Ana López Ruiz", FakeGateway([ex(full_name="Ana López Ruiz")], [later])
+    )
+    assert second.text == "Jaja, te entiendo ¿Tienes 18 años o más?"
+    assert not second.used_fallback
+
+
+async def test_the_options_code_inserts_count_towards_the_length(settings):
+    state = _state(last_step="vehicle_type")
+    state.fields = state.fields.model_copy(update={
+        "full_name": "Ana López Ruiz", "age_18_plus": True, "right_to_work": "yes",
+        "postcode": "28010", "stores_chosen": "all", "own_vehicle": True,
+    })  # fmt: skip
+    gateway = FakeGateway([ex(vehicle_type="motorbike")])
+    result = await _turn(state, "una moto", gateway, settings)
+    assert result.step is not None
+    assert result.step.id == "licence_class"
+    request = gateway.reply_requests[0]
+    assert request.max_chars == settings.reply_max_chars - len(request.parts["options"])
+    # The same for a read-back: the message as they get it stays within its limit.
+    chat = Chat(settings)
+    grid = ShiftGrid(mon=None, tue=None, wed=None, thu=None, fri=None, sat=["lunch"], sun=None)
+    answers: tuple[dict[str, Any], ...] = (
+        {"full_name": "Ana López Ruiz"}, {"age_18_plus": True}, {"right_to_work": "yes"},
+        {"location_text": "28010"}, {"button": "store_all"},
+        {"own_vehicle": True, "vehicle_type": "moped"}, {"licence_class": "AM"},
+        {"insured_for_rider": "yes"}, {"availability": "weekends"},
+        {"preferred_schedule": "flexible"}, {"shift_grid": grid},
+        {"confirmation": "yes"}, {"start_date_text": "18 de enero"}, {"confirmation": "yes"},
+    )  # fmt: skip
+    for answer in answers:
+        chat.say(**answer)
+    assert chat.asks == "experience"
+    long = _reply("a" * 400 + " {readback} ¿Es correcto?", "confirm")
+    gateway = FakeGateway([ex(experience_years=2, experience_platforms=["glovo"])], [long, long])
+    result = await _turn(chat.state, "dos años", gateway, settings)
+    assert result.problems == ["too_long"]
+    assert len(result.text) <= settings.reply_max_chars_by_step["confirm"]
+
+
+async def test_a_store_given_up_front_still_gets_the_country_named(settings):
+    state = _state(last_step="right_to_work")
+    state.fields.full_name, state.fields.age_18_plus = "Ana López Ruiz", True
+    said = ex(right_to_work="yes", right_to_work_basis="citizen", location_text="28010")
+    inline = _reply("Gracias. Estas son en España: {stores} ¿Te valen todas?", "store_choice")
+    result = await _turn(state, "sí, vivo en 28010", FakeGateway([said], [inline]), settings)
+    assert not result.used_fallback
+    lines = result.text.split("\n")
+    assert lines[0] == "Gracias. Estas son en España:"  # the list gets lines of its own
+    assert lines[1].startswith("1. ")
+    assert lines[-1] == "¿Te valen todas?"
 
 
 STEP_IDS = [

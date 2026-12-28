@@ -100,6 +100,7 @@ class Progress(_Model):
     clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
     clarify_availability: list[Availability] | None = None  # the same for availability
     location_unresolved: Literal["unknown", "ambiguous"] | None = None
+    country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
     upload_link_sent: bool = False
     opted_out: bool = False

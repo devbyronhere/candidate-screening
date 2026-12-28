@@ -31,6 +31,7 @@ from screening.agent.steps import (
     AVAILABILITY,
     CONFIRM_STEPS,
     FIELD_OF_STEP,
+    PLACE_STEPS,
     SCHEDULE,
     STORE_CHOICE,
     YES_NO,
@@ -384,6 +385,7 @@ def _switch_country(state: CandidateState, country: Country, applied: Applied) -
     about the other country ("the right to work in Mexico" says nothing about Spain)."""
     state.country = country
     applied.country_changed = True
+    state.progress.country_named = False
     f, p = state.fields, state.progress
     f.postcode = None
     f.stores_in_reach = []
@@ -767,6 +769,7 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
                 "insured_for_rider",
                 kind="reask",
                 options=["yes", "no"],
+                facts={"explain": "a policy may only cover its owner, or leave out deliveries"},
                 reask_reason="insurance_explicit",
             )
 
@@ -863,6 +866,8 @@ def mark_asked(state: CandidateState, step: Step) -> None:
     if step.id == "insured_for_rider" and step.reask_reason == "insurance_explicit":
         state.progress.insurance_reasked = True
         state.add_flag("reasked:insured_for_rider")
+    if step.name_country:
+        state.progress.country_named = True
     state.last_step = step.id
 
 
@@ -887,6 +892,7 @@ def _ask(
         options=options or [],
         facts=facts or {},
         reask_reason=reask_reason,
+        name_country=step_id in PLACE_STEPS and not state.progress.country_named,
     )
 
 

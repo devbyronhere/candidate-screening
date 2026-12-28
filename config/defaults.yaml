@@ -253,10 +253,10 @@ reply_max_chars:
 
 reply_max_chars_by_step:
   value:
-    confirm: 600
+    confirm: 500
     store_choice: 500
-    outcome: 500
-  reason: The read-back, the store list and outcome messages are naturally longer; counts only the model's text.
+    store_choice_numbers: 500
+  reason: The read-back and the store lists are naturally longer. The limit is for the whole message as they get it, lists included, links not. Until 29 Dec only the model's words counted and outcomes had 500, and the evals caught messages well over the design's limits.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 reply_checks:
@@ -272,6 +272,7 @@ reply_checks:
     invented_dates: enforce
     invented_urls: enforce
     upload_link: enforce
+    country_named: enforce
     step_words: shadow
     language: enforce
     other_numbers: shadow

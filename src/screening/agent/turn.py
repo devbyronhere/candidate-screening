@@ -182,9 +182,11 @@ async def _run(
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
     parts = code_parts(step, new_state)
     opening = _opening_line(new_state, step, inbound, upload_link)
-    # The opening line counts towards the message's length, so the model gets what's left.
+    # The limit is for the message as they get it, so what code adds counts and the model gets
+    # what's left. Only the upload link doesn't.
     limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
-    max_chars = limit - len(opening)
+    inserted = sum(len(parts[key]) for key in PLACEHOLDERS if key in parts)
+    max_chars = limit - len(opening) - inserted
     request = _reply_request(
         new_state, step, parts, facts.snapshot(), chat, inbound, max_chars, returning
     )
@@ -214,7 +216,7 @@ async def _run(
 
     used_fallback = reply is None
     if reply is not None:
-        raw = _with_ai_notice(reply.text, new_state)
+        raw = _with_ai_notice(_without_stray_emoji(reply.text, new_state, step), new_state)
         if len(raw) > max(max_chars, len(reply.text)):  # too long with the notice added
             raw = fallback_text(step, new_state)  # which opens with it too
             used_fallback = True
@@ -258,6 +260,26 @@ def _with_ai_notice(text: str, state: CandidateState) -> str:
         return text
     notice = Wording.default().text("ai_notice", state.language, state.country)
     return f"{notice} {_GREETING_RE.sub('', text)}"
+
+
+_EMOJI_RE = re.compile(
+    r"\s*[\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u2B55]"
+    r"[\uFE0F\u200D\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF]*"
+)
+
+
+def _without_stray_emoji(text: str, state: CandidateState, step: Step) -> str:
+    """One emoji at most, and only in the hello and the outcome (docs/design.md, section 6). Taken
+    out rather than sent back to the model: the words are fine without it."""
+    keep = 1 if state.last_step is None or step.kind == "outcome" else 0
+    seen = 0
+
+    def swap(match: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        return match.group(0) if seen <= keep else ""
+
+    return _EMOJI_RE.sub(swap, text).strip()
 
 
 def _on_its_own(key: str, state: CandidateState) -> str:
@@ -360,11 +382,17 @@ def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:
     return ReplyRequest(**{**request.__dict__, "fix": hints})
 
 
+_LISTS = ("stores", "readback")
+
+
 def _fill(text: str, parts: dict[str, str], upload_link: str | None) -> str:
     """Swap placeholders for code-built text, after the checks (so links can't trip them)."""
     values = {k: parts[k] for k in PLACEHOLDERS if k in parts}
     if upload_link:
         values["upload_link"] = upload_link
+    for key in _LISTS:  # a list starts and ends on its own line, wherever the model put it
+        text = re.sub(rf"(?<=\S)[ \t]*\{{{key}\}}", f"\n{{{key}}}", text)
+        text = re.sub(rf"\{{{key}\}}[ \t]*(?=\S)", f"{{{key}}}\n", text)
     for key, value in values.items():
         text = text.replace("{" + key + "}", value)
     return text

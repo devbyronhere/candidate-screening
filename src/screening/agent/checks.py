@@ -15,6 +15,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import get_args
 
 from screening.agent.dates import resolve_date
 from screening.agent.redaction import has_id_number
@@ -23,6 +24,7 @@ from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.agent.wording import Wording, code_parts
 from screening.settings import Settings
+from screening.vocab import Language
 
 PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
 _PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
@@ -248,6 +250,17 @@ def check_upload_link(reply: Reply, step: Step, **_: object) -> str | None:
     return None if said else "recruiter_link_missing"
 
 
+def check_country_named(reply: Reply, step: Step, state: CandidateState, **_: object) -> str | None:
+    """The first question about where they are says which country the jobs are in: it was guessed
+    from their number, and this is where they can correct it."""
+    if not step.name_country:
+        return None
+    w = Wording.default()
+    names = [w.label("countries", state.country, x, state.country) for x in get_args(Language)]
+    text = reply.text.lower()
+    return None if any(name.lower() in text for name in names) else "country_not_named"
+
+
 def check_id_requests(reply: Reply, **_: object) -> str | None:
     """Sentence by sentence, so an upload link somewhere in the message doesn't excuse asking for
     a photo in the chat. A sentence may name a document only when it sends them to the link and
@@ -353,6 +366,7 @@ CHECKS: dict[str, Callable[..., str | None]] = {
     "invented_dates": check_invented_dates,
     "invented_urls": check_invented_urls,
     "upload_link": check_upload_link,
+    "country_named": check_country_named,
     "step_words": check_step_words,
     "language": check_language,
     "other_numbers": check_other_numbers,
@@ -401,6 +415,7 @@ FIX_HINTS = {
     "upload_link_missing": "Give them {upload_link}, exactly as written, to upload documents.",
     "recruiter_link_missing": "There is no link to give yet. Say a recruiter will send them a "
     "secure link to upload their documents.",
+    "country_not_named": "Say in passing which country the jobs are in, using country_name.",
     "wrong_language": "Write the whole message in the given language, whatever the chat so far "
     "or the candidate's name looks like.",
 }
