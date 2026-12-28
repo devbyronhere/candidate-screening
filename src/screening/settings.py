@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -122,6 +122,9 @@ class Settings(_Frozen):
     llm_retry_max_tokens: int = Field(gt=0)
     turn_budget_seconds: float = Field(gt=0)
     holding_message_after_seconds: float = Field(gt=0)
+
+    # Stalled turns
+    stalled_turn_retry_minutes: tuple[Annotated[float, Field(gt=0)], ...]
 
     # Language and country
     default_language: Language

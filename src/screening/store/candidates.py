@@ -184,6 +184,39 @@ def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMess
     ]
 
 
+def history_before(
+    session: Session, candidate_id: int, message_id: int, limit: int
+) -> list[HistoryMessage]:
+    """The last ``limit`` messages before ``message_id``, oldest first: what the agent saw when
+    that message first came in, for retrying its turn."""
+    rows = session.exec(
+        select(Message)
+        .where(Message.candidate_id == candidate_id, col(Message.id) < message_id)
+        .order_by(col(Message.id).desc())
+        .limit(limit)
+    ).all()
+    return [
+        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        for m in reversed(rows)
+    ]
+
+
+def get_message(session: Session, message_id: int) -> Message | None:
+    return session.get(Message, message_id)
+
+
+def has_newer_inbound(session: Session, candidate_id: int, message_id: int) -> bool:
+    """Whether the candidate wrote again after ``message_id``."""
+    newer = session.exec(
+        select(Message.id).where(
+            Message.candidate_id == candidate_id,
+            Message.direction == "in",
+            col(Message.id) > message_id,
+        )
+    ).first()
+    return newer is not None
+
+
 def save_trace(
     session: Session,
     row: Candidate,
