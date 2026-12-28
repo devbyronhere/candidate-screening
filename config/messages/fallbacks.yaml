@@ -120,6 +120,21 @@ done:
   es: "¡Gracias! Si necesitas algo, escríbeme."
   en: "Thanks! If you need anything, just message me."
 
+# Nudges and the after-window template (docs/decisions/journey-order-booking-and-reprompts.md).
+# {name} is the candidate's first name or empty; code tidies the spacing.
+nudge.silence:
+  es: "¿Seguimos{name}? Te quedan pocas preguntas para terminar tu solicitud."
+  en: "Shall we carry on{name}? Just a few questions left to finish your application."
+nudge.before_close:
+  es: "Última llamada{name}: si respondes ahora, terminamos tu solicitud en un par de minutos."
+  en: "Last call{name}: reply now and we'll finish your application in a couple of minutes."
+template.resume_application:
+  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Responde a este mensaje para seguir donde lo dejaste."
+  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Reply to this message to pick up where you left off."
+recap_prefix:
+  es: "Seguimos donde lo dejamos."
+  en: "Let's pick up where we left off."
+
 reask_prefix:
   es: "Perdona, no lo he entendido bien."
   en: "Sorry, I didn't quite get that."

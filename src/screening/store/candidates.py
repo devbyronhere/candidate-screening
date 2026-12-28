@@ -147,11 +147,20 @@ def record_inbound(
 
 
 def record_outbound(
-    session: Session, row: Candidate, body: str, clock: Clock, *, sent_via: str, status: str
+    session: Session,
+    row: Candidate,
+    body: str,
+    clock: Clock,
+    *,
+    sent_via: str,
+    status: str,
+    template: str | None = None,
+    cost_usd: float | None = None,
 ) -> Message:
     assert row.id is not None
     message = Message(candidate_id=row.id, direction="out", body=body, status=status,
-                      sent_via=sent_via, created_at=clock.now())  # fmt: skip
+                      sent_via=sent_via, template=template, cost_usd=cost_usd,
+                      created_at=clock.now())  # fmt: skip
     session.add(message)
     session.flush()
     return message

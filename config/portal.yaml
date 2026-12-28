@@ -1,0 +1,23 @@
+# The recruiter portal: login, sessions and the candidate list.
+# Each setting has a value, a one-line reason and the decision it comes from.
+
+recruiters:
+  value:
+    # Synthetic demo account. The password is in the README's "Try the portal" section.
+    # Add a recruiter with: uv run python -m screening.web.hash_password
+    - username: demo
+      name: Demo Recruiter
+      password_hash: "$argon2id$v=19$m=65536,t=3,p=4$nvkQPb12SFxoci7iwL9rsQ$nqDM8CpzxHfjvuwGNIzMaC+/KMs3f5RTlcmhOYHWLLA"
+      admin: true
+  reason: Recruiters are seeded from config with argon2 hashes, no email provider needed; reviewers log in with the demo account.
+  decision: docs/decisions/portal-login-password-session.md
+
+session_cookie_days:
+  value: 7
+  reason: How long a recruiter stays logged in before signing in again.
+  decision: docs/decisions/portal-login-password-session.md
+
+portal_list_limit:
+  value: 200
+  reason: Most candidates the list shows at once, newest activity first; filters narrow it further.
+  decision: docs/decisions/recruiter-portal-and-whatsapp.md

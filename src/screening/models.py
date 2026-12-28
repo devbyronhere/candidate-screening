@@ -78,7 +78,11 @@ class Message(SQLModel, table=True):
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)
     status: str = Field(max_length=16)
-    sent_via: str | None = Field(default=None, max_length=16)
+    sent_via: str | None = Field(default=None, max_length=24)
+    # For template messages: which template and what it would cost, shown in the transcript
+    # beside a simulated send (docs/decisions/sender-interface-and-simulated-templates.md).
+    template: str | None = Field(default=None, max_length=48)
+    cost_usd: float | None = Field(default=None)
     created_at: datetime = _time(index=True)
 
 

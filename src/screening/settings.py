@@ -74,6 +74,41 @@ class ReplyChecks(_Frozen):
     other_numbers: CheckMode
 
 
+class InWindowNudge(_Frozen):
+    """A free nudge inside the 24 h window: after some silence, or some time before it closes."""
+
+    id: str
+    after_silence_minutes: float | None = Field(default=None, gt=0)
+    before_close_minutes: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _one_timing(self) -> InWindowNudge:
+        if (self.after_silence_minutes is None) == (self.before_close_minutes is None):
+            raise ValueError(f"nudge {self.id!r} needs exactly one of the two timings")
+        return self
+
+
+class OutsideWindowNudge(_Frozen):
+    """A paid template some time after the window closed."""
+
+    id: str
+    after_close_minutes: float = Field(ge=0)
+    template: str
+    category: str
+
+
+class StageReprompt(_Frozen):
+    in_window: bool
+    outside_window: bool
+
+
+class RecruiterConfig(_Frozen):
+    username: str = Field(min_length=1, max_length=64)
+    name: str
+    password_hash: str = Field(pattern=r"^\$argon2id\$")
+    admin: bool = False
+
+
 class Settings(_Frozen):
     # Models and calls
     llm_model: str
@@ -136,6 +171,24 @@ class Settings(_Frozen):
     database_url: str
     sqlite_busy_timeout_ms: int = Field(ge=0)
 
+    # Window, nudges, scheduler and test clock
+    whatsapp_window_hours: float = Field(gt=0)
+    in_window_nudges: tuple[InWindowNudge, ...]
+    outside_window_nudges: tuple[OutsideWindowNudge, ...]
+    reprompt_enabled_by_stage: dict[str, StageReprompt]
+    recap_after_silence_minutes: float = Field(gt=0)
+    scheduler_tick_seconds: float = Field(gt=0)
+    simulated_templates: bool
+    template_cost_usd: dict[str, float]
+    test_clock_enabled: bool
+    test_clock_presets_hours: tuple[float, ...]
+    test_clock_max_jump_hours: float = Field(gt=0)
+
+    # Recruiter portal
+    recruiters: tuple[RecruiterConfig, ...]
+    session_cookie_days: float = Field(gt=0)
+    portal_list_limit: int = Field(gt=0)
+
     @model_validator(mode="after")
     def _cross_checks(self) -> Settings:
         ids = [s.id for s in self.stores]
@@ -150,6 +203,14 @@ class Settings(_Frozen):
             ):
                 if country not in table:
                     raise ValueError(f"{name} has no entry for {country}")
+        for nudge in self.outside_window_nudges:
+            if nudge.category not in self.template_cost_usd:
+                raise ValueError(f"template_cost_usd has no price for {nudge.category!r}")
+        names = [r.username for r in self.recruiters]
+        if len(names) != len(set(names)):
+            raise ValueError("recruiter usernames must be unique")
+        if any(h > self.test_clock_max_jump_hours for h in self.test_clock_presets_hours):
+            raise ValueError("a test clock preset is longer than test_clock_max_jump_hours")
         for prefix in self.prefix_country_map:
             if not prefix.isdigit():
                 raise ValueError(f"prefix_country_map keys are digits only, got {prefix!r}")

@@ -1,0 +1,80 @@
+"""Due items: nudges and reminders the scheduler sends when their time comes
+(docs/decisions/scheduler-in-app-due-items.md). State lives in rows, so a restart loses nothing
+and the next tick sends anything overdue."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime
+
+from sqlmodel import Session, col, select
+
+from screening.agent.nudges import PlannedNudge
+from screening.models import DueItem
+
+NUDGE = "nudge"
+
+
+def replace_nudges(
+    session: Session,
+    candidate_id: int,
+    planned: Sequence[PlannedNudge],
+    based_on: datetime,
+) -> None:
+    """Drop the candidate's unsent nudges and store the new plan. Called after every message
+    from them, since each one opens a new window."""
+    pending = session.exec(
+        select(DueItem).where(
+            DueItem.candidate_id == candidate_id,
+            DueItem.kind == NUDGE,
+            col(DueItem.done_at).is_(None),
+        )
+    )
+    for item in pending:
+        session.delete(item)
+    for nudge in planned:
+        payload = {
+            "rule_id": nudge.rule_id,
+            "phase": nudge.phase,
+            "template": nudge.template,
+            "category": nudge.category,
+            "based_on": based_on.isoformat(),
+        }
+        session.add(DueItem(kind=NUDGE, candidate_id=candidate_id, due_at=nudge.due_at,
+                            payload=payload))  # fmt: skip
+
+
+def due_now(session: Session, now: datetime) -> list[DueItem]:
+    return list(
+        session.exec(
+            select(DueItem)
+            .where(col(DueItem.done_at).is_(None), DueItem.due_at <= now)
+            .order_by(col(DueItem.due_at), col(DueItem.id))
+        ).all()
+    )
+
+
+def next_due(session: Session) -> DueItem | None:
+    """The next unsent item, for the test clock's Next event button."""
+    return session.exec(
+        select(DueItem)
+        .where(col(DueItem.done_at).is_(None))
+        .order_by(col(DueItem.due_at), col(DueItem.id))
+        .limit(1)
+    ).first()
+
+
+def pending_for(session: Session, candidate_id: int) -> list[DueItem]:
+    return list(
+        session.exec(
+            select(DueItem)
+            .where(DueItem.candidate_id == candidate_id, col(DueItem.done_at).is_(None))
+            .order_by(col(DueItem.due_at))
+        ).all()
+    )
+
+
+def mark_done(session: Session, item: DueItem, now: datetime, outcome: str) -> None:
+    item.done_at = now
+    item.payload = {**item.payload, "outcome": outcome}
+    session.add(item)

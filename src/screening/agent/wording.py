@@ -116,13 +116,26 @@ def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def first_name(state: CandidateState) -> str:
+    return state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
+
+
+def nudge_text(key: str, state: CandidateState) -> str:
+    """A nudge or template, pre-written so it can never invent anything. ``key`` is
+    ``nudge.<rule id>`` or ``template.<template name>``."""
+    name = first_name(state)
+    return Wording.default().text(
+        key, state.language, state.country, name=f", {name}" if name else ""
+    )
+
+
 def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     """The exact pieces a step's message needs, as text, for the reply call and the fallback."""
     w = Wording.default()
     lang, country = state.language, state.country
     f = step.facts
     parts: dict[str, str] = {
-        "name": state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0],
+        "name": first_name(state),
         "country_name": w.label("countries", country, lang, country),
     }
     if "min_age" in f:
