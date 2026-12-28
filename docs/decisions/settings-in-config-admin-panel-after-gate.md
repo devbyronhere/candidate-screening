@@ -122,6 +122,10 @@ Every setting named so far:
 | `portal_list_limit` | 200 | Judgment | Most candidates the list shows at once, latest activity first; the page says when the cap is hit (added in the build, [recruiter portal](recruiter-portal-and-whatsapp.md)) |
 | `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (agreed, [eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_turn_gap_seconds` | 30 | Judgment | How far the eval clock moves before a scenario turn that sets no gap ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_max_message_chars` | 300 | Judgment | Longest agent message an eval accepts ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 1 | Judgment | The suite fails if fewer runs have a cassette. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_enabled` | On | Judgment | Record a trace of every turn in the database ([turn traces](turn-traces-and-event-log.md)) |

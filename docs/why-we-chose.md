@@ -108,7 +108,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
-- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("Shall we carry on? Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18".
+- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18".
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -460,6 +460,7 @@
   - The Batch API suits only single-turn tests, so multi-turn runs use the async client.
   - Recorded model calls replay, so CI runs without an API key.
   - It works well with adding Langfuse later. Langfuse traces and scores real conversations and compares eval runs, but it doesn't drive a multi-turn flow or check fields and statuses. So the scenarios stay, and Langfuse adds the reporting on top. Nothing is thrown away.
+- **What a pass means (agreed 29 Dec, Byron reviewing):** I chose to never edit a recorded model answer by hand, to label hand-written ones on the scorecard, and to name every check that didn't run, because a green eval nobody can trust is worse than a red one.
 - **Not:** promptfoo or similar, built for single prompts, not stateful multi-turn flows. Not Langfuse for the hand-in: a second hosted service (about $143 a month at pilot volume), heavy to self-host, and message text would leave our database unless turned off.
 - **What to say:** "I wrote the evals as pytest scenarios because our flow is multi-turn and stateful, and I want exact checks on fields, statuses and nudge timing. That's the part no off-the-shelf tool gives you. For the pilot I'd add Langfuse beside it, to trace and score real conversations and compare eval runs across prompt versions, with message text kept out."
 - **Would change if:** a client-supplied eval tool or labelled real conversations.

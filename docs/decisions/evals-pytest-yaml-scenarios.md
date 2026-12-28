@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar]
+settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_emoji, eval_min_replayed_runs]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 
@@ -46,6 +46,16 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - Model calls can be recorded once and replayed, so CI runs without an API key.
 - Passing runs export sample conversations to `samples/`.
 - Scenarios move time with the same [test clock](sender-interface-and-simulated-templates.md) as the demo: a step like `advance: 25h` or `advance: next_event`, then checks on what was sent and through which sender. Scenarios cover the in-window nudge (real sender), the window closing (simulated template), a reply reopening the window, and a jump during a live turn not cutting it short.
+
+## What a pass is allowed to mean
+**Agreed 29 Dec 2026** (Byron is reviewing it on the decisions review page and may change it): recorded answers are never edited by hand, and hand-written ones are labelled.
+
+- **Cassettes:** a changed prompt or scenario means recording again. Editing a recorded answer would make the eval test our guess about the model, not the model.
+- **Hand-written cassettes** are fine for testing the harness or a rule before a recording exists. The scorecard says `(hand-written cassette)`, so nobody reads it as a model result.
+- **A floor on coverage:** the suite fails if fewer than `eval_min_replayed_runs` runs have a cassette. Otherwise the replay suite could skip everything and still be green.
+- **Every message is checked,** not only the turns a file mentions: length, one question, emoji, AI notice, country wording, ID boundary, internals, unfilled placeholders, language. The language check reads the words sent, not the language the agent stored.
+- **Gaps are named.** The scorecard line ends with what wasn't checked.
+- **Model faults** (`llm_faults`) are injected below our own retry and fallback code, so a run goes through the real ladder.
 
 ## Risks
 - Model misreads fields: wording variants in scenarios catch it early. See [risks](../risks.md).
