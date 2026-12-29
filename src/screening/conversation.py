@@ -34,6 +34,7 @@ from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
+from screening.agent.steps import CONFIRM_STEPS
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.agent.wording import safe_text
 from screening.clock import Clock
@@ -243,9 +244,10 @@ async def _run_locked(
                 send_status=sent.result.status if sent else None, settings=settings, clock=clock,
             )  # fmt: skip
             if not result.stalled:
-                # Anything stored by now was written before they could read this question.
-                stored = store.transcript(session, loaded.candidate_id)
-                result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
+                if not _same_question(loaded.state, result):
+                    # Anything stored by now was written before they could read this question.
+                    stored = store.transcript(session, loaded.candidate_id)
+                    result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
                 store.save_state(session, row, result.state, settings, clock)
                 store.forget_pins(session, message)
             if sent is not None:
@@ -302,11 +304,13 @@ def _load(
         )
         media_kind = message.attachment if message.media_count else None
         state = CandidateState.model_validate(row.state)
+        early = store.sent_before_question(
+            session, message, state.progress.asked_after_message or 0
+        )
         inbound = Inbound(text=message.body, button_id=message.button_id, pin=pin,
                           media_count=message.media_count,
                           media_kind=cast("MediaKind | None", media_kind),
-                          before_question=message_id <= (state.progress.asked_after_message or 0),
-                          )  # fmt: skip
+                          before_question=early)  # fmt: skip
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
@@ -315,6 +319,24 @@ def _load(
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
         )
+
+
+def _same_question(before: CandidateState, result: TurnResult) -> bool:
+    """Whether we only repeated the question they already had ("¿cuánto pagan?" got an answer and
+    the question again), so a "sí" already on its way still answers it. Not when the message
+    changed anything, since the same step can then mean something else (the right to work in
+    another country, a read-back with a new value)."""
+    step, applied = result.step, result.applied
+    return (
+        step is not None
+        and applied is not None
+        and step.id == before.last_step
+        and step.id not in CONFIRM_STEPS
+        and step.kind != "clarify"
+        and step.reask_reason is None
+        and not applied.learned
+        and not applied.country_changed
+    )
 
 
 def _buttons(result: TurnResult) -> tuple[Button, ...]:

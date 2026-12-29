@@ -527,3 +527,47 @@ def test_database_errors_leave_the_values_out(engine):
         session.add(Message(candidate_id=999, direction="out", body=f"Hola, {NAME}",
                             status="sent", created_at=T0))  # fmt: skip
     assert NAME not in str(error.value)
+
+
+async def test_an_answer_sent_while_we_repeat_the_question_still_counts(engine, settings):
+    world = World(engine, settings)
+    await world.start()  # asked their age
+    ids = [
+        store_inbound(engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=sid,
+                      settings=settings, clock=world.clock)
+        for text, sid in (("¿Cuánto pagan?", "SM-a"), ("Sí", "SM-b"), ("Sí", "SM-c"))
+    ]  # fmt: skip
+    world.gateway.extractions += [ex(questions=["¿Cuánto pagan?"]), ex(age_18_plus=True), ex()]
+    for message_id in ids:
+        assert message_id is not None
+        await run_stored_turn(engine, message_id, gateway=world.gateway, senders=world.senders,
+                              settings=settings, clock=world.clock)  # fmt: skip
+    asked = [r.asked and r.asked["id"] for r in world.gateway.extract_requests[-3:]]
+    assert asked == ["age_18_plus", "age_18_plus", None]  # the last one: a different question
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.age_18_plus is True
+
+
+async def test_shutdown_lets_a_running_retry_save_what_it_sent(engine, settings, monkeypatch):
+    monkeypatch.setattr("screening.scheduler._tick_lock", asyncio.Lock())  # this test's loop
+    world = World(engine, settings)
+    store_inbound(engine, phone=PHONE, inbound=Inbound(text="hola"), twilio_sid="SM-cut",
+                  settings=settings, clock=world.clock)  # fmt: skip
+    sending = asyncio.Event()
+    send = world.text_sender.send
+
+    async def slow_send(message):
+        result = await send(message)
+        sending.set()
+        await asyncio.sleep(0.1)  # sent, not saved yet
+        return result
+
+    monkeypatch.setattr(world.text_sender, "send", slow_send)
+    hook = scheduler_lifespan(engine, settings, world.clock, world.senders, world.gateway)
+    async with hook():
+        await asyncio.wait_for(sending.wait(), timeout=5)
+    with Session(engine) as session:
+        assert [m.direction for m in session.exec(select(Message)).all()] == ["in", "out"]
+    async with hook():  # the next start has nothing left to send
+        await asyncio.sleep(0.1)
+    assert len(world.text_sender.sent) == 1

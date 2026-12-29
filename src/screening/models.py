@@ -96,6 +96,9 @@ class Message(SQLModel, table=True):
     # When Twilio's copy of them was deleted. Empty means it's still there, and the catch-up loop
     # tries again.
     media_deleted_at: datetime | None = _time(nullable=True)
+    # Only for a message the catch-up job found late: when it was sent. Its id is newer than it
+    # should be, so this is what says which question it could be answering.
+    sent_at: datetime | None = _time(nullable=True)
     # Unique, so a retried Twilio webhook is stored once
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)

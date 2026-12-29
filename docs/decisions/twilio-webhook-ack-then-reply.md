@@ -23,7 +23,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 | Run command | `uv run screening-serve` runs migrations, then uvicorn with the scheduler and the catch-up inside |
 | Restart recovery | `stall_retry.py` (`queue_interrupted`): at start-up, each candidate's latest message from the last 24 h with no trace gets a stall retry row due now, so the first tick runs it through `run_stored_turn`, the same path as a [stalled turn](model-timeouts-and-fallback.md). A stalled trace doesn't count as answered, so a stalled message can be rerun |
 | Recovered messages (29 Dec, after the review) | Saved with the time Twilio got them, not the time we found them, so the 24 hour window and the nudges count from when the candidate really wrote. If the window has already closed, nothing is sent and the candidate is flagged for a recruiter. Messages from the same second keep Twilio's order, and the chat is ordered by message id |
-| Shutdown (29 Dec, after the review) | The app waits up to `shutdown_drain_seconds` (20) for running turns, so a redeploy doesn't cut one off between sending the reply and saving it, which would send it twice. Anything still running is left to restart recovery |
+| Shutdown (29 Dec, after the review) | The app waits up to `shutdown_drain_seconds` (20) for running turns, retries and nudges, so a redeploy doesn't cut one off between sending the reply and saving it, which would send it twice. Anything still running is left to restart recovery |
 | A turn that crashes (29 Dec, after the review) | It used to be only logged, so the candidate heard nothing until the next restart. Now it gets a stall retry row, like a turn the model failed |
 
 **Not built yet** (listed in [open questions](../open-questions.md)):

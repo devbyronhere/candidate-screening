@@ -192,7 +192,7 @@ def record_inbound(
     message = Message(candidate_id=row.id, direction="in", body=body, button_id=button_id,
                       latitude=latitude, longitude=longitude, media_count=media_count,
                       attachment=attachment, twilio_sid=twilio_sid, status="received",
-                      created_at=now)  # fmt: skip
+                      sent_at=sent_at, created_at=now)  # fmt: skip
     try:
         with session.begin_nested():
             session.add(message)
@@ -330,6 +330,28 @@ def history_before(session: Session, message: Message, limit: int) -> list[Histo
         HistoryMessage("candidate" if m.direction == "in" else "agent", shown(m))
         for m in reversed(rows)
     ]
+
+
+def sent_before_question(session: Session, message: Message, asked_after: int) -> bool:
+    """Whether the candidate sent ``message`` before our last question went out. ``asked_after`` is
+    the newest message stored just before that question, so the question is our next one. A message
+    found late has a new id, so its own time settles it."""
+    assert message.id is not None
+    if message.id <= asked_after:
+        return True
+    if message.sent_at is None:
+        return False
+    asked_at = session.exec(
+        select(Message.created_at)
+        .where(
+            Message.candidate_id == message.candidate_id,
+            Message.direction == "out",
+            col(Message.id) > asked_after,
+            col(Message.id) < message.id,
+        )
+        .order_by(col(Message.id))
+    ).first()
+    return asked_at is not None and message.sent_at < asked_at
 
 
 def has_newer_inbound(session: Session, message: Message) -> bool:

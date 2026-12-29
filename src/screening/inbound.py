@@ -175,10 +175,16 @@ class InboundProcessor:
             return window_open(candidate.last_inbound_at, self.clock.now(), self.settings)
 
     def _queue_retry(self, message_id: int, due_at: datetime) -> None:
-        """Leave the message to the scheduler, as if its turn had stalled."""
+        """Leave the message to the scheduler, as if its turn had stalled. ``run_stored_turn``
+        queues its own retry when a turn raises, so this only adds one if that failed too."""
         try:
             with session_scope(self.engine) as session:
                 candidate_id = store.get_message(session, message_id).candidate_id
+                waiting = due.pending_stall_retries(session, candidate_id)
+                if store.turn_ran(session, message_id) or any(
+                    int(item.payload["message_id"]) == message_id for item in waiting
+                ):
+                    return
                 due.add_stall_retry(session, candidate_id, message_id=message_id, attempt=1,
                                     stalled_at=self.clock.now(), due_at=due_at)  # fmt: skip
         except Exception as exc:

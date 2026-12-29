@@ -722,3 +722,47 @@ async def test_catch_up_follows_every_page(world: World):
     await world.processor.drain()
     assert result.listed == 2
     assert [m.twilio_sid for m in world.messages("in")] == ["SM1", "SM2"]
+
+
+async def test_a_turn_that_raises_gets_one_chain_of_retries(world: World, monkeypatch):
+    """Both places that can queue a retry run here; only one row may come out of it."""
+    runs = 0
+
+    async def broken(*_args: Any, **_kwargs: Any) -> None:
+        nonlocal runs
+        runs += 1
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr("screening.conversation.run_turn", broken)
+    await world.post(inbound())
+    assert len(_due(world, "stall_retry")) == 1
+    delays = world.settings.stalled_turn_retry_minutes
+    for _ in range(len(delays) + 3):
+        world.clock.advance(timedelta(minutes=max(delays)))
+        await run_tick(world.engine, world.settings, world.clock, world.processor.senders,
+                       world.gateway)  # fmt: skip
+    assert runs == 1 + len(delays)
+    assert len(world.sender.sent) == 1  # "a recruiter will message you", once
+    assert _candidate(world).flags == ["system_stalled"]
+
+
+async def test_a_yes_found_late_only_answers_the_question_it_was_sent_after(world: World):
+    def asked() -> str | None:
+        last = world.gateway.extract_requests[-1].asked
+        return last["id"] if last else None
+
+    await world.post(inbound("SM1", "hola"))
+    world.gateway.extractions.append(ex(full_name=NAME))
+    await world.post(inbound("SM2", NAME))  # asked their age
+    world.clock.advance(timedelta(minutes=2))
+    lost_yes = world.clock.now()  # the webhook missed this one, so they sent it again
+    world.clock.advance(timedelta(minutes=2))
+    world.gateway.extractions.append(ex(age_18_plus=True))
+    await world.post(inbound("SM4", "Sí"))  # asked about the right to work
+    world.clock.advance(timedelta(minutes=2))
+    await _recover(world, listed("SM3", "Sí", lost_yes), now=world.clock.now())
+    assert asked() is None
+    # Found late too, but sent after that question: it counts.
+    await _recover(world, listed("SM5", "Sí", world.clock.now() - timedelta(minutes=1)),
+                   now=world.clock.now())  # fmt: skip
+    assert asked() == "right_to_work"

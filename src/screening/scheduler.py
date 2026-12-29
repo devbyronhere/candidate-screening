@@ -301,7 +301,9 @@ def scheduler_lifespan(
     senders: Senders,
     gateway: ModelGateway | None = None,
 ) -> Callable[[], AbstractAsyncContextManager[None]]:
-    """A start-up and shutdown hook for the web app: the tick runs while the app does."""
+    """A start-up and shutdown hook for the web app: the tick runs while the app does. Shutdown
+    gives a running tick ``shutdown_drain_seconds``, so a retry or nudge that went out is saved
+    too and isn't sent again at the next start. New turns finish during the same wait."""
 
     @asynccontextmanager
     async def lifespan() -> AsyncIterator[None]:
@@ -309,6 +311,12 @@ def scheduler_lifespan(
         try:
             yield
         finally:
+            scheduler.pause()  # no new tick, but the running one carries on
+            try:
+                async with asyncio.timeout(settings.shutdown_drain_seconds), _tick_lock:
+                    pass
+            except TimeoutError:
+                log.warning("shut down with a tick still running; its rows run again next start")
             scheduler.shutdown(wait=False)
 
     return lifespan
