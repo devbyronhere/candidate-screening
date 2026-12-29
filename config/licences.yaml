@@ -12,10 +12,10 @@ licence_rules:
     MX:
       moped: {classes: [A1, A2]}
       motorbike: {classes: [A1, A2]}
-      car: {classes: [A]}
+      car: {classes: [A, A2]}
       bicycle: {classes: [], none_needed: true}
       e_bike: {classes: [], none_needed: true}
-  reason: Delivering on the wrong licence is a legal and insurance risk. In Spain a B licence covers a 125cc only once held 3 years.
+  reason: Delivering on the wrong licence is a legal and insurance risk. In Spain a B licence covers a 125cc only once held 3 years. In Mexico City an A2 covers motorbikes and cars, and an A only cars.
   decision: docs/decisions/licence-gate-by-vehicle.md
 
 supplied_vehicle_type:

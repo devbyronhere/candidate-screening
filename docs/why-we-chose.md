@@ -70,6 +70,7 @@
   - "Has a licence" isn't enough. A car licence doesn't cover a motorbike in Mexico City.
   - 125cc in Spain needs A1, or B held 3+ years.
   - Delivering on the wrong licence is a legal and insurance risk for the client, and the table is small enough to unit test.
+- **An A2 counts for a car in Mexico City (corrected 29 Dec):** I chose to accept A or A2 because our research says an A2 covers motorbikes and cars. The first table had only A, which turned away drivers who were allowed.
 - **"Ciclomotor", not "scooter", in Spain (29 Dec, Byron to review):** I chose to ask which one it is because many Spanish scooters are 125cc, and reading one as a 50cc moped would pass a licence that doesn't cover it.
 - **Would change if:** DGT or SEMOVI rules change, or Grupo Sazón allows bicycles.
 - **Detail:** [Licence class must match the vehicle, per country](decisions/licence-gate-by-vehicle.md)

@@ -21,11 +21,12 @@ settings: [bicycles_allowed]
 | Moped (up to 50cc) | AM, or any higher class | Motorbike licence (A1 or A2) |
 | Motorbike 125cc | A1, or B held 3+ years (Spain only) | A1 or A2 |
 | Bigger motorbike | A2 or A | A2 |
-| Car | B | A |
+| Car | B | A or A2 |
 | Bicycle | None needed | None needed |
 
 Rules:
-- A car licence doesn't cover motorbikes in CDMX.
+- A car licence (A) doesn't cover motorbikes in CDMX. An A2 covers both motorbikes and cars.
+  - How we got here: the first table listed only A for cars, so a driver with an A2 was turned down. Our research and our own button, "A2 (moto y carro)", already said it covers cars (corrected 29 Dec).
 - Years held is asked only when a Spain B holder says motorbike.
 - Bicycles are out by default, controlled by `bicycles_allowed` (default off). A bicycle rider goes to "not now" and gets the keep-me question for the talent pool.
 - A mismatch gets one plan-to-fix follow-up (see [screening questions](screening-questions.md)). It names the licences that cover their vehicle, and a bicycle rider hears why a bicycle isn't enough (29 Dec).
