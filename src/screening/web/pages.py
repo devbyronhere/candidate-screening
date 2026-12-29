@@ -14,10 +14,12 @@ from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from screening.db import session_scope
 from screening.store import candidates as store
 from screening.store import portal as portal_store
+from screening.store import sign_offs
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
 from screening.web.context import Portal, get_portal, render
 from screening.web.labels import detail_rows
+from screening.web.review import PROBLEMS, review_context
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -156,14 +158,22 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
             search=filters.q or None,
             limit=limit,
         )
+        undecided = sign_offs.undecided(session, [row.id for row in rows])
         candidates = [
             {
                 "row": row,
                 "last_activity": portal.local_time(row.updated_at, row.country),
+                "to_review": row.id in undecided,
             }
             for row in rows
         ]
-    return {"candidates": candidates, "filters": filters, "at_limit": len(rows) >= limit}
+        to_review = sign_offs.count_drafts(session)
+    return {
+        "candidates": candidates,
+        "filters": filters,
+        "at_limit": len(rows) >= limit,
+        "to_review": to_review,
+    }
 
 
 @router.get("/")
@@ -187,7 +197,10 @@ def candidate_table(request: Request, portal: PortalDep, filters: FiltersDep) ->
 
 
 @router.get("/candidates/{candidate_id:int}")
-def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> Response:
+def candidate_detail(
+    request: Request, portal: PortalDep, candidate_id: int, problem: str = ""
+) -> Response:
+    """One candidate's card. ``problem`` says why a sign-off click didn't go through."""
     settings = portal.settings
     with session_scope(portal.engine) as session:
         row = portal_store.get_candidate(session, candidate_id)
@@ -212,6 +225,8 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
             }
             for m in store.transcript(session, candidate_id)
         ]
+        review = review_context(session, portal, row)
+        waiting = [c for c in sign_offs.drafts(session, limit=2) if c.id != candidate_id]
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
     context = {
         "candidate": row,
@@ -222,5 +237,8 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
         "stores": stores,
         "messages": messages,
         "last_activity": portal.local_time(row.updated_at, row.country),
+        "review": review,
+        "problem": PROBLEMS.get(problem),
+        "next_draft": waiting[0] if waiting else None,
     }
     return render(request, portal, "detail.html", context)

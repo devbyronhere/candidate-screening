@@ -214,6 +214,9 @@ class Settings(_Frozen):
     recruiters: tuple[RecruiterConfig, ...]
     session_cookie_days: float = Field(gt=0)
     portal_list_limit: int = Field(gt=0)
+    send_rejection_notices: bool
+    rejection_confirm_target_hours: float = Field(gt=0)
+    rejection_contact_email: str = Field(pattern=r"^[^@\s]+@[^@\s]+$")
     login_max_failures: int = Field(gt=0)
     login_lockout_minutes: float = Field(gt=0)
     login_max_parallel_checks: int = Field(gt=0)

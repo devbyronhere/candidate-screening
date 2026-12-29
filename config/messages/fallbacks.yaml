@@ -244,6 +244,13 @@ template.resume_application:
 template.resume_application.open:
   es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
   en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
+# Sent only after a recruiter confirms a not eligible draft (docs/decisions/human-sign-off-on-outcomes.md).
+# The same words inside the 24 hour window and as the template after it, so the recruiter reads
+# exactly what goes out. No question in it, so an "ok" back can't answer one.
+rejection_notice:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o crees que hay un error, escribe a {contact} y te responderá una persona."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o crees que hay un error, escribe a {contact} y te responderá una persona."
+  en: "Hi{name}. A recruiter has reviewed your application, and you're not eligible to be a delivery rider at Grupo Sazón at this time. Thank you for your time. If you have questions or think there's a mistake, write to {contact} and a person will reply."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."

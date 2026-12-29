@@ -16,6 +16,7 @@ from starlette.responses import HTMLResponse
 
 from screening.clock import Clock
 from screening.db import session_scope
+from screening.sending import Senders
 from screening.settings import Settings
 from screening.store.clock_offset import get_offset
 from screening.web import labels
@@ -37,6 +38,7 @@ def make_templates() -> Jinja2Templates:
     env.filters["humanise"] = labels.humanise
     env.filters["status_label"] = labels.status_label
     env.filters["sent_via_label"] = labels.sent_via_label
+    env.filters["notice_label"] = labels.notice_label
     env.filters["flag_label"] = labels.flag_label
     env.filters["value_label"] = labels.value_label
     env.filters["date_label"] = labels.date_label
@@ -60,6 +62,7 @@ class Portal:
     sessions: Sessions
     templates: Jinja2Templates
     clock_panel: ClockPanel | None
+    senders: Senders
 
     def local_time(self, moment: Any, country: str) -> str:
         return labels.local_time(moment, country, self.settings)

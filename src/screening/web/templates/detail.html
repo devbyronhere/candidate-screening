@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ candidate.full_name or "Candidate" }}{% endblock %}
 {% block content %}
-<p><a href="/">&larr; All candidates</a></p>
+<div id="candidate">
+<p><a href="/">&larr; All candidates</a> · <a href="/review">To review</a></p>
 <hgroup>
   <h1>{{ candidate.full_name or "Name not given" }}</h1>
   <p>
@@ -10,6 +11,8 @@
     {%- if candidate.ready_by %}, ready by {{ candidate.ready_by | date_label }}{% endif %}
   </p>
 </hgroup>
+
+{% if review or problem %}{% include "_sign_off.html" %}{% endif %}
 
 <div class="grid">
   <article>
@@ -83,4 +86,5 @@
   <p class="muted">No messages yet.</p>
   {% endif %}
 </section>
+</div>
 {% endblock %}

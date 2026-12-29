@@ -168,6 +168,13 @@ def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> 
     return w.text(key, state.language, state.country, **values)
 
 
+def rejection_notice(state: CandidateState, settings: Settings) -> str:
+    """What the candidate hears once a recruiter has confirmed a not eligible draft."""
+    return Wording.default().text("rejection_notice", state.language, state.country,
+                                  name=_name_part(state),
+                                  contact=settings.rejection_contact_email)  # fmt: skip
+
+
 def safe_text(state: CandidateState) -> str:
     """What goes out instead of a message that still has an unfilled placeholder in it."""
     return Wording.default().text("send_guard", state.language, state.country)

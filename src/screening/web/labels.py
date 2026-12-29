@@ -27,6 +27,17 @@ SENT_VIA_LABELS: dict[str, str] = {
 }
 
 
+# What the candidate heard after a sign-off, by ``SignOff.notice``. A notice that failed or was cut
+# off has its own wording in _sign_off.html.
+NOTICE_LABELS: dict[str, str] = {
+    "sent": "Told on WhatsApp",
+    "recorded": "Message recorded, not sent: no WhatsApp account is connected",
+    "simulated": "Simulated template, logged and not delivered",
+    "off": "Not told: rejection notices are switched off",
+    "opted_out": "Not told: they said STOP",
+    "none": "Nothing was sent",
+}
+
 LANGUAGE_LABELS: dict[str, str] = {"es": "Spanish", "en": "English"}
 
 # What each answer is called, on the card and inside a flag.
@@ -166,6 +177,10 @@ def status_label(status: str) -> str:
     return STATUS_LABELS.get(status, humanise(status))
 
 
+def notice_label(notice: str) -> str:
+    return NOTICE_LABELS.get(notice, humanise(notice))
+
+
 def sent_via_label(sent_via: str | None) -> str:
     return SENT_VIA_LABELS.get(sent_via or "", humanise(sent_via))
 
@@ -177,6 +192,17 @@ def local_time(moment: datetime | None, country: str, settings: Settings) -> str
     tz = settings.country_timezones.get(country)  # type: ignore[call-overload]
     local = moment.astimezone(ZoneInfo(tz)) if tz else moment
     return local.strftime("%d %b %Y, %H:%M %Z")
+
+
+def waiting_label(waited: timedelta) -> str:
+    """How long a draft has waited, such as "3 h" or "2 days 4 h"."""
+    hours = max(0, int(waited.total_seconds() // 3600))
+    if hours == 0:
+        return "under 1 h"
+    days, rest = divmod(hours, 24)
+    if days == 0:
+        return f"{hours} h"
+    return f"{days} day{'' if days == 1 else 's'}" + (f" {rest} h" if rest else "")
 
 
 def offset_label(offset: timedelta) -> str:

@@ -1,0 +1,72 @@
+"""recruiter sign-off on not eligible drafts, and when a status last changed
+
+Revision ID: f2a6d4c81e97
+Revises: e58b3c7d9a04
+Create Date: 2026-12-29 22:00:00.000000
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+import sqlmodel
+import sqlmodel.sql.sqltypes
+from alembic import op
+
+revision: str = "f2a6d4c81e97"
+down_revision: str | None = "e58b3c7d9a04"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "sign_off",
+        sa.Column("candidate_id", sa.Integer(), nullable=False),
+        sa.Column("decision", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
+        sa.Column("decided_by", sqlmodel.sql.sqltypes.AutoString(length=64), nullable=False),
+        sa.Column("decided_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("draft_reason", sqlmodel.sql.sqltypes.AutoString(length=32), nullable=True),
+        sa.Column("new_status", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
+        sa.Column("note", sqlmodel.sql.sqltypes.AutoString(length=300), nullable=True),
+        sa.Column("notice", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
+        sa.ForeignKeyConstraint(["candidate_id"], ["candidate.id"]),
+        sa.PrimaryKeyConstraint("candidate_id"),
+    )
+    with op.batch_alter_table("candidate", schema=None) as batch_op:
+        batch_op.add_column(
+            sa.Column("status_changed_at", sa.DateTime(timezone=True), nullable=True)
+        )
+    # Candidates already there: the event log knows when their status last changed. Without an
+    # event it never did, so it's when they were created.
+    candidate = sa.table(
+        "candidate",
+        sa.column("id", sa.Integer),
+        sa.column("created_at", sa.DateTime(timezone=True)),
+        sa.column("status_changed_at", sa.DateTime(timezone=True)),
+    )
+    event = sa.table(
+        "event",
+        sa.column("candidate_id", sa.Integer),
+        sa.column("kind", sa.String),
+        sa.column("created_at", sa.DateTime(timezone=True)),
+    )
+    last_change = (
+        sa.select(sa.func.max(event.c.created_at))
+        .where(event.c.candidate_id == candidate.c.id, event.c.kind == "status_changed")
+        .scalar_subquery()
+    )
+    op.execute(
+        sa.update(candidate).values(
+            status_changed_at=sa.func.coalesce(last_change, candidate.c.created_at)
+        )
+    )
+    with op.batch_alter_table("candidate", schema=None) as batch_op:
+        batch_op.alter_column(
+            "status_changed_at", existing_type=sa.DateTime(timezone=True), nullable=False
+        )
+
+
+def downgrade() -> None:
+    with op.batch_alter_table("candidate", schema=None) as batch_op:
+        batch_op.drop_column("status_changed_at")
+    op.drop_table("sign_off")

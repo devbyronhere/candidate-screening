@@ -73,6 +73,7 @@ def get_or_create(
         status=state.status.value,
         flags=[],
         state=state.model_dump(mode="json"),
+        status_changed_at=now,
         created_at=now,
         updated_at=now,
     )
@@ -94,9 +95,15 @@ def load_state(session: Session, candidate_id: int) -> CandidateState:
 
 
 def save_state(
-    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+    session: Session,
+    row: Candidate,
+    state: CandidateState,
+    settings: Settings,
+    clock: Clock,
+    actor: str = "agent",
 ) -> None:
-    """Store the state and refresh the filter columns, the store links and the summary."""
+    """Store the state and refresh the filter columns, the store links and the summary. ``actor``
+    is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
     f = state.fields
     row.state = state.model_dump(mode="json")
@@ -113,12 +120,14 @@ def save_state(
     row.last_step = state.last_step
     row.flags = list(state.flags)
     row.updated_at = clock.now()
+    if before != row.status:
+        row.status_changed_at = row.updated_at
     session.add(row)
     _save_stores(session, row, state)
     _save_summary(session, row, state, settings, clock)
     if before != row.status:
         detail = {"from": before, "to": row.status, "reason": row.reason}
-        log_event(session, clock, "agent", "status_changed", row.id, detail)
+        log_event(session, clock, actor, "status_changed", row.id, detail)
 
 
 def _save_stores(session: Session, row: Candidate, state: CandidateState) -> None:

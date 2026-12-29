@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}To review{% endblock %}
+{% block content %}
+{% with tab = "review" %}{% include "_tabs.html" %}{% endwith %}
+<h1>To review</h1>
+<p class="muted">The agent drafted these as not eligible. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
+{% if drafts %}
+<div class="overflow-auto">
+  <table class="striped candidates">
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col">Reason</th>
+        <th scope="col">Waiting</th>
+        <th scope="col">Country</th>
+        <th scope="col">Flags</th>
+        <th scope="col"><span class="visually-hidden">Open</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in drafts %}{% set c = item.row %}
+      <tr>
+        <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
+        <td>{{ c.reason | humanise }}</td>
+        <td>{{ item.waiting }}{% if item.overdue %} <span class="badge overdue">Overdue</span>{% endif %}</td>
+        <td>{{ COUNTRY_LABELS.get(c.country, c.country) }}</td>
+        <td>{% for flag in c.flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
+        <td><a href="/candidates/{{ c.id }}" role="button" class="small" aria-label="Review {{ c.full_name or 'this candidate' }}">Review</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if to_review > drafts | length %}
+<p class="muted">Showing the {{ drafts | length }} waiting longest, of {{ to_review }}.</p>
+{% endif %}
+{% else %}
+<p class="empty">Nothing to review. New drafts appear here on their own.</p>
+{% endif %}
+{% endblock %}

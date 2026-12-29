@@ -1,0 +1,82 @@
+{# A not eligible draft waiting for a recruiter, or the decision they made. The forms work without
+   JavaScript; HTMX follows the same redirect and swaps the whole card, transcript included. #}
+{% macro form_attributes(action) -%}
+method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/candidates/{{ candidate.id }}/{{ action }}" hx-target="#candidate" hx-select="#candidate" hx-swap="outerHTML show:top" hx-disabled-elt="find button"
+{%- endmacro %}
+<article class="sign-off{% if review and review.decision and review.decision.decision == 'overturned' %} overturned{% endif %}">
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+{% if review and not review.decision %}
+  <header>
+    <strong>Draft: not eligible</strong>
+    <span class="muted">Waiting {{ review.waiting }}</span>
+    {% if review.overdue %}<span class="badge overdue">Overdue</span>{% endif %}
+  </header>
+  <p>
+    <strong>Why:</strong> {{ review.reasons | map("humanise") | join(", ") }}.
+    <span class="muted">Nobody has told them yet.</span>
+  </p>
+  <div class="choices">
+    <form {{ form_attributes("confirm") }}>
+      <h2>Confirm</h2>
+      {% if review.notice.sends %}
+      <p>They'll get exactly this:</p>
+      <blockquote class="preview" lang="{{ candidate.language }}">{{ review.notice.text }}</blockquote>
+      {% endif %}
+      <p class="muted">
+        {%- if review.notice.route == "message" %}
+        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
+        {%- if review.recorded_only %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
+        {%- elif review.notice.route == "template" %}
+        <span class="badge simulated">Simulated template</span>
+        Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % review.notice.cost_usd }}. It's logged here, not delivered.
+        {%- elif review.notice.route == "opted_out" %}
+        They said STOP, so nothing will be sent.
+        {%- else %}
+        Rejection notices are switched off, so nothing will be sent.
+        {%- endif %}
+      </p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="seen_message" value="{{ review.seen_message }}">
+      <input type="hidden" name="route" value="{{ review.notice.route }}">
+      <button type="submit" class="confirm">{{ "Confirm and send" if review.notice.sends else "Confirm" }}</button>
+    </form>
+    <form {{ form_attributes("overturn") }}>
+      <h2>Overturn</h2>
+      <fieldset>
+        <legend>Move them to</legend>
+        {% for value, label in review.overturn_to.items() %}
+        <label><input type="radio" name="new_status" value="{{ value }}" required> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      <label>Why
+        <textarea name="note" rows="2" maxlength="{{ review.note_max }}" placeholder="For example: has a licence, checked by phone" required></textarea>
+      </label>
+      <p class="muted">Nothing is sent to them. Contact them yourself with the next step.</p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="seen_message" value="{{ review.seen_message }}">
+      <button type="submit" class="secondary">Overturn</button>
+    </form>
+  </div>
+{% elif review %}{% set made = review.decision %}
+  <header>
+    <strong>{{ "Not eligible, confirmed" if made.decision == "confirmed" else "Draft overturned" }}</strong>
+    <span class="muted">{{ review.by }}, {{ review.at }}</span>
+  </header>
+  <dl class="key-data">
+    <dt>Drafted as</dt><dd>Not eligible, {{ made.draft_reason | humanise | lower }}</dd>
+    {% if made.decision == "overturned" %}
+    <dt>Moved to</dt><dd>{{ made.new_status | status_label }}</dd>
+    <dt>Why</dt><dd>{{ made.note }}</dd>
+    {% endif %}
+    <dt>Candidate</dt>
+    <dd>
+      {%- if made.notice == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told. Contact them yourself.
+      {%- elif made.notice == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
+      {%- else %}{{ made.notice | notice_label }}
+      {%- endif %}
+    </dd>
+  </dl>
+  {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript.</p>{% endif %}
+  {% if next_draft %}<p class="next"><a href="/candidates/{{ next_draft.id }}">Next to review: {{ next_draft.full_name or "Name not given" }} &rarr;</a></p>{% endif %}
+{% endif %}
+</article>

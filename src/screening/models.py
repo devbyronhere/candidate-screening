@@ -71,8 +71,32 @@ class Candidate(SQLModel, table=True):
     flags: list[str] = _json()
     state: dict[str, Any] = _json()
     last_inbound_at: datetime | None = _time(nullable=True)
+    # When the status last changed, so a recruiter sees how long a draft has been waiting.
+    status_changed_at: datetime = _time()
     created_at: datetime = _time()
     updated_at: datetime = _time(index=True)
+
+
+SIGN_OFF_NOTE_MAX_LENGTH = 300
+
+
+class SignOff(SQLModel, table=True):
+    """A recruiter's decision on a not eligible draft
+    (docs/decisions/human-sign-off-on-outcomes.md). One row per candidate: the primary key is what
+    stops two recruiters, or a double click, from deciding twice."""
+
+    __tablename__ = "sign_off"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+
+    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
+    decision: str = Field(max_length=16)  # "confirmed" or "overturned"
+    decided_by: str = Field(max_length=64)  # a recruiter username, which allows 64
+    decided_at: datetime = _time()
+    draft_reason: str | None = Field(default=None, max_length=32)  # why it was drafted
+    new_status: str = Field(max_length=16)
+    note: str | None = Field(default=None, max_length=SIGN_OFF_NOTE_MAX_LENGTH)
+    # What happened to the candidate's notice: "none" (overturned), "off", "opted_out", or how the
+    # send went. "sending" is saved before the send, so one that never finished can be seen.
+    notice: str = Field(max_length=16)
 
 
 BUTTON_ID_MAX_LENGTH = 48  # a tapped button's id, as Twilio's ButtonPayload sends it back
