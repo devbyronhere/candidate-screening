@@ -1,5 +1,5 @@
-"""Where a recruiter's decision meets the upload page and the call: someone moved to qualified carries
-on, someone turned down stops, and made-up candidates and people who said STOP hear nothing
+"""Where a recruiter's decision meets the upload page and the call: someone moved to qualified
+carries on, someone turned down stops, and made-up candidates and people who said STOP hear nothing
 (docs/decisions/human-sign-off-on-outcomes.md,
 docs/decisions/journey-order-booking-and-reprompts.md)."""
 
