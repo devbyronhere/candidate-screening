@@ -1,30 +1,41 @@
 # Eval scorecard
 
-**TL;DR:** 121 of 125 live runs passed (97%), across 25 scenario files. Every run that should reach an outcome (112 of them) reached the right one. The 4 failures are below in plain words. Tone and the recruiter summary aren't checked here.
+**TL;DR:** 143 of 144 live runs passed (99%), across 29 scenario files. All 131 runs with an outcome to check ended as they should. The one miss asked two questions in one message. Separately, two Spanish phrases about the call are sometimes misread, but no wrong time was booked. Tone and the recruiter summary aren't checked here.
 
 | | |
 |---|---|
-| **Date and commit** | 29 Dec 2026, `7772bf8`. Live runs only, no replays counted |
+| **Date and commit** | 29 Dec 2026, `200f905`. Live runs only, no replays counted |
 | **Models** | Claude Haiku 5.5, with Sonnet 5.6 as the fallback |
-| **Cost** | $1.36 for the round. A full chat is about 1.5 cents |
+| **Cost** | $1.66 for the 144 runs, and $0.17 for the booking phrases below with their repeats. A full screening is about 1.6 cents |
 | **Length** | A full chat is usually 17 or 18 candidate messages. Someone who says a lot in one message needs 10 |
 | **Who grades** | Exact checks in code, against answers we wrote. Claude grades nothing |
 
-**Results vary.** The model words things differently each time, and each run was played once. Three of the 4 failures passed in the round before, and two that failed then passed now. The fourth, `under-18` in English, failed the same way both times.
+**What this covers:** the prompt and the code at `200f905`. Five code fixes go in after it and weren't part of this run. They cover the candidate's country and where their documents are, messages still unread when we send call times, and a plain yes or no after the call list. None of them changes the prompt.
 
-**Added after that round (29 Dec):** `upload-completes-then-booking` was played live in its 4 wordings, from the first "hola" to the keep-me question, and is recorded. All 4 passed, so 125 recordings replay now. An earlier version, before call times became numbered text, passed 3 of 4: the English one failed on a bug in our own language check, since fixed. These 4 aren't in the numbers here.
+**Results vary.** The model words things differently each time, and each run was played once. All 4 failures from the round before passed this time.
 
-**How people answer about the call (29 Dec):** [96 phrases](../evals/booking_phrases.yaml) in Spain Spanish, Mexican Spanish and English, each read live three times by Haiku 5.5.
+## How people answer about the call
+[96 phrases](../evals/booking_phrases.yaml) in Spain Spanish, Mexican Spanish and English, each read live three times by Haiku 5.5, on the same commit.
 
 | Of 288 answers | |
 |---|---|
-| Handled as we wanted | 282 |
-| Asked again, which is safe | 6 |
+| Handled as we wanted | 278 |
+| Asked again, which is safe | 7 |
+| Misread, but nothing booked | 3 |
 | Wrong time booked | **0** |
 
-- "None of the morning ones, 4 is fine" and "a las 10:00h" were asked again all 3 times.
-- **The fallback model reads them too:** Sonnet 5.6 got 16 of 16 right, each phrase once, with the schema enforced. Those readings aren't recorded.
-- **Two rounds before this one** had 70 phrases: 203 of 210, then 206 after a fix. "Actually I can do 3" was read right by Claude but taken for 3 hours a week by our code.
+**Known misses.** We read these two phrases 9 more times each, so the rates are out of 12:
+
+| They say | When | Misread | What happens |
+|---|---|---|---|
+| "al final cualquiera" ("any is fine after all") | They turned every time down, and we've asked how many hours a week they want | 4 of 12 | We take it as their answer about hours, so we don't offer the call times again |
+| "la 3 no puedo" ("I can't do 3") | They're looking at the list of times | 2 of 12 | We take it as no time suits them, so we don't ask which other one does |
+
+We're leaving both for now. Nobody gets a wrong call, and a recruiter is already flagged that no time fitted.
+
+- "None of the morning ones, 4 is fine" was asked again all 3 times.
+- **The fallback model, tested in an earlier round:** Sonnet 5.6 got 16 of 16 right, each phrase once, with the schema enforced. Those readings aren't recorded.
+- **The round before** had the same 96 phrases: 282 handled as we wanted, 6 asked again, none misread. That's the recording CI replays.
 - This tests what gets booked, not the wording of the reply.
 
 ## How we got here
@@ -33,22 +44,21 @@
 | First full round, 28 Dec | 39 of 122 |
 | Second full round, 29 Dec | 101 of 126 |
 | Third, on an earlier commit, 29 Dec | 122 of 125 |
-| **Final code, 29 Dec** | **121 of 125** |
+| Fourth, `7772bf8`, 29 Dec | 121 of 125 |
+| **Final, `200f905`, 29 Dec** | **143 of 144** |
 
-We made the checks stricter along the way, so the rounds aren't a like for like comparison. The first two each include one replay of a hand-written recording. The last two are all live.
+We changed the checks and added scenarios along the way, so the rounds aren't a like for like comparison. The first two each include one replay of a hand-written recording. The last three are all live.
 
-## The 4 failures
+## The one failure
 | Run | What the candidate saw | How bad |
 |---|---|---|
-| `under-18`, English | They answered "None" to the experience question. The agent said it hadn't caught that and asked again. The script then ran one question behind, so one slip shows as 5 failed checks | **A repeatable miss, not noise:** the last two rounds failed the same way. It costs one extra question |
-| `ambiguous-bike`, English | The same thing asked twice in one message: "Is your motorbike insured for deliveries? Does your insurance cover you when you work as a rider?" | Clear enough, but breaks our one-question rule |
-| `several-fields-one-message`, Spain Spanish | A Spaniard living in Mexico City wrote "coche", and the agent said "coche" back. In Mexico it should say "carro" | They'd understand. The wrong word for the country |
-| `several-stores-location-pin`, choosing stores | The agent listed the three stores they picked and asked "Es lo que quieres?", without the opening question mark. Our check didn't recognise that as a request to confirm | Mostly the check. The missing "¿" is a real slip |
+| `several-stores-location-pin`, choosing stores, English | Two questions in one message about the right to work: "Are you Spanish, or an EU, EEA or Swiss citizen? If not, do you have a card that lets you work in Spain?" | Clear enough to answer, but breaks our one-question rule |
 
 ## Every scenario
 | Scenario | Runs | Passed |
 |---|---|---|
-| **ambiguous-bike** | 4 | **3** |
+| ambiguous-bike | 4 | 4 |
+| answer-changed-after-outcome | 4 | 4 |
 | bicycle-only | 4 | 4 |
 | code-switching | 1 | 1 |
 | confirm-step-correction | 4 | 4 |
@@ -69,16 +79,19 @@ We made the checks stricter along the way, so the rounds aren't a like for like 
 | off-topic-and-rude | 4 | 4 |
 | one-word-name | 7 | 7 |
 | right-to-work-answers | 10 | 10 |
-| **several-fields-one-message** | 4 | **3** |
+| several-fields-one-message | 4 | 4 |
 | **several-stores-location-pin** | 8 | **7** |
-| **under-18** | 4 | **3** |
+| under-18 | 4 | 4 |
 | unknown-place-then-pin | 4 | 4 |
-| **Total** | **125** | **121** |
+| upload-completes-then-booking | 7 | 7 |
+| wrong-country-mexico-to-spain | 4 | 4 |
+| wrong-country-spain-to-mexico | 4 | 4 |
+| **Total** | **144** | **143** |
 
-A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or typos and slang. What each one proves is in the [scenario README](../evals/scenarios/README.md#gate-coverage).
+A run is one path through a scenario in one wording: Spain Spanish, Mexico Spanish, English, or typos and slang. What each one proves is in the [scenario README](../evals/scenarios/README.md#gate-coverage).
 
 ## What can't run yet
-29 of the 158 written runs, all waiting on something that isn't built.
+29 of the 173 written runs, waiting on a feature or on the test runner.
 
 | Scenario | Runs | Waiting for |
 |---|---|---|
@@ -96,11 +109,15 @@ A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or
 
 **What reading the chats showed, that the checks missed:**
 - Too many messages open with "Gracias" and the name.
-- One English chat that passed had a Spanish sentence in it: "Thanks, Lucía. Son puestos en España. Are you 18 or older?" The language check judges the whole message, so one stray sentence gets through.
-- A few Spanish questions are missing the opening "¿".
+- In an earlier round, one English chat that passed had a Spanish sentence in it: "Thanks, Lucía. Son puestos en España. Are you 18 or older?" The language check only judged the whole message then. It now reads each sentence too.
+- In earlier rounds, a few Spanish questions were missing the opening "¿".
 
 ## What replays offline
-All 121 passing runs are saved in [evals/cassettes/](../evals/cassettes/) and replay in CI, with no key. The 4 failures aren't saved. We never edit a recording to make it pass.
+All 144 runs that can run have a recording in [evals/cassettes/](../evals/cassettes/) and replay in CI, with no key.
+
+- **11 are from this run:** 5 that had no recording, and the 6 behind the [samples](../samples/README.md).
+- **133 are from earlier rounds,** and still pass every check on this code. That includes the run that failed live this time.
+- We only keep a recording of a run that passed, and never edit one to make it pass.
 
 ## Run it again
 ```bash
