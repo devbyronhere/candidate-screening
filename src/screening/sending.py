@@ -5,9 +5,11 @@
                                              RecordingSender in tests and evals
     after it, a template   ──► SimulatedTemplateSender while ``simulated_templates`` is on
 
+    a web chat candidate       ──► WebChatSender instead of the text sender, never Twilio
     a made-up sample candidate ──► nobody, whichever was picked. ``send_safely`` stops there
 
-Which one is used is decided from our own clock, not Twilio's, so a test clock jump routes a
+``Senders.pick`` is the one place that chooses, from the channel stored on the candidate. Inside
+or outside the window is decided from our own clock, not Twilio's, so a test clock jump routes a
 nudge to the simulated sender exactly as a real day would.
 """
 
@@ -20,8 +22,12 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 from screening.settings import Settings
+from screening.vocab import WEB_CHAT
 
 log = logging.getLogger(__name__)
+
+# How a web chat's address starts, so it can't be taken for a phone number.
+WEB_ADDRESS_PREFIX = "web:"
 
 # How our templates write a placeholder. Nothing we send has a reason to look like this.
 _UNFILLED_RE = re.compile(r"\{[a-z_]{1,40}\}")
@@ -117,6 +123,16 @@ class RecordingSender:
         return SendResult(status="recorded", sent_via=self.name)
 
 
+class WebChatSender:
+    """Free text to a candidate on the web chat page. The page reads the stored transcript, and
+    every message is stored right after its send, so there's nothing more to do here."""
+
+    name = "web"
+
+    async def send(self, message: Outbound) -> SendResult:
+        return SendResult(status="sent", sent_via=self.name)
+
+
 @dataclass
 class SimulatedTemplateSender:
     """Logs a template with its category and price instead of sending it, since no
@@ -141,6 +157,7 @@ class Delivery:
     text: str
     result: SendResult
     blocked: bool = False  # the message had an unfilled placeholder, so ``safe_text`` went
+    buttons: tuple[Button, ...] = ()
 
 
 async def send_safely(
@@ -161,12 +178,12 @@ async def send_safely(
         message = replace(message, text=safe_text, buttons=())
     if is_sample:
         result = SendResult(status=SAMPLE, sent_via=SAMPLE)
-        return Delivery(message.text, result, blocked=blocked is not None)
+        return Delivery(message.text, result, blocked is not None, message.buttons)
     try:
         result = await sender.send(message)
     except Exception as exc:
         result = SendResult(status="failed", sent_via=sender.name, error=type(exc).__name__)
-    return Delivery(message.text, result, blocked=blocked is not None)
+    return Delivery(message.text, result, blocked is not None, message.buttons)
 
 
 @dataclass
@@ -176,9 +193,15 @@ class Senders:
     text: Sender
     template: Sender
     log: MessageLog | None = None  # None when no WhatsApp account is connected
+    web: Sender = field(default_factory=WebChatSender)
 
-    def pick(self, message: Outbound, window_open: bool) -> Sender | None:
-        """None means the message can't go: free text after the window has closed."""
+    def pick(self, message: Outbound, window_open: bool, channel: str) -> Sender | None:
+        """``channel`` is the candidate's own, as stored. None means the message can't go: free
+        text after the window has closed."""
+        if message.to.startswith(WEB_ADDRESS_PREFIX) != (channel == WEB_CHAT):
+            raise ValueError("the address belongs to the other channel")
         if message.template is not None:
-            return self.template
-        return self.text if window_open else None
+            return self.template  # simulated on both channels, as no real one is built
+        if not window_open:
+            return None
+        return self.web if channel == WEB_CHAT else self.text

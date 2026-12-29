@@ -18,7 +18,7 @@ UPLOAD_PATH = "/u/"
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")  # 32 bytes in base64, without the padding
 _LINK_RE = re.compile(rf"https?://[^\s/]+{UPLOAD_PATH}{TOKEN_RE.pattern}")
 _PURPOSE = b"upload-link:"  # so the same key never signs the same thing for two uses
-_HIDDEN = "[secure link]"
+HIDDEN_LINK = "[secure link]"
 
 
 def make_token(nonce: str, key: bytes) -> str:
@@ -37,4 +37,4 @@ def upload_url(base_url: str, token: str) -> str:
 def hide_upload_links(text: str) -> str:
     """For anything we keep or pass on, like the transcript and the chat history the model reads:
     whoever holds the link can use it."""
-    return _LINK_RE.sub(_HIDDEN, text)
+    return _LINK_RE.sub(HIDDEN_LINK, text)

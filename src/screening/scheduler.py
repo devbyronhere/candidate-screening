@@ -213,7 +213,7 @@ async def _send_nudge(
         if phase == "outside_window":
             outbound = replace(outbound, template=payload["template"],
                                category=payload["category"])  # fmt: skip
-        sender = senders.pick(outbound, still_open)
+        sender = senders.pick(outbound, still_open, row.channel)
         if sender is None:
             return skip("window_closed")
         if link is not None:
@@ -288,7 +288,7 @@ async def _send_call_reminder(
         outbound = Outbound(to=row.phone, text=nudge_text(key, state, call_time=call_time))
         if not still_open:
             outbound = replace(outbound, template="call_reminder", category=UTILITY)
-        sender = senders.pick(outbound, still_open)
+        sender = senders.pick(outbound, still_open, row.channel)
         assert sender is not None, "a template always has a sender"
         delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
                                      safe_text=safe_text(state))  # fmt: skip

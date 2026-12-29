@@ -33,6 +33,7 @@ from screening.settings import CONFIG_DIR, Settings
 from screening.store import uploads as store
 from screening.upload_token import UPLOAD_PATH
 from screening.vocab import DocumentKind, Language
+from screening.web.chat import chat_url
 from screening.web.context import Portal, get_portal
 from screening.web.csrf import csrf_token
 
@@ -179,6 +180,8 @@ def _page(
             for language in both
         ]
         return _render(request, portal, "upload_not_valid.html", context, status_code or 404)
+    if (chat := chat_url(upload.candidate)) is not None:
+        context["whatsapp_url"] = chat  # the web chat stands in for WhatsApp
     language, country = upload.state.language, upload.state.country
     context |= {"language": language, "t": _texts(upload.state)}
     if upload.closed:

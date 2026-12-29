@@ -47,7 +47,7 @@ from screening.sending import Outbound, Senders, has_gap, may_have_gone, send_sa
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
-from screening.vocab import Reason, Status
+from screening.vocab import WEB_CHAT, Reason, Status
 
 log = logging.getLogger(__name__)
 
@@ -257,10 +257,12 @@ async def find_arrival(
     message is stored there after the send, so one that was cut off never is."""
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
-        phone, is_sample = row.phone, row.is_sample
+        phone, channel, is_sample = row.phone, row.channel, row.is_sample
         tried = [e.detail for e in sign_offs.sends(session, candidate_id, decision_id)]
     if is_sample:
         return "sample"
+    if channel == WEB_CHAT:
+        return "not_there"  # their chat page shows our transcript, so what isn't in it never went
     if senders.log is None or not tried:
         return "unknown"
     try:
@@ -547,10 +549,11 @@ async def _send(
     if notice.route == "template":
         outbound = Outbound(to=state.phone, text=notice.text, template=notice.template,
                             category=CATEGORY)  # fmt: skip
-    sender = senders.pick(outbound, window_open=notice.route == "message")
-    assert sender is not None, "a message inside the window and a template always have a sender"
     with session_scope(engine) as session:
-        is_sample = store.get_candidate(session, candidate_id).is_sample
+        row = store.get_candidate(session, candidate_id)
+        is_sample = row.is_sample
+        sender = senders.pick(outbound, notice.route == "message", row.channel)
+        assert sender is not None, "a message inside the window and a template always have a sender"
         # Enough to find it in Twilio's log should the send be cut off: a hash, never the text,
         # and real time, since Twilio's log doesn't follow the test clock.
         store.log_event(

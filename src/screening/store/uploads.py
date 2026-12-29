@@ -52,6 +52,17 @@ def link_for(
                       created_at=now, expires_at=now)  # fmt: skip
 
 
+def last_link_url(session: Session, candidate_id: int, settings: Settings) -> str | None:
+    """The address of the newest link they were sent, working or not. For their own web chat, where
+    it stays in the messages as it would on WhatsApp."""
+    link = session.exec(
+        select(UploadLink)
+        .where(UploadLink.candidate_id == candidate_id)
+        .order_by(col(UploadLink.id).desc())
+    ).first()
+    return link_url(link, settings) if link and settings.public_base_url else None
+
+
 def link_url(link: UploadLink, settings: Settings) -> str:
     assert settings.public_base_url is not None, "link_for gives no link without an address"
     return upload_url(settings.public_base_url, make_token(link.nonce, phone_hash_key()))

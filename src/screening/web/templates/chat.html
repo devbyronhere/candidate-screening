@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Demo chat{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/chat.js" defer></script>
+{% endblock %}
+{% block content %}
+<section class="chat" data-url="/chat/{{ key }}/messages" data-poll-ms="{{ poll_ms }}" data-csrf="{{ csrf_token }}">
+  <header class="chat-head">
+    <div>
+      <h1>Grupo Sazón</h1>
+      <p>Demo chat, standing in for WhatsApp</p>
+    </div>
+    <nav>
+      <a href="/candidates/{{ candidate_id }}" target="_blank" rel="noopener">See in portal</a>
+      <a href="/chat">New chat</a>
+    </nav>
+  </header>
+  <div class="chat-thread" role="log" aria-label="Messages" tabindex="0">{% include "_chat_thread.html" %}</div>
+  <p class="chat-problem" role="alert" hidden></p>
+  <form class="chat-composer">
+    <input type="text" name="text" maxlength="{{ max_chars }}" autocomplete="off" placeholder="Write a message" aria-label="Write a message" autofocus>
+    <button type="submit">Send</button>
+  </form>
+  <noscript><p class="chat-problem">This page needs JavaScript.</p></noscript>
+</section>
+{% endblock %}

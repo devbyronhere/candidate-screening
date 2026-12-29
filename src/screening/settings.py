@@ -298,6 +298,11 @@ class Settings(_Frozen):
     max_request_body_bytes: int = Field(gt=0)
     shutdown_drain_seconds: float = Field(ge=0)
 
+    # The demo web chat
+    web_chats_per_day: int = Field(ge=0)
+    web_chat_message_max_chars: int = Field(gt=0)
+    web_chat_poll_seconds: float = Field(gt=0)
+
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)
     eval_max_message_chars: int = Field(gt=0)

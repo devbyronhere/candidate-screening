@@ -23,7 +23,7 @@ from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Candidate, SignOff
 from screening.store import candidates as store
 from screening.store import portal as portal_store
 from screening.store import sign_offs
-from screening.vocab import Status
+from screening.vocab import WHATSAPP, Status
 from screening.web.auth import current_recruiter
 from screening.web.context import Portal, get_portal, render
 from screening.web.labels import FLAG_LABELS, STATUS_LABELS, answer_changes, waiting_label
@@ -79,7 +79,7 @@ def review_context(session: Session, portal: Portal, row: Candidate) -> dict[str
         "decision": None,
         "earlier": past,
         "untold": None,
-        "recorded_only": portal.senders.text.name == "recorded",
+        "recorded_only": row.channel == WHATSAPP and portal.senders.text.name == "recorded",
         "seen": sign_off.seen_now(session, row),
     }
     if review is None:
