@@ -1,13 +1,17 @@
 # candidate-screening
 
-**TL;DR:** candidates message Grupo Sazón on WhatsApp. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Qualified people send a licence photo on a secure page and book a call. Recruiters get a portal with each person's summary and transcript, and confirm every rejection. Code makes every decision. Claude only reads messages and words replies.
+**TL;DR:** candidates apply on WhatsApp, an app they already have. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Qualified people send a licence photo on a secure page and book a call. Recruiters get a portal with each person's summary and transcript, and confirm every rejection. Code makes every decision. Claude only reads messages and words replies. For the demo, a [web chat](docs/decisions/web-chat-for-the-demo.md) stands in for WhatsApp.
+
+**New here?** Start with the [features](docs/features.md): what each part does, why, and what's left out. The [docs guide](docs/README.md) points to everything else.
 
 **The problem** ([brief](docs/brief.md), fictional client): about 1,000 applications a week, 60% of candidates don't answer calls, and 80% of recruiter time goes to people who don't qualify. So the candidate starts the chat, and the screening happens before a recruiter spends a minute.
 
-## Read these 3 things in 10 minutes
-1. [Process design at a glance](docs/design.md#process-design-at-a-glance): the conversation, the rules and the edge cases (4 min)
-2. [Sample conversations](samples/README.md): six chats, start with the first two (3 min)
-3. [`agent/turn.py`](src/screening/agent/turn.py) and [`agent/gates.py`](src/screening/agent/gates.py): one turn from message to reply, and how an outcome is decided (3 min)
+## Read these 3 things in under 20 minutes
+1. [Features](docs/features.md): the whole product, no code needed (10 min)
+2. [Process design at a glance](docs/design.md#process-design-at-a-glance): the conversation, the rules and the edge cases (4 min)
+3. [Sample conversations](samples/README.md): six chats, start with the first two (3 min)
+
+**Here for the code?** Open [`agent/turn.py`](src/screening/agent/turn.py), one turn from message to reply, then [`agent/gates.py`](src/screening/agent/gates.py), how an outcome is decided.
 
 Got longer? [Requirements map](docs/requirements.md) shows where each brief item is built and tested. [Why we chose it](docs/why-we-chose.md) has every decision with its reason.
 
@@ -17,7 +21,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches. STOP works even when Claude is down | Matching against each store's real shifts |
 | **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms). Worked out again if an answer changes later | Moving "not now" people back by themselves near their date |
 | **After qualifying** | A secure upload page for the licence photo, "verified" once it's in, then a recruiter call booked in the chat, with a reminder | Changing or cancelling a call in the chat, several calls at once |
-| **WhatsApp** | The production channel, through Twilio: buttons with a text fallback, catch-up for missed messages. Off for the demo, where a [web chat](docs/decisions/web-chat-for-the-demo.md) stands in | Real templates after 24 hours: these are simulated and labelled. Showing when a sent message never arrived |
+| **Web chat and WhatsApp** | The demo runs on a [web chat](docs/decisions/web-chat-for-the-demo.md) in the portal. WhatsApp through Twilio is the production channel, off for the demo: buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled. Showing when a sent message never arrived |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off. Upload and booking are chased too. Silence never counts as an answer | Check-ins with "not now" people |
 | **Recruiter portal** | Login, list with call times, filters, name search, summary, uploaded photos, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily WhatsApp nudge to recruiters |
 | **Evals** | 33 scripted scenarios in several wordings, exact checks, replay with no key. 29 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
@@ -42,40 +46,52 @@ SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv
 - **Log in as `demo`.** The password comes with the hand-in notes, never in the repo. Use Chrome or Firefox: Safari may refuse the secure cookie on plain `http://localhost`.
 - **Try the sign-off:** open **To review**, confirm Bruno and overturn Nuria.
 - **The seven candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
-- **To chat with it yourself** you need a Claude key and a Twilio account. Twilio's free sandbox is the quickest way: see the [setup checklist](docs/setup-twilio-and-deploy.md#short-alternative-the-twilio-sandbox).
+
+**To chat with it yourself,** all you need is a Claude key. No Twilio account:
+
+```bash
+export ANTHROPIC_API_KEY=<your key>
+PUBLIC_BASE_URL=http://localhost:8000 SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-serve
+```
+
+1. Log in as `demo` and open **Demo chat**.
+2. Pick Spain or Mexico and start. Each start is a new candidate, with a card in the portal.
+3. Say `Hola` or `Hi`, and answer the way a real person would. Use made-up details. For the upload page, any made-up picture works.
+4. Too quiet? Jump ahead with the **Test clock** at the top of the page, and the nudges turn up in the chat.
 
 | Variable | What it's for |
 |---|---|
 | `SESSION_SECRET` | Signs the login cookie. Required, 32 characters or more |
 | `PHONE_HASH_KEY` | Hashes each candidate's phone number, so the same phone finds its chat, and signs the upload links. Required. Keep the same one for a database |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | WhatsApp. Set both, or neither for the portal only |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | WhatsApp only. Set both, or neither: the web chat and portal work without them |
 | `ANTHROPIC_API_KEY` | Claude, for live chats and live evals |
-| `PUBLIC_BASE_URL` | This app's public address, like `https://name.up.railway.app`. Turns on the upload link. Without it, the chat says a recruiter will send one |
+| `PUBLIC_BASE_URL` | This app's address, like `https://name.up.railway.app`, or `http://localhost:8000` on your laptop. Turns on the upload link. Without it, the chat says a recruiter will send one |
 
 Live evals make real calls and cost money, so keep them narrow: `uv run pytest evals --live -k <scenario>`. More in the [scenario README](evals/scenarios/README.md).
 
 **How changes get reviewed:** seven focused reviewers, one per concern (correctness, security, data, model calls, conversation, tests, conventions). In a Claude Code session here, run `/review-lenses <PR number>`. It writes up findings and posts nothing unless you say so ([how it works](.claude/review/README.md)).
 
 ## Architecture
-One FastAPI service: webhook, agent, scheduler, upload page and portal in one process, with SQLite.
+One FastAPI service: web chat, WhatsApp webhook, agent, scheduler, upload page and portal in one process, with SQLite.
 
 ```mermaid
 flowchart LR
-  C[Candidate on WhatsApp] <--> T[Twilio]
-  T --> W[Webhook<br>check signature, store, 200]
-  W --> E[Claude reads<br>message to JSON]
+  C[Candidate on WhatsApp<br>through Twilio] --> I[Store the message]
+  D[Demo web chat<br>stands in for now] -.-> I
+  I --> E[Claude reads<br>message to JSON]
   E --> S[Code decides<br>fields, gates, next step]
   S --> R[Claude words<br>the reply]
   R --> K[Code checks<br>the reply]
-  K --> T
+  K --> O[Reply goes back<br>the way they wrote]
   S <--> DB[(SQLite)]
-  N[Scheduler<br>nudges, retries] --> T
+  N[Scheduler<br>nudges, retries] --> O
   N <--> DB
-  P[Recruiter portal] <--> DB
   U[Upload page] --> DB
+  DB <--> P[Recruiter portal]
 ```
 
-- **Store first, answer later.** Twilio gets its 200 at once. The turn runs in the background, so a slow model never loses a message.
+- **One agent, two ways in.** WhatsApp is the real channel, switched off for the demo. The web chat runs the same code from "Store the message" on.
+- **Store first, answer later.** The message is saved and acknowledged at once. The turn runs in the background, so a slow model never loses a message.
 - **Two Claude calls per turn, code in between.** The model never picks the next step or sets a status.
 - **A failure ladder.** Haiku, one retry, then Sonnet, then pre-written wording. If neither model can read the message, it's retried later, then flagged for a recruiter.
 - **`agent/` has no web or database code** ([src/screening](src/screening/)), and a test enforces it.

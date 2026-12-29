@@ -13,7 +13,8 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 **Built (29 Dec):**
 - `TwilioSender` (`twilio_api.py`) sends free text and quick replies on WhatsApp. `text_sender` picks it (`twilio`) or the recording sender (`recorded`), which tests and evals always use.
 - Templates stay simulated: no real template sender is built yet ([roadmap](../roadmap.md)).
-- A run with no Twilio account records replies instead of sending them, and logs a warning at start-up.
+- `WebChatSender` answers people on the demo web chat. `Senders.pick` is the one place that chooses, from the channel stored on the candidate, so a web chat never goes to Twilio.
+- With no Twilio account WhatsApp is off, and a warning is logged at start-up. The web chat still works.
 
 **Off for the demo (29 Dec):** in our live test Twilio accepted the replies, but WhatsApp didn't deliver them. So a [web chat](web-chat-for-the-demo.md) stands in, and `TwilioSender` waits for a real client's number.
 

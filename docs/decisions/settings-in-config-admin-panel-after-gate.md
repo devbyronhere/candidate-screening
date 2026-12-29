@@ -113,6 +113,9 @@ Every setting in `config/` today. The ones we designed but didn't build are in [
 | `inbound_reconcile_page_size` | 100 | Judgment | Messages per page when listing from Twilio; every page is read ([webhook](twilio-webhook-ack-then-reply.md)) |
 | `server_host`, `server_port` | 0.0.0.0, 8000 | Judgment | Where the app listens. Railway's `PORT` variable wins over the port ([hosting](hosting-railway-always-on.md)) |
 | `simulated_templates` | On | Evidence | Templates after the window are logged and labelled simulated, not delivered. Off stops the app at start-up, since no real template sender exists yet ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `web_chats_per_day` | 50 | Judgment | New demo web chats allowed in any 24 hours, since each one costs Claude credit. 0 stops new ones ([web chat](web-chat-for-the-demo.md)) |
+| `web_chat_message_max_chars` | 4096 | Judgment | Longest message the web chat takes, the same as WhatsApp's own limit ([web chat](web-chat-for-the-demo.md)) |
+| `web_chat_poll_seconds` | 1.5 | Judgment | How often an open chat page looks for new messages ([web chat](web-chat-for-the-demo.md)) |
 | `test_clock_enabled` | On (evals and the hand-in demo). Production sets it to off in config | Judgment | Lets the 24 h window and nudges be fast-forwarded; shows the admin Test clock panel in the portal (agreed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_presets` | +1 h, +24 h, +25 h | Judgment | Preset jump buttons on the Test clock panel, beside Next event and a custom amount ([sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump the demo months ahead ([sender interface](sender-interface-and-simulated-templates.md)) |

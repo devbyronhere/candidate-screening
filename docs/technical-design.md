@@ -10,16 +10,19 @@ Status: agreed, with later changes noted in each decision. Each choice links to 
 
 ```mermaid
 flowchart LR
-  C[Candidate on WhatsApp] <--> T[Twilio<br>production channel, off for the demo]
+  C[Candidate] <--> T[WhatsApp through Twilio<br>production channel, off for the demo]
+  C <--> WC
   R[Recruiter on phone] --> P
   C --> U
 
   subgraph Host[Railway service, Amsterdam, always on]
+    WC[Demo web chat at /chat<br>portal login, store, shows the transcript]
     W[Webhook route<br>signature check, store, 200]
     A[Agent state machine<br>fields, gates, outcomes]
     L[Claude client<br>Haiku 5.5, Sonnet 5.6 fallback]
     S[Sender interface]
-    ST[TwilioSender<br>in-window messages]
+    ST[TwilioSender<br>in-window, WhatsApp]
+    SW[WebChatSender<br>in-window, web chat]
     SS[SimulatedTemplateSender<br>logs template, category, cost]
     K[Scheduler<br>one-minute tick, test clock]
     U[Upload page<br>secret link, no login]
@@ -34,11 +37,14 @@ flowchart LR
   T -- inbound webhook --> W
   W --> DB
   W --> A
+  WC <--> DB
+  WC --> A
   A <--> L
   A --> S
   K --> DB
   K --> S
   S --> ST
+  S --> SW
   S --> SS
   ST -- REST send --> T
   U --> F
@@ -54,6 +60,8 @@ Basis: Judgment, built on the research in [Claude API](investigations/claude-api
 ## How a message flows
 
 TL;DR: store first, answer Twilio at once, then do the slow work in the background with a per-candidate lock.
+
+**On the demo web chat,** steps 1, 2 and 11 are different. The page posts the message to `/chat`, the portal login stands in for the signature, and the reply shows up because the open page checks the stored transcript every 1.5 seconds. Steps 3 to 10 and 12 are the same code.
 
 1. **Twilio posts the inbound message** to `/twilio/whatsapp`.
 2. **Signature check** against the exact public URL. A bad signature gets a 403 and nothing else.
@@ -153,7 +161,7 @@ src/screening/
   storage.py       the one place that touches uploaded files
   clock.py         real clock and test clock; the only place that reads system time
   clock_control.py the demo's "jump forward"
-  web/             FastAPI app, webhook, upload page, recruiter portal, login, templates/, static/
+  web/             FastAPI app, webhook, demo web chat, upload page, recruiter portal, login, templates/, static/
   store/           load and save functions; the only code that queries the database
   db.py, models.py engine and tables
   settings.py      loads and validates config/*.yaml

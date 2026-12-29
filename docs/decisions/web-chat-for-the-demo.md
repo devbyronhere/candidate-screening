@@ -4,11 +4,11 @@ status: agreed
 date: 2026-12-29
 basis: Evidence + Judgment
 backed_by: [../investigations/channels-whatsapp-vs-sms.md, ../investigations/twilio-sandbox-limits.md]
-settings: none
+settings: [web_chats_per_day, web_chat_message_max_chars, web_chat_poll_seconds]
 ---
 # Web chat for the demo, WhatsApp for production
 
-Status: agreed by Byron on 29 Dec 2026. The WhatsApp side is built. The chat page is being built.
+Status: agreed by Byron on 29 Dec 2026. Both sides are built: the chat page, and WhatsApp behind it.
 
 ## At a glance
 - **Decision:** the demo runs on a web chat page at `/chat`. WhatsApp stays as the production channel, with its code and tests kept, and is switched off for the demo.
@@ -29,7 +29,9 @@ Status: agreed by Byron on 29 Dec 2026. The WhatsApp side is built. The chat pag
 **A.**
 - **One agent, two ways in.** A web message is stored and answered by the same code as a WhatsApp one. Only the way in and the way out differ.
 - **It says what it is.** The page is labelled "Demo chat, standing in for WhatsApp", and doesn't copy WhatsApp's look.
-- **It sits behind the demo login,** so strangers can't spend our Claude credit.
+- **It sits behind the demo login,** so strangers can't spend our Claude credit. At most 50 new chats can start in 24 hours (`web_chats_per_day`).
+- **It needs no Twilio account,** only a Claude key.
+- **Each chat has a random address** in place of a phone number, so every start is a separate candidate.
 - **The candidate picks Spain or Mexico at the start,** since there's no phone number to [read the country from](country-from-phone-number.md).
 - **The same rules hold:** no ID numbers or photos in the chat, and made-up data only.
 
