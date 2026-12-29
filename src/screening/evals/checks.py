@@ -545,10 +545,12 @@ def _check_after_upload(key: str, expected: Any, result: RunResult) -> list[Chec
     grid = state.fields.shift_grid or {}
     hours = f"{sum(map(len, grid.values())) * result.settings.shift_length_hours:g}"
     lines = result.summary.splitlines()
+    slot = f"{local:%Y-%m-%dT%H%M}" if local else None
+    if key == "booking" and expected.get("slot") == "first_offered":
+        slot = "first_offered" if slot and lists and slot == lists[0][0] else "another"
     facts: dict[str, Any] = {
         "booking.booked": call is not None,
-        "booking.slot": "first_offered"
-        if local and lists and f"{local:%Y-%m-%dT%H%M}" == lists[0][0] else "another",
+        "booking.slot": slot,
         "booking.reminder_scheduled": result.call_reminders == 1,
         "recruiter.in_queue": result.in_queue,
         "recruiter.queue_shows_booking": result.in_queue and call is not None,

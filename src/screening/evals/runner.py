@@ -339,7 +339,7 @@ class _Player:
             asks=result.step_id, buttons=list(result.buttons), reply=result.reply,
             stalled=result.stalled, holding_sent=result.holding_sent, state=state,
             scheduled=scheduled, step_kind=result.step_kind, reask_reason=result.reask_reason,
-            at=self.clock.now(), today=self._today(state),
+            at=self.clock.now(), today=self._today(state), local_now=self._local_now(state),
             extract_attempts=self.gateway.extract_attempts, pending_retry=self._pending_retry(),
         )  # fmt: skip
 
@@ -369,15 +369,20 @@ class _Player:
         message = self.sent[-1] if len(self.sent) > before else None
         state = self._state()
         assert state is not None
-        zone = ZoneInfo(self.settings.country_timezones[state.country])
         return TurnObservation(
             key=run_turn.key, own=run_turn.own, action="event", inbound=None,
-            local_now=self.clock.now().astimezone(zone),
+            local_now=self._local_now(state),
             asks=state.last_step,
             buttons=[b.label for b in message.buttons] if message else [],
             reply=message.text if message else None, state=state, scheduled=scheduled,
             step_kind="ask", today=self._today(state),
         )  # fmt: skip
+
+    def _local_now(self, state: CandidateState | None) -> datetime | None:
+        if state is None:
+            return None
+        zone = ZoneInfo(self.settings.country_timezones[state.country])
+        return self.clock.now().astimezone(zone)
 
     def _today(self, state: CandidateState | None) -> date | None:
         if state is None:

@@ -399,6 +399,15 @@ def test_the_booking_checks_can_fail(tmp_path, settings, broken, caught):
     assert _failed_after_upload(result) == caught
 
 
+@pytest.mark.parametrize(
+    ("want", "status"), [("2027-01-13T1200", "passed"), ("2027-01-13T1230", "failed")]
+)
+def test_a_scenario_can_name_the_time_that_must_be_booked(tmp_path, settings, want, status):
+    result = _booked_result(tmp_path, settings)
+    (check,) = _check_after_upload("booking", {"slot": want}, result)
+    assert check.status == status
+
+
 def test_the_hours_the_shifts_come_to_are_checked(tmp_path, settings):
     result = _booked_result(tmp_path, settings)
     assert result.final_state is not None

@@ -54,6 +54,41 @@ turns:
     expect:
       asks: done
 
+branches:
+  # An answer that fits several times, then a day and a time in words. Stops at the
+  # booking, since the main path covers the rest. Only base and en, on purpose.
+  - id: unclear-then-typed-time
+    replace_from: u2
+    turns:
+      - id: b1
+        say: "Cualquier día por la tarde"
+        expect:
+          asks: booking   # nothing is guessed, the list goes again
+          reasks: {booking: 1}
+          tags: [booking_list]
+          booking_list:
+            max_rows: 10
+            slot_minutes: 30
+            within_hours: ["10:00", "18:00"]
+            all_after_now: true
+      - id: b2
+        say: "El jueves a las 10"   # the sixth row
+        expect:
+          asks: optional.vehicle_in_own_name
+          tags: [booking_confirmed, optional_intro]
+    expect_mode: replace
+    expect:
+      outcome:
+        status: verified
+        reason: null
+      booking:
+        booked: true
+        slot: "2027-01-14T1000"
+        reminder_scheduled: true
+      recruiter:
+        in_queue: true
+        queue_shows_booking: true
+
 expect:
   outcome:
     status: verified
@@ -102,6 +137,8 @@ variants:
       u3: "Yes, it's in my name"
       u4: "Between 12 and 20"
       u5: "YES"
+      unclear-then-typed-time.b1: "Any day in the afternoon"
+      unclear-then-typed-time.b2: "Thursday at 10"
   - id: typos
     say:
       u2: "la 1 porfa"

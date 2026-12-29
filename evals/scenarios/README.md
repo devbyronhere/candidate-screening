@@ -245,7 +245,7 @@ A run passes when every exact check passes, within the cost and fallback limits.
 |---|---|---|
 | [happy-path-spain-moped](happy-path-spain-moped.yaml) | 1, 2, 5, 8 | Clean Spain run, one field per message, qualified, upload link, keep-me not asked yet |
 | [several-fields-one-message](several-fields-one-message.yaml) | 1, 2, 5, 8 | Eight fields from one Mexico message, only missing ones asked, Mexico wording |
-| [upload-completes-then-booking](upload-completes-then-booking.yaml) | 2, 5, 7 | Upload, verified, booking list, optional questions, keep-me with "Separately", in the queue |
+| [upload-completes-then-booking](upload-completes-then-booking.yaml) | 2, 5, 7 | Upload, verified, booking list, optional questions, keep-me with "Separately", in the queue. A branch gives an unclear time, gets the list again, then types a day and time |
 | [licence-mismatch-plans-to-fix](licence-mismatch-plans-to-fix.yaml) | 1, 2, 5 | Spain B on a 125cc held 1 year, plan-to-fix, not now with a March ready-by |
 | [no-licence-no-plan](no-licence-no-plan.yaml) | 2, 5, 7 | Not eligible drafted, not told, recruiter confirms in or after the window |
 | [no-store-in-reach-commute](no-store-in-reach-commute.yaml) | 1, 2, 5 | Nearest store offered at 11.1 km; yes is matched and flagged, no is not now outside area |
