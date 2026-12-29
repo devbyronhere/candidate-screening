@@ -30,6 +30,7 @@ How it works:
 - **It beats the model for that question.** Things the model picked up to remember are kept.
 - **The same list goes into the extraction prompt as examples,** so the model learns from it for longer messages.
 - **Not used** for a message with a question in it, or one sent before the question went out.
+- **One group counts at every step:** `any_step` holds the clear ways to say "stop messaging me", read with no Claude call ([STOP works without Claude](logging-security-privacy.md#stop-works-without-claude-29-dec)). It isn't in the prompt, since those messages never reach the model.
 
 **Nothing goes on the list if it could mean two things for that question.** Left out for that reason:
 

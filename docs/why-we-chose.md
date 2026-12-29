@@ -517,6 +517,7 @@
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
 - **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory. I removed the planned switch for message text in logs because nothing used it, and the transcript is in the portal anyway.
+- **STOP read by code (29 Dec, Byron to review):** I chose a list of clear forms ("STOP", "dame de baja", "unsubscribe") that code reads without Claude because someone who asks us to stop has to be heard even when the model is down. It's saved with the message, gets one goodbye, and nothing goes out after it.
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)

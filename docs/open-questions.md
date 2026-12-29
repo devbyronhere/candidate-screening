@@ -13,7 +13,7 @@
 - [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
 - [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
 
-**Gate item 9 is met (29 Dec):** 121 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md). **To record again:** `happy-path-spain-moped` in English. Its old recording had a Spanish sentence in an English reply, and its new one asked two questions in one message, so neither was kept and 120 runs replay.
+**Gate item 9 is met (29 Dec):** 121 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md). **To record again:** `happy-path-spain-moped` in English. Its old recording had a Spanish sentence in an English reply, and its new one asked two questions in one message, so neither was kept. The other 132 recorded runs replay, 12 of them from three scenarios added since.
 
 **Two calls to make** (two questions in one message, an answer that changes after the outcome, and how the silence nudge opens were decided on 29 Dec):
 
@@ -82,6 +82,8 @@
 | A vehicle they plan to get is only a plan. It isn't stored as their vehicle (added 29 Dec) | It would open the licence and insurance questions for a bike they don't have | `agent/machine.py` (`_without_planned`) |
 | A date or shifts corrected at the read-back are read back again there, with no extra confirm step (added 29 Dec) | The read-back already is the confirm | `agent/machine.py` (`_reconfirm`) |
 | STOP sets keep-me to no, even after an earlier yes (added 29 Dec) | STOP withdraws consent | `agent/machine.py` |
+| After STOP they get one goodbye, then nothing, even if they ask something later. No way back in by chat (added 29 Dec) | We've just told them we won't message again. A recruiter still sees what they write | `agent/turn.py`, [privacy](decisions/logging-security-privacy.md#stop-works-without-claude-29-dec) |
+| A longer opt-out sent while Claude is down is skipped if they write again before its retry (added 29 Dec) | The retry only ever answers the newest message. The clear forms aren't affected | `stall_retry.py` |
 | No vehicle and bicycle only are always not now, even with no plan; the plan question is still asked | The outcomes table lists them as not now | `agent/gates.py` (`ALWAYS_NOT_NOW`) |
 | Outside the area and a start date too far get no plan-to-fix question | Nothing for the candidate to fix; the date gives the ready-by | `agent/gates.py` (`NO_PLAN_QUESTION`) |
 | Start date too far: not now with ready-by = start date minus `start_date_max_days` | So the team contacts them in time for their start | `agent/gates.py` |
@@ -91,7 +93,7 @@
 | Someone who says "no" to a date or their shifts, then gives the same thing again, uses up a failed try (added 29 Dec) | Without it the same confirm goes round for ever | `agent/machine.py` (`_apply_confirmation`) |
 | A bicycle owner is stored as having no vehicle of their own while bicycles are off, with "bicycle" kept as the type (added 29 Dec) | The design treats bicycle only as no usable vehicle, and code sets it so runs don't differ | `agent/machine.py` (`_unusable`) |
 | "Scooter" in Spain is unclear, so they're asked if it's a moped or a motorbike, unless they give the engine size (added 29 Dec) | Many scooters there are 125cc, which needs another licence | `llm/prompts.py` |
-| The goodbye and the reply to STOP are pre-written, with no model call. A question at that point still gets a real reply (added 29 Dec) | Live, the model promised a recruiter would write | `agent/turn.py` |
+| The goodbye and the reply to STOP are pre-written, with no model call. A question after the goodbye still gets a real reply, except after STOP (added 29 Dec) | Live, the model promised a recruiter would write | `agent/turn.py` |
 | Several failed gates: not eligible beats not now, the main reason is the first in journey order, all reasons are kept, ready-by is the latest date | One clear headline, nothing hidden | `agent/gates.py` (`decide_outcome`) |
 | A plan answer we couldn't read counts as not now with no date, never not eligible | A rejection needs a clear "no plan" | `agent/gates.py` |
 | Insurance "no" or "not sure" gets one explicit re-ask; then "no" goes to the plan question and "not sure" passes with the `insurance_not_sure` flag | Many riders don't know their policy wording; a recruiter checks | setting `insurance_reask_enabled`, `agent/gates.py` |
