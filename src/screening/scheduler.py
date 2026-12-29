@@ -15,8 +15,9 @@ when it no longer applies:
     window_closed  a free nudge whose window has closed; free text can't go any more
     overtaken      a later free nudge is due too (the app was down), so only that one goes
 
-An uploads_done row carries the chat on after the last photo (``screening.after_upload``). A
-call_reminder row is the one reminder before a booked call.
+An uploads_done row carries the chat on after the last photo (``screening.after_upload``). It's the
+one row that is tried again after an error, a few times. A call_reminder row is the one reminder
+before a booked call.
 
 A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
 model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
@@ -62,6 +63,8 @@ from screening.twilio_api import TwilioClient, TwilioSender
 from screening.vocab import UTILITY
 
 log = logging.getLogger(__name__)
+
+UPLOADS_DONE_FAILED_FLAG = "uploads_done_failed"
 
 # One tick at a time in this process: the interval job and a test clock jump can otherwise
 # overlap and pick up the same row.
@@ -136,7 +139,28 @@ async def _run_item(
         # Mark it done so a broken row can't fail every minute. The type and the row id only: an
         # error's text can quote the message it was sending.
         log.error("due item %s failed: %s", item_id, type(exc).__name__)
+        if (again := _try_again(engine, item_id, settings, clock)) is not None:
+            return again
         return _finish(engine, item_id, clock, now, "error")
+
+
+def _try_again(
+    engine: Engine, item_id: int, settings: Settings, clock: Clock
+) -> TickOutcome | None:
+    """Leave an uploads_done row due after an error, for the next tick: losing it would strand
+    someone who did everything we asked. After ``uploads_done_max_attempts`` a recruiter gets a
+    flag instead. None means the row is to be closed, as any other kind is at once."""
+    with session_scope(engine) as session:
+        item = due.get_open(session, item_id)
+        if item is None or item.kind != due.UPLOADS_DONE or item.candidate_id is None:
+            return None
+        if due.count_failure(session, item) < settings.uploads_done_max_attempts:
+            return TickOutcome(item_id, item.kind, item.candidate_id, "retry")
+        row = store.get_candidate(session, item.candidate_id)
+        state = CandidateState.model_validate(row.state)
+        state.add_flag(UPLOADS_DONE_FAILED_FLAG)
+        store.save_state(session, row, state, settings, clock)
+        return None
 
 
 async def _send_nudge(

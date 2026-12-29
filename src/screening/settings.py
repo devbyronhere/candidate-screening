@@ -256,6 +256,7 @@ class Settings(_Frozen):
     upload_max_parallel: int = Field(gt=0)
     upload_link_valid_days: float = Field(gt=0)
     upload_link_single_use: bool
+    uploads_done_max_attempts: int = Field(gt=0)
     upload_reminder_hours: tuple[Annotated[float, Field(gt=0)], ...]
 
     # Booking the recruiter call, and the optional questions

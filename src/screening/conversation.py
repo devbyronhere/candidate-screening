@@ -218,6 +218,7 @@ async def _run_locked(
 
         with session_scope(engine) as session:
             link = uploads.link_for(session, loaded.candidate_id, settings, clock)
+            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id)
         link_url = uploads.link_url(link, settings) if link else None
         result = await run_turn(
             loaded.state,
@@ -227,6 +228,7 @@ async def _run_locked(
             settings,
             clock,
             upload_link=link_url,
+            uploaded=uploaded,
             desk=DatabaseCallDesk(engine, loaded.candidate_id, settings, clock),
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             on_slow=None if retry_item_id is not None else on_slow,
@@ -261,6 +263,8 @@ async def _run_locked(
                     newest = store.newest_message_id(session, loaded.candidate_id)
                     result.state.progress.asked_after_message = newest
                 store.save_state(session, row, result.state, settings, clock)
+                uploads.close_if_complete(session, loaded.candidate_id, result.state, settings,
+                                          clock)  # fmt: skip
                 store.forget_pins(session, message)
             if sent is not None:
                 store.record_delivery(session, row, sent, clock)

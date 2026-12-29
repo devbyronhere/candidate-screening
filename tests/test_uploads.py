@@ -25,12 +25,12 @@ from starlette.testclient import TestClient
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
-from screening import storage
+from screening import scheduler, storage
 from screening.agent.documents import required_documents
 from screening.agent.machine import Inbound
 from screening.agent.state import CandidateState
 from screening.clock import FixedClock
-from screening.conversation import handle_inbound
+from screening.conversation import InboundResult, handle_inbound
 from screening.db import session_scope
 from screening.models import Candidate, Document, DueItem, Event, Message, UploadLink
 from screening.photos import PhotoRefused, clean_photo
@@ -232,6 +232,89 @@ def test_finishing_after_the_window_closed_sends_a_template(
     send(phone, path, photo())
     assert senders.text.sent == []
     assert [m.template for m in senders.template.sent] == ["book_call"]
+
+
+async def says(
+    engine, settings: Settings, clock: FixedClock, senders: Senders, text: str, **extracted
+) -> InboundResult:
+    clock.advance(timedelta(minutes=1))
+    result = await handle_inbound(
+        engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=f"SM{clock.now():%d%H%M%S}",
+        gateway=FakeGateway(extractions=[ex(**extracted)], replies=[None]),
+        senders=senders, settings=settings, clock=clock,
+    )  # fmt: skip
+    assert result is not None
+    return result
+
+
+async def test_an_answer_that_leaves_nothing_to_upload_moves_them_on(
+    engine, upload_settings, clock, senders, phone
+):
+    """The licence is in and the permit isn't, then they say they're a citizen after all."""
+    path = qualified(engine, upload_settings, clock, right_to_work_basis="permit")
+    send(phone, path, photo())
+    assert candidate(engine).status == "qualified"
+    result = await says(engine, upload_settings, clock, senders, "Perdona, tengo nacionalidad",
+                        right_to_work="yes", right_to_work_basis="citizen")  # fmt: skip
+    assert result.step_id == "booking"
+    assert UPLOAD_PATH not in result.reply  # nothing left to do there
+    assert candidate(engine).status == "verified"
+    assert "¡Listo!" in phone.get(path).text
+    sent = len(senders.text.sent)
+    await run_tick(engine, upload_settings, clock, senders)
+    assert len(senders.text.sent) == sent  # and the booking message doesn't go twice
+
+
+async def test_writing_before_we_carry_on_still_moves_them_on_once(
+    engine, upload_settings, clock, senders
+):
+    """The last photo is in, the message about it hasn't gone yet, and they write first."""
+    path = qualified(engine, upload_settings, clock)
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
+    with portal_client(app) as browser:
+        send(browser, path, photo())
+    result = await says(engine, upload_settings, clock, senders, "ya la he subido")
+    assert result.step_id == "booking"
+    ticks = await run_tick(engine, upload_settings, clock, senders)
+    assert [t.outcome for t in ticks if t.kind == "uploads_done"] == ["not_wanted"]
+    assert len(senders.text.sent) == 1
+
+
+@pytest.mark.parametrize("failures", [1, 99])
+async def test_carrying_on_is_tried_again_after_an_error_then_left_to_a_recruiter(
+    engine, upload_settings, clock, senders, monkeypatch, failures
+):
+    path = qualified(engine, upload_settings, clock)
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
+    with portal_client(app) as browser:
+        send(browser, path, photo())
+    real, calls = scheduler.carry_on, 0
+
+    async def sometimes(*args):
+        nonlocal calls
+        calls += 1
+        if calls <= failures:
+            raise RuntimeError("database is locked")
+        return await real(*args)
+
+    monkeypatch.setattr(scheduler, "carry_on", sometimes)
+    outcomes = []
+    for _ in range(6):
+        ticks = await run_tick(engine, upload_settings, clock, senders)
+        outcomes += [t.outcome for t in ticks if t.kind == "uploads_done"]
+        clock.advance(timedelta(minutes=1))
+    row = candidate(engine)
+    if failures == 1:
+        assert outcomes == ["retry", "sent"]
+        assert row.status == "verified"
+        assert row.flags == []
+        return
+    assert outcomes == ["retry"] * (upload_settings.uploads_done_max_attempts - 1) + ["error"]
+    assert row.flags == ["uploads_done_failed"]
+    with Session(engine) as session:
+        summary = store.get_summary(session, 1)
+        assert summary is not None
+        assert "Their photos are in" in summary.text
 
 
 def test_someone_who_said_stop_gets_no_message(engine, upload_settings, clock, senders, phone):
@@ -782,6 +865,15 @@ def test_the_public_address_comes_from_the_environment():
     for bad in ("http://a.example", "a.example", "https://a.example/path", "javascript:alert(1)"):
         with pytest.raises(SettingsError):
             with_public_base_url(settings, bad)
+
+
+def test_not_sure_about_right_to_work_never_blocks_on_a_permit_photo(settings):
+    """They may have no permit to photograph. The flag sends them to a recruiter instead
+    (docs/decisions/right-to-work-and-age.md)."""
+    state = CandidateState(phone="+34600000001", country="ES", language="es")
+    state.fields.right_to_work = "not_sure"
+    state.fields.right_to_work_basis = "permit"  # a guess of theirs doesn't change that
+    assert required_documents(state, settings) == ["licence"]
 
 
 def test_which_documents_are_asked_for_follows_the_settings():

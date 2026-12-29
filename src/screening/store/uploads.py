@@ -101,7 +101,7 @@ def open_upload(
         candidate=candidate,
         state=state,
         required=required_documents(state, settings),
-        uploaded={d.kind for d in documents(session, link.candidate_id)},
+        uploaded=uploaded_kinds(session, link.candidate_id),
         closed=complete and settings.upload_link_single_use,
     )
 
@@ -128,13 +128,36 @@ def add_document(
     row.uploaded_at = clock.now()
     session.add(row)
     log_event(session, clock, "candidate", "document_uploaded", candidate_id, {"kind": kind})
-    still_missing = missing_documents(upload.state, {*upload.uploaded, kind}, settings)
-    if not still_missing and upload.link.completed_at is None:
-        upload.link.completed_at = clock.now()
-        session.add(upload.link)
-        due.add_uploads_done(session, candidate_id, clock.now())
-        log_event(session, clock, "candidate", "uploads_completed", candidate_id)
+    close_if_complete(session, candidate_id, upload.state, settings, clock)
     return replaced
+
+
+def close_if_complete(
+    session: Session, candidate_id: int, state: CandidateState, settings: Settings, clock: Clock
+) -> None:
+    """When every required photo is in, close the link and queue the message that carries the chat
+    on. Checked after each photo, and after each turn, since a changed answer can shorten the list.
+    A turn that carried on by itself has them verified already, so nothing is queued."""
+    if state.status not in (Status.QUALIFIED, Status.VERIFIED):
+        return
+    if missing_documents(state, uploaded_kinds(session, candidate_id), settings):
+        return
+    links = session.exec(
+        select(UploadLink).where(
+            UploadLink.candidate_id == candidate_id, col(UploadLink.completed_at).is_(None)
+        )
+    ).all()
+    for link in links:
+        link.completed_at = clock.now()
+        session.add(link)
+    if links:
+        log_event(session, clock, "candidate", "uploads_completed", candidate_id)
+    if state.status is Status.QUALIFIED and not due.pending_uploads_done(session, candidate_id):
+        due.add_uploads_done(session, candidate_id, clock.now())
+
+
+def uploaded_kinds(session: Session, candidate_id: int) -> set[str]:
+    return {d.kind for d in documents(session, candidate_id)}
 
 
 def documents(session: Session, candidate_id: int) -> Sequence[Document]:

@@ -68,6 +68,14 @@ def add_uploads_done(session: Session, candidate_id: int, now: datetime) -> None
     session.add(DueItem(kind=UPLOADS_DONE, candidate_id=candidate_id, due_at=now, payload={}))
 
 
+def count_failure(session: Session, item: DueItem) -> int:
+    """Note that running it raised, and leave it due. Returns how many times that makes."""
+    failures = int(item.payload.get("failures", 0)) + 1
+    item.payload = {**item.payload, "failures": failures}
+    session.add(item)
+    return failures
+
+
 def replace_call_reminder(
     session: Session, candidate_id: int, starts_at: datetime, remind_at: datetime | None
 ) -> None:

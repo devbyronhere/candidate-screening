@@ -75,6 +75,10 @@ FLAG_LABELS: dict[str, str] = {
     "message_blocked": "Message blocked, follow up",
     "system_stalled": "Reply got stuck, follow up",
     "cost_limit_reached": "Cost limit reached",
+    "uploads_done_failed": "Photos in but no reply sent, follow up",
+    "no_free_call_time": "No free call time, arrange the call",
+    "no_offered_time_fits": "No offered time suits them, arrange the call",
+    "call_change_wanted": "Wants another call time, follow up",
 }
 
 # Flags about one field, stored as ``reasked:start_date``.

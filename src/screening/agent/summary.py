@@ -138,6 +138,13 @@ _ACT_ON = {
     "answers_changed_after_outcome": "They changed an answer after hearing the outcome. "
     "Check it still holds.",
     "failed_twice:booking": "They didn't pick a call time. Write to them to arrange it.",
+    "no_offered_time_fits": "None of the call times we offered suit them. Write to them to find "
+    "one.",
+    "no_free_call_time": "There was no free call time to offer. Write to them to arrange the call.",
+    "call_change_wanted": "They can't make the call at the time booked. Write to them to find "
+    "another. The booking stays until you do.",
+    "uploads_done_failed": "Their photos are in, but we couldn't send the next message. "
+    "Write to them to arrange the call.",
     "message_blocked": "One of our messages was held back. Write to them.",
     "system_stalled": "We couldn't answer their last message. Write to them.",
 }  # fmt: skip

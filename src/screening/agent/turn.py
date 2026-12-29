@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
@@ -28,6 +28,7 @@ from screening.agent.checks import (
     check_reply,
     placeholders_for,
 )
+from screening.agent.documents import missing_documents
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
 from screening.agent.machine import (
@@ -93,19 +94,21 @@ async def run_turn(
     clock: Clock,
     *,
     upload_link: str | None = None,
+    uploaded: Collection[str] = (),
     desk: booking.CallDesk | None = None,
     returning: bool = False,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
     ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
-    ``desk`` books the recruiter call; without one, a recruiter arranges it."""
+    ``uploaded`` is which documents are in. ``desk`` books the recruiter call; without one, a
+    recruiter arranges it."""
     stopwatch = Stopwatch()
     holding = _start_holding(state, settings, on_slow)
     try:
         return await _run(
-            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, desk,
-            returning,
+            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, uploaded,
+            desk, returning,
         )  # fmt: skip
     finally:
         if holding is not None:
@@ -121,6 +124,7 @@ async def _run(
     clock: Clock,
     stopwatch: Stopwatch,
     upload_link: str | None,
+    uploaded: Collection[str],
     desk: booking.CallDesk | None,
     returning: bool,
 ) -> TurnResult:
@@ -180,6 +184,10 @@ async def _run(
     today = local_date(clock, settings.country_timezones[new_state.country])
     unbooked = booking.settle(new_state, state, inbound, extraction, desk, settings,
                               today=today, returning=returning)  # fmt: skip
+    if new_state.status is Status.QUALIFIED and not missing_documents(
+        new_state, uploaded, settings
+    ):  # what they changed was the last thing missing, so go straight on to the call
+        new_state.status = Status.VERIFIED
     step = next_step(new_state, settings, today)
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
