@@ -38,6 +38,17 @@
 - **Would change if:** Grupo Sazón has a large opted-in list, or a market uses another app more.
 - **Detail:** [Design the flow around the WhatsApp 24 hour window](decisions/whatsapp-first-24h-window.md)
 
+### Web chat for the demo, WhatsApp for production · Agreed
+- **I chose:** a web chat page for the demo, with WhatsApp kept as the production channel and switched off for now.
+- **Because:**
+  - Replies from our WhatsApp number were blocked. Messages arrived, the app answered, Twilio accepted the replies, then marked them undelivered (error 63051, sender or account locked).
+  - Nothing in our code fixes that, and Meta gave no reason or date.
+  - The brief asks for a screening conversation and doesn't name WhatsApp. The same agent, checks and portal sit behind both.
+- **What to say:** "WhatsApp is still the right channel for these candidates, and the code for it is built. Our replies got blocked, probably because the business is made up, though Meta never said why. So I'm showing the same agent on a web page."
+- **Not:** waiting on Meta on hand-in day, or the Twilio sandbox, which our account doesn't have.
+- **Would change if:** there's a verified business number whose replies arrive.
+- **Detail:** [Web chat for the demo, WhatsApp for production](decisions/web-chat-for-the-demo.md)
+
 ### What stays in WhatsApp and what leaves it · Agreed
 - **I chose:** the conversation stays in WhatsApp. Document photos and ID numbers never go through it.
 - **Because:**

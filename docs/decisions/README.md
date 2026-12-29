@@ -16,6 +16,7 @@ Basis is Evidence (linked source), Judgment (our call) or Assumption (a guess wi
 | Decision | In one line | Basis | Status |
 |---|---|---|---|
 | [Design the flow around the WhatsApp 24 hour window](whatsapp-first-24h-window.md) | Candidate starts the chat, AI collects everything and hands off inside the window | Evidence + Judgment | Agreed |
+| [Web chat for the demo, WhatsApp for production](web-chat-for-the-demo.md) | The demo runs on a labelled web chat with the same agent behind it, because replies from our WhatsApp number were blocked. WhatsApp's code and tests stay, switched off for the demo | Evidence + Judgment | Agreed 29 Dec 2026 by Byron |
 | [What stays in WhatsApp and what leaves it](whatsapp-boundary.md) | Conversation in chat, document photos and ID numbers never; media sent in chat is deleted from Twilio unread, and always gets a short reply. A typed ID number is taken out before it's stored or read by Claude | Evidence | Agreed; typed ID numbers 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it) |
 
 ## Screening flow
