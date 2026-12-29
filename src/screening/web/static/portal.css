@@ -38,6 +38,23 @@ button.small { padding: 0.3rem 0.7rem; font-size: 0.875rem; margin: 0; }
 /* Flags and the last activity wrap, so all nine columns fit in a 1280 px window */
 table.candidates td, table.candidates th { font-size: 0.9rem; padding: 0.6rem 0.5rem; }
 table.candidates .flag { white-space: normal; }
+/* Below 1024 px the page is too narrow for the table (it needs about 880 px and gets 700), so each
+   candidate is a card */
+.candidate-rows { display: none; }
+.candidate-cards { list-style: none; margin: 0; padding: 0; }
+.candidate-cards > li { list-style: none; margin: 0 0 0.75rem; border: 1px solid var(--pico-muted-border-color); border-radius: 0.5rem; }
+.candidate-cards .face { padding: 0.75rem 1rem 0; overflow-wrap: anywhere; }
+.candidate-cards .face > :first-child { margin-bottom: 0.25rem; font-weight: 600; }
+.candidate-cards details { margin: 0; padding: 0; border: 0; }
+.candidate-cards summary { padding: 0.75rem 1rem; font-size: 0.9rem; line-height: 1.5; }
+.candidate-cards details summary:focus-visible { outline-offset: -4px; }
+.candidate-cards .key-data { grid-template-columns: max-content 1fr; padding: 0 1rem 0.75rem; font-size: 0.9rem; }
+.candidate-cards .key-data dd { margin: 0; }
+.candidate-cards .flag { white-space: normal; }
+@media (min-width: 1024px) {
+  .candidate-rows { display: block; }
+  .candidate-cards { display: none; }
+}
 .empty { padding: 2rem 0; text-align: center; color: var(--pico-muted-color); }
 
 /* Candidate card */

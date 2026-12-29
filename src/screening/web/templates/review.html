@@ -1,36 +1,29 @@
 {% extends "base.html" %}
 {% block title %}To review{% endblock %}
 {% block content %}
+{% from "_candidate_list.html" import candidate_list, flag_badges, name_link, status_badge %}
+{# "status" is only on the cards: the table on this page has no such column. #}
+{% macro cell(key, item) %}
+{% set c = item.row %}
+{% if key == "name" %}{{ name_link(c) }}
+{% elif key == "status" %}{{ status_badge(c) }}{{ overdue(item) }}
+{% elif key == "reason" %}{% if item.untold %}{% if item.untold == "sending" %}<span class="badge unknown">May not have been told</span> The send was cut off{% else %}<span class="badge failed">Not told</span> The message {{ "was held back" if item.untold == "blocked" else "failed" }}{% endif %}{% if item.back %}<br>{% endif %}{% endif %}{% if item.back %}<span class="badge changed">{{ item.back }}</span>{% for change in item.changes %}<br>{{ change }}{% endfor %}{% elif not item.untold %}{{ c.reason | humanise }}{% endif %}
+{% elif key == "waiting" %}{{ item.waiting }}{{ overdue(item) }}
+{% elif key == "country" %}{{ COUNTRY_LABELS.get(c.country, c.country) }}
+{% elif key == "flags" %}{{ flag_badges(c.flags | reject("in", review_flags)) }}
+{% endif %}
+{% endmacro %}
+{% macro overdue(item) %}{% if item.overdue %} <span class="badge overdue">Overdue</span>{% endif %}{% endmacro %}
+{% macro review_button(item) %}<a href="/candidates/{{ item.row.id }}" role="button" class="small" aria-label="Review {{ item.row.full_name or 'this candidate' }}">Review</a>{% endmacro %}
 {% with tab = "review" %}{% include "_tabs.html" %}{% endwith %}
 <h1>To review</h1>
 <p class="muted">Drafts the agent marked not eligible, people who changed an answer or wrote back after a decision, and people whose message failed or may not have arrived. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
 {% if waiting %}
-<div class="overflow-auto">
-  <table class="striped candidates">
-    <thead>
-      <tr>
-        <th scope="col">Name</th>
-        <th scope="col">Reason</th>
-        <th scope="col">Waiting</th>
-        <th scope="col">Country</th>
-        <th scope="col">Flags</th>
-        <th scope="col"><span class="visually-hidden">Open</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in waiting %}{% set c = item.row %}
-      <tr>
-        <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
-        <td>{% if item.untold %}{% if item.untold == "sending" %}<span class="badge unknown">May not have been told</span> The send was cut off{% else %}<span class="badge failed">Not told</span> The message {{ "was held back" if item.untold == "blocked" else "failed" }}{% endif %}{% if item.back %}<br>{% endif %}{% endif %}{% if item.back %}<span class="badge changed">{{ item.back }}</span>{% for change in item.changes %}<br>{{ change }}{% endfor %}{% elif not item.untold %}{{ c.reason | humanise }}{% endif %}</td>
-        <td>{{ item.waiting }}{% if item.overdue %} <span class="badge overdue">Overdue</span>{% endif %}</td>
-        <td>{{ COUNTRY_LABELS.get(c.country, c.country) }}</td>
-        <td>{% for flag in c.flags if flag not in review_flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
-        <td><a href="/candidates/{{ c.id }}" role="button" class="small" aria-label="Review {{ c.full_name or 'this candidate' }}">Review</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% set columns = [
+  ("name", "Name"), ("reason", "Reason"), ("waiting", "Waiting"),
+  ("country", "Country"), ("flags", "Flags"),
+] %}
+{{ candidate_list(columns, waiting, cell, face=["name", "status"], action=review_button) }}
 {% if to_review > waiting | length %}
 <p class="muted">Showing the {{ waiting | length }} waiting longest, of {{ to_review }}.</p>
 {% endif %}

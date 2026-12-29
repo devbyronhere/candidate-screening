@@ -32,6 +32,12 @@ Status: agreed by Byron on 28 Dec 2026, for the reasons below plus portability t
 - One template per component to stop partials sprawling.
 - Tested with TestClient. Playwright checks at phone size are not built yet.
 
+**Candidate lists on a phone (Byron asked for this, 29 Dec):** the table was hard to use on a phone, so below 1024 px each candidate is a card. It shows the name, the status and **To review** when it applies. **More information** opens the rest, with empty fields left out.
+- **Why 1024 px:** the table needs about 880 px. Below 1024 px the page gives it 700 or less.
+- **Why `<details>`:** the browser opens it, so it works without JavaScript, with a keyboard and with a screen reader. A small script only keeps it open when a filter refreshes the list.
+- **One source:** the table and the cards take every value from the same template macro, so they can't drift. The cost is that the page carries each value twice, with one copy hidden.
+- **Default taken, Byron to confirm:** on **To review**, whose table has no status column, the card also shows the status, and **Overdue** when it's late.
+
 **Added by the test clock design (28 Dec):** when `test_clock_enabled` is on, admins see a **Test clock** panel (Next event, presets, a custom amount, Reset) and every page shows a banner with the offset, such as "Test clock: +25 h". Simulated template sends appear in the transcript labelled **Simulated**, with the text, category and cost ([sender interface](sender-interface-and-simulated-templates.md)). Recruiters don't see the panel.
 
 ## Also chosen for portability to Django (Byron, 28 Dec)

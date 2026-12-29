@@ -100,7 +100,7 @@ Candidate says hello ─► screening chat ─► outcome ─┬─► qualified
 
 ## 11. Recruiter portal
 **What it does:** everyone in one list, with status, reason, call time and flags. A recruiter knows who to call without reading every chat.
-- **How it works:** filter by status or country, or search by name. Each candidate's page has a summary, their details, photos and the whole chat. Code writes the summary from their answers, so it can't make anything up.
+- **How it works:** filter by status or country, or search by name. On a phone each person is a card with their name and status, and **More information** opens the rest. Each candidate's page has a summary, their details, photos and the whole chat. Code writes the summary from their answers, so it can't make anything up.
 - **Why this way:** [one place for the work](decisions/recruiter-portal-and-whatsapp.md), and [simple server pages](decisions/portal-ui-htmx.md) that work on a phone.
 - **See it:** log in as `demo`. Seven made-up people are ready once you run `screening-seed`. [`web/pages.py`](../src/screening/web/pages.py), [`agent/summary.py`](../src/screening/agent/summary.py)
 - **Not in it yet:** ranking, messaging from the portal, and a daily nudge to recruiters.
