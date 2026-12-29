@@ -39,11 +39,17 @@
             "preferred_name": null,
             "contact_time": null,
             "notes": [
-              "Candidate says they want to be a delivery rider (repartidor)."
+              "Candidate says they want to become a delivery rider (repartidor)."
             ],
             "questions": [],
             "memory_ops": [],
-            "evidence": []
+            "evidence": [
+              {
+                "field": "language",
+                "source_text": "Hola, quiero ser repartidor",
+                "confidence": "high"
+              }
+            ]
           },
           "alert": false,
           "attempts": [
@@ -51,11 +57,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2051,
+              "ms": 2768,
               "result": "ok",
               "input_tokens": 133,
-              "output_tokens": 323,
-              "cache_read_tokens": 5277,
+              "output_tokens": 360,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -77,11 +83,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1708,
+              "ms": 1382,
               "result": "ok",
               "input_tokens": 527,
               "output_tokens": 112,
-              "cache_read_tokens": 2678,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -139,11 +145,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2699,
+              "ms": 2856,
               "result": "ok",
               "input_tokens": 283,
-              "output_tokens": 483,
-              "cache_read_tokens": 5277,
+              "output_tokens": 488,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -152,7 +158,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Brayan. ¿Me dices también tu apellido? Por ejemplo, Brayan Ramírez.",
+            "text": "Gracias, Brayan. Para registrarte, me falta tu apellido. ¿Me compartes tu nombre y apellido completos? Por ejemplo, Carlos Ruiz.",
             "asks": [
               "full_name"
             ],
@@ -165,11 +171,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3150,
+              "ms": 3285,
               "result": "ok",
               "input_tokens": 639,
-              "output_tokens": 456,
-              "cache_read_tokens": 2678,
+              "output_tokens": 450,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -227,11 +233,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2189,
+              "ms": 2493,
               "result": "ok",
-              "input_tokens": 385,
-              "output_tokens": 346,
-              "cache_read_tokens": 5277,
+              "input_tokens": 407,
+              "output_tokens": 534,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -240,7 +246,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Brayan. Para este puesto se necesita tener 18 años o más. ¿Ya tienes 18 años o más?",
+            "text": "Gracias, Brayan. Para continuar, ¿tienes al menos 18 años? Son los requisitos mínimos para este puesto.",
             "asks": [
               "age_18_plus"
             ],
@@ -253,11 +259,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2679,
+              "ms": 1264,
               "result": "ok",
-              "input_tokens": 786,
-              "output_tokens": 382,
-              "cache_read_tokens": 2678,
+              "input_tokens": 808,
+              "output_tokens": 82,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]

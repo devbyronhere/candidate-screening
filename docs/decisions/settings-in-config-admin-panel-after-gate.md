@@ -131,7 +131,7 @@ Every setting named so far:
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
-| `eval_min_replayed_runs` | 110 | Judgment | The suite fails if fewer runs have a cassette. 110 is every recording from the 29 Dec round that still matches the code. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 121 | Judgment | The suite fails if fewer runs have a cassette. 121 is every run that passed in the final live round on 29 Dec. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |

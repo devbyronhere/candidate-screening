@@ -38,10 +38,18 @@
             "opt_out": null,
             "preferred_name": null,
             "contact_time": null,
-            "notes": [],
+            "notes": [
+              "Candidate says they want to be a delivery rider (repartidor)."
+            ],
             "questions": [],
             "memory_ops": [],
-            "evidence": []
+            "evidence": [
+              {
+                "field": "language",
+                "source_text": "Hola, quiero ser repartidor",
+                "confidence": "high"
+              }
+            ]
           },
           "alert": false,
           "attempts": [
@@ -49,11 +57,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2127,
+              "ms": 2072,
               "result": "ok",
               "input_tokens": 133,
-              "output_tokens": 300,
-              "cache_read_tokens": 5277,
+              "output_tokens": 360,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -62,7 +70,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Para empezar, ¿me dices tu nombre y apellido? Por ejemplo, Marta García.",
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Me alegra que quieras ser repartidor. Para empezar, ¿cuál es tu nombre y tus apellidos? Por ejemplo, María García López.",
             "asks": [
               "full_name"
             ],
@@ -75,11 +83,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1328,
+              "ms": 1621,
               "result": "ok",
-              "input_tokens": 499,
-              "output_tokens": 94,
-              "cache_read_tokens": 2678,
+              "input_tokens": 527,
+              "output_tokens": 113,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -137,11 +145,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2022,
+              "ms": 2658,
               "result": "ok",
-              "input_tokens": 273,
-              "output_tokens": 346,
-              "cache_read_tokens": 5277,
+              "input_tokens": 292,
+              "output_tokens": 350,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -150,7 +158,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Irene. Para este puesto hay que tener al menos 18 años. ¿Tienes 18 años o más?",
+            "text": "Gracias, Irene. Para seguir, ¿tienes 18 años o más?",
             "asks": [
               "age_18_plus"
             ],
@@ -163,11 +171,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2648,
+              "ms": 2705,
               "result": "ok",
-              "input_tokens": 661,
-              "output_tokens": 370,
-              "cache_read_tokens": 2678,
+              "input_tokens": 708,
+              "output_tokens": 395,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -225,11 +233,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2784,
+              "ms": 3348,
               "result": "ok",
-              "input_tokens": 389,
-              "output_tokens": 490,
-              "cache_read_tokens": 5277,
+              "input_tokens": 394,
+              "output_tokens": 497,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -238,7 +246,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Irene. Son puestos en España. ¿Eres ciudadana española, de la UE, del EEE o de Suiza, o tienes una tarjeta que te permita trabajar aquí?",
+            "text": "Perfecto, gracias. ¿Tienes nacionalidad española, de la UE, del EEE o suiza, o una tarjeta que te permita trabajar en España?",
             "asks": [
               "right_to_work"
             ],
@@ -251,11 +259,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1212,
+              "ms": 3263,
               "result": "ok",
-              "input_tokens": 702,
-              "output_tokens": 102,
-              "cache_read_tokens": 2678,
+              "input_tokens": 735,
+              "output_tokens": 492,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -318,11 +326,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2105,
+              "ms": 2081,
               "result": "ok",
-              "input_tokens": 519,
-              "output_tokens": 366,
-              "cache_read_tokens": 5277,
+              "input_tokens": 513,
+              "output_tokens": 374,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -331,7 +339,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Irene. Son puestos en España. ¿En qué código postal o barrio vives? Así buscamos las tiendas más cercanas a ti.",
+            "text": "Gracias, Irene. Son puestos en España. ¿En qué código postal o barrio vives? Así buscamos la tienda más cercana a ti.",
             "asks": [
               "location"
             ],
@@ -344,11 +352,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3186,
+              "ms": 2913,
               "result": "ok",
-              "input_tokens": 808,
-              "output_tokens": 502,
-              "cache_read_tokens": 2678,
+              "input_tokens": 830,
+              "output_tokens": 327,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -360,7 +368,7 @@
       "reply": [
         {
           "value": {
-            "text": "Estas tiendas te quedan cerca:\n{stores}\n¿En cuál o cuáles quieres trabajar?",
+            "text": "Estas tiendas te quedan cerca:\n{stores}\nTienes dos opciones: que te incluyamos en todas o elegir tú las tiendas. ¿Qué prefieres?",
             "asks": [
               "store_choice"
             ],
@@ -373,11 +381,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 5094,
+              "ms": 6004,
               "result": "ok",
-              "input_tokens": 1628,
-              "output_tokens": 707,
-              "cache_read_tokens": 2678,
+              "input_tokens": 1648,
+              "output_tokens": 944,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -425,7 +433,7 @@
               {
                 "field": "store_choice",
                 "source_text": "todaas",
-                "confidence": "medium"
+                "confidence": "high"
               }
             ]
           },
@@ -435,11 +443,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3561,
+              "ms": 2703,
               "result": "ok",
-              "input_tokens": 882,
-              "output_tokens": 593,
-              "cache_read_tokens": 5277,
+              "input_tokens": 897,
+              "output_tokens": 491,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -448,7 +456,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Irene. Anotado, todas las tiendas. ¿Tienes algún vehículo propio?",
+            "text": "Gracias, Irene. ¿Tienes algún vehículo propio para hacer los repartos?",
             "asks": [
               "own_vehicle"
             ],
@@ -461,11 +469,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4060,
+              "ms": 5052,
               "result": "ok",
-              "input_tokens": 1234,
-              "output_tokens": 749,
-              "cache_read_tokens": 2678,
+              "input_tokens": 1278,
+              "output_tokens": 593,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]

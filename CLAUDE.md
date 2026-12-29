@@ -30,7 +30,7 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 6. No crash on junk input, LLM timeout or bad model output
 7. Recruiter tool: list, filter, open a candidate, see summary and transcript
 8. Messages short and on tone
-9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 122 of 125 runs ([scorecard](docs/eval-scorecard.md))
+9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 121 of 125 runs ([scorecard](docs/eval-scorecard.md))
 
 ## Statuses
 in progress, qualified, verified, not now, not eligible. Defined in [docs/decisions/outcomes-and-statuses.md](docs/decisions/outcomes-and-statuses.md).

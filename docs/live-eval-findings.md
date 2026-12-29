@@ -1,6 +1,6 @@
 # Live eval findings (28 Dec)
 
-**This is the history of the early rounds.** The final result, 122 of 125, is on the [eval scorecard](eval-scorecard.md).
+**This is the history of the early rounds.** The final result, 121 of 125, is on the [eval scorecard](eval-scorecard.md).
 
 **TL;DR:** the first live run stopped at turn one. The Claude API refuses the extraction schema: it has 28 nullable fields at the top level and the limit is 16. So every real extract call fails with a 400, the agent falls back to its holding message, and no scenario can pass live. Reply calls work. Total spent: under $0.01. No cassettes were kept, so the replay suite is unchanged. The fix is small and sits in `agent/extraction.py` or `llm/`; it's below with how we'd know it worked.
 

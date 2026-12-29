@@ -38,7 +38,9 @@
             "opt_out": null,
             "preferred_name": null,
             "contact_time": null,
-            "notes": [],
+            "notes": [
+              "Candidate expresses interest in becoming a delivery rider (repartidor)."
+            ],
             "questions": [],
             "memory_ops": [],
             "evidence": []
@@ -49,11 +51,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2223,
+              "ms": 2117,
               "result": "ok",
               "input_tokens": 133,
-              "output_tokens": 300,
-              "cache_read_tokens": 5277,
+              "output_tokens": 327,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -62,7 +64,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Para empezar, ¿me dices tu nombre y apellido? Por ejemplo, María García.",
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Me alegra que quieras ser repartidor. Para empezar, ¿cuál es tu nombre y apellido?",
             "asks": [
               "full_name"
             ],
@@ -75,11 +77,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1452,
+              "ms": 1464,
               "result": "ok",
-              "input_tokens": 499,
-              "output_tokens": 92,
-              "cache_read_tokens": 2678,
+              "input_tokens": 531,
+              "output_tokens": 98,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -90,7 +92,7 @@
       "extract": [
         {
           "value": {
-            "language": null,
+            "language": "es",
             "full_name": "Lucía Ferrer Gil",
             "age_18_plus": null,
             "right_to_work": null,
@@ -137,11 +139,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2604,
+              "ms": 2619,
               "result": "ok",
-              "input_tokens": 271,
-              "output_tokens": 484,
-              "cache_read_tokens": 5277,
+              "input_tokens": 278,
+              "output_tokens": 350,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -150,7 +152,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Lucía Ferrer Gil. Para seguir, ¿tienes 18 años o más? Para este puesto necesitas tener al menos 18 años.",
+            "text": "Gracias, Lucía. Para seguir, necesito saber una cosa: ¿tienes 18 años o más? Son puestos para mayores de 18.",
             "asks": [
               "age_18_plus"
             ],
@@ -163,11 +165,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1324,
+              "ms": 1583,
               "result": "ok",
-              "input_tokens": 660,
-              "output_tokens": 92,
-              "cache_read_tokens": 2678,
+              "input_tokens": 698,
+              "output_tokens": 87,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -225,11 +227,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2129,
+              "ms": 1976,
               "result": "ok",
-              "input_tokens": 401,
+              "input_tokens": 403,
               "output_tokens": 329,
-              "cache_read_tokens": 5277,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -238,7 +240,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Lucía. Ahora, ¿eres ciudadana o ciudadano español, de la UE, del EEE o de Suiza, o tienes una tarjeta que te permita trabajar en España?",
+            "text": "Gracias, Lucía. Son puestos en España. ¿Eres ciudadana española, de la UE, del EEE o suiza, o tienes una tarjeta que te permita trabajar en España? Si es así, dime qué tipo de tarjeta tienes.",
             "asks": [
               "right_to_work"
             ],
@@ -251,11 +253,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2666,
+              "ms": 3131,
               "result": "ok",
-              "input_tokens": 716,
-              "output_tokens": 401,
-              "cache_read_tokens": 2678,
+              "input_tokens": 749,
+              "output_tokens": 466,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -297,10 +299,20 @@
             "preferred_name": null,
             "contact_time": null,
             "notes": [
-              "Answered 'Todavía no' to the right-to-work question; they may be in the process of obtaining a permit or citizenship documents. Worth clarifying."
+              "Answered 'Todavía no' to the right-to-work question, so she may be waiting on a residence or work permit."
             ],
             "questions": [],
-            "memory_ops": [],
+            "memory_ops": [
+              {
+                "op": "add",
+                "id": null,
+                "words": "Todavía no",
+                "interpretation": "Candidate does not yet have the right to work in Spain; may be waiting on a permit.",
+                "field": "right_to_work",
+                "time_frame": "current",
+                "flag": null
+              }
+            ],
             "evidence": [
               {
                 "field": "right_to_work",
@@ -315,11 +327,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4230,
+              "ms": 4758,
               "result": "ok",
-              "input_tokens": 531,
-              "output_tokens": 795,
-              "cache_read_tokens": 5277,
+              "input_tokens": 550,
+              "output_tokens": 749,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -328,12 +340,14 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Lucía. Para este puesto necesitas ser ciudadana o ciudadano español, de la UE, del EEE o de Suiza, o tener una tarjeta que te permita trabajar en España. ¿Tienes pensado conseguirla? Si es así, dime para cuándo.",
+            "text": "Gracias por decírmelo, Lucía. Para trabajar como repartidor en España necesitas ser ciudadana española, de la UE, del EEE o suiza, o tener una tarjeta que te permita trabajar aquí. ¿Tienes pensado conseguir esa tarjeta? Si es así, dime para cuándo.",
             "asks": [
               "plan_to_fix.right_to_work"
             ],
             "language": "es",
-            "acknowledges": []
+            "acknowledges": [
+              "m1"
+            ]
           },
           "alert": false,
           "attempts": [
@@ -341,11 +355,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2990,
+              "ms": 3585,
               "result": "ok",
-              "input_tokens": 906,
-              "output_tokens": 488,
-              "cache_read_tokens": 2678,
+              "input_tokens": 1126,
+              "output_tokens": 615,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -387,17 +401,17 @@
             "preferred_name": null,
             "contact_time": null,
             "notes": [
-              "Expects to get the right to work (work permit) in April, on the 10th."
+              "Candidate expects to receive her work permit in April, on the 10th. She does not hold it yet."
             ],
             "questions": [],
             "memory_ops": [
               {
-                "op": "add",
-                "id": null,
+                "op": "update",
+                "id": "m1",
                 "words": "Me dan el permiso de trabajo en abril, el día 10",
-                "interpretation": "Candidate expects to obtain a work permit on April 10.",
-                "field": "plan_to_fix.right_to_work",
-                "time_frame": "en abril, el día 10",
+                "interpretation": "Candidate expects to receive a work permit in April, on the 10th; does not hold it yet.",
+                "field": "right_to_work",
+                "time_frame": "April, day 10",
                 "flag": null
               }
             ],
@@ -420,11 +434,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 5460,
+              "ms": 5672,
               "result": "ok",
-              "input_tokens": 717,
-              "output_tokens": 881,
-              "cache_read_tokens": 5277,
+              "input_tokens": 815,
+              "output_tokens": 1048,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -433,7 +447,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Lucía. Son puestos en España. ¿Cuál es tu código postal? Si no lo sabes, dime tu barrio.",
+            "text": "Gracias, Lucía. Son puestos en España. ¿En qué zona vives? Dime tu código postal o tu barrio.",
             "asks": [
               "location"
             ],
@@ -446,11 +460,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4012,
+              "ms": 3717,
               "result": "ok",
-              "input_tokens": 1280,
-              "output_tokens": 679,
-              "cache_read_tokens": 2678,
+              "input_tokens": 1310,
+              "output_tokens": 566,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]

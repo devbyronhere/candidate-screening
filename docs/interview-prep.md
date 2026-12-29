@@ -215,7 +215,7 @@ ad link ─► WhatsApp chat (24 h window open)
 **"How do you test an LLM conversation?"**
 - Unit tests for the licence table, status rules, settings and parsing. No LLM needed.
 - 30 scripted scenarios, one YAML file each, most in several wordings (Spain Spanish, Mexico Spanish, English, typos and slang). 25 can run today, 5 wait for features or runner support.
-- Final live round: 122 of 125 runs passed ([scorecard](eval-scorecard.md)). The first round was 39 of 122.
+- Final live round: 121 of 125 runs passed ([scorecard](eval-scorecard.md)). The first round was 39 of 122.
 - Planned, not built: a simulated candidate, where an LLM plays 6 to 10 personas, each with a hidden true profile, so fields are still checked exactly. 5 runs each, 80% pass bar, skipped by default.
 - A scorecard per run: field accuracy, correct outcome, turns, re-asks, message length, language match.
 - **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows.

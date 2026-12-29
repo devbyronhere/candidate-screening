@@ -21,7 +21,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **Recruiter portal** | Login, list, filters, name search, summary, transcript | Sign-off button for drafts, ranked queue |
 | **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
-**Eval result: 122 of 125 live runs passed** (29 Dec). The 3 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
+**Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
 ## Run it locally
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.

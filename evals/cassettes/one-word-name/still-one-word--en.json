@@ -49,11 +49,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2873,
+              "ms": 2534,
               "result": "ok",
               "input_tokens": 134,
-              "output_tokens": 448,
-              "cache_read_tokens": 5277,
+              "output_tokens": 446,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -62,7 +62,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hi! I'm Grupo Sazón's virtual assistant (AI). I'll help you with your delivery rider application. What's your first name and surname?",
+            "text": "Hi! I'm Grupo Sazón's virtual assistant (AI). I'll ask a few quick questions to see if this rider job could work for you. What's your first name and surname?",
             "asks": [
               "full_name"
             ],
@@ -75,11 +75,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1193,
+              "ms": 1359,
               "result": "ok",
               "input_tokens": 497,
-              "output_tokens": 81,
-              "cache_read_tokens": 2678,
+              "output_tokens": 90,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -127,7 +127,7 @@
               {
                 "field": "full_name",
                 "source_text": "Brayan",
-                "confidence": "medium"
+                "confidence": "high"
               }
             ]
           },
@@ -137,11 +137,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3000,
+              "ms": 2390,
               "result": "ok",
-              "input_tokens": 254,
-              "output_tokens": 473,
-              "cache_read_tokens": 5277,
+              "input_tokens": 263,
+              "output_tokens": 453,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -150,7 +150,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Brayan. Could you give me your full name, first name and surname? For example, Brayan Ramírez.",
+            "text": "Thanks, Brayan. Could you add your surname too, so we have your full name? For example, Brayan Hernández.",
             "asks": [
               "full_name"
             ],
@@ -163,11 +163,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1067,
+              "ms": 4473,
               "result": "ok",
-              "input_tokens": 578,
-              "output_tokens": 70,
-              "cache_read_tokens": 2678,
+              "input_tokens": 587,
+              "output_tokens": 569,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -208,12 +208,19 @@
             "opt_out": null,
             "preferred_name": null,
             "contact_time": null,
-            "notes": [],
+            "notes": [
+              "Candidate gave only a first name when asked for the full name; surname not provided."
+            ],
             "questions": [],
             "memory_ops": [],
             "evidence": [
               {
                 "field": "full_name",
+                "source_text": "Just Brayan",
+                "confidence": "medium"
+              },
+              {
+                "field": "language",
                 "source_text": "Just Brayan",
                 "confidence": "high"
               }
@@ -225,11 +232,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3714,
+              "ms": 3625,
               "result": "ok",
-              "input_tokens": 342,
-              "output_tokens": 582,
-              "cache_read_tokens": 5277,
+              "input_tokens": 351,
+              "output_tokens": 679,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -238,7 +245,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Brayan. The minimum age for this job is 18. Are you 18 or older?",
+            "text": "Thanks, Brayan. Are you 18 or older? If not, tell me how old you are for now.",
             "asks": [
               "age_18_plus"
             ],
@@ -251,11 +258,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2415,
+              "ms": 1300,
               "result": "ok",
-              "input_tokens": 711,
-              "output_tokens": 378,
-              "cache_read_tokens": 2678,
+              "input_tokens": 750,
+              "output_tokens": 67,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]

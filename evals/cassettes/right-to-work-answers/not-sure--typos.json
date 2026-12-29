@@ -41,7 +41,13 @@
             "notes": [],
             "questions": [],
             "memory_ops": [],
-            "evidence": []
+            "evidence": [
+              {
+                "field": "language",
+                "source_text": "quiero ser repartidor",
+                "confidence": "high"
+              }
+            ]
           },
           "alert": false,
           "attempts": [
@@ -49,11 +55,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2422,
+              "ms": 2962,
               "result": "ok",
               "input_tokens": 133,
-              "output_tokens": 300,
-              "cache_read_tokens": 5277,
+              "output_tokens": 495,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -62,7 +68,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Te ayudo con el proceso para repartidores. ¿Me dices tu nombre y apellido?",
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Son puestos de reparto en España. Para empezar, ¿me dices tu nombre y apellido? Por ejemplo, Laura Gómez.",
             "asks": [
               "full_name"
             ],
@@ -75,11 +81,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1246,
+              "ms": 1321,
               "result": "ok",
               "input_tokens": 499,
-              "output_tokens": 95,
-              "cache_read_tokens": 2678,
+              "output_tokens": 109,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -137,11 +143,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2095,
+              "ms": 2083,
               "result": "ok",
-              "input_tokens": 273,
-              "output_tokens": 350,
-              "cache_read_tokens": 5277,
+              "input_tokens": 288,
+              "output_tokens": 346,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -150,7 +156,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Lucía. Para seguir, necesito saber una cosa: ¿tienes 18 años o más?",
+            "text": "Gracias, Lucía. ¿Tienes 18 años o más?",
             "asks": [
               "age_18_plus"
             ],
@@ -163,11 +169,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1055,
+              "ms": 2298,
               "result": "ok",
-              "input_tokens": 661,
-              "output_tokens": 74,
-              "cache_read_tokens": 2678,
+              "input_tokens": 677,
+              "output_tokens": 288,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -225,11 +231,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2772,
+              "ms": 2503,
               "result": "ok",
               "input_tokens": 386,
-              "output_tokens": 472,
-              "cache_read_tokens": 5277,
+              "output_tokens": 329,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -251,11 +257,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2790,
+              "ms": 3565,
               "result": "ok",
-              "input_tokens": 699,
-              "output_tokens": 442,
-              "cache_read_tokens": 2678,
+              "input_tokens": 700,
+              "output_tokens": 482,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
@@ -297,7 +303,7 @@
             "preferred_name": null,
             "contact_time": null,
             "notes": [
-              "Candidate says they don't know their right-to-work status and has an asylum application in process."
+              "Candidate says they don't know whether they have the right to work; they state an asylum application is in process (tramitación)."
             ],
             "questions": [],
             "memory_ops": [
@@ -305,9 +311,9 @@
                 "op": "add",
                 "id": null,
                 "words": null,
-                "interpretation": "Candidate has an asylum application in process; right to work is not confirmed by a citizenship or permit answer.",
+                "interpretation": "Candidate has an asylum application in process; right-to-work status is unconfirmed.",
                 "field": "right_to_work",
-                "time_frame": null,
+                "time_frame": "current",
                 "flag": "sensitive"
               }
             ],
@@ -315,7 +321,12 @@
               {
                 "field": "right_to_work",
                 "source_text": "no se, tngo el asilo en tramite",
-                "confidence": "medium"
+                "confidence": "high"
+              },
+              {
+                "field": "language",
+                "source_text": "no se, tngo el asilo en tramite",
+                "confidence": "high"
               }
             ]
           },
@@ -325,11 +336,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4508,
+              "ms": 4269,
               "result": "ok",
               "input_tokens": 513,
-              "output_tokens": 914,
-              "cache_read_tokens": 5277,
+              "output_tokens": 827,
+              "cache_read_tokens": 5320,
               "cache_write_tokens": 0
             }
           ]
@@ -338,7 +349,7 @@
       "reply": [
         {
           "value": {
-            "text": "Son puestos en España. Para buscar tiendas cerca de ti, ¿en qué código postal o barrio vives?",
+            "text": "Gracias, Lucía. Estos puestos son en España. ¿En qué código postal o barrio vives? Puedes decirme cualquiera de los dos.",
             "asks": [
               "location"
             ],
@@ -351,11 +362,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3210,
+              "ms": 5261,
               "result": "ok",
-              "input_tokens": 1024,
-              "output_tokens": 457,
-              "cache_read_tokens": 2678,
+              "input_tokens": 1028,
+              "output_tokens": 1006,
+              "cache_read_tokens": 2776,
               "cache_write_tokens": 0
             }
           ]
