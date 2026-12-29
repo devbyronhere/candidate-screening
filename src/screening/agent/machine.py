@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from pydantic import ValidationError
+
 from screening.agent import gates
 from screening.agent.dates import resolve_date
 from screening.agent.extraction import Extraction
@@ -83,6 +85,7 @@ def apply_extraction(
 
     _apply_location(state, ex, inbound, settings, applied)
     _apply_button(state, inbound, asked, applied, settings)
+    ex = with_tapped_answer(ex, inbound.button_id, asked)
 
     if ex.full_name is not None:
         _set_if_valid(state, applied, "full_name", _clean_name(ex.full_name), "one_word_or_junk")
@@ -269,6 +272,50 @@ def _apply_button(
         _apply_commute(state, button == "yes", settings)
     elif asked in CONFIRM_STEPS and button in YES_NO:
         _apply_confirmation(state, asked, button, applied)
+
+
+# Steps whose button ids are the answer itself, by the extraction field they fill. Store
+# choice, the commute offer and the confirm steps have their own handling in _apply_button.
+_TAP_FIELDS = {
+    "age_18_plus": "age_18_plus",
+    "own_vehicle": "own_vehicle",
+    "vehicle_type": "vehicle_type",
+    "insured_for_rider": "insured_for_rider",
+    "availability": "availability",
+    "preferred_schedule": "preferred_schedule",
+    "keep_me": "keep_me",
+}
+_BOOLEAN_TAPS = {"yes": True, "no": False}
+
+
+def with_tapped_answer(ex: Extraction, button: str | None, asked: str | None) -> Extraction:
+    """A tapped button answers the step that offered it, whether or not text came with it.
+
+    Code reads the tap, so it wins over whatever the model read from the label. An id that
+    isn't a valid answer for the step (a stale button from an earlier message) is ignored.
+    """
+    if button is None or asked is None:
+        return ex
+    update: dict[str, object]
+    if asked == "licence_class":
+        update = (
+            {"licence_held": False, "licence_class": None}
+            if button == "none"
+            else {"licence_held": True, "licence_class": button}
+        )
+    elif asked in _TAP_FIELDS:
+        name = _TAP_FIELDS[asked]
+        is_bool = name in ("age_18_plus", "own_vehicle")
+        value = _BOOLEAN_TAPS.get(button) if is_bool else button
+        if value is None:
+            return ex
+        update = {name: value}
+    else:
+        return ex
+    try:
+        return Extraction.model_validate({**ex.model_dump(), **update})
+    except ValidationError:
+        return ex
 
 
 def _apply_store_choice(state: CandidateState, ex: Extraction, applied: Applied) -> None:
@@ -632,7 +679,7 @@ def _min_age(state: CandidateState, settings: Settings) -> int:
 def _vehicle_options(settings: Settings) -> list[str]:
     vehicles: list[VehicleType] = ["moped", "motorbike", "car"]
     if settings.bicycles_allowed:
-        vehicles += ["bicycle", "e_bike"]
+        vehicles.extend(["bicycle", "e_bike"])
     return list(vehicles)
 
 

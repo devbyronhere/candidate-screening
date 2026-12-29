@@ -16,6 +16,7 @@ from screening.agent.machine import (
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.settings import Settings, load_settings
+from screening.vocab import Country, Language
 
 # A Wednesday, as in the scenario files.
 TODAY = date(2027, 1, 13)
@@ -42,8 +43,8 @@ class Chat:
         self,
         settings: Settings,
         *,
-        country: str = "ES",
-        language: str = "es",
+        country: Country = "ES",
+        language: Language = "es",
         today: date = TODAY,
     ) -> None:
         self.settings = settings

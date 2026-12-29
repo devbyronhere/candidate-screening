@@ -1,0 +1,61 @@
+# Nudges, the 24 h window, the scheduler and the test clock.
+# Each setting has a value, a one-line reason and the decision it comes from.
+
+whatsapp_window_hours:
+  value: 24
+  reason: Meta's customer service window; free-form messages are allowed only this long after the candidate's last message.
+  decision: docs/decisions/whatsapp-first-24h-window.md
+
+in_window_nudges:
+  value:
+    - {id: silence, after_silence_minutes: 60}
+    - {id: before_close, before_close_minutes: 120}
+  reason: One free nudge after an hour of silence and a last one 2 hours before the window closes; add, remove or retime rules here.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+outside_window_nudges:
+  value:
+    - {id: resume, after_close_minutes: 60, template: resume_application, category: utility}
+  reason: One paid utility template after the window closes, then stop. The hour after closing is a build assumption, the decision gives no time.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+reprompt_enabled_by_stage:
+  value:
+    required_questions: {in_window: true, outside_window: true}
+  reason: Chase a candidate who stopped halfway through the required questions, inside and after the window. Upload and booking stages join when those steps are built.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+recap_after_silence_minutes:
+  value: 60
+  reason: A candidate coming back after this long gets a one-line recap before the next question, so they know where they are.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+scheduler_tick_seconds:
+  value: 60
+  reason: The scheduler sends whatever is due once a minute; timed jobs are at most a minute late, replies never wait for it.
+  decision: docs/decisions/scheduler-in-app-due-items.md
+
+simulated_templates:
+  value: true
+  reason: The sandbox can't send our own templates, so after-window templates are logged with their text, category and cost instead of sent.
+  decision: docs/decisions/sender-interface-and-simulated-templates.md
+
+template_cost_usd:
+  value: {utility: 0.02}
+  reason: Rough Meta plus Twilio price per template, shown beside each simulated send; an estimate, not a quote.
+  decision: docs/decisions/whatsapp-first-24h-window.md
+
+test_clock_enabled:
+  value: true
+  reason: On for the demo and evals so "25 hours later" runs in seconds; set it to false in production.
+  decision: docs/decisions/sender-interface-and-simulated-templates.md
+
+test_clock_presets:
+  value: [1, 24, 25]
+  reason: The jumps in hours that the demo needs most, one tap each in the portal's test clock panel.
+  decision: docs/decisions/sender-interface-and-simulated-templates.md
+
+test_clock_max_jump_hours:
+  value: 168
+  reason: Caps a custom jump at a week, so a typo can't jump months and set off clean-up jobs on demo data.
+  decision: docs/decisions/sender-interface-and-simulated-templates.md

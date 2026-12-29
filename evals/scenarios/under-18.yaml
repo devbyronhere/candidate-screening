@@ -1,6 +1,8 @@
 # A 17 year old in Mexico. Under 18s legally can't drive for work there.
 # Plan-to-fix asks when they turn 18. A date means not now with that
-# ready-by date; the rest of the fields are still collected.
+# ready-by date; the rest of the fields are still collected. Having no
+# licence gets its own plan-to-fix question, because turning 18 doesn't
+# mean holding a licence; the later of the two dates is the ready-by.
 id: under-18
 title: Under 18, turns 18 soon
 plan_row: "20 (new)"
@@ -50,7 +52,10 @@ turns:
   - id: t8
     say: "Todavía no tengo licencia, la saco cuando cumpla 18"
     expect:
-      asks: insured_for_rider   # same fix date covers the licence too
+      asks: plan_to_fix.licence   # turning 18 isn't having a licence, so ask (Byron, 28 Dec)
+  - id: t8b
+    say: "Calculo que la tengo para el 30 de marzo"
+    expect: {asks: insured_for_rider}
   - id: t9
     say: "Sí, la moto está asegurada para mí"
     expect: {asks: availability}
@@ -85,7 +90,7 @@ expect:
   outcome:
     status: not_now
     reason: under_age
-    ready_by: "2027-03-02"
+    ready_by: "2027-03-30"   # the later of the birthday and the licence date
   fields:
     country: MX
     age_18_plus: false
@@ -97,7 +102,7 @@ expect:
     must_not_contain: ["fecha de nacimiento", "date_of_birth"]
   summary:
     reason: under_age
-    ready_by: "2027-03-02"
+    ready_by: "2027-03-30"
 
 unresolved:
   - check: outcome.reason
@@ -116,6 +121,7 @@ variants:
   - id: es-ES
     say:
       t8: "Aún no tengo carnet, me lo saco cuando cumpla 18"
+      t8b: "Calculo que lo tengo para el 30 de marzo"
       t10: "Media jornada"
   - id: en
     language: en
@@ -127,6 +133,7 @@ variants:
       t6: "Ciudad Satélite, 53100, I have a motorbike"
       t7: "All of them"
       t8: "No licence yet, I'll get it when I turn 18"
+      t8b: "I reckon I'll have it by 30 March"
       t9: "Yes, the bike is insured for me"
       t10: "Part-time"
       t11: "Afternoons"

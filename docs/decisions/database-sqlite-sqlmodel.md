@@ -67,7 +67,7 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 | Nudges and reminders | In-app tick over the due-items table ([scheduler](scheduler-in-app-due-items.md)) | Same worker; the table carries over |
 | Database | SQLite on the Railway server | Managed Postgres in the EU (Supabase by default, or the client's cloud) |
 | Uploads | Railway volume | Private bucket (Supabase Storage, or S3 or R2) |
-| Monitoring | Our own traces | Sentry |
+| Monitoring | Our own traces | Sentry for errors and alerts, Langfuse for prompts and evals |
 
 **How Byron frames it in the interview:**
 > "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."

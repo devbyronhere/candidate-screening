@@ -1,14 +1,14 @@
 ---
 title: One sender interface, simulated templates on the sandbox, and a test clock
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md]
 settings: [simulated_templates, test_clock_enabled, test_clock_presets, test_clock_max_jump_hours]
 ---
 # One sender interface, simulated templates on the sandbox, and a test clock
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: the sandbox can't send real templates after the 24 hour window, so a labelled simulation plus a test clock is the honest way to show the full nudge journey in a demo. Built on the scheduler branch: the recording sender stands in for the Twilio sender until a sandbox works.
 
 ## At a glance
 - **Decision:** all outbound messages go through one sender interface. `TwilioSender` sends in-window messages for real. `SimulatedTemplateSender` logs the rendered template, its category and cost, and marks it sent. An injectable clock fast-forwards the 24 h window.

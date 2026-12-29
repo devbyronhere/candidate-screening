@@ -1,0 +1,207 @@
+"""The recruiter pages: login, the candidate list and one candidate's card (gate item 7)."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Annotated, Any, get_args
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from starlette.responses import PlainTextResponse, RedirectResponse, Response
+
+from screening.db import session_scope
+from screening.store import candidates as store
+from screening.store import portal as portal_store
+from screening.vocab import Country, Status
+from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
+from screening.web.context import Portal, get_portal, render
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+PortalDep = Annotated[Portal, Depends(get_portal)]
+
+_STATUSES = frozenset(s.value for s in Status)
+_COUNTRIES = frozenset(get_args(Country))
+
+
+@dataclass(frozen=True)
+class Filters:
+    """The list filters from the query string. Unknown values are dropped, not errors, so an
+    old bookmark still opens."""
+
+    statuses: tuple[str, ...]
+    country: str | None
+    q: str
+
+    @classmethod
+    def parse(cls, status: list[str], country: str, q: str) -> Filters:
+        return cls(
+            statuses=tuple(s for s in dict.fromkeys(status) if s in _STATUSES),
+            country=country if country in _COUNTRIES else None,
+            q=q.strip(),
+        )
+
+    def query_string(self) -> str:
+        pairs = [("status", s) for s in self.statuses]
+        if self.country:
+            pairs.append(("country", self.country))
+        if self.q:
+            pairs.append(("q", self.q))
+        return urlencode(pairs)
+
+    @property
+    def active(self) -> bool:
+        return bool(self.statuses or self.country or self.q)
+
+
+def _filters(
+    status: Annotated[list[str], Query()] = [],  # noqa: B006  (FastAPI copies the default)
+    country: str = "",
+    q: str = "",
+) -> Filters:
+    return Filters.parse(status, country, q)
+
+
+FiltersDep = Annotated[Filters, Depends(_filters)]
+
+
+@router.get("/healthz", include_in_schema=False)
+def healthz() -> PlainTextResponse:
+    return PlainTextResponse("ok")
+
+
+@router.get(LOGIN_PATH)
+def login_page(request: Request, portal: PortalDep) -> Response:
+    if current_recruiter(request) is not None:
+        return RedirectResponse("/", status_code=303)
+    return render(request, portal, "login.html", {"error": None, "username": ""})
+
+
+@router.post(LOGIN_PATH)
+def login(
+    request: Request,
+    portal: PortalDep,
+    username: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+) -> Response:
+    if portal.throttle.locked(username):
+        # Refused before the password is checked, so guessing stops working entirely.
+        with session_scope(portal.engine) as session:
+            portal_store.log_portal_event(session, portal.clock, "anonymous", "login_locked")
+        log.info("portal login locked")
+        minutes = f"{portal.settings.login_lockout_minutes:g}"
+        context = {
+            "error": f"Too many wrong passwords. Try again in {minutes} minutes.",
+            "username": username,
+        }
+        return render(request, portal, "login.html", context, status_code=429)
+    recruiter = portal.authenticator.check(username, password)
+    if recruiter is None:
+        portal.throttle.failed(username)
+    else:
+        portal.throttle.succeeded(username)
+    with session_scope(portal.engine) as session:
+        if recruiter is None:
+            portal_store.log_portal_event(
+                session,
+                portal.clock,
+                "anonymous",
+                "login_failed",
+                {"known_username": portal.authenticator.recruiter(username) is not None},
+            )
+        else:
+            portal_store.log_portal_event(session, portal.clock, recruiter.username, "login")
+    if recruiter is None:
+        log.info("portal login failed")
+        context = {"error": "Wrong username or password.", "username": username}
+        return render(request, portal, "login.html", context, status_code=401)
+    log_in(request, recruiter)
+    log.info("portal login", extra={"recruiter": recruiter.username})
+    return RedirectResponse("/", status_code=303)
+
+
+@router.post("/logout")
+def logout(request: Request, portal: PortalDep) -> Response:
+    recruiter = current_recruiter(request)
+    if recruiter is not None:
+        with session_scope(portal.engine) as session:
+            portal_store.log_portal_event(session, portal.clock, recruiter.username, "logout")
+    log_out(request)
+    return RedirectResponse(LOGIN_PATH, status_code=303)
+
+
+def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
+    limit = portal.settings.portal_list_limit
+    with session_scope(portal.engine) as session:
+        rows = store.list_candidates(
+            session,
+            statuses=filters.statuses,
+            country=filters.country,
+            search=filters.q or None,
+            limit=limit,
+        )
+        candidates = [
+            {
+                "row": row,
+                "last_activity": portal.local_time(row.updated_at, row.country),
+            }
+            for row in rows
+        ]
+    return {"candidates": candidates, "filters": filters, "at_limit": len(rows) >= limit}
+
+
+@router.get("/")
+def candidate_list(request: Request, portal: PortalDep, filters: FiltersDep) -> Response:
+    return render(request, portal, "list.html", _table_context(portal, filters))
+
+
+@router.get("/candidates/table")
+def candidate_table(request: Request, portal: PortalDep, filters: FiltersDep) -> Response:
+    """Just the table, for HTMX to swap in when a filter changes. The browser's address bar
+    shows the list page with the same filters, so the view can be bookmarked or shared."""
+    query = filters.query_string()
+    push_url = f"/?{query}" if query else "/"
+    return render(
+        request,
+        portal,
+        "_table.html",
+        _table_context(portal, filters),
+        headers={"HX-Push-Url": push_url},
+    )
+
+
+@router.get("/candidates/{candidate_id:int}")
+def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> Response:
+    settings = portal.settings
+    with session_scope(portal.engine) as session:
+        row = portal_store.get_candidate(session, candidate_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="No such candidate")
+        summary = store.get_summary(session, candidate_id)
+        names = {s.id: s.name for s in settings.stores}
+        stores = [
+            {
+                "name": names.get(link.store_id, link.store_id),
+                "km": link.distance_km,
+                "chosen": link.chosen,
+                "commute": link.commute,
+            }
+            for link in portal_store.candidate_stores(session, candidate_id)
+        ]
+        messages = [
+            {"message": m, "time": portal.local_time(m.created_at, row.country)}
+            for m in store.transcript(session, candidate_id)
+        ]
+    fields = (summary.data.get("fields", {}) if summary else {}) or {}
+    context = {
+        "candidate": row,
+        "phone": row.phone.removeprefix("whatsapp:"),
+        "summary": summary,
+        "key_data": {k: v for k, v in fields.items() if v not in (None, "", [])},
+        "questions": (summary.data.get("questions_for_recruiter", []) if summary else []),
+        "stores": stores,
+        "messages": messages,
+        "last_activity": portal.local_time(row.updated_at, row.country),
+    }
+    return render(request, portal, "detail.html", context)

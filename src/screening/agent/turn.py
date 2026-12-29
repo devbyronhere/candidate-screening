@@ -80,13 +80,17 @@ async def run_turn(
     clock: Clock,
     *,
     upload_link: str | None = None,
+    returning: bool = False,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
-    """Run one turn. ``on_slow`` sends the holding message if the turn runs long."""
+    """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
+    ``returning`` means the candidate is back after a pause, so the reply opens with a recap."""
     stopwatch = Stopwatch()
     holding = _start_holding(state, settings, on_slow)
     try:
-        return await _run(state, inbound, history, gateway, settings, clock, stopwatch, upload_link)
+        return await _run(
+            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, returning
+        )
     finally:
         if holding is not None:
             holding.cancel()
@@ -101,6 +105,7 @@ async def _run(
     clock: Clock,
     stopwatch: Stopwatch,
     upload_link: str | None,
+    returning: bool,
 ) -> TurnResult:
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
@@ -151,7 +156,9 @@ async def _run(
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
     parts = code_parts(step, new_state)
-    request = _reply_request(new_state, step, parts, facts.snapshot(), chat, inbound, settings)
+    request = _reply_request(
+        new_state, step, parts, facts.snapshot(), chat, inbound, settings, returning
+    )
     reply: Reply | None = None
     problems: list[str] = []
     shadow: list[str] = []
@@ -175,7 +182,13 @@ async def _run(
         request = _with_fix(request, problems)
 
     used_fallback = reply is None
-    raw = fallback_text(step, new_state) if reply is None else reply.text
+    if reply is not None:
+        raw = reply.text
+    else:
+        raw = fallback_text(step, new_state)
+        if returning and step.kind != "outcome":
+            recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
+            raw = f"{recap} {raw}"
     text = _fill(raw, parts, upload_link)
     if step.upload_link and upload_link:
         new_state.progress.upload_link_sent = True
@@ -238,6 +251,7 @@ def _reply_request(
     chat: list[dict[str, str]],
     inbound: Inbound,
     settings: Settings,
+    returning: bool,
 ) -> ReplyRequest:
     placeholders = sorted(
         PLACEHOLDERS & set(parts) | ({"upload_link"} if step.upload_link else set())
@@ -249,6 +263,7 @@ def _reply_request(
         | {
             "facts": json.loads(json.dumps(step.facts, default=str)),
             "first_message": state.last_step is None,
+            "returning": returning,
         },
         parts=parts,
         placeholders=placeholders,

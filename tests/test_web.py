@@ -1,0 +1,582 @@
+"""The recruiter portal (gate item 7): login, CSRF, the list and its filters, a candidate's card,
+the test clock banner and admin panel, and the security headers."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from argon2 import PasswordHasher
+from fastapi import FastAPI
+from sqlmodel import Session, SQLModel, select
+from starlette.testclient import TestClient
+
+from screening.agent.geo import StoreDistance
+from screening.clock import FixedClock
+from screening.db import make_engine, session_scope
+from screening.models import Event
+from screening.settings import Settings, load_settings
+from screening.store import candidates as store
+from screening.store.clock_offset import set_offset
+from screening.vocab import Reason, Status, VehicleType
+from screening.web.app import SESSION_COOKIE, create_app, session_secret_from_env
+from screening.web.auth import LoginThrottle
+from screening.web.security import SECURITY_HEADERS
+
+CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
+SECRET = "test-session-secret-" + "x" * 32
+ADMIN, ADMIN_PW = "ana", "ana-test-password"
+RECRUITER, RECRUITER_PW = "rui", "rui-test-password"
+TOKEN_RE = re.compile(r'name="csrf_token" value="([^"]+)"')
+
+
+@pytest.fixture(scope="module")
+def recruiters() -> list[dict[str, Any]]:
+    hasher = PasswordHasher()
+    return [
+        {"username": ADMIN, "name": "Ana Admin", "password_hash": hasher.hash(ADMIN_PW),
+         "admin": True},
+        {"username": RECRUITER, "name": "Rui Recruiter", "password_hash": hasher.hash(RECRUITER_PW),
+         "admin": False},
+    ]  # fmt: skip
+
+
+@pytest.fixture
+def web_settings(recruiters) -> Settings:
+    return load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": True})
+
+
+@pytest.fixture
+def engine(web_settings, tmp_path: Path):
+    engine = make_engine(web_settings, f"sqlite:///{tmp_path / 'web.db'}")
+    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
+    yield engine
+    engine.dispose()
+
+
+class FakePanel:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, float | None]] = []
+
+    async def next_event(self) -> str:
+        self.calls.append(("next", None))
+        return "Ran the next event"
+
+    async def jump(self, hours: float) -> str:
+        self.calls.append(("jump", hours))
+        return f"Jumped {hours:g} h"
+
+    async def reset(self) -> str:
+        self.calls.append(("reset", None))
+        return "Clock reset"
+
+
+@pytest.fixture
+def panel() -> FakePanel:
+    return FakePanel()
+
+
+@pytest.fixture
+def app(web_settings, engine, panel) -> FastAPI:
+    return create_app(web_settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
+
+
+@pytest.fixture
+def client(app) -> Iterator[TestClient]:
+    with TestClient(app, base_url="https://testserver") as c:
+        yield c
+
+
+def token_from(html: str) -> str:
+    match = TOKEN_RE.search(html)
+    assert match, "page has no CSRF token"
+    return match.group(1)
+
+
+def log_in(client: TestClient, username: str = ADMIN, password: str = ADMIN_PW) -> str:
+    """Log in and return the new session's CSRF token."""
+    token = token_from(client.get("/login").text)
+    response = client.post(
+        "/login",
+        data={"username": username, "password": password, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303, response.text
+    return token_from(client.get("/").text)
+
+
+def seed(
+    engine,
+    settings: Settings,
+    phone: str,
+    *,
+    name: str | None,
+    status: Status = Status.IN_PROGRESS,
+    reason: Reason | None = None,
+    flags: tuple[str, ...] = (),
+    postcode: str | None = None,
+    vehicle: VehicleType | None = None,
+    ready_by: date | None = None,
+) -> int:
+    """A synthetic candidate saved the way the agent saves one."""
+    with session_scope(engine) as session:
+        row, state = store.get_or_create(session, phone, settings, CLOCK)
+        state.status = status
+        state.reason = reason
+        state.ready_by = ready_by
+        state.flags = list(flags)
+        state.fields.full_name = name
+        state.fields.postcode = postcode
+        if vehicle:
+            state.fields.own_vehicle = True
+            state.fields.vehicle_type = vehicle
+        store.save_state(session, row, state, CLOCK)
+        assert row.id is not None
+        return row.id
+
+
+@pytest.fixture
+def people(engine, web_settings) -> dict[str, int]:
+    return {
+        "lucia": seed(engine, web_settings, "whatsapp:+34600000001", name="Lucía Ferrer",
+                      status=Status.VERIFIED, postcode="28010", vehicle="moped"),
+        "marco": seed(engine, web_settings, "whatsapp:+34600000002", name="Marco Ruiz",
+                      status=Status.NOT_NOW, reason=Reason.NO_LICENCE,
+                      ready_by=date(2027, 3, 1), flags=("asked_about_pay",)),
+        "sofia": seed(engine, web_settings, "whatsapp:+5215500000003", name="Sofía Herrera",
+                      status=Status.NOT_ELIGIBLE, reason=Reason.UNDER_AGE),
+        "nameless": seed(engine, web_settings, "whatsapp:+34600000004", name=None),
+    }  # fmt: skip
+
+
+# Login and sessions
+
+
+def test_healthz_needs_no_login(client):
+    response = client.get("/healthz")
+    assert (response.status_code, response.text) == (200, "ok")
+
+
+@pytest.mark.parametrize("path", ["/", "/candidates/table", "/candidates/1", "/nope"])
+def test_every_page_needs_a_login(client, path):
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
+def test_htmx_requests_without_a_login_redirect_the_whole_page(client):
+    response = client.get("/candidates/table", headers={"HX-Request": "true"})
+    assert response.status_code == 401
+    assert response.headers["HX-Redirect"] == "/login"
+
+
+def test_posts_without_a_login_are_refused(client):
+    assert client.post("/admin/clock/reset").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [(ADMIN, "wrong-password"), ("nobody", ADMIN_PW), ("", "typed-in-wrong-box")],
+)
+def test_wrong_login_is_refused_and_logged_without_the_password(client, engine, username,
+                                                                 password):  # fmt: skip
+    token = token_from(client.get("/login").text)
+    response = client.post(
+        "/login", data={"username": username, "password": password, "csrf_token": token}
+    )
+    assert response.status_code == 401
+    assert "Wrong username or password." in response.text
+    assert client.get("/", follow_redirects=False).status_code == 303
+    with Session(engine) as session:
+        event = session.exec(select(Event).where(Event.kind == "login_failed")).one()
+    assert event.actor == "anonymous"
+    assert password not in str(event.detail)
+
+
+def _try_login(client: TestClient, username: str, password: str) -> int:
+    token = token_from(client.get("/login").text)
+    data = {"username": username, "password": password, "csrf_token": token}
+    return client.post("/login", data=data, follow_redirects=False).status_code
+
+
+def test_too_many_wrong_passwords_lock_the_username(client, engine, web_settings):
+    for _ in range(web_settings.login_max_failures):
+        assert _try_login(client, ADMIN, "wrong-password") == 401
+    # Locked now, so even the right password is refused without being checked.
+    assert _try_login(client, ADMIN, ADMIN_PW) == 429
+    # Another username is unaffected.
+    assert _try_login(client, RECRUITER, RECRUITER_PW) == 303
+    with Session(engine) as session:
+        locked = session.exec(select(Event).where(Event.kind == "login_locked")).one()
+    assert locked.actor == "anonymous"
+
+
+def test_a_good_login_clears_the_failure_count(client, web_settings):
+    for _ in range(web_settings.login_max_failures - 1):
+        assert _try_login(client, ADMIN, "wrong-password") == 401
+    assert _try_login(client, ADMIN, ADMIN_PW) == 303
+    client.post("/logout", data={"csrf_token": token_from(client.get("/").text)})
+    assert _try_login(client, ADMIN, "wrong-password") == 401
+    assert _try_login(client, ADMIN, ADMIN_PW) == 303
+
+
+class _MovingClock:
+    def __init__(self) -> None:
+        self.moment = datetime(2027, 1, 13, 9, 0, tzinfo=UTC)
+
+    def now(self) -> datetime:
+        return self.moment
+
+
+def test_a_lockout_ends_after_its_minutes():
+    clock = _MovingClock()
+    throttle = LoginThrottle(clock, max_failures=2, lockout=timedelta(minutes=15))
+    throttle.failed("ana")
+    throttle.failed("ana")
+    assert throttle.locked("ana")
+    clock.moment += timedelta(minutes=14)
+    assert throttle.locked("ana")
+    clock.moment += timedelta(minutes=2)
+    assert not throttle.locked("ana")
+
+
+def test_good_login_opens_the_list_and_is_logged(client, engine):
+    log_in(client)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Ana Admin" in response.text
+    with Session(engine) as session:
+        event = session.exec(select(Event).where(Event.kind == "login")).one()
+    assert event.actor == ADMIN
+
+
+def test_session_cookie_is_secure_httponly_and_samesite_lax(client, web_settings):
+    token = token_from(client.get("/login").text)
+    response = client.post(
+        "/login",
+        data={"username": ADMIN, "password": ADMIN_PW, "csrf_token": token},
+        follow_redirects=False,
+    )
+    cookie = response.headers["set-cookie"].lower()
+    assert cookie.startswith(f"{SESSION_COOKIE}=")
+    assert "; secure" in cookie
+    assert "; httponly" in cookie
+    assert "; samesite=lax" in cookie
+    days = timedelta(days=web_settings.session_cookie_days)
+    assert f"max-age={int(days.total_seconds())}" in cookie
+
+
+def test_login_starts_a_fresh_session_with_a_new_csrf_token(client):
+    before = token_from(client.get("/login").text)
+    after = log_in(client)
+    assert before != after
+
+
+def test_logout_ends_the_session(client, engine):
+    token = log_in(client)
+    response = client.post("/logout", data={"csrf_token": token}, follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/login")
+    assert client.get("/", follow_redirects=False).status_code == 303
+    with Session(engine) as session:
+        assert session.exec(select(Event).where(Event.kind == "logout")).one().actor == ADMIN
+
+
+def test_a_recruiter_removed_from_config_loses_access(client, engine, web_settings, panel,
+                                                      recruiters):  # fmt: skip
+    log_in(client)
+    cookies = dict(client.cookies)
+    trimmed = load_settings(overrides={"recruiters": recruiters[1:], "test_clock_enabled": True})
+    app = create_app(trimmed, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as other:
+        assert other.get("/", follow_redirects=False).status_code == 303
+
+
+# CSRF
+
+
+def test_posts_without_the_csrf_token_are_refused(client):
+    log_in(client)
+    assert client.post("/logout").status_code == 403
+    assert client.post("/logout", data={"csrf_token": "forged"}).status_code == 403
+    assert client.post("/logout", headers={"X-CSRF-Token": "forged"}).status_code == 403
+    assert client.get("/", follow_redirects=False).status_code == 200  # still logged in
+
+
+def test_login_form_needs_the_csrf_token_too(client):
+    client.get("/login")
+    response = client.post("/login", data={"username": ADMIN, "password": ADMIN_PW})
+    assert response.status_code == 403
+
+
+def test_the_csrf_header_is_accepted_as_htmx_sends_it(client):
+    token = log_in(client)
+    response = client.post("/logout", headers={"X-CSRF-Token": token}, follow_redirects=False)
+    assert response.status_code == 303
+
+
+def test_pages_put_the_csrf_header_on_body_for_htmx(client):
+    token = log_in(client)
+    assert f'hx-headers=\'{{"X-CSRF-Token": "{token}"}}\'' in client.get("/").text
+
+
+# The list
+
+
+def test_list_shows_every_candidate_with_its_columns(client, people):
+    log_in(client)
+    html = client.get("/").text
+    for text in ("Lucía Ferrer", "Marco Ruiz", "Sofía Herrera", "Name not given"):
+        assert text in html
+    assert "Verified" in html
+    assert "Not now" in html
+    assert "Not eligible" in html
+    assert "No licence" in html  # reason
+    assert "2027-03-01" in html  # ready by
+    assert "Asked about pay" in html  # flag
+    assert "Moped" in html
+    assert "28010" in html
+    assert f'href="/candidates/{people["lucia"]}"' in html
+
+
+def test_empty_list_says_so(client):
+    log_in(client)
+    assert "No candidates yet" in client.get("/").text
+
+
+@pytest.mark.parametrize(
+    ("query", "shown", "hidden"),
+    [
+        ("status=verified", ["Lucía Ferrer"], ["Marco Ruiz", "Sofía Herrera"]),
+        ("status=not_now&status=not_eligible", ["Marco Ruiz", "Sofía Herrera"], ["Lucía Ferrer"]),
+        ("country=MX", ["Sofía Herrera"], ["Lucía Ferrer", "Marco Ruiz"]),
+        ("q=marco", ["Marco Ruiz"], ["Lucía Ferrer", "Sofía Herrera"]),
+        ("status=verified&country=MX", [], ["Lucía Ferrer", "Sofía Herrera"]),
+        ("status=bogus&country=XX", ["Lucía Ferrer", "Sofía Herrera"], []),  # unknown ignored
+    ],
+)
+def test_filters(client, people, query, shown, hidden):
+    log_in(client)
+    html = client.get(f"/?{query}").text
+    for name in shown:
+        assert name in html
+    for name in hidden:
+        assert name not in html
+    if not shown:
+        assert "No candidates match these filters" in html
+
+
+def test_filters_stay_selected_on_the_page(client, people):
+    log_in(client)
+    html = client.get("/?status=not_now&country=ES&q=mar").text
+    assert 'value="not_now" checked' in html
+    assert 'value="ES" selected' in html
+    assert 'value="mar"' in html
+
+
+def test_table_partial_for_htmx_pushes_the_list_url(client, people):
+    log_in(client)
+    response = client.get(
+        "/candidates/table?status=not_now&q=marco", headers={"HX-Request": "true"}
+    )
+    assert response.status_code == 200
+    assert "<html" not in response.text
+    assert response.text.lstrip().startswith('<div id="candidate-table">')
+    assert "Marco Ruiz" in response.text
+    assert response.headers["HX-Push-Url"] == "/?status=not_now&q=marco"
+
+
+def test_list_is_capped_by_the_setting(client, engine, recruiters, panel, people):
+    capped = load_settings(overrides={"recruiters": recruiters, "portal_list_limit": 2})
+    app = create_app(capped, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
+    with TestClient(app, base_url="https://testserver") as other:
+        log_in(other)
+        html = other.get("/").text
+    assert html.count('href="/candidates/') == 2
+    assert "narrow the filters" in html
+
+
+def test_candidate_text_is_escaped(client, engine, web_settings):
+    seed(engine, web_settings, "whatsapp:+34600000009", name="<script>alert(1)</script>")
+    log_in(client)
+    html = client.get("/").text
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+# A candidate's card
+
+
+def test_detail_shows_summary_stores_and_the_transcript_in_order(client, engine, web_settings,
+                                                                 people):  # fmt: skip
+    candidate_id = people["lucia"]
+    with session_scope(engine) as session:
+        row = store.get_or_create(session, "whatsapp:+34600000001", web_settings, CLOCK)[0]
+        state = store.load_state(session, candidate_id)
+        state.fields.stores_in_reach = [
+            StoreDistance(store_id="es-chamberi", name="Sazón Chamberí", km=0.4,
+                          vehicle_supplied=False),
+            StoreDistance(store_id="es-centro", name="Sazón Centro", km=2.1,
+                          vehicle_supplied=False),
+        ]  # fmt: skip
+        state.fields.stores_chosen = ["es-chamberi"]
+        store.save_state(session, row, state, CLOCK)
+        store.record_inbound(session, row, "Hola, quiero trabajar", CLOCK, twilio_sid="SM1")
+        store.record_outbound(session, row, "¡Hola! ¿Cómo te llamas?", CLOCK, sent_via="recorded",
+                              status="recorded")  # fmt: skip
+        store.record_outbound(session, row, "¿Sigues ahí?", CLOCK, sent_via="simulated_template",
+                              status="simulated", template="nudge_24h", cost_usd=0.02)  # fmt: skip
+    log_in(client)
+    html = client.get(f"/candidates/{candidate_id}").text
+    assert "Lucía Ferrer" in html
+    assert "Status: verified" in html  # the stored summary text
+    assert "Sazón Chamberí, 0.4 km" in html
+    assert "Chosen" in html
+    assert "Sazón Centro, 2.1 km" in html
+    assert 'href="tel:+34600000001"' in html
+    first, second, third = (html.index(t) for t in ("quiero trabajar", "Cómo te llamas", "Sigues"))
+    assert first < second < third
+    assert "msg-in" in html
+    assert "msg-out" in html
+    assert "Recorded" in html
+    assert "Simulated: nudge_24h" in html
+    assert "$0.02" in html
+
+
+def test_unknown_candidate_is_404(client):
+    log_in(client)
+    assert client.get("/candidates/999").status_code == 404
+    page = client.get("/candidates/999", headers={"Accept": "text/html"})
+    assert page.status_code == 404
+    assert "Not found" in page.text
+
+
+# The test clock
+
+
+def test_banner_shows_the_offset_on_every_page(client, engine):
+    with session_scope(engine) as session:
+        set_offset(session, timedelta(hours=25))
+    assert "Test clock: <strong>+25 h</strong>" in client.get("/login").text
+    log_in(client)
+    assert "Test clock: <strong>+25 h</strong>" in client.get("/").text
+
+
+def test_no_banner_when_the_test_clock_is_off(engine, recruiters, panel):
+    settings = load_settings(overrides={"recruiters": recruiters, "test_clock_enabled": False})
+    app = create_app(settings, engine, CLOCK, session_secret=SECRET, clock_panel=panel)
+    with TestClient(app, base_url="https://testserver") as other:
+        log_in(other)
+        html = other.get("/").text
+        token = token_from(html)
+        assert "Test clock" not in html
+        assert other.post("/admin/clock/reset", data={"csrf_token": token}).status_code == 404
+
+
+def test_panel_shows_for_admins_only(client):
+    log_in(client)
+    assert "Test clock panel" in client.get("/").text
+    client.cookies.clear()
+    log_in(client, RECRUITER, RECRUITER_PW)
+    html = client.get("/").text
+    assert "Test clock: " in html  # everyone sees the banner
+    assert "Test clock panel" not in html
+
+
+@pytest.mark.parametrize("path", ["/admin/clock/next", "/admin/clock/jump", "/admin/clock/reset"])
+def test_panel_routes_refuse_non_admins(client, panel, path):
+    token = log_in(client, RECRUITER, RECRUITER_PW)
+    response = client.post(path, data={"csrf_token": token, "hours": "1"})
+    assert response.status_code == 403
+    assert panel.calls == []
+
+
+def test_panel_routes_need_the_csrf_token(client, panel):
+    log_in(client)
+    assert client.post("/admin/clock/jump", data={"hours": "25"}).status_code == 403
+    assert panel.calls == []
+
+
+def test_panel_buttons_call_the_test_clock_and_are_audited(client, engine, panel):
+    token = log_in(client)
+    htmx = {"HX-Request": "true", "X-CSRF-Token": token}
+    response = client.post("/admin/clock/next", headers=htmx)
+    assert "Ran the next event" in response.text
+    assert response.text.lstrip().startswith('<div id="test-clock">')
+    assert "Jumped 25 h" in client.post("/admin/clock/jump", data={"hours": "25"},
+                                        headers=htmx).text  # fmt: skip
+    assert "Jumped 1.5 h" in client.post("/admin/clock/jump", data={"hours": "1.5"},
+                                         headers=htmx).text  # fmt: skip
+    assert "Clock reset" in client.post("/admin/clock/reset", headers=htmx).text
+    assert panel.calls == [("next", None), ("jump", 25.0), ("jump", 1.5), ("reset", None)]
+    with Session(engine) as session:
+        kinds = [e.kind for e in session.exec(select(Event).where(Event.actor == ADMIN))]
+    assert kinds.count("test_clock_jump") == 2
+    assert {"test_clock_next", "test_clock_reset"} <= set(kinds)
+
+
+def test_panel_without_htmx_goes_back_to_the_list(client, panel):
+    token = log_in(client)
+    response = client.post("/admin/clock/reset", data={"csrf_token": token},
+                           follow_redirects=False)  # fmt: skip
+    assert (response.status_code, response.headers["location"]) == (303, "/")
+    assert panel.calls == [("reset", None)]
+
+
+@pytest.mark.parametrize("hours", ["0", "-1", "169", "nan", "soon"])
+def test_jump_refuses_amounts_outside_the_limit(client, panel, hours):
+    token = log_in(client)
+    response = client.post("/admin/clock/jump", data={"hours": hours},
+                           headers={"HX-Request": "true", "X-CSRF-Token": token})  # fmt: skip
+    assert "up to 168" in response.text
+    assert panel.calls == []
+
+
+def test_panel_hidden_without_a_test_clock(engine, web_settings):
+    app = create_app(web_settings, engine, CLOCK, session_secret=SECRET)
+    with TestClient(app, base_url="https://testserver") as other:
+        token = log_in(other)
+        assert "Test clock panel" not in other.get("/").text
+        assert other.post("/admin/clock/reset", data={"csrf_token": token}).status_code == 404
+
+
+# Headers and start-up
+
+
+@pytest.mark.parametrize("path", ["/healthz", "/login", "/"])
+def test_security_headers_on_every_response(client, path, web_settings):
+    response = client.get(path, follow_redirects=False)
+    for name, value in SECURITY_HEADERS.items():
+        assert response.headers[name] == value
+    days = web_settings.hsts_max_age_days
+    assert response.headers["Strict-Transport-Security"] == f"max-age={int(days * 86400)}"
+    csp = response.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in csp
+    assert "'unsafe-inline'" not in csp
+
+
+def test_pages_load_pinned_assets_with_integrity(client):
+    html = client.get("/login").text
+    assert html.count('integrity="sha384-') == 2
+    assert "@2.1.1" in html
+    assert "@2.0.4" in html
+
+
+def test_create_app_refuses_a_short_session_secret(engine, web_settings):
+    with pytest.raises(ValueError, match="at least"):
+        create_app(web_settings, engine, CLOCK, session_secret="short")
+
+
+def test_session_secret_must_be_set_unless_local_dev(monkeypatch):
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    monkeypatch.delenv("PORTAL_LOCAL_DEV", raising=False)
+    with pytest.raises(RuntimeError, match="SESSION_SECRET"):
+        session_secret_from_env()
+    monkeypatch.setenv("PORTAL_LOCAL_DEV", "1")
+    first, second = session_secret_from_env(), session_secret_from_env()
+    assert first != second  # a throwaway key per process, never a fixed one
+    monkeypatch.setenv("SESSION_SECRET", SECRET)
+    assert session_secret_from_env() == SECRET

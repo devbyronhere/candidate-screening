@@ -74,14 +74,17 @@ def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, sett
         row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
         store.save_state(session, row, chat.state, CLOCK)
         candidate_id = row.id
+    assert candidate_id is not None
     with Session(engine) as session:
         loaded = store.load_state(session, candidate_id)
         assert loaded == chat.state
         row = session.get(Candidate, candidate_id)
+        assert row is not None
         assert (row.full_name, row.postcode, row.status) == ("Lucía Ferrer Gil", "28010",
                                                              "in_progress")  # fmt: skip
         assert row.updated_at.tzinfo is not None
         summary = store.get_summary(session, candidate_id)
+        assert summary is not None
         assert "Lucía Ferrer Gil" in summary.text
         assert summary.data["fields"]["postcode"] == "28010"
 
@@ -93,6 +96,7 @@ def test_a_retried_webhook_is_stored_once(engine, settings):
         second = store.record_inbound(session, row, "hola", CLOCK, twilio_sid="SM123")
         assert first is not None
         assert second is None
+        assert row.id is not None
         assert len(store.transcript(session, row.id)) == 1
 
 
@@ -102,6 +106,7 @@ def test_history_is_oldest_first_and_limited(engine, settings):
         for i in range(5):
             store.record_inbound(session, row, f"in {i}", CLOCK, twilio_sid=f"SM{i}")
             store.record_outbound(session, row, f"out {i}", CLOCK, sent_via="test", status="sent")
+        assert row.id is not None
         recent = store.history(session, row.id, 3)
         assert [(m.role, m.text) for m in recent] == [
             ("agent", "out 3"), ("candidate", "in 4"), ("agent", "out 4"),
@@ -114,6 +119,7 @@ def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
         row, state = store.get_or_create(session, PHONE, settings, CLOCK)
         state.last_step = "full_name"
         message = store.record_inbound(session, row, "Lucía Ferrer Gil", CLOCK, twilio_sid="SM9")
+        assert message is not None
         result = asyncio.run(
             run_turn(state, Inbound(text="Lucía Ferrer Gil"), [], gateway, settings, CLOCK)
         )

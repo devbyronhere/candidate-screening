@@ -78,12 +78,16 @@ class Message(SQLModel, table=True):
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)
     status: str = Field(max_length=16)
-    sent_via: str | None = Field(default=None, max_length=16)
+    sent_via: str | None = Field(default=None, max_length=24)
+    # For template messages: which template and what it would cost, shown in the transcript
+    # beside a simulated send (docs/decisions/sender-interface-and-simulated-templates.md).
+    template: str | None = Field(default=None, max_length=48)
+    cost_usd: float | None = Field(default=None)
     created_at: datetime = _time(index=True)
 
 
 class CandidateStore(SQLModel, table=True):
-    __tablename__ = "candidate_store"
+    __tablename__ = "candidate_store"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
 
     candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
     store_id: str = Field(max_length=32, primary_key=True)
@@ -96,7 +100,7 @@ class TurnTrace(SQLModel, table=True):
     """One row per turn, reason codes and timings only
     (docs/decisions/turn-traces-and-event-log.md)."""
 
-    __tablename__ = "turn_trace"
+    __tablename__ = "turn_trace"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
 
     id: int | None = Field(default=None, primary_key=True)
     candidate_id: int = Field(foreign_key="candidate.id", index=True)
@@ -118,7 +122,7 @@ class TurnTrace(SQLModel, table=True):
 
 class Event(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    actor: str = Field(max_length=32)
+    actor: str = Field(max_length=64)  # a recruiter username, which allows 64
     kind: str = Field(max_length=32, index=True)
     candidate_id: int | None = Field(default=None, foreign_key="candidate.id", index=True)
     detail: dict[str, Any] = _json()
@@ -136,7 +140,7 @@ class DueItem(SQLModel, table=True):
     """Nudges and reminders, picked up by the scheduler tick
     (docs/decisions/scheduler-in-app-due-items.md)."""
 
-    __tablename__ = "due_item"
+    __tablename__ = "due_item"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
 
     id: int | None = Field(default=None, primary_key=True)
     kind: str = Field(max_length=32)
@@ -150,7 +154,7 @@ class TestClockOffset(SQLModel, table=True):
     """One row: the demo's test clock offset, so the webhook and scheduler share one time
     (docs/decisions/sender-interface-and-simulated-templates.md)."""
 
-    __tablename__ = "test_clock"
+    __tablename__ = "test_clock"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
     __test__ = False  # not a pytest test class
 
     id: int = Field(default=1, primary_key=True)

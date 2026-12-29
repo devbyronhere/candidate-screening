@@ -1,0 +1,37 @@
+{# The test clock banner on every page, and the admin panel. The panel's buttons swap this
+   whole block, so the banner shows the new offset straight away. #}
+<div id="test-clock">
+{% if test_clock %}
+  <div class="clock-banner" role="status">
+    Test clock: <strong>{{ test_clock.offset }}</strong>
+    <span class="muted">(app time {{ test_clock.now }})</span>
+  </div>
+  {% if test_clock.panel %}
+  <details class="container clock-panel"{% if test_clock.message %} open{% endif %}>
+    <summary>Test clock panel</summary>
+    {% if test_clock.message %}<p class="clock-message" role="status">{{ test_clock.message }}</p>{% endif %}
+    <div class="clock-actions">
+      <form method="post" action="/admin/clock/next" hx-post="/admin/clock/next" hx-target="#test-clock" hx-swap="outerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Next event</button>
+      </form>
+      <form method="post" action="/admin/clock/jump" hx-post="/admin/clock/jump" hx-target="#test-clock" hx-swap="outerHTML" class="presets">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for hours in test_clock.presets %}
+        <button type="submit" name="hours" value="{{ '%g' % hours }}" class="secondary">+{{ '%g' % hours }} h</button>
+        {% endfor %}
+      </form>
+      <form method="post" action="/admin/clock/jump" hx-post="/admin/clock/jump" hx-target="#test-clock" hx-swap="outerHTML" role="group" class="custom-jump">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="number" name="hours" min="0" max="{{ test_clock.max_jump }}" step="any" placeholder="Hours" aria-label="Hours to jump" required>
+        <button type="submit" class="secondary">Jump</button>
+      </form>
+      <form method="post" action="/admin/clock/reset" hx-post="/admin/clock/reset" hx-target="#test-clock" hx-swap="outerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="outline contrast">Reset</button>
+      </form>
+    </div>
+  </details>
+  {% endif %}
+{% endif %}
+</div>

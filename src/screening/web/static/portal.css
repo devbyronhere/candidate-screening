@@ -1,0 +1,73 @@
+/* Small additions on top of Pico. Designed at 375 px first (docs/decisions/portal-ui-htmx.md). */
+
+.muted { color: var(--pico-muted-color); }
+.nowrap { white-space: nowrap; }
+.error { color: var(--pico-del-color); }
+.brand { text-decoration: none; }
+.who { color: var(--pico-muted-color); }
+form.inline { margin: 0; }
+button.small { padding: 0.3rem 0.7rem; font-size: 0.875rem; margin: 0; }
+
+.login { max-width: 24rem; margin: 2rem auto; }
+
+/* Badges for statuses and flags */
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  background: var(--pico-secondary-background);
+  color: var(--pico-secondary-inverse);
+}
+.status-in_progress { background: #5b7083; }
+.status-qualified { background: #2f6fb5; }
+.status-verified { background: #1f7a3d; }
+.status-not_now { background: #a86400; }
+.status-not_eligible { background: #a3333d; }
+.badge.flag { background: transparent; color: var(--pico-color); border: 1px solid var(--pico-muted-border-color); }
+.badge.chosen { background: #1f7a3d; }
+.badge.simulated { background: #6a4fb3; }
+
+/* Filters */
+.filters fieldset.statuses { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.filters .status-option { margin: 0; }
+.count { font-size: 0.875rem; }
+table.candidates td, table.candidates th { font-size: 0.9rem; }
+.empty { padding: 2rem 0; text-align: center; color: var(--pico-muted-color); }
+
+/* Candidate card */
+.summary-text { white-space: pre-wrap; }
+.key-data { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+.key-data dt { color: var(--pico-muted-color); }
+.key-data dd { margin: 0; overflow-wrap: anywhere; }
+.stores { margin: 0; }
+
+/* Transcript: candidate on the left, agent on the right, like the chat itself */
+.transcript { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.transcript li.msg { list-style: none; max-width: 85%; padding: 0.5rem 0.8rem; border-radius: 0.75rem; }
+.msg-in { align-self: flex-start; background: var(--pico-card-sectioning-background-color); }
+.msg-out { align-self: flex-end; background: var(--pico-primary-background); color: var(--pico-primary-inverse); }
+.msg .meta { font-size: 0.75rem; opacity: 0.8; margin-bottom: 0.2rem; }
+.msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Test clock */
+.clock-banner {
+  text-align: center;
+  padding: 0.3rem 1rem;
+  font-size: 0.875rem;
+  background: #fff3cd;
+  color: #5c4400;
+}
+.clock-banner .muted { color: inherit; opacity: 0.75; }
+.clock-panel { margin-top: 0.5rem; }
+.clock-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+.clock-actions form { margin: 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.clock-actions .custom-jump input { max-width: 7rem; }
+.clock-message { font-weight: 600; }
+
+@media (max-width: 576px) {
+  .transcript li.msg { max-width: 95%; }
+  .key-data { grid-template-columns: 1fr; }
+  .key-data dd { margin-bottom: 0.4rem; }
+}

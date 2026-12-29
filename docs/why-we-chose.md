@@ -112,7 +112,8 @@
   - In Spain a missing permit carries fines of EUR 10,001 to 100,000 per worker.
   - About 3 in 10 platform riders in Mexico are migrants, and under 18s can't legally drive for work there.
   - The step only reaches non-citizens, so it costs citizens nothing.
-- **Not:** proof in Spain only (the first draft). The idea that Mexico sees fewer had no evidence.
+  - An under 18 with no licence is asked about each separately, and the ready date is the later one. Turning 18 isn't having a licence, so one date would have the recruiter call back too early.
+- **Not:** proof in Spain only (the first draft). Letting the birthday stand in for the licence date. The idea that Mexico sees fewer had no evidence.
 - **Would change if:** a lawyer's view, or pilot data showing heavy drop-off (then "checked at contract").
 - **Detail:** [Ask about right to work and age](decisions/right-to-work-and-age.md)
 
@@ -269,7 +270,11 @@
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
   - About $0.008 per 20-turn chat on Haiku.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
-- **Would change if:** eval latency is too high for chat. Then try one call as a speed tweak.
+- **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
+  - **Not Sonnet for every extraction:** it works, but it's about 23 times the cost (32 cents a screening instead of 1.5) and slower.
+  - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
+- **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay 23 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
+- **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
 ### Model timeouts and fallback · Agreed
@@ -285,7 +290,7 @@
 - **How it evolved:** started at 5 s and one retry; Byron pushed for conservative timeouts, per-step timings, retries by failure type and a way to rescue stalled candidates.
 - **Detail:** [Model timeouts and fallback](decisions/model-timeouts-and-fallback.md)
 
-### Answer Twilio's webhook at once, reply via REST · Proposed
+### Answer Twilio's webhook at once, reply via REST · Agreed
 - **I chose:** check the signature, store the message, return 200. A background task runs the turn and replies via the Twilio API.
 - **Because:**
   - Twilio gives up after 15 seconds total and retries only on connect failures.
@@ -358,7 +363,7 @@
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
-### One sender interface, simulated templates, test clock · Proposed
+### One sender interface, simulated templates, test clock · Agreed
 - **I chose:** all outbound messages go through one interface. Real in-window sends, labelled simulated templates on the sandbox, and a clock that fast-forwards the 24 h window.
 - **Because:**
   - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
@@ -369,7 +374,7 @@
 - **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
 - **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)
 
-### Buttons and lists with a text fallback · Proposed
+### Buttons and lists with a text fallback · Agreed
 - **I chose:** quick replies (up to 3 buttons) and list pickers (up to 10 rows), with a setting that switches to numbered text.
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
@@ -391,7 +396,7 @@
 - **Would change if:** more than one app instance, which would double-send.
 - **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
 
-### Store uploads on our own volume · Proposed
+### Store uploads on our own volume · Agreed
 - **I chose:** licence and permit photos as files on the volume, served only to logged-in recruiters, purged at retention end.
 - **Because:**
   - These are the most sensitive data we hold.
@@ -428,13 +433,15 @@
 - **Would change if:** a client needs non-developers to tune settings themselves. That's the Django move.
 - **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)
 
-### Evals in pytest from YAML scenarios · Proposed
-- **I chose:** one pytest runner. Each YAML scenario drives the real agent with exact checks on fields and status. Simulated candidate behind a flag.
+### Evals in pytest from YAML scenarios · Agreed
+- **I chose:** one pytest runner now. Each YAML scenario drives the real agent with exact checks on fields and status. Simulated candidate behind a flag. Langfuse is planned for the pilot, beside it.
 - **Because:**
   - Gate 9 is the most convincing thing to show a reviewer. One command, repeatable checks.
   - The Batch API suits only single-turn tests, so multi-turn runs use the async client.
   - Recorded model calls replay, so CI runs without an API key.
-- **Not:** promptfoo or similar. Built for single prompts, not stateful multi-turn flows.
+  - It works well with adding Langfuse later. Langfuse traces and scores real conversations and compares eval runs, but it doesn't drive a multi-turn flow or check fields and statuses. So the scenarios stay, and Langfuse adds the reporting on top. Nothing is thrown away.
+- **Not:** promptfoo or similar, built for single prompts, not stateful multi-turn flows. Not Langfuse for the hand-in: a second hosted service (about $143 a month at pilot volume), heavy to self-host, and message text would leave our database unless turned off.
+- **What to say:** "I wrote the evals as pytest scenarios because our flow is multi-turn and stateful, and I want exact checks on fields, statuses and nudge timing. That's the part no off-the-shelf tool gives you. For the pilot I'd add Langfuse beside it, to trace and score real conversations and compare eval runs across prompt versions, with message text kept out."
 - **Would change if:** a client-supplied eval tool or labelled real conversations.
 - **Detail:** [Evals in pytest from YAML scenarios](decisions/evals-pytest-yaml-scenarios.md)
 
@@ -448,21 +455,38 @@
 - **Would change if:** the client's DPO refuses service-improvement use. Then traces are for debugging only.
 - **Detail:** [Turn traces and event log](decisions/turn-traces-and-event-log.md)
 
-### Redacted logs, signed webhooks, secrets in env · Proposed
+### Redacted logs, signed webhooks, secrets in env · Agreed
 - **I chose:** JSON logs with hashed phone numbers and no message bodies, Twilio signature check on every webhook, secrets in env, candidate text wrapped as untrusted data.
 - **Because:**
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
-- **Not:** Sentry or Logfire. Another processor of personal data.
+- **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)
 
-### Python 3.13 with uv, ruff and pytest · Agreed
-- **I chose:** Python 3.13, uv, ruff, pytest and a `src/` layout.
+### Observability for the pilot: Sentry plus Langfuse · Chosen
+- **I chose:** two hosted tools for the pilot, split by job. Sentry for errors, our own step timings and Slack alerts. Langfuse for the Claude calls, scores on real conversations, prompt versions and comparing eval runs. Neither in the MVP.
 - **Because:**
-  - Modern, fast, one command to set up, which keeps the README short.
+  - The biggest pilot risk is a silent failure: a background turn crashes and the candidate gets no reply. Sentry is best at catching that and telling us within minutes, for about $29 a month in its EU region.
+  - Langfuse covers what Sentry doesn't: how real conversations score over time, and which prompt version did better. It sits beside the pytest evals, not instead of them.
+  - They don't overlap if the spans are split: model calls go to Langfuse only, so nothing is stored twice.
+  - Both build on what exists: our trace tables, and the Anthropic SDK's own spans, which carry no message text.
+- **Not:** Logfire or PostHog. Logfire overlaps Sentry, and its Anthropic tracing can't drop message text. PostHog's funnels duplicate our own event table, and it costs the most. Not three tools, since Sentry, Logfire and PostHog do the same job.
+- **What to say:** "For the pilot I'd add Sentry for crashes and alerts, and Langfuse for prompts and evals. Each does what it's best at, and I'd split the spans so nothing's stored twice. Message text stays off in both, in EU regions, under a data agreement with the client. Not in the MVP, because any hosted tool is another processor of candidate data."
+- **Would change if:** the client already uses one of these tools, or won't sign a second data agreement. Then Sentry alone.
+- **Detail:** [observability tools](investigations/observability-tools.md), [evals in pytest](decisions/evals-pytest-yaml-scenarios.md)
+
+### Python 3.14 with uv, ruff and pytest · Agreed
+- **I chose:** Python 3.14, uv, ruff, pytest and a `src/` layout.
+- **Because:**
+  - 3.14 is the newest Python with over a year of library support. 3.15 is only about 2.5 months old, and libraries with compiled parts (pydantic, uvloop, argon2) can lag a new Python by a few months.
+  - I tested before switching: the whole suite passed on 3.14 with no code changes.
+  - uv is like pnpm plus nvm in one: it installs Python itself, makes the environment and keeps a lockfile, so setup is one command.
+  - ruff is linter and formatter in one, and its rules do real work here: they ban `datetime.now()` outside the clock module and flag security and timezone mistakes.
+  - pyright checks the types in CI, in standard mode. It's stricter out of the box than mypy (it checks functions even without type hints), needs less setup (no extra type packages per library), and it's the engine VS Code runs, so the editor and CI agree. Its first run found 13 loose types, all fixed.
   - Reviewers judge a repo in its first minute.
-- **Not:** Poetry. Well known, but slower.
+- **Not:** Poetry, well known but slower. pip with requirements.txt, no lockfile by default. Python 3.15, too new. Python 3.13, no gain over 3.14. mypy, more setup and it skips unhinted code by default.
+- **What to say:** "I'm on Python 3.14: the newest version with a year of library support. 3.15 is only a couple of months old, and libraries with compiled code can lag. I ran the suite on 3.14 before switching. uv gives one-command setup with a lockfile, and ruff enforces rules that matter here, like no system clock outside the clock module. Pyright checks the types in CI: stricter out of the box than mypy, less setup, and the same engine as my editor."
 - **Would change if:** the client's own Python standard.
-- **Detail:** [Python 3.13 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)
+- **Detail:** [Python 3.14 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)

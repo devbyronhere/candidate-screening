@@ -1,14 +1,14 @@
 ---
 title: Store document uploads on our own volume, behind login
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
 settings: [upload_max_mb, upload_allowed_types, upload_link_valid_days, upload_link_single_use]
 ---
 # Store document uploads on our own volume, behind login
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: synthetic demo files on our own volume, behind the same login, need no new processor or account; a private bucket is the production move. Not built yet, since uploads come after the gate.
 
 ## At a glance
 - **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and deleted at retention end. The [upload page](documents-via-upload-page.md) opens with a signed token per candidate.

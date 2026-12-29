@@ -1,20 +1,32 @@
 ---
 title: Run evals in pytest from YAML scenarios, simulated candidate opt-in
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Judgment + Evidence
-backed_by: [../investigations/claude-api-for-extraction.md]
+backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
 settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026, as pytest scenarios now with Langfuse planned for the pilot (see below).
 
 ## At a glance
-- **Decision:** one pytest runner for unit tests and scenarios. Each YAML scenario drives the real agent through the [sender interface and test clock](sender-interface-and-simulated-templates.md), with exact checks on fields and status. Simulated-candidate runs sit behind a flag and use the async client.
-- **Why:** gate 9 is the most convincing thing to show a reviewer. One command, exact and repeatable checks.
-- **Basis:** Judgment for the harness, Evidence that the Batch API suits only single-turn tests, so multi-turn runs use the async client ([Claude API note](../investigations/claude-api-for-extraction.md)).
+- **Decision:** one pytest runner for unit tests and scenarios. Each YAML scenario drives the real agent through the [sender interface and test clock](sender-interface-and-simulated-templates.md), with exact checks on fields and status. Simulated-candidate runs sit behind a flag and use the async client. Langfuse is planned for the pilot, beside the scenarios, not instead of them.
+- **Why:** gate 9 is the most convincing thing to show a reviewer. One command, exact and repeatable checks. The scenarios are the part no tool gives us, so they stay when Langfuse arrives.
+- **Basis:** Judgment for the harness, Evidence that the Batch API suits only single-turn tests, so multi-turn runs use the async client ([Claude API note](../investigations/claude-api-for-extraction.md)). Evidence for what Langfuse does and costs ([observability tools](../investigations/observability-tools.md)).
 - **What would change it:** a client-supplied eval tool or labelled real conversations.
+
+## How we got here (28 Dec)
+- **Byron's question:** is something like Langfuse the same as option B? Not quite. promptfoo is a test runner for single prompts. Langfuse is mainly observability: traces of real calls, with eval features on top (datasets, scores, an LLM judge on traces, prompt versions). It records and scores conversations, but it doesn't drive our multi-turn flow or check fields, statuses and nudge timing.
+- **So they fit together:** pytest scenarios prove the agent behaves before a change ships; Langfuse would watch and score real conversations in the pilot, and could store each eval run's scores so runs compare over time.
+- **Agreed:** pytest now, Langfuse as a later add. Byron's justification: pytest works now and leaves room for Langfuse later, so nothing built for the hand-in is thrown away.
+- **Why not Langfuse for the hand-in:** it's a second hosted service, about $143 a month at pilot volume (Evidence for prices, Assumption for units per turn), heavy to self-host (Postgres, ClickHouse, Redis, S3), and traces carry message text, so candidate data would leave our database unless content capture is off. It also needs a data agreement with the client, like any hosted tracing ([observability tools](../investigations/observability-tools.md)).
+
+## Moving to Langfuse later
+- Keep the scenarios and their exact checks as they are; Langfuse adds reports, not the checks.
+- Send each eval run's scorecard to Langfuse as scores on a dataset run, so prompt versions compare side by side.
+- In the pilot, trace live turns with content capture off (reason codes and timings only, as in our own `turn_trace`), and score a sample with the naturalness judge.
+- Decide then whether it replaces or joins the error tracker ([ideas](../ideas.md), pilot rows).
 
 The what of the evals (three layers, our own expected answers, Claude as baseline) is already agreed in [evals with Claude as the baseline](evals-with-claude-as-baseline.md). This decision covers only how they run.
 
@@ -23,6 +35,7 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 |---|---|---|---|
 | **A. pytest with YAML scenarios, simulated candidate opt-in** | One command; exact, repeatable checks; can run offline on recorded model calls | We write the harness | Ours |
 | B. promptfoo or another eval tool | Nice reports | Built for single prompts, not stateful multi-turn flows | Prompt comparisons |
+| B2. Langfuse | Traces real conversations, scores them, versions prompts, compares eval runs | Doesn't run our scenarios or exact checks; second hosted service; message text leaves our database unless turned off | Later, beside A (planned for the pilot) |
 | C. Manual scripts only | No harness | Not repeatable, weak evidence | Never as the only check |
 
 ## Chosen and why

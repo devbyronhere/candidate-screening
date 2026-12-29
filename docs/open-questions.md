@@ -43,6 +43,66 @@
 
 New settings this added, each in `config/defaults.yaml` with its reason and decision: `llm_effort`, `llm_bad_output_retries`, `llm_retry_max_tokens`, `country_timezones`, `max_field_attempts`, `experience_platforms`, `sqlite_busy_timeout_ms`.
 
+### Scheduler and conversation service (28 Dec, second build)
+**TL;DR:** nudges, the scheduler tick and the test clock needed a few more drafts. Same deal: assumptions, easy to change.
+
+| Rule the code assumes | Why this draft | Where it lives |
+|---|---|---|
+| The after-window template goes 1 hour after the window closes (`outside_window_nudges`) | The decision gives no time; the scenario only checks it lands between 24 h and 30 h | `config/nudges.yaml` |
+| Nudge and template wording is pre-written, not model-written | Can't invent anything, costs nothing; templates need fixed wording for Meta approval anyway | `config/messages/fallbacks.yaml` (`nudge.*`, `template.*`) |
+| Only the required-questions stage is chased for now; candidates with an outcome or who opted out get no nudges | Upload, booking and optional stages don't exist yet; `reprompt_enabled_by_stage` gains them with their steps | `agent/nudges.py` (`stage`) |
+| A candidate back after `recap_after_silence_minutes` (60) gets a one-line recap before the next question | Gate 4 says "resumes where they stopped"; the scenario expects a recap | `agent/turn.py`, `llm/prompts.py` |
+| The reply goes out just before the save, not inside it. If the save then fails, the message went but isn't stored | Keeps a slow send from holding the SQLite write lock. The scheduler does the opposite: it sends inside its transaction | `conversation.py` |
+| A stalled turn still replans nudges, since the candidate did write. The 1, 5 and 15 minute stalled-turn retries aren't built | Waits on the catch-up job decision | `conversation.py` |
+| Turns and nudges share one in-process lock per phone, and one tick runs at a time, so a nudge never lands mid-turn | Single instance by the hosting decision; more instances need the queue move | `conversation.py`, `scheduler.py` |
+| A failed send or a due row that errors is marked done and logged, not retried | Send retries come with the webhook and catch-up work | `scheduler.py`, `sending.py` (`send_safely`) |
+| A skipped nudge (stale, not wanted, window closed) logs a `nudge_skipped` event; other skipped rows log `due_item_skipped` | So the transcript and events explain why nothing went | `scheduler.py` |
+| Next event refuses an item further away than `test_clock_max_jump_hours`, and says "nothing is due" when the queue is empty. Reset runs a tick too | Same cap as a custom jump, so a typo or a far item can't set off clean-up on demo data | `clock_control.py` |
+| The first scheduler tick runs at start-up, on real time, so anything due while the app was down goes at once | Restart safety from the due-items table | `scheduler.py` (`start_scheduler`) |
+| The holding message skips the window check and goes through the text sender | The candidate just wrote, so the window is open | `conversation.py` |
+| Buttons are returned with the reply but not sent yet; the sender is text only | Waits on the buttons decision and the Twilio sender | `conversation.py` |
+| Until Twilio is wired in, in-window messages go through a recording sender and show as `recorded` in the transcript | No sandbox yet (see the Twilio row above) | `scheduler.py` (`make_senders`), `sending.py` |
+
+### Recruiter portal (28 Dec, second build)
+**TL;DR:** the portal follows the agreed login decision. These are the gaps and small calls it made on top.
+
+| Rule the code assumes | Why this draft | Where it lives |
+|---|---|---|
+| Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
+| The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
+| CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
+| No body size cap before the CSRF check reads a form | Fine for the demo; worth a cap behind a proxy | `web/csrf.py` |
+| Cookie sessions can't be revoked on the server: a copied cookie works until it expires (`session_cookie_days`). Removing a recruiter from config cuts them off on their next click | **Agreed 28 Dec:** leave for the pilot, with SSO and real data | [portal login](decisions/portal-login-password-session.md) |
+| Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | **Done 28 Dec:** widened to 64 with a migration | `models.py`, `migrations/` |
+| A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |
+| No HSTS header and no rate limit or lockout on login yet | **Done 28 Dec:** HSTS on every response, a username locks for 15 minutes after 5 wrong passwords | [portal login](decisions/portal-login-password-session.md) |
+| Times show in the candidate's country timezone; the test clock banner shows app time in UTC | Recruiters think in local time | `web/context.py` |
+| No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
+| The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
+
+### Eval runner (28 Dec, second build)
+**TL;DR:** the runner had to read the scenario format in places the README doesn't settle. One finding is a real agent gap: a button tap with no text is lost on yes or no steps.
+
+| Rule the runner assumes, or what it found | Why, or what it means | Where it lives |
+|---|---|---|
+| **Finding:** with under 18 and no licence, the agent asks the licence plan; the scenario expects the age date to cover it and asks insurance next | **Settled 28 Dec:** Byron kept the agent's behaviour (ask each separately, later date wins). Scenario updated, it passes | [right to work and age](decisions/right-to-work-and-age.md) |
+| **Finding:** a tap with no text only reaches the agent on store choice, commute and confirm steps, so a yes or no tap on, say, `age_18_plus` is lost | **Fixed 28 Dec (Byron's call):** every step that offers buttons now reads the tapped id in code, text or not; a stale id from another step is ignored | `agent/machine.py` (`with_tapped_answer`) |
+| **Finding (first live run):** every extract call got a 400, because Haiku 5.5 can't enforce a schema this big (28 fields that can be null, its limit is 16, plus a grammar size limit) | **Fixed 28 Dec (Byron's call):** Haiku gets the extraction schema in its prompt and code checks it; Sonnet fallback stays enforced. One live call passed | [Claude calls](decisions/claude-calls-json-outputs-two-step.md) |
+| **Finding (first live run):** replaying a failure dropped its alert flag, and no attempt recorded its tokens, so a live run couldn't add up its cost | **Fixed 28 Dec:** cassettes keep `alert`; each attempt records input and output tokens | `screening/evals/cassette.py`, `llm/caller.py` |
+| A tap is sent as the button's label (the text) plus its option id, as Twilio sends Body and ButtonPayload | Matches what Twilio delivers | `screening/evals/` |
+| `provisional_outcome` (9 files) isn't stored by the agent, so it's not checked | **Parked 28 Dec (Byron's call):** on the [ideas list](ideas.md) to build later; the scenario keys stay, shown as not checked | scenario files |
+| Two scenarios use settings that don't exist (`start_date_auto_promote`, `verified_first_default`), so they're skipped | Come with their features | scenario files |
+| About 25 keys used in scenario files aren't in the format README; they load and show as not checked | README to catch up, or the files to drop them | `evals/scenarios/README.md` |
+| A branch's `expect` deep-merges with the top-level one: maps combine, lists and plain values are replaced | Our reading of "merged key by key" | `screening/evals/` |
+| `fields.language` follows the variant (an `en` variant expects `en`) | Otherwise "a variant never changes an expected field" contradicts the language check | `screening/evals/` |
+| `experience_platforms` and chosen stores compare in any order; `stores_in_reach` stays nearest first | The README only says this for flags | `screening/evals/` |
+| The language check reads the reply language the agent set, not a detector on the text | The reply checks already enforce they match | `screening/evals/` |
+| A variant that rewords nothing on a path makes no run; variant wording never touches a prelude | Avoids duplicate runs | `screening/evals/` |
+| The suite resolves to 158 runs, not about 110 as the README estimates | More branches and variants than counted | `evals/scenarios/README.md` |
+| New setting `eval_turn_gap_seconds` (30): the clock gap before a turn that sets none | The format's default | `config/evals.yaml` |
+
+New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window_hours`, `in_window_nudges`, `outside_window_nudges`, `reprompt_enabled_by_stage`, `recap_after_silence_minutes`, `scheduler_tick_seconds`, `simulated_templates`, `template_cost_usd`, `test_clock_enabled`, `test_clock_presets`, `test_clock_max_jump_hours`, `recruiters`, `session_cookie_days`, `portal_list_limit`.
+
 ## To-dos
 
 ### Before we build (after all technical decisions are reviewed)
@@ -50,7 +110,7 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
 - [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
 - [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
-- [ ] **Python tooling:** give real reasons for uv, ruff and Python 3.13 beyond "modern and fast" ([tooling](decisions/python-tooling-uv-ruff.md)).
+- [x] **Python tooling:** give real reasons for uv, ruff and the Python version beyond "modern and fast". Done 28 Dec: moved to 3.14 with the reasons in the [tooling decision](decisions/python-tooling-uv-ruff.md) and its block in [why we chose it](why-we-chose.md).
 - [ ] **FastAPI:** add evidence, not only judgment, for picking it over Flask and Django ([framework](decisions/web-framework-fastapi.md)).
 - [ ] **Verified candidates rank higher:** set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
 - [ ] **Start date limit:** find a source or reasoning for 30 days, and settle whether it's Judgment or Assumption, since the decision and settings table disagree ([start date](decisions/start-date-and-ready-soon.md)).

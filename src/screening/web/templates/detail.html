@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ candidate.full_name or "Candidate" }}{% endblock %}
+{% block content %}
+<p><a href="/">&larr; All candidates</a></p>
+<hgroup>
+  <h1>{{ candidate.full_name or "Name not given" }}</h1>
+  <p>
+    <span class="badge status-{{ candidate.status }}">{{ candidate.status | status_label }}</span>
+    {% if candidate.reason %}{{ candidate.reason | humanise }}{% endif %}
+    {% if candidate.ready_by %}, ready by {{ candidate.ready_by.isoformat() }}{% endif %}
+  </p>
+</hgroup>
+
+<div class="grid">
+  <article>
+    <header><strong>Summary</strong></header>
+    {% if summary %}
+    <p class="summary-text">{{ summary.text }}</p>
+    {% else %}
+    <p class="muted">No summary yet.</p>
+    {% endif %}
+    {% if candidate.flags %}
+    <p>Flags: {% for flag in candidate.flags %}<span class="badge flag">{{ flag | humanise }}</span> {% endfor %}</p>
+    {% endif %}
+    {% if questions %}
+    <p><strong>Questions for the recruiter</strong></p>
+    <ul>{% for q in questions %}<li>{{ q }}</li>{% endfor %}</ul>
+    {% endif %}
+  </article>
+
+  <article>
+    <header><strong>Details</strong></header>
+    <dl class="key-data">
+      <dt>Phone</dt><dd><a href="tel:{{ phone }}">{{ phone }}</a></dd>
+      <dt>Country</dt><dd>{{ COUNTRY_LABELS.get(candidate.country, candidate.country) }}</dd>
+      <dt>Language</dt><dd>{{ candidate.language }}</dd>
+      <dt>Last activity</dt><dd>{{ last_activity }}</dd>
+      {% for key, value in key_data.items() %}
+      <dt>{{ key | humanise }}</dt><dd>{{ value | humanise }}</dd>
+      {% endfor %}
+    </dl>
+  </article>
+</div>
+
+<article>
+  <header><strong>Stores</strong></header>
+  {% if stores %}
+  <ul class="stores">
+    {% for s in stores %}
+    <li>
+      {{ s.name }}, {{ "%.1f" % s.km }} km
+      {% if s.commute %}<span class="badge">Will commute</span>{% elif s.chosen %}<span class="badge chosen">Chosen</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No stores in reach recorded yet.</p>
+  {% endif %}
+</article>
+
+<section>
+  <h2>Transcript</h2>
+  {% if messages %}
+  <ol class="transcript">
+    {% for item in messages %}{% set m = item.message %}
+    <li class="msg msg-{{ m.direction }}">
+      <div class="meta">
+        {{ "Candidate" if m.direction == "in" else "Agent" }} · {{ item.time }}
+        {% if m.direction == "out" %}
+          · {{ m.sent_via | sent_via_label }}
+          {% if m.template %}
+          · <span class="badge simulated">{{ "Simulated" if m.status == "simulated" else "Template" }}: {{ m.template }}</span>
+          {% if m.cost_usd is not none %}· ${{ "%.2f" % m.cost_usd }}{% endif %}
+          {% endif %}
+        {% endif %}
+      </div>
+      <div class="body">{{ m.body }}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">No messages yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

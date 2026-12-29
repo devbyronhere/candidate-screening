@@ -40,8 +40,11 @@ def all_distances(state: CandidateState, settings: Settings) -> list[StoreDistan
 
 
 def _limit_before_vehicle(settings: Settings) -> float:
-    allowed = [v for v in settings.max_distance_km_by_vehicle if vehicle_allowed(v, settings)]
-    own = max(settings.max_distance_km_by_vehicle[v] for v in allowed)
+    own = max(
+        km
+        for vehicle, km in settings.max_distance_km_by_vehicle.items()
+        if vehicle_allowed(vehicle, settings)
+    )
     return max(own, settings.supplied_vehicle_max_distance_km)
 
 

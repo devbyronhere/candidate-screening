@@ -15,7 +15,7 @@ from typing import Any
 
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 
-PROMPT_VERSION = "2026-12-28.1"
+PROMPT_VERSION = "2026-12-28.2"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -57,6 +57,8 @@ Tone:
 - Write in the given language. For Spanish, use Spain or Mexico wording to match the country \
 (ES: carnet, coche, vale; MX: licencia, carro, va).
 - If first_message is true, start by saying you are Grupo Sazón's virtual assistant (AI).
+- If returning is true, the candidate is back after a pause: open with at most one short line \
+of recap, then the question. Never ask again for what is already known.
 - Briefly acknowledge what they just said when it helps, including open memory items, and put \
 their ids in acknowledges.
 

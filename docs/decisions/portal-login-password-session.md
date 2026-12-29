@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/portal-stack.md, ../investigations/sqladmin-vs-django-admin.md]
-settings: [session_cookie_days]
+settings: [session_cookie_days, login_max_failures, login_lockout_minutes, hsts_max_age_days]
 ---
 # Portal login with a password and a signed session cookie
 
@@ -52,6 +52,12 @@ Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SS
 - **Tests:** a form post without the token is refused, on a portal page and on an admin page.
 
 **Added by the test clock design (28 Dec):** the Test clock panel is admin-only, and its buttons are form posts, so they carry the CSRF token like any other form. Each jump is written to the admin audit table ([sender interface](sender-interface-and-simulated-templates.md)).
+
+## Update: login lockout and HSTS (agreed by Byron, 28 Dec)
+**TL;DR:** the portal build left two gaps. Byron asked for both to be closed; session revoking waits for the pilot.
+- **Login lockout:** after `login_max_failures` (5) wrong passwords for one username within `login_lockout_minutes` (15), that username is refused for 15 minutes without the password being checked. A good login clears the count. Counted per username, not per IP, because many recruiters behind one office or proxy address could share an IP. Kept in memory, which suits the single always-on service; a restart clears it (Judgment).
+- **HSTS:** every response tells the browser to use HTTPS only for this host for `hsts_max_age_days` (365). No `includeSubDomains`, since the Railway host is a subdomain we don't own.
+- **Not now, the pilot:** revoking a session on the server. Today the session lives entirely in the signed cookie, so a stolen cookie works until it expires (7 days), though removing a recruiter from config cuts them off at once. Revoking needs a sessions table checked on every click. Worth it with real candidate data and SSO, not for synthetic data and one demo account (Judgment).
 
 ## Risks
 - Low with synthetic data. Hand-rolled login must not reach real candidate data without SSO or a review. See [risks](../risks.md).

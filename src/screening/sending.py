@@ -1,0 +1,94 @@
+"""Every outbound message goes through one sender interface
+(docs/decisions/sender-interface-and-simulated-templates.md, still proposed).
+
+    inside the 24 h window ──► text sender   (Twilio once the webhook lands; recorded for now)
+    after it, a template   ──► SimulatedTemplateSender while ``simulated_templates`` is on
+
+Which one is used is decided from our own clock, not Twilio's, so a test clock jump routes a
+nudge to the simulated sender exactly as a real day would.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Literal, Protocol
+
+from screening.settings import Settings
+
+SendStatus = Literal["sent", "simulated", "recorded", "failed"]
+
+
+@dataclass(frozen=True)
+class Outbound:
+    to: str
+    text: str
+    template: str | None = None  # set for a template message
+    category: str | None = None  # Meta's template category, e.g. utility
+
+
+@dataclass(frozen=True)
+class SendResult:
+    status: SendStatus
+    sent_via: str
+    cost_usd: float | None = None
+    provider_id: str | None = None
+    error: str | None = None
+
+
+class Sender(Protocol):
+    name: str
+
+    async def send(self, message: Outbound) -> SendResult: ...
+
+
+@dataclass
+class RecordingSender:
+    """Keeps every message in memory and pretends it went. Used until Twilio is wired in, in
+    tests and in scripted evals. Its sends show in the transcript as ``recorded``."""
+
+    name: str = "recorded"
+    sent: list[Outbound] = field(default_factory=list)
+
+    async def send(self, message: Outbound) -> SendResult:
+        self.sent.append(message)
+        return SendResult(status="recorded", sent_via=self.name)
+
+
+@dataclass
+class SimulatedTemplateSender:
+    """Logs a template with its category and price instead of sending it. The sandbox only
+    allows Twilio's own templates, so ours can't really go out."""
+
+    settings: Settings
+    name: str = "simulated_template"
+    sent: list[Outbound] = field(default_factory=list)
+
+    async def send(self, message: Outbound) -> SendResult:
+        if message.template is None or message.category is None:
+            raise ValueError("SimulatedTemplateSender only sends templates")
+        self.sent.append(message)
+        cost = self.settings.template_cost_usd[message.category]
+        return SendResult(status="simulated", sent_via=self.name, cost_usd=cost)
+
+
+async def send_safely(sender: Sender, message: Outbound) -> SendResult:
+    """Send, turning any error into a failed result so one bad send never stops a turn or a
+    tick. The error is kept as its type name only, never the message text."""
+    try:
+        return await sender.send(message)
+    except Exception as exc:
+        return SendResult(status="failed", sent_via=sender.name, error=type(exc).__name__)
+
+
+@dataclass
+class Senders:
+    """The senders the app runs with, and the rule for picking one."""
+
+    text: Sender
+    template: Sender
+
+    def pick(self, message: Outbound, window_open: bool) -> Sender | None:
+        """None means the message can't go: free text after the window has closed."""
+        if message.template is not None:
+            return self.template
+        return self.text if window_open else None

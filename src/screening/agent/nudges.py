@@ -1,0 +1,100 @@
+"""When to nudge a silent candidate, worked out from their last message and the settings.
+
+Pure functions, no database (docs/decisions/journey-order-booking-and-reprompts.md):
+
+    last message ─► window opens ─────────── 24 h ───────────► window closes
+                     │ +60 min: free nudge      -2 h: last free  │ +1 h: one paid template
+                     └──────────── in_window_nudges ─────────────┘└ outside_window_nudges ┘
+
+A new message from the candidate opens a new window, so the plan is thrown away and made again.
+Whether a nudge is still wanted is checked again when it falls due, because the candidate may
+have finished or opted out in between.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
+
+from screening.agent.state import CandidateState
+from screening.settings import Settings
+from screening.vocab import Status
+
+Phase = Literal["in_window", "outside_window"]
+
+
+@dataclass(frozen=True)
+class PlannedNudge:
+    rule_id: str
+    phase: Phase
+    due_at: datetime
+    template: str | None = None
+    category: str | None = None
+
+
+def window_closes_at(last_inbound_at: datetime, settings: Settings) -> datetime:
+    return last_inbound_at + timedelta(hours=settings.whatsapp_window_hours)
+
+
+def window_open(last_inbound_at: datetime | None, now: datetime, settings: Settings) -> bool:
+    return last_inbound_at is not None and now < window_closes_at(last_inbound_at, settings)
+
+
+def stage(state: CandidateState) -> str | None:
+    """Which stage of the journey the candidate stopped at, for ``reprompt_enabled_by_stage``.
+
+    Only the required questions exist so far. Uploads, booking and optional questions come with
+    their steps; until then a candidate with an outcome is never chased.
+    """
+    if state.progress.opted_out:
+        return None
+    if state.status is Status.IN_PROGRESS:
+        return "required_questions"
+    return None
+
+
+def plan_nudges(
+    state: CandidateState, last_inbound_at: datetime, settings: Settings
+) -> list[PlannedNudge]:
+    """Every nudge to send if the candidate says nothing more, in time order."""
+    current = stage(state)
+    rules = settings.reprompt_enabled_by_stage.get(current) if current else None
+    if rules is None:
+        return []
+    closes = window_closes_at(last_inbound_at, settings)
+    planned: list[PlannedNudge] = []
+    if rules.in_window:
+        for rule in settings.in_window_nudges:
+            if rule.after_silence_minutes is not None:
+                due = last_inbound_at + timedelta(minutes=rule.after_silence_minutes)
+            else:
+                assert rule.before_close_minutes is not None
+                due = closes - timedelta(minutes=rule.before_close_minutes)
+            if last_inbound_at < due < closes:
+                planned.append(PlannedNudge(rule.id, "in_window", due))
+    if rules.outside_window:
+        for rule in settings.outside_window_nudges:
+            due = closes + timedelta(minutes=rule.after_close_minutes)
+            planned.append(
+                PlannedNudge(rule.id, "outside_window", due, rule.template, rule.category)
+            )
+    return sorted(planned, key=lambda n: n.due_at)
+
+
+def still_wanted(state: CandidateState, phase: Phase, settings: Settings) -> bool:
+    """Checked again when a nudge falls due: the candidate may have moved on meanwhile."""
+    current = stage(state)
+    rules = settings.reprompt_enabled_by_stage.get(current) if current else None
+    if rules is None:
+        return False
+    return rules.in_window if phase == "in_window" else rules.outside_window
+
+
+def returning_after_silence(
+    last_inbound_at: datetime | None, now: datetime, settings: Settings
+) -> bool:
+    """True when the candidate comes back after long enough to need a one-line recap."""
+    if last_inbound_at is None:
+        return False
+    return now - last_inbound_at >= timedelta(minutes=settings.recap_after_silence_minutes)

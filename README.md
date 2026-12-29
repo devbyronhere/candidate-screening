@@ -31,16 +31,52 @@ The aim is to meet the client's need as fast as possible with a small, sound cor
 | Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
 
 ## Setup
-Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.13 for you.
+Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
 
 ```bash
 uv sync                      # install
 uv run pytest                # tests (no network, the model is faked)
 uv run ruff check . && uv run ruff format --check .
+uv run pyright               # type check
 uv run alembic upgrade head  # create or update data/screening.db
 ```
 
 Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Nothing in the tests uses them.
+
+## Run the evals
+**TL;DR:** the scenario files in `evals/scenarios/` replay through the real agent inside `uv run pytest`. Replay is the default and needs no key.
+
+| You want | Command |
+|---|---|
+| Replay every scenario that has a cassette (offline, free) | `uv run pytest evals` |
+| One scenario | `uv run pytest evals -k under-18` |
+| Live run against Claude (real calls, **costs money**) | `uv run pytest evals --live -k <scenario>` |
+| Live run that also records cassettes for replay | `uv run pytest evals --live --record-cassettes -k <scenario>` |
+| Write passing conversations to `samples/` | add `--export-samples` |
+
+- Live runs need `ant auth login` or `ANTHROPIC_API_KEY`. Keep them narrow with `-k`: the full suite is about 160 runs.
+- A cassette holds the model's recorded outputs for one scenario, path and wording, in `evals/cassettes/<scenario>/<path>--<variant>.json`. A run with no cassette, or one using something the runner can't drive yet, is skipped with the reason.
+- After each run pytest prints a scorecard: checks passed, failed and not checked yet. A check the runner can't do yet is listed, never counted as a pass.
+
+## Try the portal
+The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript.
+
+```bash
+uv run alembic upgrade head
+SESSION_SECRET=$(openssl rand -hex 32) uv run uvicorn screening.web.app:main --factory --port 8000
+```
+
+Then open http://localhost:8000 and log in as `demo`. The demo password is given separately, in the hand-in notes, never in the repo.
+
+| Variable | What it does |
+|---|---|
+| `SESSION_SECRET` | Signs the session cookie. Required: the app refuses to start without it (32 characters at least) |
+| `PORTAL_LOCAL_DEV=1` | Local runs only: use a throwaway key instead of `SESSION_SECRET`, so logins end when the app stops |
+
+- The cookie is Secure, so use HTTPS in any deploy. Chrome and Firefox accept it on plain `http://localhost`; Safari may not, so use one of those locally.
+- The `demo` account is an admin, so it also sees the **Test clock panel** while `test_clock_enabled` is on.
+- To add a recruiter: `uv run python -m screening.web.hash_password`, then paste the hash into `recruiters` in `config/portal.yaml`.
+- Login is demo-grade (password plus signed cookie). SSO is the upgrade for a real client ([portal login](docs/decisions/portal-login-password-session.md)).
 
 ## Architecture
 **TL;DR:** code runs the conversation; Claude reads each message and words each reply.

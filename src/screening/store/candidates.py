@@ -57,11 +57,15 @@ def get_or_create(
     return row, state
 
 
-def load_state(session: Session, candidate_id: int) -> CandidateState:
+def get_candidate(session: Session, candidate_id: int) -> Candidate:
     row = session.get(Candidate, candidate_id)
     if row is None:
         raise LookupError(f"no candidate {candidate_id}")
-    return CandidateState.model_validate(row.state)
+    return row
+
+
+def load_state(session: Session, candidate_id: int) -> CandidateState:
+    return CandidateState.model_validate(get_candidate(session, candidate_id).state)
 
 
 def save_state(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
@@ -147,11 +151,20 @@ def record_inbound(
 
 
 def record_outbound(
-    session: Session, row: Candidate, body: str, clock: Clock, *, sent_via: str, status: str
+    session: Session,
+    row: Candidate,
+    body: str,
+    clock: Clock,
+    *,
+    sent_via: str,
+    status: str,
+    template: str | None = None,
+    cost_usd: float | None = None,
 ) -> Message:
     assert row.id is not None
     message = Message(candidate_id=row.id, direction="out", body=body, status=status,
-                      sent_via=sent_via, created_at=clock.now())  # fmt: skip
+                      sent_via=sent_via, template=template, cost_usd=cost_usd,
+                      created_at=clock.now())  # fmt: skip
     session.add(message)
     session.flush()
     return message

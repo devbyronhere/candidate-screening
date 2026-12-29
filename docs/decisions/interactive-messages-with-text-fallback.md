@@ -1,14 +1,16 @@
 ---
 title: WhatsApp buttons and lists, with a numbered text fallback
-status: proposed
-date: 2026-12-27
+status: agreed
+date: 2026-12-28
 basis: Evidence + Assumption
 backed_by: [../investigations/twilio-sandbox-limits.md]
 settings: [interactive_messages_enabled]
 ---
 # WhatsApp buttons and lists, with a numbered text fallback
 
-Status: proposed, waiting on Byron's review in the technical decisions review page.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that the sandbox refuses them. Still to test on day one with a working sandbox.
+
+**Taps are read by code on every step (28 Dec, Byron's call):** the eval runner found that a tap arriving as just a button id, with no text, was only read on the store choice, commute and confirm steps, so a Yes on "are you 18 or over?" was lost. Now every step that offers buttons takes the tapped id as the answer, with or without text, and it wins over what the model read from the label. An id that isn't an answer for the current step, such as an old button tapped later, is ignored.
 
 ## At a glance
 - **Decision:** use quick replies (up to 3 buttons) and list pickers (up to 10 rows) through Twilio's Content API. A setting, `interactive_messages_enabled`, switches every choice to "Reply 1, 2 or 3" text.

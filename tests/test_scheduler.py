@@ -1,0 +1,431 @@
+"""Inbound turns, the scheduler tick and the test clock, on a real SQLite file with a fake model.
+
+The goes-quiet tests follow evals/scenarios/goes-quiet-and-returns.yaml: two free nudges and one
+template, then nothing; a reply opens a new window with its own nudges and a one-line recap.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from sqlmodel import Session, SQLModel, select
+
+from conftest import ex, make_settings
+from fakes import FakeGateway
+from screening.agent.machine import Inbound
+from screening.agent.wording import Wording
+from screening.clock import Clock, FixedClock
+from screening.clock_control import (
+    EngineClockPanel,
+    TestClockError,
+    jump,
+    jump_to_next_event,
+    reset,
+)
+from screening.conversation import InboundResult, handle_inbound
+from screening.db import make_engine, session_scope
+from screening.models import DueItem, Event, Message, TurnTrace
+from screening.scheduler import (
+    TickOutcome,
+    make_senders,
+    run_tick,
+    scheduler_lifespan,
+    start_scheduler,
+)
+from screening.sending import (
+    Outbound,
+    RecordingSender,
+    Senders,
+    SendResult,
+    SimulatedTemplateSender,
+)
+from screening.settings import Settings
+from screening.store import candidates as store
+from screening.store.clock_offset import database_clock, get_offset
+from screening.store.due import next_due, pending_for
+from screening.vocab import Status
+
+T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
+PHONE = "whatsapp:+34600000013"
+NAME = "Lucía Ferrer Gil"
+
+
+@pytest.fixture
+def engine(settings, tmp_path: Path):
+    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
+    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
+    yield engine
+    engine.dispose()
+
+
+class World:
+    """One candidate, a fake model, recording senders and a clock, driven turn by turn."""
+
+    def __init__(self, engine, settings: Settings, clock: Clock | None = None) -> None:
+        self.engine = engine
+        self.settings = settings
+        self.clock = clock or FixedClock(T0)
+        self.gateway = FakeGateway()
+        self.text_sender = RecordingSender()
+        self.senders = Senders(text=self.text_sender, template=SimulatedTemplateSender(settings))
+        self._sids = itertools.count(1)
+        self._candidate_id: int | None = None
+
+    @property
+    def candidate_id(self) -> int:
+        """The candidate's id. Only known once they have sent a first message."""
+        assert self._candidate_id is not None
+        return self._candidate_id
+
+    async def say(self, text: str = "hola", sid: str | None = None, **fields) -> InboundResult:
+        self.gateway.extractions.append(ex(**fields))
+        result = await self.inbound(text, sid or f"SM{next(self._sids)}")
+        assert result is not None
+        self._candidate_id = result.candidate_id
+        return result
+
+    async def inbound(self, text: str, sid: str | None) -> InboundResult | None:
+        return await handle_inbound(
+            self.engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=sid,
+            gateway=self.gateway, senders=self.senders, settings=self.settings, clock=self.clock,
+        )  # fmt: skip
+
+    async def start(self) -> None:
+        """Two turns: hello, then the name. The candidate is now at the age question."""
+        await self.say("hola")
+        self.advance(timedelta(minutes=1))
+        await self.say(NAME, full_name=NAME)
+
+    def advance(self, delta: timedelta) -> None:
+        assert isinstance(self.clock, FixedClock)
+        self.clock.advance(delta)
+
+    async def wait(self, delta: timedelta) -> list[TickOutcome]:
+        """Let time pass with the scheduler ticking at every due time, as the real one would."""
+        target = self.clock.now() + delta
+        outcomes: list[TickOutcome] = []
+        while (item := self._next()) is not None and item.due_at <= target:
+            self.advance(max(item.due_at - self.clock.now(), timedelta(0)))
+            outcomes += await self.tick()
+        self.advance(target - self.clock.now())
+        return outcomes + await self.tick()
+
+    async def tick(self) -> list[TickOutcome]:
+        return await run_tick(self.engine, self.settings, self.clock, self.senders)
+
+    def _next(self) -> DueItem | None:
+        with Session(self.engine) as session:
+            return next_due(session)
+
+    def pending(self) -> list[DueItem]:
+        with Session(self.engine) as session:
+            return pending_for(session, self.candidate_id)
+
+    def outbound(self) -> list[Message]:
+        with Session(self.engine) as session:
+            return [m for m in store.transcript(session, self.candidate_id) if m.direction == "out"]
+
+    def last_inbound_at(self) -> datetime:
+        with Session(self.engine) as session:
+            at = store.get_candidate(session, self.candidate_id).last_inbound_at
+        assert at is not None
+        return at
+
+
+def _sent(outcomes: list[TickOutcome], phase: str) -> list[str]:
+    return [o.rule_id or "" for o in outcomes if o.outcome == "sent" and o.phase == phase]
+
+
+# The three goes-quiet branches
+
+
+async def test_back_within_the_window_gets_one_nudge_and_a_recap(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    outcomes = await world.wait(timedelta(hours=3))
+    assert _sent(outcomes, "in_window") == ["silence"]
+    assert _sent(outcomes, "outside_window") == []
+
+    await world.say("Perdona, se me fue el santo al cielo", age_18_plus=True)
+    assert world.gateway.reply_requests[-1].step["returning"] is True
+    back = world.last_inbound_at()
+    assert [(n.payload["rule_id"], n.due_at - back) for n in world.pending()] == [
+        ("silence", timedelta(minutes=60)),
+        ("before_close", timedelta(hours=22)),
+        ("resume", timedelta(hours=25)),
+    ]
+
+
+async def test_back_after_the_window_gets_two_free_nudges_and_one_template(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    quiet_from = world.last_inbound_at()
+    outcomes = await world.wait(timedelta(hours=30))
+    assert _sent(outcomes, "in_window") == ["silence", "before_close"]
+    assert _sent(outcomes, "outside_window") == ["resume"]
+
+    template = world.outbound()[-1]
+    assert (template.template, template.status, template.sent_via) == (
+        "resume_application", "simulated", "simulated_template",
+    )  # fmt: skip
+    assert template.cost_usd == settings.template_cost_usd["utility"]
+    assert template.created_at - quiet_from == timedelta(hours=25)
+    assert "Lucía" in template.body
+
+    await world.say("Hola, sigo interesada", age_18_plus=True)
+    assert world.gateway.reply_requests[-1].step["returning"] is True
+    assert world.pending()[0].due_at == world.last_inbound_at() + timedelta(minutes=60)
+    again = await world.wait(timedelta(hours=3))
+    assert _sent(again, "in_window") == ["silence"]
+
+
+async def test_never_returns_gets_two_free_nudges_and_one_template_then_nothing(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    outcomes = await world.wait(timedelta(days=7))
+    assert _sent(outcomes, "in_window") == ["silence", "before_close"]
+    assert _sent(outcomes, "outside_window") == ["resume"]
+    assert world.pending() == []
+    with Session(engine) as session:
+        assert store.get_candidate(session, world.candidate_id).status == Status.IN_PROGRESS
+
+
+# Why a due nudge is skipped
+
+
+async def test_a_nudge_planned_before_the_last_message_is_skipped_as_stale(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sent_before = len(world.outbound())
+    with session_scope(engine) as session:
+        session.add(DueItem(kind="nudge", candidate_id=world.candidate_id, due_at=T0,
+                            payload={"rule_id": "silence", "phase": "in_window",
+                                     "based_on": T0.isoformat()}))  # fmt: skip
+    outcomes = await world.tick()
+    assert [(o.rule_id, o.outcome) for o in outcomes] == [("silence", "stale")]
+    assert len(world.outbound()) == sent_before
+
+
+async def test_free_nudges_skip_once_the_window_has_closed(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    world.advance(timedelta(hours=26))  # the app was down: no tick until now
+    outcomes = await world.tick()
+    assert [(o.rule_id, o.outcome) for o in outcomes] == [
+        ("silence", "window_closed"), ("before_close", "window_closed"), ("resume", "sent"),
+    ]  # fmt: skip
+
+
+async def test_a_candidate_with_an_outcome_is_not_nudged(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    with session_scope(engine) as session:  # a recruiter closes the candidate meanwhile
+        row = store.get_candidate(session, world.candidate_id)
+        state = store.load_state(session, world.candidate_id)
+        state.status = Status.NOT_NOW
+        store.save_state(session, row, state, world.clock)
+    outcomes = await world.wait(timedelta(hours=2))
+    assert [(o.rule_id, o.outcome) for o in outcomes] == [("silence", "not_wanted")]
+
+
+async def test_opting_out_in_the_chat_drops_the_nudge_plan(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    assert len(world.pending()) == 3
+    await world.say("no me escribas más", opt_out=True)
+    assert world.pending() == []
+
+
+async def test_a_tick_run_twice_sends_once(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    world.advance(timedelta(minutes=61))
+    first, second = await world.tick(), await world.tick()
+    assert [o.outcome for o in first] == ["sent"]
+    assert second == []
+
+
+async def test_an_unknown_kind_is_marked_done_and_logged(engine, settings):
+    world = World(engine, settings)
+    with session_scope(engine) as session:
+        session.add(DueItem(kind="mystery", due_at=T0, payload={}))
+    assert [o.outcome for o in await world.tick()] == ["unknown_kind"]
+    with Session(engine) as session:
+        assert session.exec(select(Event.kind)).all() == ["due_item_skipped"]
+        assert next_due(session) is None
+
+
+async def test_a_send_that_raises_is_recorded_as_failed(engine, settings):
+    class Broken:
+        name = "broken"
+
+        async def send(self, message: Outbound) -> SendResult:
+            raise ConnectionError
+
+    world = World(engine, settings)
+    await world.start()
+    world.senders = Senders(text=Broken(), template=world.senders.template)
+    world.advance(timedelta(minutes=61))
+    assert [o.outcome for o in await world.tick()] == ["failed"]
+    assert (world.outbound()[-1].status, world.outbound()[-1].sent_via) == ("failed", "broken")
+
+
+# Inbound turns
+
+
+async def test_a_retried_webhook_runs_no_second_turn(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola", sid="SM42")
+    assert await world.inbound("hola", "SM42") is None
+    assert len(world.gateway.extract_requests) == 1
+    with Session(engine) as session:
+        assert len(store.transcript(session, world.candidate_id)) == 2
+
+
+async def test_a_short_pause_gets_no_recap(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    world.advance(timedelta(minutes=10))
+    await world.say(NAME, full_name=NAME)
+    assert world.gateway.reply_requests[-1].step["returning"] is False
+
+
+async def test_a_stalled_turn_sends_hold_and_leaves_the_state(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    world.gateway.extractions.append(None)  # the model fails all the way
+    result = await world.inbound(NAME, "SM99")
+    assert result is not None
+    assert result.stalled
+    assert result.reply == Wording.default().text("hold", "es", "ES")
+    with Session(engine) as session:
+        state = store.load_state(session, world.candidate_id)
+        assert (state.last_step, state.fields.full_name) == ("full_name", None)
+        assert session.exec(select(TurnTrace.stalled)).all() == [False, True]
+    assert world.outbound()[-1].body == result.reply
+    assert len(world.pending()) == 3  # their message still opened a new window
+
+
+async def test_a_slow_turn_sends_and_stores_the_holding_message(engine):
+    settings = make_settings(holding_message_after_seconds=0.01)
+
+    class SlowGateway(FakeGateway):
+        async def extract(self, request, budget_seconds):
+            await asyncio.sleep(0.05)
+            return await super().extract(request, budget_seconds)
+
+    world = World(engine, settings)
+    world.gateway = SlowGateway()
+    result = await world.say("hola")
+    assert result.holding_sent
+    holding = Wording.default().text("holding", "es", "ES")
+    assert [m.text for m in world.text_sender.sent] == [holding, result.reply]
+    assert [m.body for m in world.outbound()] == [holding, result.reply]
+
+
+async def test_buttons_come_back_with_the_reply(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    result = await world.say(NAME, full_name=NAME)
+    assert result.step_id == "age_18_plus"
+    assert result.buttons == ["Sí", "No"]
+
+
+# Senders and the APScheduler job
+
+
+def test_make_senders_simulates_templates_and_refuses_without_a_real_sender():
+    senders = make_senders(make_settings())
+    assert isinstance(senders.template, SimulatedTemplateSender)
+    with pytest.raises(RuntimeError, match="simulated_templates"):
+        make_senders(make_settings(simulated_templates=False))
+
+
+async def test_start_scheduler_adds_one_interval_job(engine, settings):
+    scheduler = start_scheduler(engine, settings, FixedClock(T0), make_senders(settings))
+    try:
+        job = scheduler.get_job("due_items_tick")
+        assert job is not None
+        assert job.trigger.interval == timedelta(seconds=settings.scheduler_tick_seconds)
+        assert (job.max_instances, job.coalesce) == (1, True)
+    finally:
+        scheduler.shutdown(wait=False)
+
+
+# The test clock
+
+
+async def test_test_clock_jumps_fire_each_nudge_in_turn_then_reset(engine, settings):
+    world = World(engine, settings, database_clock(engine))
+    await world.say("hola")
+    await world.say(NAME, full_name=NAME)
+
+    first = await jump(engine, settings, world.senders, 1)
+    assert first.offset_after == timedelta(hours=1)
+    assert _sent(first.outcomes, "in_window") == ["silence"]
+
+    second = await jump_to_next_event(engine, settings, world.senders)
+    assert _sent(second.outcomes, "in_window") == ["before_close"]
+    third = await jump_to_next_event(engine, settings, world.senders)
+    assert _sent(third.outcomes, "outside_window") == ["resume"]
+    assert timedelta(hours=24) < third.offset_after < timedelta(hours=26)
+    with pytest.raises(TestClockError, match="nothing is due"):
+        await jump_to_next_event(engine, settings, world.senders)
+
+    back = await reset(engine, settings, world.senders)
+    assert (back.offset_before, back.offset_after) == (third.offset_after, timedelta(0))
+
+
+async def test_test_clock_refuses_big_backward_and_disabled_moves(engine, settings):
+    senders = make_senders(settings)
+    with pytest.raises(TestClockError, match="capped"):
+        await jump(engine, settings, senders, settings.test_clock_max_jump_hours + 1)
+    with pytest.raises(TestClockError, match="forward"):
+        await jump(engine, settings, senders, 0)
+    off = make_settings(test_clock_enabled=False)
+    for move in (jump(engine, off, senders, 1), jump_to_next_event(engine, off, senders),
+                 reset(engine, off, senders)):  # fmt: skip
+        with pytest.raises(TestClockError, match="off"):
+            await move
+    with Session(engine) as session:
+        assert get_offset(session) == timedelta(0)
+
+
+async def test_next_event_beyond_the_cap_is_refused(engine, settings):
+    far = database_clock(engine).now() + timedelta(hours=settings.test_clock_max_jump_hours + 1)
+    with session_scope(engine) as session:
+        session.add(DueItem(kind="nudge", due_at=far, payload={}))
+    with pytest.raises(TestClockError, match="capped"):
+        await jump_to_next_event(engine, settings, make_senders(settings))
+
+
+# Adapters for the portal
+
+
+async def test_clock_panel_reports_each_move_in_one_line(engine, settings):
+    world = World(engine, settings, database_clock(engine))
+    await world.say("hola")
+    await world.say(NAME, full_name=NAME)
+    panel = EngineClockPanel(engine, settings, world.senders)
+    assert await panel.jump(1) == "Test clock +1.0 h: 1 sent (silence)"
+    assert (await panel.next_event()).endswith("1 sent (before_close)")
+    assert await panel.reset() == "Test clock +0.0 h: 0 sent"
+    assert await panel.jump(settings.test_clock_max_jump_hours + 1) == (
+        f"Not moved: a jump is capped at {settings.test_clock_max_jump_hours:g} hours "
+        "(test_clock_max_jump_hours)."
+    )
+
+
+async def test_clock_panel_reports_nothing_due_instead_of_raising(engine, settings):
+    panel = EngineClockPanel(engine, settings, make_senders(settings))
+    assert await panel.next_event() == "Not moved: nothing is due."
+
+
+async def test_scheduler_lifespan_runs_the_tick_while_the_app_runs(engine, settings):
+    hook = scheduler_lifespan(engine, settings, FixedClock(T0), make_senders(settings))
+    async with hook():
+        pass

@@ -34,6 +34,9 @@ Every setting named so far:
 | `retention_months` | 12 | Assumption | Talent pool keep period, set by the client's DPO |
 | `verification_score_weight` | To be set | Judgment | Score boost for uploads |
 | `verified_first_default` | On | Judgment | Queue toggle starts on |
+| `whatsapp_window_hours` | 24 | Evidence | Meta's customer service window, after the candidate's last message ([24 h window](whatsapp-first-24h-window.md)) |
+| `recap_after_silence_minutes` | 60 | Judgment | A candidate back after this long gets a one-line recap first ([journey](journey-order-booking-and-reprompts.md)) |
+| `template_cost_usd` | utility: 0.02 | Evidence | Rough price per template, shown beside each simulated send ([24 h window](whatsapp-first-24h-window.md)) |
 | `in_window_nudges` | After 60 min of silence; 2 h before the window closes | Judgment | List of free nudges inside the 24 h window, each "after X of silence" or "X before close" ([journey](journey-order-booking-and-reprompts.md)) |
 | `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
 | `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
@@ -84,6 +87,7 @@ Every setting named so far:
 | `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_effort` | Medium | Evidence + Judgment | Effort sent on every call. Medium is Haiku 5.5's own default, sent explicitly so it's visible; the latency test decides whether low is enough (added in the build, [Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_bad_output_retries` | 1 | Judgment | Retries on the same model after bad JSON or a schema miss, told what was wrong. With `llm_retry_max_tokens`, this is how `llm_retries_by_failure` is built; the other rows of that table are fixed in code (added in the build, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_schema_in_prompt_calls` | `[extract]` | Evidence | Calls whose schema goes to the main model in the prompt, checked by code, because Haiku 5.5 can't enforce it (a live 400); the fallback always gets it enforced ([Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_retry_max_tokens` | 2,048 | Judgment | Output budget for the one retry after a call runs out of tokens (added in the build, [timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `country_timezones` | Spain Europe/Madrid, Mexico America/Mexico_City | Evidence | Which local date "today" and "next Monday" mean (added in the build, [start date](start-date-and-ready-soon.md)) |
 | `max_field_attempts` | 2 | Assumption | Failed tries on one field before the agent moves on and flags it (added in the build, [open questions](../open-questions.md#build-assumptions-28-dec)) |
@@ -103,8 +107,14 @@ Every setting named so far:
 | `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server (proposed, [upload storage](document-upload-storage.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
-| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (proposed, [portal login](portal-login-password-session.md)) |
-| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (proposed, [eval runner](evals-pytest-yaml-scenarios.md)) |
+| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (agreed, [portal login](portal-login-password-session.md)) |
+| `login_max_failures` | 5 | Judgment | Wrong passwords in a row before a username is locked (agreed, [portal login](portal-login-password-session.md)) |
+| `login_lockout_minutes` | 15 | Judgment | How long the lockout lasts, and how far back failures count (agreed, [portal login](portal-login-password-session.md)) |
+| `hsts_max_age_days` | 365 | Evidence (common recommendation) | How long browsers keep to HTTPS only (agreed, [portal login](portal-login-password-session.md)) |
+| `recruiters` | One synthetic admin, `demo` | Judgment | Portal logins: username, name, argon2id hash and admin flag. Hashes made with `uv run python -m screening.web.hash_password`; passwords never in the repo (added in the build, [portal login](portal-login-password-session.md)) |
+| `portal_list_limit` | 200 | Judgment | Most candidates the list shows at once, latest activity first; the page says when the cap is hit (added in the build, [recruiter portal](recruiter-portal-and-whatsapp.md)) |
+| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (agreed, [eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_turn_gap_seconds` | 30 | Judgment | How far the eval clock moves before a scenario turn that sets no gap ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_enabled` | On | Judgment | Record a trace of every turn in the database ([turn traces](turn-traces-and-event-log.md)) |

@@ -18,6 +18,44 @@ GRID = ShiftGrid(
 )  # fmt: skip
 
 
+def test_every_button_step_reads_a_tap_with_no_text(settings):
+    """Twilio can send just the button id. Each step that offers buttons takes it as the answer."""
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil")
+    assert chat.say(button="yes").id == "right_to_work"
+    assert chat.state.fields.age_18_plus is True
+    chat.say(right_to_work="yes", right_to_work_basis="citizen")
+    chat.say(location_text="28010")
+    assert chat.say(button="store_all").id == "own_vehicle"
+    assert chat.say(button="yes").id == "vehicle_type"
+    assert chat.say(button="moped").id == "licence_class"
+    assert chat.say(button="AM").id == "insured_for_rider"
+    assert chat.state.fields.licence_held is True
+    assert chat.say(button="yes").id == "availability"
+    assert chat.say(button="part_time").id == "preferred_schedule"
+    assert chat.say(button="evening").id == "shift_grid"
+    assert chat.state.fields.preferred_schedule == "evening"
+
+
+def test_licence_none_button_means_no_licence(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil", age_18_plus=True)
+    chat.say(right_to_work="yes", right_to_work_basis="citizen")
+    chat.say(location_text="28010")
+    chat.say(button="store_all")
+    chat.say(own_vehicle=True, vehicle_type="moped")
+    assert chat.asks == "licence_class"
+    assert chat.say(button="none").id == "plan_to_fix.licence"
+    assert chat.state.fields.licence_held is False
+
+
+def test_a_tap_that_isnt_an_answer_for_the_step_is_ignored(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil")
+    assert chat.say(button="store_all").id == "age_18_plus"  # stale button from another step
+    assert chat.state.fields.age_18_plus is None
+
+
 def test_happy_path_spain_moped_one_field_at_a_time(settings):
     chat = Chat(settings)
     assert chat.asks == "full_name"

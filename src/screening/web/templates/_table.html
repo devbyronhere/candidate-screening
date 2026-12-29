@@ -1,0 +1,44 @@
+<div id="candidate-table">
+{% if candidates %}
+  <p class="muted count">
+    {{ candidates | length }} candidate{{ "" if candidates | length == 1 else "s" }}, latest activity first
+    {%- if at_limit %}. Showing the first {{ candidates | length }}: narrow the filters to see the rest{% endif %}.
+  </p>
+  <div class="overflow-auto">
+    <table class="striped candidates">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Status</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Country</th>
+          <th scope="col">Vehicle</th>
+          <th scope="col">Postcode</th>
+          <th scope="col">Ready by</th>
+          <th scope="col">Flags</th>
+          <th scope="col">Last activity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in candidates %}{% set c = item.row %}
+        <tr>
+          <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
+          <td><span class="badge status-{{ c.status }}">{{ c.status | status_label }}</span></td>
+          <td>{{ c.reason | humanise }}</td>
+          <td>{{ c.country }}</td>
+          <td>{{ c.vehicle_type | humanise }}</td>
+          <td>{{ c.postcode or "" }}</td>
+          <td>{{ c.ready_by.isoformat() if c.ready_by else "" }}</td>
+          <td>{% for flag in c.flags %}<span class="badge flag">{{ flag | humanise }}</span> {% endfor %}</td>
+          <td class="nowrap">{{ item.last_activity }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif filters.active %}
+  <p class="empty">No candidates match these filters. <a href="/">Clear filters</a></p>
+{% else %}
+  <p class="empty">No candidates yet. They appear here as soon as someone messages the WhatsApp number.</p>
+{% endif %}
+</div>

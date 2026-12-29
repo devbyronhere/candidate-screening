@@ -1,0 +1,6 @@
+# Settings for the scenario evals in evals/scenarios/ (docs/decisions/evals-pytest-yaml-scenarios.md).
+
+eval_turn_gap_seconds:
+  value: 30
+  reason: How far the fake clock moves before a scenario turn that sets no `after`; the scenario format's default (evals/scenarios/README.md).
+  decision: docs/decisions/evals-pytest-yaml-scenarios.md

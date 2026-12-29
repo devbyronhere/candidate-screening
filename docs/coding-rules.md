@@ -14,6 +14,8 @@
 | Inbound stored once per Twilio `MessageSid` | unique column plus `tests/test_store.py` |
 | Lists, labels and links built by code; candidate text wrapped as data in prompts | `agent/wording.py`, `llm/prompts.py`, reply checks in `tests/test_checks.py` |
 | Lint and format | `ruff check` and `ruff format --check` in CI |
+| Types add up, in src, tests, evals and migrations. An ignore names its rule and says why | `pyright` in standard mode, in CI ([tooling](decisions/python-tooling-uv-ruff.md)) |
+| Portal login locks a username after repeated wrong passwords; every response sends HSTS | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 
 **TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
 

@@ -111,6 +111,6 @@ class Extraction(_Strict):
 
 def empty_extraction() -> Extraction:
     """An extraction with nothing in it. Used for button taps and pins, which code reads."""
-    nulls = {name: None for name in Extraction.model_fields}
+    nulls: dict[str, object] = {name: None for name in Extraction.model_fields}
     nulls.update(notes=[], questions=[], memory_ops=[], evidence=[])
     return Extraction.model_validate(nulls)

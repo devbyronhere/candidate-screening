@@ -85,6 +85,7 @@ def test_licence_rules(settings, country, vehicle, licence, years, covers):
 
 def test_postcode_lookup_and_store_distances_match_the_scenarios(settings):
     place = Gazetteer.default().lookup("28010", "ES").place
+    assert place is not None
     distances = store_distances(place, settings.stores)
     assert [(d.name, d.km) for d in distances[:3]] == [
         ("Sazón Chamberí", 0.0), ("Sazón Salamanca", 1.5), ("Sazón Centro", 1.8),
@@ -96,7 +97,9 @@ def test_postcode_lookup_and_store_distances_match_the_scenarios(settings):
     [("Malasana", "28004"), ("Ciudad Satélite", "53100"), ("vivo en el 28013", "28013")],
 )
 def test_place_names_resolve(text, postcode):
-    assert Gazetteer.default().lookup(text, "ES").place.postcode == postcode
+    place = Gazetteer.default().lookup(text, "ES").place
+    assert place is not None
+    assert place.postcode == postcode
 
 
 @pytest.mark.parametrize("text", ["Centro", "Roma", "Santa Cruz"])
@@ -118,6 +121,7 @@ def test_an_ambiguous_place_is_not_guessed(text):
 )  # fmt: skip
 def test_dates_resolve(text, expected, relative):
     resolved = resolve_date(text, TODAY)
+    assert resolved is not None
     assert (resolved.value, resolved.relative) == (expected, relative)
 
 

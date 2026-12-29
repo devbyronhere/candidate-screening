@@ -4,8 +4,10 @@ and batch mode, so ALTER TABLE works on SQLite."""
 from __future__ import annotations
 
 import os
+from typing import Any, Literal
 
 from alembic import context
+from alembic.autogenerate.api import AutogenContext
 from sqlmodel import SQLModel
 
 import screening.models  # noqa: F401  (registers the tables on SQLModel.metadata)
@@ -20,7 +22,7 @@ def _url() -> str:
     return os.environ.get("DATABASE_URL") or load_settings().database_url
 
 
-def _render_item(type_: str, obj: object, autogen_context: object) -> str | bool:
+def _render_item(type_: str, obj: Any, autogen_context: AutogenContext) -> str | Literal[False]:
     """Write our UTC column type as a plain timezone-aware DateTime in migrations."""
     if type_ == "type" and isinstance(obj, UTCDateTime):
         return "sa.DateTime(timezone=True)"

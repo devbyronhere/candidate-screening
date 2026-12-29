@@ -49,6 +49,7 @@ async def test_first_turn_asks_for_the_name_and_says_it_is_an_ai(settings):
     gateway = FakeGateway(replies=[_reply("¡Hola! Soy el asistente virtual (IA). ¿Cómo te llamas?",
                                           "full_name")])  # fmt: skip
     result = await _turn(_state(), "hola", gateway, settings)
+    assert result.step is not None
     assert result.step.id == "full_name"
     assert gateway.reply_requests[0].step["first_message"] is True
     assert result.text.startswith("¡Hola!")
@@ -69,6 +70,7 @@ async def test_failed_reply_uses_the_pre_written_wording(settings):
     gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")], replies=[None])
     result = await _turn(_state(last_step="full_name"), "Lucía Ferrer Gil", gateway, settings)
     assert result.used_fallback
+    assert result.step is not None
     assert result.step.id == "age_18_plus"
     assert result.text == "¿Tienes 18 años o más?"
     assert result.buttons == ["Sí", "No"]
@@ -103,8 +105,9 @@ async def test_a_button_tap_needs_no_extraction_call(settings):
     gateway = FakeGateway()
     result = await _turn(state, "", gateway, settings, button="yes")
     assert gateway.extract_requests == []
-    assert result.state.fields.age_18_plus is None  # a yes button on age is read as text only
-    assert result.step.id == "age_18_plus"
+    assert result.state.fields.age_18_plus is True  # the tap is the answer, read by code
+    assert result.step is not None
+    assert result.step.id == "right_to_work"
 
 
 async def test_holding_message_is_sent_when_a_turn_is_slow():

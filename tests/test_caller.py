@@ -3,11 +3,13 @@ output)."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import anthropic
 from pydantic import BaseModel
 
 from conftest import make_settings
-from fakes import FakeClient, message, status_error, timeout_error
+from fakes import FakeClient, message, status_error, text_message, timeout_error
 from screening.llm.caller import ModelCaller
 
 SETTINGS = make_settings()
@@ -21,10 +23,66 @@ def _prompt(feedback: str | None) -> str:
     return "hola" + (f" [{feedback}]" if feedback else "")
 
 
-async def _run(outcomes, budget=60.0, settings=SETTINGS):
+async def _run(outcomes, budget=60.0, settings=SETTINGS, name="reply"):
+    """``reply`` gets its schema enforced on both models; ``extract`` sends it in the prompt."""
     client = FakeClient(outcomes)
-    result = await ModelCaller(client, settings).call("extract", Answer, "sys", _prompt, budget)
+    result = await ModelCaller(client, settings).call(name, Answer, "sys", _prompt, budget)
     return result, client.messages.calls
+
+
+async def test_a_schema_in_the_prompt_is_read_and_checked_in_code():
+    result, calls = await _run([text_message('{"value": "x"}')], name="extract")
+    assert result.value == Answer(value="x")
+    call = calls[0]
+    assert call["method"] == "create"
+    assert "output_format" not in call
+    assert call["system"][0]["text"].startswith("sys")
+    assert '"value"' in call["system"][0]["text"]  # the schema itself
+    assert call["output_config"] == {"effort": "medium"}
+
+
+async def test_each_attempt_records_its_tokens_when_a_reply_arrived():
+    reply = text_message("not json")
+    reply.usage = SimpleNamespace(input_tokens=900, output_tokens=40)
+    result, _ = await _run([reply, timeout_error(), timeout_error()], name="extract")
+    tokens = [(a.input_tokens, a.output_tokens) for a in result.attempts]
+    assert tokens[0] == (900, 40)
+    assert tokens[1:] == [(None, None), (None, None)]
+
+
+async def test_a_code_fence_around_the_json_is_tolerated():
+    result, _ = await _run([text_message('```json\n{"value": "x"}\n```')], name="extract")
+    assert result.value == Answer(value="x")
+
+
+async def test_prompted_bad_json_retries_with_feedback_then_falls_back_enforced():
+    outcomes = [
+        text_message("Sure! Here you go"),
+        text_message('{"wrong": 1}'),
+        message(Answer(value="z")),
+    ]
+    result, calls = await _run(outcomes, name="extract")
+    assert result.value == Answer(value="z")
+    assert [(c["method"], c["model"]) for c in calls] == [
+        ("create", "claude-haiku-5-5"),
+        ("create", "claude-haiku-5-5"),
+        ("parse", "claude-sonnet-5-6"),
+    ]
+    assert "did not match" in calls[1]["messages"][0]["content"]
+    assert calls[2]["output_format"] is Answer
+    assert [a.result for a in result.attempts] == ["bad_output", "bad_output", "ok"]
+
+
+async def test_prompted_refusal_still_goes_to_the_fallback():
+    result, calls = await _run(
+        [text_message("", "refusal"), message(Answer(value="ok"))], name="extract"
+    )
+    assert result.value is not None
+    assert [c["method"] for c in calls] == ["create", "parse"]
+
+
+async def test_the_extraction_is_sent_in_the_prompt_by_default():
+    assert SETTINGS.llm_schema_in_prompt_calls == ["extract"]
 
 
 async def test_first_try_ok_sends_the_settings():
