@@ -76,6 +76,7 @@
 | How many calls fit in one time? | One per country. With 13 recruiters that may be too few | `config/booking.yaml` |
 | Can they change or cancel a call? **Default taken, Byron to confirm** | Not in the chat. We say a recruiter will message them to find another time, and flag it. The call stays booked, marked as needing a change. The portal can't edit one either | `agent/call_reply.py`, `agent/machine.py` |
 | None of the times offered work for them. **Default taken, Byron to confirm** | We say a recruiter will message them, and flag it. No second list, but they can still pick one from the first | `agent/booking.py`, `agent/call_reply.py` |
+| After "none of those", can an answer to the weekly hours question book a call? **Default taken, Byron to confirm** | Only if they name a row, a day, a date or a time. "Me da igual" and "3 días a la semana" never book, and "al final cualquiera" gets the list again. The cost is one extra message for someone who really meant the call | `agent/call_reply.py` |
 | Someone's "not sure" about their right to work | No permit photo is asked for, so they can book. A recruiter gets a flag | `agent/rules.py` |
 | Settings come only from config, but the public address differs per deployment | The `PUBLIC_BASE_URL` environment variable wins over the setting. The only exception | [settings as YAML](decisions/settings-yaml-pydantic.md) |
 | Carrying on after the last photo keeps failing | Three tries, a minute apart, then a recruiter gets a flag | `scheduler.py`, `config/uploads.yaml` |

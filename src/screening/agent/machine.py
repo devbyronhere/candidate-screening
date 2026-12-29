@@ -22,7 +22,7 @@ from typing import cast
 from pydantic import ValidationError
 
 from screening.agent import asking, gates
-from screening.agent.call_reply import BOOKING, CallReply, read_call_reply
+from screening.agent.call_reply import BOOKING, CHANGE_FLAG, CallReply, read_call_reply
 from screening.agent.common_answers import FILLS, CommonAnswers, asks_to_stop
 from screening.agent.dates import ResolvedDate, resolve_date
 from screening.agent.documents import missing_documents
@@ -136,10 +136,6 @@ class Applied:
         return self.call is not None and self.call.means == "cant_make_it"
 
 
-# The booking stays as it is until a recruiter changes it.
-CHANGE_FLAG = "call_change_wanted"
-
-
 # --- Applying the extraction ----------------------------------------------------------------------
 
 # Consent, confirmations and gates: a "sí" or "no" settles these, so it has to be an answer to the
@@ -197,7 +193,9 @@ def apply_extraction(
     f, p = state.fields, state.progress
     asked = step_answered(state, inbound)
     here = today(state.country) if callable(today) else today
-    call = read_call_reply(state, inbound.text, ex, asked, here, settings)
+    call = None
+    if inbound.button_id is None or p.call_slot is None:  # a tap answers our question
+        call = read_call_reply(state, inbound.text, ex, asked, here, settings)
     # Before anything else, whatever this message is: the opt-out can come from an earlier one
     # nobody had read.
     if ex.opt_out or asks_to_stop(inbound.text):

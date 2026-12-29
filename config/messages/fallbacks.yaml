@@ -268,6 +268,10 @@ booking.change:
   es: "Vale, un reclutador te escribirá para buscar otra hora."
   es-MX: "Está bien, un reclutador te escribirá para buscar otra hora."
   en: "OK, a recruiter will message you to find another time."
+# They said they couldn't make it, and now they can.
+booking.kept:
+  es: "¡Perfecto! Mantenemos tu llamada con un reclutador, el {call_time}."
+  en: "Great! We'll keep your call with a recruiter, on {call_time}."
 call_time:
   es: "{weekday} {date} a las {clock} (hora de Madrid)"
   es-MX: "{weekday} {date} a las {clock} (hora de Ciudad de México)"

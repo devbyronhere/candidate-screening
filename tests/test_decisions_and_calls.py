@@ -163,9 +163,16 @@ def test_no_reminder_for_a_call_once_a_recruiter_has_turned_them_down(journey):
     assert journey.everything_sent() == before
     # The call stays in the calendar for the recruiter to take out.
     assert journey.booking() is not None
-    for text in ("No puedo a esa hora", "Que no puedo a esa hora"):  # nobody arranges another
-        reply = journey.says(text, booking=CallAnswer(means="cant_make_it", row=None))
+    for text, answer in (  # nobody arranges another
+        ("No puedo a esa hora", CallAnswer(means="cant_make_it", row=None)),
+        ("Que no puedo a esa hora", CallAnswer(means="cant_make_it", row=None)),
+        ("Mejor la 4", CallAnswer(means="pick", row=4)),
+        ("Ah no, sí puedo", CallAnswer(means="can_make_it", row=None)),
+    ):
+        reply = journey.says(text, booking=answer)
         assert "otra hora" not in reply
+        assert "Mantenemos tu llamada" not in reply
+        assert "call_change_wanted" not in journey.state().flags
 
 
 def test_the_times_we_offered_book_nothing_after_a_rejection(journey):

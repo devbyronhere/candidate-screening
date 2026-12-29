@@ -418,6 +418,11 @@ async def test_a_change_of_mind_after_none_of_those_books_the_call(
         await chat.says(answer, confirmation=answer if answer == "no" else None)
     before = chat.state()
     result = await chat.says(said, booking=reading, confirmation="yes")
+    if answered == 1 and "cualquiera" in said:  # any call, or any hours a week? So ask
+        assert "Responde con su número" in result.reply
+        assert chat.bookings() == []
+        assert chat.state().fields.hours_per_week is None
+        return
     after = chat.state()
     assert after.progress.call_slot == slots[row - 1]
     assert "Tu llamada" in result.reply
@@ -650,6 +655,69 @@ async def test_a_question_or_an_answer_after_booking_leaves_the_call_as_it_is(ch
     assert state.fields.hours_per_week == HoursRange(min=20, max=20)
     assert state.flags == []
     assert len(chat.reminders()) == 1
+
+
+async def test_a_change_read_as_a_pick_is_flagged_and_never_hours(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("sí")
+    result = await chat.says("mejor la 4", booking=call("pick", 4))
+    assert "un reclutador te escribirá para buscar otra hora" in result.reply
+    assert chat.state().flags == ["call_change_wanted"]
+    assert chat.state().fields.hours_per_week is None
+    assert chat.state().progress.call_slot == "2027-01-14T1000"
+
+
+@pytest.mark.parametrize("means", ["pick", "any_fits", "none_fit", "unclear"])
+async def test_a_misread_message_about_the_call_saves_no_answer(chat: Chat, means):
+    await _booked(chat, "2027-01-14T1000")
+    again = await chat.says("no, no puedo a esa hora", confirmation="no", booking=call(means))
+    assert again.step_id == "optional.vehicle_in_own_name"
+    assert chat.state().fields.vehicle_in_own_name is None
+    assert chat.state().progress.optional_done == []
+    assert chat.state().flags == []
+
+
+async def test_plain_answers_are_saved_even_when_the_call_is_misread(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("sí, está a mi nombre", confirmation="yes", booking=call("cant_make_it"))
+    await chat.says("4 horas", booking=call("pick", 4))
+    await chat.says("no", confirmation="no", booking=call("none_fit"))
+    state = chat.state()
+    assert state.fields.vehicle_in_own_name is True
+    assert state.fields.hours_per_week == HoursRange(min=4, max=4)
+    assert state.fields.keep_me == "no"
+    assert state.flags == []
+
+
+@pytest.mark.parametrize("answers", [(), ("sí",), ("sí", "20"), ("sí", "20", "no")])
+async def test_they_can_make_it_after_all_so_the_reminder_goes(chat: Chat, answers):
+    await _booked(chat, "2027-01-14T1000")
+    for answer in answers:
+        await chat.says(answer, confirmation=answer if answer == "no" else None)
+    await chat.says("no puedo a esa hora", booking=call("cant_make_it"))
+    before = chat.state()
+    result = await chat.says("ah no, sí puedo", confirmation="yes", booking=call("can_make_it"))
+    assert "Mantenemos tu llamada con un reclutador, el jueves 14 de enero a las 10:00" in (
+        result.reply
+    )
+    after = chat.state()
+    assert after.flags == []
+    assert after.fields == before.fields
+    assert after.last_step == before.last_step
+    assert "can't make it" not in chat.summary()
+    with session_scope(chat.engine) as session:
+        due.replace_nudges(session, 1, [], chat.clock.now())
+    chat.clock.advance(timedelta(hours=22))
+    assert await chat.tick() == [("call_reminder", "sent")]
+
+
+async def test_taking_it_back_too_late_leaves_it_to_a_recruiter(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("no puedo a esa hora", booking=call("cant_make_it"))
+    chat.clock.advance(timedelta(hours=26))
+    result = await chat.says("ah no, sí puedo", booking=call("can_make_it"))
+    assert "Mantenemos" not in result.reply
+    assert chat.state().flags == ["call_change_wanted"]
 
 
 @pytest.mark.parametrize("already_stopped", [False, True])
