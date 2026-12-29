@@ -21,7 +21,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **Not built:** the purge at `retention_months`, for photos as for everything else.
 
 ## At a glance
-- **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and to be deleted after `retention_months` (not built yet). The [upload page](documents-via-upload-page.md) opens with a signed token per candidate.
+- **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and to be deleted after `retention_months` (not built yet). The [upload page](documents-via-upload-page.md) opens with a secret token per candidate.
 - **Why:** these are the most sensitive data we hold, and they never go through WhatsApp ([WhatsApp boundary](whatsapp-boundary.md)). This keeps them on our disk with the controls that matter.
 - **Basis:** Judgment for the design, Evidence for camera input and cookie rules ([portal stack](../investigations/portal-stack.md)).
 - **What would change it:** the pilot. Then a private EU bucket with signed links.
