@@ -146,17 +146,26 @@ _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "start_date": ("empezar", "cuándo", "start", "when"),
     "experience": ("repartido", "experiencia", "apps", "experience", "delivered", "deliveries"),
 }
+# Common words that exist in one of the two languages only, so not "no", "me", "a" or "has".
 _ES_WORDS = frozenset(
     ["el", "la", "de", "que", "y", "en", "los", "las", "por", "para", "con", "una", "tu", "tus",
      "es", "te", "qué", "cómo", "o", "más", "si", "sí", "gracias", "tienes", "puedes", "quieres",
-     "cuándo", "dónde", "años", "correcto", "trabajar", "responde"]
+     "cuándo", "dónde", "años", "correcto", "trabajar", "responde", "son", "del", "al", "un", "lo",
+     "se", "está", "están", "estas", "este", "puesto", "puestos", "trabajo", "tienda", "tiendas",
+     "cerca", "reclutador", "vale", "donde", "dejamos", "seguimos", "ejemplo", "dime", "cuánto"]
 )  # fmt: skip
 _EN_WORDS = frozenset(
     ["the", "and", "you", "your", "to", "of", "for", "with", "is", "are", "what", "how", "do",
-     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work"]
+     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work",
+     "in", "on", "at", "an", "it", "we", "if", "this", "these", "that", "there", "job", "jobs",
+     "store", "stores", "near", "recruiter", "let", "left", "off", "up", "tell", "example", "will"]
 )  # fmt: skip
 # Only Spanish opens a question or an exclamation, so one of these settles it at any length.
 _ES_MARKS = ("¿", "¡")
+# Two or more capitalised words in a row, with the small ones a Spanish name has between them.
+_PROPER_NOUN_RE = re.compile(
+    r"\b[A-ZÁÉÍÓÚÑ][\wáéíóúñü]*(?:\s+(?:(?:de|del|la|las|los|el|y)\s+)*[A-ZÁÉÍÓÚÑ][\wáéíóúñü]*)+"
+)
 
 
 @dataclass
@@ -418,23 +427,41 @@ def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: objec
 def check_language(
     reply: Reply, state: CandidateState, facts: AllowedFacts, settings: Settings, **_: object
 ) -> str | None:
+    """The message as a whole, then each sentence on its own: "Son puestos en España." in the middle
+    of an English message is lost in the count of the whole."""
     if reply.language != state.language:
         return "wrong_language"
-    text = _without_placeholders(reply.text)
-    for name in facts.words:
-        text = text.replace(name, " ")
+    text = _without_names(_without_placeholders(reply.text), state, facts)
     if state.language == "en" and any(mark in text for mark in _ES_MARKS):
         return "wrong_language"
-    if len(text) < settings.language_check_min_chars:
-        return None
-    tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
-    es = sum(t in _ES_WORDS for t in tokens)
-    en = sum(t in _EN_WORDS for t in tokens)
-    right, wrong = (es, en) if state.language == "es" else (en, es)
-    enough = wrong >= settings.language_check_min_words
-    return (
-        "wrong_language" if enough and wrong > settings.language_check_min_ratio * right else None
-    )
+
+    def mostly_the_other(part: str, min_words: int) -> bool:
+        tokens = re.findall(r"[^\W\d]+", part.lower())
+        es = sum(t in _ES_WORDS for t in tokens)
+        en = sum(t in _EN_WORDS for t in tokens)
+        right, wrong = (es, en) if state.language == "es" else (en, es)
+        return wrong >= min_words and wrong > settings.language_check_min_ratio * right
+
+    if len(text) >= settings.language_check_min_chars and mostly_the_other(
+        text, settings.language_check_min_words
+    ):
+        return "wrong_language"
+    sentences = _SENTENCE_RE.split(text)
+    least = settings.language_check_sentence_min_words
+    return "wrong_language" if any(mostly_the_other(s, least) for s in sentences) else None
+
+
+def _without_names(text: str, state: CandidateState, facts: AllowedFacts) -> str:
+    """The text without what's spelt the same in both languages: people, places, stores, delivery
+    apps and the options and licences we list. A place they named isn't on any list of ours, so any
+    run of capitalised words goes too ("Las Rozas de Madrid")."""
+    w = Wording.default()
+    names = [*facts.words, *w.labels("platforms"), *w.labels("countries"),
+             state.fields.full_name or "", *(state.fields.full_name or "").split(),
+             state.memory.preferred_name or ""]  # fmt: skip
+    for name in sorted({n for n in names if n}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", text, flags=re.IGNORECASE)
+    return _PROPER_NOUN_RE.sub(" ", text)
 
 
 def check_other_numbers(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:

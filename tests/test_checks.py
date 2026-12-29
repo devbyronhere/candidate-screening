@@ -11,10 +11,11 @@ from datetime import date
 import pytest
 
 from conftest import TODAY, Chat, make_settings
-from screening.agent.checks import build_allowed_facts, check_reply
+from screening.agent.checks import build_allowed_facts, check_language, check_reply
 from screening.agent.reply import Reply
 from screening.agent.steps import Step
-from screening.vocab import Status
+from screening.llm.prompts import REPLY_SYSTEM
+from screening.vocab import Language, Status
 
 
 def _chat(settings):
@@ -162,8 +163,62 @@ def test_a_reply_in_the_other_language_is_blocked(settings):
 )
 def test_the_language_check_thresholds_are_settings(loosened):
     text = "Ok, gracias. Which licence do you have, and how do you plan to get there?"
-    assert "wrong_language" in _check(make_settings(), text).problems
-    assert "wrong_language" not in _check(make_settings(**loosened), text).problems
+    whole = {"language_check_sentence_min_words": 50}  # only the count of the whole message
+    assert "wrong_language" in _check(make_settings(**whole), text).problems
+    assert "wrong_language" not in _check(make_settings(**whole, **loosened), text).problems
+
+
+# The first one went out in a live run: counted as a whole, the message is English.
+MIXED: list[tuple[Language, str]] = [
+    ("en", "Thanks, Lucía. Son puestos en España. Are you 18 or older? Since the minimum age for "
+     "this role is 18, tell me if you meet it."),
+    ("en", "Seguimos donde lo dejamos, Lucía. Which licence do you have?"),
+    ("en", "Which licence do you have? Eso te lo dirá un reclutador."),
+    ("es", "Gracias, Lucía. These jobs are in Spain. ¿Qué carnet tienes para la moto?"),
+    ("es", "Let's pick up where we left off. ¿Qué carnet tienes, Lucía?"),
+    ("es", "¿Qué carnet tienes, Lucía? A recruiter can tell you that."),
+]  # fmt: skip
+# Names, places, stores, delivery apps and licences are spelt the same in both.
+NOT_MIXED: list[tuple[Language, str]] = [
+    ("en", "Got it, Las Rozas de Madrid. Which licence do you have?"),
+    ("en", "Sazón Centro, Sazón Las Rozas. Which licence do you have: A1, A2, A or B?"),
+    ("en", "Glovo and Uber Eats, great. Which licence do you have in España?"),
+    ("en", "Lucía de la O. Which licence do you have?"),
+    ("es", "Just Eat y Uber Eats, genial. ¿Qué carnet tienes?"),
+    ("es", "Vale, Lucía. ¿Qué carnet tienes: AM, A1, A2, A o B?"),
+    ("es", "OK, thanks. ¿Qué carnet tienes?"),
+]
+
+
+def _language_check(settings, language: Language, text: str) -> str | None:
+    chat = _chat(settings)
+    chat.state.language, chat.state.fields.full_name = language, "Lucía de la O"
+    facts = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+    facts.words |= {s.name for s in settings.stores}
+    reply = Reply(text=text, asks=[chat.step.id], language=language, acknowledges=[])
+    return check_language(reply=reply, state=chat.state, facts=facts, settings=settings)
+
+
+@pytest.mark.parametrize(("language", "text"), MIXED)
+def test_one_sentence_in_the_other_language_is_blocked(settings, language, text):
+    assert _language_check(settings, language, text) == "wrong_language"
+
+
+def test_the_sentence_count_is_a_setting():
+    language, text = MIXED[0]
+    loose = make_settings(language_check_sentence_min_words=50)
+    assert _language_check(loose, language, text) is None
+
+
+@pytest.mark.parametrize(("language", "text"), NOT_MIXED)
+def test_names_and_places_are_no_language(settings, language, text):
+    assert _language_check(settings, language, text) is None
+
+
+def test_the_prompt_gives_its_examples_in_both_languages():
+    """Each one is labelled and comes with its pair, so a Spanish one isn't copied into English."""
+    assert REPLY_SYSTEM.count("in Spanish ") == REPLY_SYSTEM.count("in English ") == 7
+    assert 'in Spanish "Los puestos son en España.", in English "These jobs' in REPLY_SYSTEM
 
 
 @pytest.mark.parametrize(

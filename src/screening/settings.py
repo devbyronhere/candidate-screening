@@ -190,6 +190,7 @@ class Settings(_Frozen):
     language_check_min_chars: int = Field(ge=0)
     language_check_min_words: int = Field(gt=0)
     language_check_min_ratio: float = Field(gt=0)
+    language_check_sentence_min_words: int = Field(gt=0)
     public_job_facts: tuple[str, ...]
     interactive_messages_enabled: bool
 
@@ -243,6 +244,7 @@ class Settings(_Frozen):
     eval_turn_gap_seconds: float = Field(ge=0)
     eval_max_message_chars: int = Field(gt=0)
     eval_max_list_message_chars: int = Field(gt=0)
+    eval_max_tip_message_chars: int = Field(gt=0)
     eval_max_emoji: int = Field(ge=0)
     eval_max_fallback_replies: int = Field(ge=0)
     eval_min_replayed_runs: int = Field(ge=0)

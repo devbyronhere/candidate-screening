@@ -68,6 +68,23 @@ def test_store_and_candidate_names_have_no_language():
         ("What's your full name?", {}, {"language"}),
         ("Gracias, ya tengo tu nombre. Do you have the right licence for that?", {}, {"language"}),
         ("Hi there! ¿Dónde vives?", {"language": "en"}, {"language"}),
+        (
+            "Thanks. Son puestos en España. Where do you live? Your postcode is fine.",
+            {"language": "en"},
+            {"language"},
+        ),
+        (
+            "Gracias. These jobs are in Spain. ¿Dónde vives? Me vale el código postal o el barrio.",
+            {},
+            {"language"},
+        ),
+        ("Gracias. " + "a" * 300 + " lo añadimos a tu solicitud.", {"step_kind": "outcome"}, set()),
+        ("Gracias. " + "a" * 300 + " te escribirá.", {"step_kind": "outcome"}, {"length"}),
+        (
+            "Gracias. " + "a" * 400 + " lo añadimos a tu solicitud.",
+            {"step_kind": "outcome"},
+            {"length"},
+        ),
     ],
 )
 def test_each_check_catches_its_own_problem_only(settings, text, about, problems):

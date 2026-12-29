@@ -266,7 +266,8 @@ reply_max_chars_by_step:
     confirm: 500
     store_choice: 500
     store_choice_numbers: 500
-  reason: The read-back and the store lists are naturally longer. The limit is for the whole message as they get it, lists included, links not. Until 29 Dec only the model's words counted and outcomes had 500, and the evals caught messages well over the design's limits.
+    outcome_with_tip: 420
+  reason: The read-back and the store lists are naturally longer. A not eligible draft that also says what the job needs holds that, the recruiter line and the fixed consent question, which alone take about 260. The limit is for the whole message as they get it, lists included, links not. Until 29 Dec only the model's words counted and outcomes had 500, and the evals caught messages well over the design's limits.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 reply_checks:
@@ -303,6 +304,11 @@ language_check_min_words:
 language_check_min_ratio:
   value: 2
   reason: And more than this many times the words of the right language, so a mixed message with a quoted answer or a store name passes.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_sentence_min_words:
+  value: 2
+  reason: The same count, sentence by sentence, because a short Spanish sentence gets lost in a longer English message ("Son puestos en España" did, in a live run on 29 Dec). One word is only a "gracias" or a "vale"; two with hardly any of the right language is a sentence in the wrong one.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 public_job_facts:
