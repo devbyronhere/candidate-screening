@@ -60,7 +60,7 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - **One question means one, plus what the design allows:** "If so, when?" or "Yes or No?" straight after it. A question asked twice still fails.
 - **Gaps are named.** The scorecard line ends with what wasn't checked.
 - **Model faults** (`llm_faults`) are injected below our own retry and fallback code, so a run goes through the real ladder.
-- **How we got here:** the only cassette was written by hand and its pass looked like a model result. The code review flagged it, so the rule and the label came in together.
+- **How we got here:** the only cassette was written by hand and its pass looked like a model result. The code review flagged it, so the rule and the label came in together. Since the final round on 29 Dec, every committed cassette is a real recording ([scorecard](../eval-scorecard.md)).
 
 ## Risks
 - Model misreads fields: wording variants in scenarios catch it early. See [risks](../risks.md).

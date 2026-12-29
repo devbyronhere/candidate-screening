@@ -215,19 +215,21 @@ ad link ─► WhatsApp chat (24 h window open)
 **"How do you test an LLM conversation?"**
 - Unit tests for the licence table, status rules, settings and parsing. No LLM needed.
 - 30 scripted scenarios, one YAML file each, most in several wordings (Spain Spanish, Mexico Spanish, English, typos and slang). 25 can run today, 5 wait for features or runner support.
+- Final live round: 122 of 125 runs passed ([scorecard](eval-scorecard.md)). The first round was 39 of 122.
 - Planned, not built: a simulated candidate, where an LLM plays 6 to 10 personas, each with a hidden true profile, so fields are still checked exactly. 5 runs each, 80% pass bar, skipped by default.
 - A scorecard per run: field accuracy, correct outcome, turns, re-asks, message length, language match.
 - **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows.
 - Links: [evals](decisions/evals-with-claude-as-baseline.md), [pytest and YAML scenarios](decisions/evals-pytest-yaml-scenarios.md), [scenarios](../evals/scenarios.md), research: [simulated candidates](investigations/simulated-candidate-evals.md).
 
 **"Isn't Claude grading Claude?"**
-- For the soft rubric, yes, and I say so. That's why the hard checks (fields, outcome, status) are code, the rubric is specific ("asks one thing at a time"), and a native speaker spot checks Spanish.
+- Not today: every check on the scorecard is exact code, and tone isn't graded at all.
+- For the soft rubric, once built, yes, and I'd say so. That's why the hard checks (fields, outcome, status) are code, the rubric is specific ("asks one thing at a time"), and a native speaker spot checks Spanish.
 - The simulator's model is a setting (`sim_model`). v1 is Claude to run on one key, then swap to another family.
 - Links: [evals](decisions/evals-with-claude-as-baseline.md).
 
 **"How do you keep messages short and on tone?"**
 - Rules: one idea per message, under about 300 characters, one question at a time, buttons for fixed choices, at most one emoji, no jargon ("licence for motorbikes up to 125cc", not "A1").
-- Message length is on the scorecard, tone is on the rubric.
+- The evals check message length on every message. Tone needs a person to read the [samples](../samples/README.md).
 - Links: [design, tone and length](design.md).
 
 ---
@@ -430,7 +432,7 @@ These come from the technical review and [technical-design.md](technical-design.
 
 **"Your first message says about 3 minutes. Is that true?"**
 - Honest answer: not measured. The required tier is now the 7 fields plus age, right to work, location, vehicle, licence class and insurance. Several answers per message helps.
-- The eval scorecard counts turns, so I can report a real figure once it runs. If it's longer, change the line.
+- What I do know: a full chat is usually 17 or 18 candidate messages, and 10 if they say a lot at once ([scorecard](eval-scorecard.md)). A pilot gives real minutes. If it's longer, change the line.
 
 **"How would you measure success with the client?"**
 - Suggested, not agreed with anyone:
@@ -550,6 +552,6 @@ These come from the technical review and [technical-design.md](technical-design.
 | Candidates start the chat | High | If ads can't carry a link, we need opted-in template outreach, which is paid |
 
 Also open, not yet in the assumptions list:
-- **"About 3 minutes" in the first message.** Not measured. Check turns on the eval scorecard.
+- **"About 3 minutes" in the first message.** Not measured. The evals count messages (17 or 18 for a full chat), not minutes.
 - **Spain 18+ is client policy, not law.** Lives in [right to work and age](decisions/right-to-work-and-age.md).
 - **Schedule fit predicts retention.** A hypothesis, see [schedule fit claim check](investigations/schedule-fit-claim-check.md).

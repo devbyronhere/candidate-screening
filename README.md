@@ -6,7 +6,7 @@
 
 ## Read these 3 things in 10 minutes
 1. [Process design at a glance](docs/design.md#process-design-at-a-glance): the conversation, the rules and the edge cases (4 min)
-2. [Sample conversations](samples/README.md): the agent in action (3 min)
+2. [Sample conversations](samples/README.md): six chats, start with the first two (3 min)
 3. [`agent/turn.py`](src/screening/agent/turn.py) and [`agent/gates.py`](src/screening/agent/gates.py): one turn from message to reply, and how an outcome is decided (3 min)
 
 Got longer? [Requirements map](docs/requirements.md) shows where each brief item is built and tested. [Why we chose it](docs/why-we-chose.md) has every decision with its reason.
@@ -19,9 +19,9 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
 | **Recruiter portal** | Login, list, filters, name search, summary, transcript | Sign-off button for drafts, ranked queue |
-| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 can run today, 5 wait for features or runner support | Tone judge, simulated candidates |
+| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
-Results: [eval scorecard](docs/eval-scorecard.md).
+**Eval result: 122 of 125 live runs passed** (29 Dec). The 3 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
 ## Run it locally
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.

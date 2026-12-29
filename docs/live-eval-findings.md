@@ -1,11 +1,13 @@
 # Live eval findings (28 Dec)
 
+**This is the history of the early rounds.** The final result, 122 of 125, is on the [eval scorecard](eval-scorecard.md).
+
 **TL;DR:** the first live run stopped at turn one. The Claude API refuses the extraction schema: it has 28 nullable fields at the top level and the limit is 16. So every real extract call fails with a 400, the agent falls back to its holding message, and no scenario can pass live. Reply calls work. Total spent: under $0.01. No cassettes were kept, so the replay suite is unchanged. The fix is small and sits in `agent/extraction.py` or `llm/`; it's below with how we'd know it worked.
 
 **What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
 
-## Latest round: every message checked (29 Dec)
-**TL;DR:** 17 of 19 live runs pass with the stricter checks, across 14 scenario files. The two failures are the same thing: the model asked the same question twice in one message. Nothing was recorded, so the replay suite still has one hand-written cassette.
+## Trying the stricter checks: every message checked (29 Dec)
+**TL;DR:** 17 of 19 live runs passed with the stricter checks, across 14 scenario files. The two failures were the same thing: the model asked the same question twice in one message. Nothing was recorded in this round.
 
 | What the new checks caught | What we did |
 |---|---|
@@ -17,8 +19,7 @@
 | "Sí, me cubre a mí" on insurance read as unclear, which ended in not eligible | Extraction rule fixed: a yes to the question is a yes |
 | **Two question marks in one message** | **Still happens** in some runs (2 of 19). The prompt asks for one. Whether code should block it is in [open questions](open-questions.md) |
 
-One pass per run isn't proof: the model varies, and earlier rounds the same night failed on different runs. The full re-run should repeat each one.
-
+One pass per run isn't proof: the model varies, and earlier rounds the same night failed on different runs.
 ## At a glance (first round, 28 Dec)
 | | |
 |---|---|
@@ -27,7 +28,7 @@ One pass per run isn't proof: the model varies, and earlier rounds the same nigh
 | Other scenarios | Not run. Each one would hit the same 400 on its first extract call, so spending on them buys nothing |
 | Spend | Under $0.01 (see [cost](#cost)) |
 | Cassettes kept | None. A cassette full of 400s needs re-recording after the fix anyway, and replaying it can't match the live run exactly (see finding 2) |
-| Samples exported | None new. `--export-samples` only exports passing runs, and the only cassette is the hand-written `under-18/main--base` |
+| Samples exported | None new. `--export-samples` only exports passing runs, and the only cassette then was a hand-written `under-18/main--base`, since replaced by a real recording |
 | Replay suite | 373 passed, unchanged |
 
 ## Scorecard per scenario

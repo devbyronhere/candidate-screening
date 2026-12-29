@@ -4,7 +4,8 @@
 
 **How strong is the proof?**
 - **Unit tests** run on every push with a fake model. They prove our rules, not Claude's reading.
-- **Scenarios** run whole chats. They prove Claude's part only when run live or replayed from a recorded run. Which ones pass is on the [eval scorecard](eval-scorecard.md).
+- **Scenarios** run whole chats. In the final live round, 122 of 125 runs passed. Every scenario linked below as proof passed in all its wordings, except off-topic and rude (3 of 4). Details on the [eval scorecard](eval-scorecard.md).
+- **110 of those runs replay** on every push from recorded Claude answers. The not eligible and invalid answer chats need recording again, so on a push only unit tests cover them.
 
 ## Phase 1: process design
 All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Designed only status per stage.
@@ -25,7 +26,7 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 |---|---|---|---|
 | Python | [pyproject.toml](../pyproject.toml), Python 3.14 | [CI](../.github/workflows/ci.yml): lint, types, tests, migrations | Built |
 | LLM, justified | [llm/caller.py](../src/screening/llm/caller.py), [llm/gateway.py](../src/screening/llm/gateway.py) | Reasons in [which LLM](decisions/llm-choice.md). Calls and fallback in [test_caller](../tests/test_caller.py) | Built |
-| Natural dialogue following the design | [agent/machine.py](../src/screening/agent/machine.py), [llm/prompts.py](../src/screening/llm/prompts.py), [agent/checks.py](../src/screening/agent/checks.py) | Order: [test_machine](../tests/test_machine.py). Length, one question, wording: [eval message checks](../tests/test_eval_messages.py). **Tone isn't proved,** it needs a person to read the [samples](../samples/README.md) | Built |
+| Natural dialogue following the design | [agent/machine.py](../src/screening/agent/machine.py), [llm/prompts.py](../src/screening/llm/prompts.py), [agent/checks.py](../src/screening/agent/checks.py) | Order: [test_machine](../tests/test_machine.py). Length, one question, wording: checked on every message in the [eval runs](eval-scorecard.md). **Tone isn't proved,** it needs a person to read the [samples](../samples/README.md) | Built |
 | Structured JSON with all fields | [agent/extraction.py](../src/screening/agent/extraction.py) | [happy path](../evals/scenarios/happy-path-spain-moped.yaml), [several fields in one message](../evals/scenarios/several-fields-one-message.yaml), [test_caller](../tests/test_caller.py) | Built |
 | Reject invalid input, ask again | [agent/machine.py](../src/screening/agent/machine.py) | [test_machine](../tests/test_machine.py), [invalid answer twice](../evals/scenarios/invalid-answer-twice.yaml), [ambiguous bike](../evals/scenarios/ambiguous-bike.yaml) | Built |
 | Full conversation history | [store/candidates.py](../src/screening/store/candidates.py), [agent/turn.py](../src/screening/agent/turn.py) | [test_store](../tests/test_store.py), [test_turn](../tests/test_turn.py) | Built |
@@ -55,4 +56,4 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 | Process design document | [design.md](design.md) | Done |
 | Demo video | [Script](demo-script.md) | To record |
 | README | [README.md](../README.md) | Done |
-| Sample conversations | [samples/](../samples/README.md) | Come with the final eval run |
+| Sample conversations | [samples/](../samples/README.md) | Done: six chats from the final eval run |
