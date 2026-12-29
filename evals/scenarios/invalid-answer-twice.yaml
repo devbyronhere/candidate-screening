@@ -1,4 +1,5 @@
-# Junk start date, twice. The agent says what it needs with an example,
+# Junk start date, twice. Real nonsense: "whenever" and "cuando sea" mean as soon as possible.
+# The agent says what it needs with an example,
 # re-asks, then after the second failed try moves on and flags the field.
 # Picks up from the Spain happy path just before the start date question.
 id: invalid-answer-twice
@@ -25,11 +26,11 @@ settings: {}
 
 turns:
   - id: s1
-    say: "Cuando sea jaja"
+    say: "El 47 de nuncembre jaja"
     expect:
       asks: start_date
       reasks: {start_date: 1}
-      tags: [example_given]
+      tags: [not_understood, example_given]
       judge: "Says what it needs (a date, or 'now') and gives an example like 'el lunes 18' or 'ya'. One short message, no scolding."
   - id: s2
     say: "Ni idea tío, ya veremos"
@@ -64,16 +65,16 @@ expect:
 variants:
   - id: es-MX
     say:
-      s1: "Cuando sea jaja"
+      s1: "El 47 de nuncembre jaja"
       s2: "Ni idea güey, ahí vemos"
   - id: en
     language: en
     say:
-      s1: "Whenever lol"
+      s1: "The 47th of Nevruary lol"
       s2: "No idea mate, we'll see"
       s3: "One year with Glovo"
       s4: "All good"
   - id: typos
     say:
-      s1: "cnd sea jajaj"
+      s1: "el 47 d nuncembre jajaj"
       s2: "ni idea, ya vrmos"

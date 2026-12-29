@@ -220,6 +220,7 @@ def _pre_written() -> list[Any]:
 @pytest.mark.parametrize(("key", "text", "language", "country"), _pre_written())
 def test_every_pre_written_message_passes(settings, key, text, language, country):
     text = text.replace("{question}", "¿Dónde vives?" if language == "es" else "Where do you live?")
+    text = text.replace("{country_name}", {"ES": "España", "MX": "México"}[country])
     text = text.replace("{", "").replace("}", "")  # filled by code; the values aren't the point
     kind = "outcome" if key.startswith("outcome.") else None
     found = _problems(settings, text, language=language, country=country, step_kind=kind)

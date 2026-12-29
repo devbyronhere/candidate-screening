@@ -185,6 +185,7 @@ _ASKS_ABOUT = {
         "location": r"\bvives\b|codigo postal|\bc\.?p\b|barrio|colonia|municipio|alcaldia|"
                     r"\bzona\b|\blive\b|\bbased\b|post ?code|postal code|zip code|\barea\b|"
                     r"neighbou?rhood",
+        "work_country": r"que pais|which country",
         "store_choice": r"tienda|sucursal|\bstores?\b|elegir|choose|\bkm\)",
         "store_choice_numbers": r"tienda|sucursal|\bstores?\b|numero|number|\bkm\)",
         "store_choice_confirm": _IS_IT_RIGHT,

@@ -105,7 +105,7 @@ unresolved:                         # checks that rest on something no decision 
 | `must_not_match` | Exact | None of these regexes match the reply |
 | `judge` | Judged | An LLM judge says yes to the rubric. Never decides a field or status |
 
-Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. Each one is worked out in `src/screening/evals/tags.py` from the text that was sent, plus the kind of step where words alone can't tell (an outcome, a read-back, a choice). So a tag proves the candidate saw it, not that the agent claims it.
+Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `not_understood`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. Each one is worked out in `src/screening/evals/tags.py` from the text that was sent, plus the kind of step where words alone can't tell (an outcome, a read-back, a choice). So a tag proves the candidate saw it, not that the agent claims it.
 
 ### What isn't checked yet
 **TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
@@ -159,7 +159,7 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 | `vehicle_in_own_name`, `hours_per_week` | optional tier: `true`/`false`; `{min, max}` |
 | `keep_me` | `"yes"`, `"no"` (also silence and STOP), `null` (not asked yet) |
 
-`asks` ids: `full_name`, `age_18_plus`, `right_to_work`, `location`, `store_choice`, `store_choice_numbers`, `store_choice_confirm`, `commute_offer`, `own_vehicle`, `vehicle_type`, `licence_class`, `licence_years_held`, `insured_for_rider`, `availability`, `preferred_schedule`, `shift_grid`, `shift_grid_confirm`, `start_date`, `start_date_confirm`, `experience`, `confirm`, `plan_to_fix.<gate>`, `upload`, `booking`, `optional.<field>`, `keep_me`, `done`.
+`asks` ids: `full_name`, `age_18_plus`, `right_to_work`, `work_country`, `location`, `store_choice`, `store_choice_numbers`, `store_choice_confirm`, `commute_offer`, `own_vehicle`, `vehicle_type`, `licence_class`, `licence_years_held`, `insured_for_rider`, `availability`, `preferred_schedule`, `shift_grid`, `shift_grid_confirm`, `start_date`, `start_date_confirm`, `experience`, `confirm`, `plan_to_fix.<gate>`, `upload`, `booking`, `optional.<field>`, `keep_me`, `done`.
 
 Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`, `incomplete_answers` (a gate question never got a clear answer).
 
@@ -250,9 +250,12 @@ A run passes when every exact check passes, within the cost and fallback limits.
 | [no-store-in-reach-commute](no-store-in-reach-commute.yaml) | 1, 2, 5 | Nearest store offered at 11.1 km; yes is matched and flagged, no is not now outside area |
 | [several-stores-location-pin](several-stores-location-pin.yaml) | 1, 5 | Pin to postcode, seven stores nearest first, all or pick, no coordinates kept |
 | [foreign-number-lives-in-madrid](foreign-number-lives-in-madrid.yaml) | 1, 3, 5, 8 | +58 starts as Mexico, Madrid wins, Spain wording after, work permit slot |
+| [wrong-country-mexico-to-spain](wrong-country-mexico-to-spain.yaml) | 1, 3, 5, 8 | "Barcelona 08020" gets "which country?", then the right to work question is about Spain only |
+| [wrong-country-spain-to-mexico](wrong-country-spain-to-mexico.yaml) | 1, 3, 5, 8 | The same, the other way round |
 | [insurance-reask](insurance-reask.yaml) | 1, 2, 5 | Exactly one explicit re-ask, then plan-to-fix, not now not insured |
 | [bicycle-only](bicycle-only.yaml) | 1, 2, 5 | Bicycles off, not now bicycle only, no insurance question, keep-me |
 | [invalid-answer-twice](invalid-answer-twice.yaml) | 2, 5, 6 | Junk start date twice, re-ask with example, move on, flag |
+| [answer-changed-after-outcome](answer-changed-after-outcome.yaml) | 2, 5 | The latest answer wins: licence lost, plan asked, new outcome, and back again. A what-if changes nothing |
 | [ambiguous-bike](ambiguous-bike.yaml) | 2, 5 | "Bike" gets a choice question, nothing stored until answered |
 | [language-switch-mid-chat](language-switch-mid-chat.yaml) | 1, 3, 5 | Spanish to English mid-chat, replies follow, fields kept |
 | [code-switching](code-switching.yaml) | 1, 3, 5 | Mixed messages, reply in the main language, fields exact |
