@@ -13,6 +13,7 @@ from screening.agent.nudges import PlannedNudge
 from screening.models import DueItem
 
 NUDGE = "nudge"
+STALL_RETRY = "stall_retry"
 
 
 def replace_nudges(
@@ -42,6 +43,33 @@ def replace_nudges(
         }
         session.add(DueItem(kind=NUDGE, candidate_id=candidate_id, due_at=nudge.due_at,
                             payload=payload))  # fmt: skip
+
+
+def add_stall_retry(
+    session: Session,
+    candidate_id: int,
+    *,
+    message_id: int,
+    attempt: int,
+    stalled_at: datetime,
+    due_at: datetime,
+) -> None:
+    """A retry of the turn for ``message_id``, which stalled at ``stalled_at``."""
+    payload = {"message_id": message_id, "attempt": attempt, "stalled_at": stalled_at.isoformat()}
+    session.add(DueItem(kind=STALL_RETRY, candidate_id=candidate_id, due_at=due_at,
+                        payload=payload))  # fmt: skip
+
+
+def pending_stall_retries(session: Session, candidate_id: int) -> list[DueItem]:
+    return list(
+        session.exec(
+            select(DueItem).where(
+                DueItem.candidate_id == candidate_id,
+                DueItem.kind == STALL_RETRY,
+                col(DueItem.done_at).is_(None),
+            )
+        ).all()
+    )
 
 
 def due_now(session: Session, now: datetime) -> list[DueItem]:

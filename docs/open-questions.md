@@ -1,6 +1,6 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. Open now: Byron's review of the technical decisions, the settings file format, the day-one sandbox test (now with a [setup checklist](setup-twilio-and-deploy.md)), the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
 
 ## Open questions
 | Question | Options or draft | Blocks |
@@ -14,6 +14,27 @@
 | How many eval scenarios does gate item 9 need? The gate says about 15, the [evals decision](decisions/evals-with-claude-as-baseline.md) says 17, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
 | About 18 flow rules the eval scenarios found unclear (store list before vehicle, re-ask count, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
 | The rules the build had to assume (28 Dec) | Listed with where they live in the code in [build assumptions](#build-assumptions-28-dec) below. Each is a setting or one small function, so a change is cheap | Nothing yet: the build runs on the drafts |
+
+## Twilio webhook build (29 Dec)
+**TL;DR:** choices the webhook, sender and catch-up build made where no decision said, each the conservative option, plus what's left out. Byron agrees or changes each.
+
+| Question or gap | What the code does now | Where it lives |
+|---|---|---|
+| Which sandbox number replies come from | `twilio_whatsapp_from` is the usual sandbox number, +1 415 523 8886. The trial account showed +1 737 250 8034, so check it on the console and change the setting if needed. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
+| Failed sends aren't retried | Stored as failed with Twilio's error code and logged. `twilio_send_retry_schedule` isn't built | `twilio_api.py` |
+| A restart mid-turn | Built (29 Dec). At start-up, each candidate's latest message from the last 24 h with no trace gets a retry row due now, so the first tick answers it, opening with "perdona la espera". Only the latest: an older one the candidate wrote past is never answered after a newer one | `stall_retry.py` (`queue_interrupted`), `scheduler.py` (`start_scheduler`) |
+| Stalled-turn retries: when the delays count from, and what the candidate hears | Built (29 Dec). Draft: `stalled_turn_retry_minutes` (1, 5, 15) are minutes after the stall, not between tries, so the last try is 15 min in. A failed try sends nothing, and giving up sends nothing either: the candidate already has "give me a moment" and a recruiter takes over from "Needs help". A turn cut off by a restart never got "give me a moment", so a failing retry there is silent. Byron to agree or change, for example a "a recruiter will message you" line on give-up | `config/stalls.yaml`, `stall_retry.py` |
+| Stalled-turn retries need the model on the tick | The scheduler gets the Claude gateway only when Twilio is set up. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
+| Several quick messages | Answered as separate turns, in order, not read together in one turn | `conversation.py` |
+| Which media gets deleted | All of it, photos and voice notes, unread, since code can't tell an ID photo apart. The agent doesn't yet answer a photo with the upload link | setting `delete_inbound_media`, `inbound.py` |
+| A tap recovered by the catch-up job | Twilio's list API has no `ButtonPayload`, so a missed tap is read as its label text | `inbound.py` (`catch_up`) |
+| The first catch-up on a fresh database | Only sets the checkpoint, so it never replays an account's older messages. A message sent before the very first start is not recovered | `inbound.py` (`catch_up`) |
+| Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
+| `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
+| The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
+| Quick-reply content items | Made on the fly per distinct question and never deleted, so they pile up in the Twilio account. Language is `default_language` | `twilio_api.py` |
+| `DATABASE_URL` | Alembic's env honours it, the app doesn't (it uses `database_url`). Don't set it on Railway, or migrations and the app would use different files | `migrations/env.py`, `db.py` |
+| The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.
@@ -53,7 +74,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Only the required-questions stage is chased for now; candidates with an outcome or who opted out get no nudges | Upload, booking and optional stages don't exist yet; `reprompt_enabled_by_stage` gains them with their steps | `agent/nudges.py` (`stage`) |
 | A candidate back after `recap_after_silence_minutes` (60) gets a one-line recap before the next question | Gate 4 says "resumes where they stopped"; the scenario expects a recap | `agent/turn.py`, `llm/prompts.py` |
 | The reply goes out just before the save, not inside it. If the save then fails, the message went but isn't stored | Keeps a slow send from holding the SQLite write lock. The scheduler does the opposite: it sends inside its transaction | `conversation.py` |
-| A stalled turn still replans nudges, since the candidate did write. The 1, 5 and 15 minute stalled-turn retries aren't built | Waits on the catch-up job decision | `conversation.py` |
+| A stalled turn gets no nudges, only its retries on `stalled_turn_retry_minutes` (1, 5, 15); nudges are planned again once a retry works. A newer message from the candidate supersedes a waiting retry. After the last failed try the candidate is flagged `system_stalled`, which a later working turn clears | The candidate is waiting on us, so "are you still there?" would be wrong. Built 29 Dec | `conversation.py`, `stall_retry.py` |
 | Turns and nudges share one in-process lock per phone, and one tick runs at a time, so a nudge never lands mid-turn | Single instance by the hosting decision; more instances need the queue move | `conversation.py`, `scheduler.py` |
 | A failed send or a due row that errors is marked done and logged, not retried | Send retries come with the webhook and catch-up work | `scheduler.py`, `sending.py` (`send_safely`) |
 | A skipped nudge (stale, not wanted, window closed) logs a `nudge_skipped` event; other skipped rows log `due_item_skipped` | So the transcript and events explain why nothing went | `scheduler.py` |
@@ -104,6 +125,9 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window_hours`, `in_window_nudges`, `outside_window_nudges`, `reprompt_enabled_by_stage`, `recap_after_silence_minutes`, `scheduler_tick_seconds`, `simulated_templates`, `template_cost_usd`, `test_clock_enabled`, `test_clock_presets`, `test_clock_max_jump_hours`, `recruiters`, `session_cookie_days`, `portal_list_limit`.
 
 ## To-dos
+
+### Now (29 Dec)
+- [ ] **Byron: go through the code review decisions page** (14 calls from the lens review, each built as recommended on 29 Dec) and mark agree, change or discuss. Changes get made after. Owner: Byron. Due: 29 Dec.
 
 ### Before we build (after all technical decisions are reviewed)
 Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions. Add to this list as the review turns up more.

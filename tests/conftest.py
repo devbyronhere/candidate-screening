@@ -27,10 +27,13 @@ from screening.vocab import Country, Language
 # A Wednesday, as in the scenario files.
 TODAY = date(2027, 1, 13)
 
+# Test settings never send for real: free text is only recorded, whatever config/ says.
+TEST_OVERRIDES: dict[str, Any] = {"text_sender": "recorded"}
+
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
-    return load_settings()
+    return make_settings()
 
 
 @pytest.fixture
@@ -44,7 +47,7 @@ def engine(settings: Settings, tmp_path: Path) -> Iterator[Engine]:
 
 
 def make_settings(**overrides: Any) -> Settings:
-    return load_settings(overrides=overrides)
+    return load_settings(overrides=TEST_OVERRIDES | overrides)
 
 
 def ex(**values: Any) -> Extraction:

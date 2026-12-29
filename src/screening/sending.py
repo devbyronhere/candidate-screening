@@ -1,7 +1,8 @@
 """Every outbound message goes through one sender interface
-(docs/decisions/sender-interface-and-simulated-templates.md, still proposed).
+(docs/decisions/sender-interface-and-simulated-templates.md).
 
-    inside the 24 h window ──► text sender   (Twilio once the webhook lands; recorded for now)
+    inside the 24 h window ──► text sender   TwilioSender (``text_sender: twilio``), or
+                                             RecordingSender in tests and evals
     after it, a template   ──► SimulatedTemplateSender while ``simulated_templates`` is on
 
 Which one is used is decided from our own clock, not Twilio's, so a test clock jump routes a
@@ -19,11 +20,22 @@ SendStatus = Literal["sent", "simulated", "recorded", "failed"]
 
 
 @dataclass(frozen=True)
+class Button:
+    """One quick-reply button: the id comes back as Twilio's ``ButtonPayload`` when tapped."""
+
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
 class Outbound:
     to: str
     text: str
     template: str | None = None  # set for a template message
     category: str | None = None  # Meta's template category, e.g. utility
+    # Quick replies, built by code from the step's options. A sender that can't show them
+    # sends the labels in the text instead (interactive-messages-with-text-fallback.md).
+    buttons: tuple[Button, ...] = ()
 
 
 @dataclass(frozen=True)

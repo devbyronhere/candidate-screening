@@ -10,6 +10,8 @@ settings: [interactive_messages_enabled]
 
 Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that the sandbox refuses them. Still to test on day one with a working sandbox.
 
+**Built (29 Dec):** quick replies go through Twilio's Content API: the sender makes a `twilio/quick-reply` content item for the text and buttons (kept in memory, so the same question reuses it), then sends its `ContentSid`. If Twilio refuses one, that reply and every later one go as text with the labels on a last line (`Sí / No`), so a sandbox that won't take our buttons costs one failed call. Labels over 20 characters or more than 3 buttons go as text too. List pickers aren't built: steps with more than 3 options already put them in the text.
+
 **Taps are read by code on every step (28 Dec, Byron's call):** the eval runner found that a tap arriving as just a button id, with no text, was only read on the store choice, commute and confirm steps, so a Yes on "are you 18 or over?" was lost. Now every step that offers buttons takes the tapped id as the answer, with or without text, and it wins over what the model read from the label. An id that isn't an answer for the current step, such as an old button tapped later, is ignored.
 
 ## At a glance

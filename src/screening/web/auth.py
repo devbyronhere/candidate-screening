@@ -28,10 +28,12 @@ from screening.db import session_scope
 from screening.settings import RecruiterConfig
 from screening.store import portal_sessions
 from screening.web.csrf import new_csrf_token
+from screening.web.webhook import WEBHOOK_PATH
 
 SESSION_ID = "session_id"
 LOGIN_PATH = "/login"
-PUBLIC_PATHS = frozenset({LOGIN_PATH, "/healthz"})
+# The webhook has no login: Twilio's signature, checked in the route, proves the call is real.
+PUBLIC_PATHS = frozenset({LOGIN_PATH, "/healthz", WEBHOOK_PATH})
 PUBLIC_PREFIXES = ("/static/",)
 
 

@@ -2,7 +2,7 @@
 
 A WhatsApp screening agent and a recruiter tool for Grupo Sazón, a (fictional) restaurant chain hiring about 1,000 delivery drivers a week across Spain and Mexico.
 
-**Status:** core agent built and tested offline: settings, state machine, the two Claude calls with their failure ladder, reply checks, database and migrations. Next: the Twilio webhook, scheduler, recruiter portal and eval runner.
+**Status:** core agent, scheduler, recruiter portal, eval runner and the Twilio webhook built and tested offline. Next: a live test on the Twilio WhatsApp sandbox ([setup checklist](docs/setup-twilio-and-deploy.md)).
 
 ## The problem in one line
 60% of candidates don't answer recruiters' calls, and 80% of recruiter time goes on people who were never going to qualify.
@@ -29,6 +29,7 @@ The aim is to meet the client's need as fast as possible with a small, sound cor
 | What's parked for later | [docs/ideas.md](docs/ideas.md) |
 | Which requirement is built where | [docs/requirements.md](docs/requirements.md) |
 | Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
+| Run it on WhatsApp: Twilio sandbox, tunnel or Railway | [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md) |
 
 ## Setup
 Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
@@ -58,20 +59,34 @@ Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY
 - A cassette holds the model's recorded outputs for one scenario, path and wording, in `evals/cassettes/<scenario>/<path>--<variant>.json`. A run with no cassette, or one using something the runner can't drive yet, is skipped with the reason.
 - After each run pytest prints a scorecard: checks passed, failed and not checked yet. A check the runner can't do yet is listed, never counted as a pass.
 
-## Try the portal
-The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript.
+## Run it locally
+**TL;DR:** `uv run screening-serve` applies migrations, then starts the portal, the WhatsApp webhook, the scheduler and the inbound catch-up in one process, on port 8000.
 
 ```bash
-uv run alembic upgrade head
-SESSION_SECRET=$(openssl rand -hex 32) uv run uvicorn screening.web.app:main --factory --port 8000
+# Portal only, no Twilio: replies are recorded, not sent
+PORTAL_LOCAL_DEV=1 uv run screening-serve
+
+# The whole thing, talking to Twilio: set the variables below first
+uv run screening-serve
 ```
 
 Then open http://localhost:8000 and log in as `demo`. The demo password is given separately, in the hand-in notes, never in the repo.
 
+To talk to it on WhatsApp, follow the [Twilio and deploy checklist](docs/setup-twilio-and-deploy.md): join the sandbox, start a tunnel (or deploy to Railway), paste the webhook URL.
+
 | Variable | What it does |
 |---|---|
 | `SESSION_SECRET` | Signs the session cookie. Required: the app refuses to start without it (32 characters at least) |
-| `PORTAL_LOCAL_DEV=1` | Local runs only: use a throwaway key instead of `SESSION_SECRET`, so logins end when the app stops |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account: checks the webhook signature, sends replies, lists missed messages. Required unless `PORTAL_LOCAL_DEV=1` |
+| `ANTHROPIC_API_KEY` | Claude, for the turns the webhook runs |
+| `PHONE_HASH_KEY` | Key for hashing phone numbers in logs and traces. Any long random value |
+| `PORT` | Set by Railway; wins over `server_port` (8000) |
+| `PORTAL_LOCAL_DEV=1` | Local runs only: a throwaway session key, and with no Twilio account the webhook is off and replies are only recorded |
+
+Run only one copy against a Twilio account at a time: each copy's catch-up job would answer messages the other one got.
+
+## Try the portal
+The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript. Start it as in [Run it locally](#run-it-locally).
 
 - The cookie is Secure, so use HTTPS in any deploy. Chrome and Firefox accept it on plain `http://localhost`; Safari may not, so use one of those locally.
 - The `demo` account is an admin, so it also sees the **Test clock panel** while `test_clock_enabled` is on.

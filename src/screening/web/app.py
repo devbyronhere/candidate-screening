@@ -1,21 +1,24 @@
-"""The FastAPI app: the recruiter portal and its security layers.
+"""The FastAPI app: the recruiter portal, the Twilio webhook and their security layers.
 
 Requests pass through, outside in::
 
     security headers ─► signed session cookie ─► login required ─► CSRF check ─► route
 
-Run it locally with::
+The webhook path skips the login and the CSRF check; its route checks Twilio's signature.
 
-    SESSION_SECRET=$(openssl rand -hex 32) uv run uvicorn screening.web.app:main --factory
+Run it with ``uv run screening-serve`` (screening/run.py), which applies migrations first.
 
-``main`` reads the session signing key from ``SESSION_SECRET`` and refuses to start without it,
-so a deploy can't come up with a guessable key. For a quick local run only, set
-``PORTAL_LOCAL_DEV=1`` instead: a random key is made for that process, so logins end when it
-stops. Secrets come from the environment, settings from config/ (settings-yaml-pydantic.md).
+``main`` reads the session signing key from ``SESSION_SECRET`` and the Twilio account from
+``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``, and refuses to start without them, so a deploy
+can't come up half configured. For a quick local portal run only, set ``PORTAL_LOCAL_DEV=1``
+instead: a random session key is made for that process, and with no Twilio account the webhook
+is off and replies are only recorded. Secrets come from the environment, settings from config/
+(settings-yaml-pydantic.md).
 """
 
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -32,15 +35,21 @@ from starlette.responses import PlainTextResponse, Response
 from screening.clock import Clock, SystemClock
 from screening.clock_control import EngineClockPanel
 from screening.db import make_engine
+from screening.inbound import InboundProcessor, catch_up_lifespan
+from screening.llm.gateway import ClaudeGateway
 from screening.scheduler import make_senders, scheduler_lifespan
 from screening.settings import Settings, load_settings
 from screening.store.clock_offset import database_clock
-from screening.web import clock_routes, pages
+from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
+from screening.web import clock_routes, pages, webhook
 from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
 from screening.web.csrf import CSRFMiddleware
 from screening.web.security import SecurityHeadersMiddleware
+from screening.web.webhook import WEBHOOK_PATH, Webhook
+
+log = logging.getLogger(__name__)
 
 SESSION_SECRET_ENV = "SESSION_SECRET"  # noqa: S105  (the variable's name, not a secret)
 LOCAL_DEV_ENV = "PORTAL_LOCAL_DEV"
@@ -63,11 +72,12 @@ def create_app(
     clock_panel: ClockPanel | None = None,
     lifespan_hooks: Sequence[LifespanHook] = (),
     session_clock: Clock | None = None,
+    whatsapp: Webhook | None = None,
 ) -> FastAPI:
     """Build the portal. ``clock_panel`` drives the admin Test clock panel (None hides it);
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
     login sessions (default ``clock``); the app passes real time, so a test clock jump doesn't
-    log everyone out."""
+    log everyone out. ``whatsapp`` turns the Twilio webhook on (None answers it with 503)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -103,8 +113,10 @@ def create_app(
         templates=make_templates(),
         clock_panel=clock_panel,
     )
+    app.state.webhook = whatsapp
     app.include_router(pages.router)
     app.include_router(clock_routes.router)
+    app.include_router(webhook.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.exception_handler(StarletteHTTPException)
@@ -116,7 +128,7 @@ def create_app(
         return render(request, portal, "error.html", context, status_code=exc.status_code)
 
     # add_middleware wraps what is already there, so the last one added runs first.
-    app.add_middleware(CSRFMiddleware)
+    app.add_middleware(CSRFMiddleware, exempt_prefixes=(WEBHOOK_PATH,))
     app.add_middleware(LoginRequiredMiddleware, authenticator=authenticator, sessions=sessions)
     app.add_middleware(
         SessionMiddleware,
@@ -145,18 +157,46 @@ def session_secret_from_env() -> str:
     )
 
 
+def twilio_credentials_from_env() -> TwilioCredentials | None:
+    """The Twilio account, or None for a local portal-only run (``PORTAL_LOCAL_DEV=1``)."""
+    credentials = TwilioCredentials.from_env()
+    if credentials is not None:
+        return credentials
+    if os.environ.get(LOCAL_DEV_ENV) == "1":
+        log.warning("no Twilio account set: the WhatsApp webhook is off, replies are recorded")
+        return None
+    raise RuntimeError(
+        f"Set {ACCOUNT_SID_ENV} and {AUTH_TOKEN_ENV} from the Twilio console,"
+        f" or {LOCAL_DEV_ENV}=1 for a local portal-only run."
+    )
+
+
 def main() -> FastAPI:
     """The uvicorn factory: ``uvicorn screening.web.app:main --factory``."""
     settings = load_settings()
     engine = make_engine(settings)
     clock = database_clock(engine) if settings.test_clock_enabled else SystemClock()
-    senders = make_senders(settings)  # shared, so the tick and the panel send the same way
+    session_secret = session_secret_from_env()
+    credentials = twilio_credentials_from_env()
+    client = TwilioClient(credentials, settings) if credentials else None
+    # Shared, so turns, the tick and the panel send the same way.
+    senders = make_senders(settings, client, allow_recording=client is None)
+    # The model is called only when WhatsApp is set up; without it stalled-turn retries wait.
+    gateway = ClaudeGateway(settings) if credentials is not None else None
+    hooks: list[LifespanHook] = [scheduler_lifespan(engine, settings, clock, senders, gateway)]
+    whatsapp: Webhook | None = None
+    if credentials is not None and client is not None and gateway is not None:
+        processor = InboundProcessor(engine, settings, clock, gateway, senders, client)
+        whatsapp = Webhook(credentials.auth_token, processor, settings.public_base_url)
+        if settings.inbound_reconcile_enabled:
+            hooks.append(catch_up_lifespan(processor, client))
     return create_app(
         settings,
         engine,
         clock,
-        session_secret=session_secret_from_env(),
+        session_secret=session_secret,
         clock_panel=EngineClockPanel(engine, settings, senders),
-        lifespan_hooks=[scheduler_lifespan(engine, settings, clock, senders)],
+        lifespan_hooks=hooks,
         session_clock=SystemClock(),
+        whatsapp=whatsapp,
     )
