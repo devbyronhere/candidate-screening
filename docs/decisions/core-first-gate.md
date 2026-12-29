@@ -34,7 +34,7 @@ Rules that go with it:
 - New ideas go on [the roadmap](../roadmap.md) with the client problem they solve. They don't get built yet.
 - Research never blocks the build. If a fact is missing, write it down as an assumption in [the assumptions list](../assumptions.md) and keep going.
 - Research agents are cheap, so spawn them freely. Byron's time is the scarce thing and goes to the core.
-- Once the gate passes, build the first four [next features](../roadmap.md#2-next-features) in rank order, as time allows: peak-shift fit score, then masked calls, then the live queue and callbacks (agreed 28 Dec, replacing the live queue as first pick).
+- Once the gate passes, build the first four next features on the [roadmap](../roadmap.md) in rank order, as time allows: peak-shift fit score, masked calls, the live queue and callbacks, then the report command (agreed 28 Dec, replacing the live queue as first pick). **None of the four is built yet.** The upload page, call booking and recruiter sign-off came first (29 Dec).
 
 ## Why
 - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.

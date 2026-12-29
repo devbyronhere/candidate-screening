@@ -60,7 +60,7 @@ Later:    the same Postgres under Django     (Django's preferred database)
 These go into [coding rules](../coding-rules.md), each with how it's enforced.
 1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests. On SQLite, foreign keys are off while they run, because changing a table means rebuilding it, and dropping the old one fails while other rows point at it. Every link is checked again at the end, and a broken one stops the start-up.
 2. **No SQLite-only habits:** declare every column type and length, use SQLAlchemy types (not raw SQLite SQL), store times as timezone-aware UTC, use SQLAlchemy's JSON type rather than SQLite JSON functions, and give every table a real primary key.
-3. **A CI run against Postgres before the pilot** catches anything that slipped through. Possible earlier: the test suite can take its database URL from a setting, so one job runs it on Postgres.
+3. **A CI run against Postgres before the pilot** catches anything that slipped through. **Not built yet:** CI only runs on SQLite today.
 4. **Only `store/` touches SQLModel** (from the agent logic decision).
 
 **Order of the pilot moves:** Postgres before the worker. A worker is a second service, a Railway volume can't be shared between services, and safe row claiming (`FOR UPDATE SKIP LOCKED`) needs Postgres ([scheduler](scheduler-in-app-due-items.md#moving-to-c-later)).
@@ -68,7 +68,7 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 ## Future stack, as planned
 | Part | Hand-in | Long-term product |
 |---|---|---|
-| Web and back office | FastAPI + SQLAdmin | Django + Django admin, if the back office grows |
+| Web and back office | FastAPI (the SQLAdmin panel is [not built yet](../roadmap.md)) | Django + Django admin, if the back office grows |
 | Settings | YAML, changed only by a push | Tunable in Django admin with history and permissions, starting from the YAML defaults ([settings](settings-yaml-pydantic.md)) |
 | Recruiter portal | Jinja + HTMX | Same templates and HTMX, as Django views |
 | Agent | Plain Python modules | Unchanged |
@@ -84,4 +84,4 @@ These go into [coding rules](../coding-rules.md), each with how it's enforced.
 > "Long term I'd expect Django on managed Postgres in the EU. Supabase is my default host, but if the client already runs AWS or Azure I'd use their Postgres. The code doesn't care, because it's standard Postgres behind one storage layer."
 
 ## Risks
-- Volume lost: one volume with no replication. Low impact for the hand-in, since it holds only synthetic test data and production moves to managed Postgres and a bucket (Byron, 28 Dec). Railway's volume backups are on, and reseeding restores the demo. See [risks](../risks.md).
+- Volume lost: one volume with no replication. Low impact for the hand-in, since it holds only synthetic test data and production moves to managed Postgres and a bucket (Byron, 28 Dec). Reseeding restores the demo. Whether Railway's volume backups come with our plan is [still to check](../open-questions.md). See [risks](../risks.md).

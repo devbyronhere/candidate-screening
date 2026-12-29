@@ -15,7 +15,7 @@ settings: [llm_model, llm_fallback_model]
 - **What would change it:** Client preference, DPA terms, or a model scoring better on our eval.
 
 ## Decision
-- Model name lives in config (`llm_model`), so swapping is one line.
+- Model name lives in config (`llm_model`), so swapping to another Claude model is one line, plus its price if it isn't listed yet (`llm_price_usd_per_million_tokens`).
 - If a call fails twice, fall back to Sonnet 5.6 (`llm_fallback_model`). "Fail" covers failed validation, timeouts, API errors and refusals; the full ladder is in [timeouts and fallback](model-timeouts-and-fallback.md).
 - Production shortlist:
   - Claude Haiku 5.5 on Bedrock EU or Vertex eu

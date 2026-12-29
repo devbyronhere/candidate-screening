@@ -20,7 +20,7 @@ It reads the PR and its diff, picks lenses from the routing table below, runs on
 | Lens | Covers |
 |---|---|
 | [correctness](lenses/correctness.md) | State machine, outcomes and gates, re-asks, dates against the clock, scheduler idempotency, failures that look like success, junk input |
-| [security-privacy](lenses/security-privacy.md) | Portal auth, CSRF, sessions, lockout, headers, Twilio signature, secrets, WhatsApp boundary, logs, prompt injection |
+| [security-privacy](lenses/security-privacy.md) | Portal auth, CSRF, sessions, lockout, headers, upload links and photos, Twilio signature, secrets, WhatsApp boundary, logs, prompt injection |
 | [model-calls](lenses/model-calls.md) | How Claude is called: code decides, schema shape, stop_reason, the failure ladder and budget, caching, tokens and cost |
 | [data](lenses/data.md) | SQLModel, Alembic migrations, Postgres portability, only `store/` touches the DB, MessageSid dedupe, what we store |
 | [conversation](lenses/conversation.md) | Candidate-facing wording: short, on tone, Spanish and English, `config/messages/`, re-asks, nudges, read-backs |
@@ -38,9 +38,14 @@ It reads the PR and its diff, picks lenses from the routing table below, runs on
 | `src/screening/store/`, `models.py`, `db.py` | data |
 | `migrations/` | data |
 | `src/screening/web/` | security-privacy |
-| `src/screening/scheduler.py`, `sending.py`, `conversation.py`, `clock.py`, `clock_control.py` | data |
-| `src/screening/settings.py`, `config/*.yaml` | security-privacy (if `portal.yaml` or anything secret-shaped) |
-| `config/messages/` | conversation, security-privacy |
+| `src/screening/agent/redaction.py`, `documents.py` | security-privacy (on top of the row above) |
+| `src/screening/scheduler.py`, `stall_retry.py`, `sending.py`, `conversation.py`, `clock.py`, `clock_control.py`, `call_desk.py` | data |
+| `src/screening/twilio_api.py`, `inbound.py` | security-privacy, data |
+| `src/screening/sign_off.py`, `after_outcome.py` | conversation, security-privacy, data |
+| `src/screening/storage.py`, `photos.py`, `upload_token.py`, `after_upload.py` | security-privacy, data |
+| `src/screening/seed.py`, `run.py`, `data/` | data, security-privacy (if `seed.py` or `seed_candidates.yaml`) |
+| `src/screening/settings.py`, `config/*.yaml` | security-privacy (if `portal.yaml`, `uploads.yaml`, `twilio.yaml` or anything secret-shaped) |
+| `config/messages/`, `config/common_answers.yaml` | conversation, security-privacy |
 | `src/screening/evals/`, `evals/` | tests-evals |
 | `tests/` | tests-evals |
 | `samples/` | tests-evals, security-privacy |

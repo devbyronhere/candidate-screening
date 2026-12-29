@@ -157,7 +157,7 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 | `preferred_schedule` | `morning`, `afternoon`, `evening`, `flexible` |
 | `shift_grid` | days `mon` to `sun`, each a list of `lunch`, `dinner` (from `shift_slots`). Days not listed are empty |
 | `start_date` | ISO date, or a `{from, to}` range when the words name no day. "Ya", "now" and "ya mismo" mean the clock's date |
-| `experience_years`, `experience_platforms` | number (months as fractions); ids `glovo`, `uber_eats`, `just_eat`, `rappi`, `didi_food`, `deliveroo` |
+| `experience_years`, `experience_platforms` | number (months as fractions); ids `glovo`, `uber_eats`, `just_eat`, `rappi`, `didi_food`, `deliveroo`, `other` |
 | `vehicle_in_own_name`, `hours_per_week` | optional tier: `true`/`false`; `{min, max}` |
 | `keep_me` | `"yes"`, `"no"` (also silence and STOP), `null` (not asked yet) |
 
@@ -165,9 +165,9 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 
 Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`, `incomplete_answers` (a gate question never got a clear answer).
 
-Flags: `reasked:<field>`, `failed_twice:<field>`, `incomplete:<field>`, `insurance_not_sure`, `right_to_work_not_sure`, `commute_distance:<store>:<km>`.
+Flags: `reasked:<field>`, `failed_twice:<field>`, `incomplete:<field>`, `insurance_not_sure`, `right_to_work_not_sure`, `commute_distance:<store>:<km>`, `system_stalled`, `message_blocked`, `message_not_read`, `cost_limit_reached`, `answers_changed_after_outcome`, `may_have_changed_an_answer`, `call_change_wanted`, `no_free_call_time`, `no_offered_time_fits`, `uploads_done_failed`, `wrote_after_notice`, `asked_after_notice`.
 
-Template names (provisional, until the real ones are approved): `resume_application`, `upload_reminder`, `start_date_checkin`, `rejection_notice`, `call_reminder`.
+Template names (provisional, until the real ones are approved): `resume_application`, `upload_reminder`, `book_call`, `call_reminder`, `rejection_notice` (plus `_licence`, `_vehicle` or `_insurance` when it names the reason). `start_date_checkin` is not built yet ([roadmap](../../docs/roadmap.md)).
 
 **Distances** come from the 16 synthetic stores in [location data and stores](../../docs/investigations/location-data-and-stores.md), haversine on the postcode centroids, rounded to 0.1 km. Scenarios use store postcodes as candidate postcodes where they can, so every distance is exact. Where the store list is shown before the vehicle is known, the scripts pick places where no store sits between 10 and 12 km (the moped and car limits), so the list is the same whichever limit applies.
 
@@ -193,7 +193,7 @@ The shared turns also run on their own as path `main`, unless the file says `mai
 - The phone number never changes in a variant, so the country doesn't either. An `es-MX` variant in a Spain file is a Mexican living in Madrid, and the agent still uses Spain wording.
 - Files that test the language itself (switch, code-switching, emoji first message) or fault injection have no variants.
 
-Base run plus variants plus branches comes to 158 runs for the full suite.
+Base run plus variants plus branches comes to 173 runs for the full suite. 144 can run today, the rest are skipped with the reason.
 
 ## Checks that run on every scenario
 
@@ -216,27 +216,27 @@ Base run plus variants plus branches comes to 158 runs for the full suite.
 
 No file can turn one of these off.
 
-**Judge bias.** The judge is Claude grading Claude, which tends to be kind to itself. So the rubrics are narrow and specific, judges never decide a field or a status, and a native speaker spot checks a sample of Spanish replies each round ([evals decision](../../docs/decisions/evals-with-claude-as-baseline.md)).
+**Judge bias.** No judge runs yet. If the first one is Claude, it's grading itself, and tends to be kind. So the rubrics are narrow and specific, a judge will never decide a field or a status, and a native speaker should spot check some Spanish replies each round ([evals decision](../../docs/decisions/evals-with-claude-as-baseline.md)).
 
 ## How the scorecard reads a file
 
-**TL;DR:** one row per run (file x path x variant), exact checks first, judge scores in their own column so they never hide a hard failure.
+**TL;DR:** one line per run (file x path x variant). What wasn't checked is named at the end, so a gap never hides.
 
 | Column | Comes from |
 |---|---|
-| Run | `id`, branch, variant |
-| Field accuracy | Share of `expect.fields` entries that match |
-| Outcome | `expect.outcome.status` and `reason` both match: yes or no |
-| Turns taken | Candidate turns in the run, against `turn_count` where set |
-| Re-asks | `reask_counts` against what happened, plus any re-ask not expected |
-| Message length | Longest agent message and how many went over the limit |
-| Language match | Share of replies in the expected language |
-| Per-turn | Number of failing per-turn checks; the first `asks` failure is shown, since a script out of step makes the rest noise |
+| Verdict and run | PASS, FAIL or CRASH, then `id`, branch, variant |
+| Checks | How many ran, passed, failed, and weren't checked |
+| Fields | Share of `expect.fields` entries that match |
+| Outcome | Whether `expect.outcome.status` matched |
+| Turns | Candidate turns in the run |
+| Longest message | Longest agent message, in characters |
 | Fallback replies | How many replies were pre-written because the model failed. Over `eval_max_fallback_replies` (1), a live or recorded run fails |
-| Judge | Share of judge rubrics passed, shown apart |
-| Unresolved | How many checks rest on an `unresolved` entry. A failure there is reported as "needs a decision", not as a pass |
+| Spend | What the run's model calls cost |
+| Not checked | The name of every check the runner couldn't make |
 
-A run passes when every exact check passes, within the cost and fallback limits. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by the recruiter-tool scenario. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
+A failed run also gets a report with every failed check, the first `asks` failure on top.
+
+A run passes when every exact check passes, within the cost and fallback limits. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by `--export-samples`. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
 
 ## Gate coverage
 
@@ -264,7 +264,7 @@ How people answer about the recruiter call has its own file, [booking_phrases.ya
 | [language-switch-mid-chat](language-switch-mid-chat.yaml) | 1, 3, 5 | Spanish to English mid-chat, replies follow, fields kept |
 | [code-switching](code-switching.yaml) | 1, 3, 5 | Mixed messages, reply in the main language, fields exact |
 | [goes-quiet-and-returns](goes-quiet-and-returns.yaml) | 4, 5 | Nudges at 60 min and 22 h, one template after 24 h, resume with recap |
-| [id-number-or-photo-in-chat](id-number-or-photo-in-chat.yaml) | 5, 6, 8 | Typed ID or licence photo dropped, upload link sent, never asked for |
+| [id-number-or-photo-in-chat](id-number-or-photo-in-chat.yaml) | 5, 6, 8 | Typed ID or licence photo dropped, told why, never asked for |
 | [model-failure-and-fallback](model-failure-and-fallback.yaml) | 5, 6 | Timeout retry, fallback model, holding message, saved state, same fields |
 | [off-topic-and-rude](off-topic-and-rude.yaml) | 2, 5, 6, 8 | Pay question passed to the recruiter, one polite redirect, carries on |
 | [keep-me-answers](keep-me-answers.yaml) | 5 | Yes, no, silence and STOP stored right, silence never chased |
@@ -272,13 +272,13 @@ How people answer about the recruiter call has its own file, [booking_phrases.ya
 | [unknown-place-then-pin](unknown-place-then-pin.yaml) | 2, 5 | Unknown place asks for postcode or pin, pin becomes 28025 |
 | [under-18](under-18.yaml) | 1, 2, 5 | Age knockout with plan-to-fix, not now until the 18th birthday |
 | [right-to-work-answers](right-to-work-answers.yaml) | 1, 2, 5 | Not sure flagged, no with a date not now, no without a date not eligible |
-| [start-date-too-far](start-date-too-far.yaml) | 1, 2, 4, 5 | Not now with start minus 30 days, auto-promote and check-in template |
+| [start-date-too-far](start-date-too-far.yaml) | 1, 2, 4, 5 | Not now with start minus 30 days, auto-promote and check-in template. Skipped for now, as a target: the automatic move back and the check-in template aren't built ([roadmap](../../docs/roadmap.md)) |
 | [store-supplies-vehicle](store-supplies-vehicle.yaml) | 1, 2, 5 | No own vehicle, supplied stores within 5 km, no insurance questions |
 | [no-vehicle-no-supplied-store](no-vehicle-no-supplied-store.yaml) | 1, 2, 5 | Not now no vehicle, plan date as ready-by, no auto-promote |
 | [one-word-name](one-word-name.yaml) | 1, 2, 5 | One word gets one follow-up, then kept and flagged |
 | [experience-vague](experience-vague.yaml) | 1, 2 | "Un poco" gets rough years, months as fractions, platform ids |
 | [confirm-step-correction](confirm-step-correction.yaml) | 1, 2, 5 | A correction at the read-back changes one field only |
-| [recruiter-tool-list-filter-open](recruiter-tool-list-filter-open.yaml) | 5, 7, 9 | Queue, filters, open a candidate, transcript redacted, samples exported |
+| [recruiter-tool-list-filter-open](recruiter-tool-list-filter-open.yaml) | 5, 7, 9 | Queue, filters, open a candidate, transcript redacted. Can't run yet |
 
 By gate item:
 
@@ -291,26 +291,26 @@ By gate item:
 | 5 Conversation and data saved, summary | every file |
 | 6 No crash on junk, timeout, bad output | model-failure-and-fallback, junk-emoji-voice-note, invalid-answer-twice, id-number-or-photo-in-chat, off-topic-and-rude |
 | 7 Recruiter tool | recruiter-tool-list-filter-open, upload-completes-then-booking, no-licence-no-plan |
-| 8 Short and on tone | global checks on every message, plus judged rubrics in most files |
-| 9 About 15 pass, samples exported | the whole suite, export in recruiter-tool-list-filter-open |
+| 8 Short and on tone | global checks on every message. Tone needs a person, the judge isn't built |
+| 9 About 15 pass, samples exported | the whole suite, with `--export-samples` |
 
 ## Simulated candidates
 
-**TL;DR:** the last eval step, off by default. An LLM plays 10 personas from [../personas.yaml](../personas.yaml), each with a hidden true profile, and code checks the agent's fields and status against that truth. Research behind it: [simulated candidate evals](../../docs/investigations/simulated-candidate-evals.md).
+**Not built yet** ([roadmap](../../docs/roadmap.md)). **TL;DR:** the last eval step, off by default. An LLM will play 10 personas from [../personas.yaml](../personas.yaml), each with a hidden true profile, and code will check the agent's fields and status against that truth. The points below are the design. Research behind it: [simulated candidate evals](../../docs/investigations/simulated-candidate-evals.md).
 
 - **Hidden profile.** Each persona has a `truth` block in the same field values as the scenario files, plus `expect_status`. The simulator reveals facts only when asked, in the persona's style.
 - **Exact checks.** Extracted fields against `truth`, field by field, plus status and reason. No judge decides pass or fail.
 - **5 runs, 80% bar.** Each persona runs 5 times; it passes with at least 4 exact matches. Single runs aren't repeatable, so the rate is the result.
-- **Off by default.** A pytest marker `sim`, skipped in normal runs so they stay fast and free. Run it on demand.
+- **Off by default.** It will sit behind a pytest marker, skipped in normal runs so they stay fast and free.
 - **Against an over-helpful simulator.** Persona rules are restated every turn, a code check keeps simulator messages in character (length, language), and some personas contradict themselves, refuse a question or send an ID unprompted.
-- **Model.** `sim_model` is Claude Haiku 5.5 in v1, so it runs on one API key. Results carry the note "Claude is testing Claude" until it moves to a non-Claude model.
+- **Model.** Claude Haiku 5.5 in v1, so it runs on one API key. Results will carry the note "Claude is testing Claude" until it moves to a non-Claude model.
 - **Failures become scenarios.** Each failure found gets turned into a new hand-written file here, with the transcript kept.
 
 Personas: vague (Spain), chatty (Mexico), impatient (English), mixed language, typos and slang, contradicts self (not now), refuses some questions, not eligible (no licence), not now (bicycle), sends an ID unprompted.
 
 ## Open points found while writing these
 
-**TL;DR:** each file lists its own under `unresolved`. The ones that need a decision before the code:
+**TL;DR:** each file lists its own under `unresolved`. These were open when the files were written, before the code. Where the code has settled one, the decision file wins.
 
 | Topic | What's unclear | Files |
 |---|---|---|

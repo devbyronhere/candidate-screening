@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import secrets
+import string
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime
@@ -34,12 +36,12 @@ from screening.models import (
     Summary,
     TurnTrace,
 )
-from screening.sending import Delivery
+from screening.sending import WEB_ADDRESS_PREFIX, Button, Delivery
 from screening.settings import Settings
 from screening.store import sign_offs
 from screening.text import fold
 from screening.upload_token import hide_upload_links
-from screening.vocab import Attachment
+from screening.vocab import WEB_CHAT, WHATSAPP, Attachment, Country
 
 # The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
 # a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
@@ -72,10 +74,53 @@ def get_or_create(
         return row, CandidateState.model_validate(row.state)
     country = country_from_phone(phone, settings)
     state = CandidateState(phone=phone, country=country, language=settings.default_language)
+    return _add(session, state, clock, is_sample=is_sample), state
+
+
+# Letters only and random, so it's never shaped like a phone number and nobody can guess one.
+_WEB_KEY_LENGTH = 26
+
+
+def start_web_chat(
+    session: Session, country: Country, settings: Settings, clock: Clock
+) -> Candidate:
+    """A new candidate on the web chat page. They picked the country, so we never ask which one
+    they mean, though they can still change it."""
+    key = "".join(secrets.choice(string.ascii_lowercase) for _ in range(_WEB_KEY_LENGTH))
+    state = CandidateState(phone=WEB_ADDRESS_PREFIX + key, country=country,
+                           language=settings.default_language)  # fmt: skip
+    state.progress.country_settled = True
+    return _add(session, state, clock, channel=WEB_CHAT)
+
+
+def find_web_chat(session: Session, key: str) -> Candidate | None:
+    return session.exec(
+        select(Candidate).where(
+            Candidate.phone == WEB_ADDRESS_PREFIX + key, Candidate.channel == WEB_CHAT
+        )
+    ).first()
+
+
+def web_chats_since(session: Session, since: datetime) -> int:
+    query = select(sa.func.count()).select_from(Candidate)
+    return session.exec(
+        query.where(Candidate.channel == WEB_CHAT, Candidate.created_at > since)
+    ).one()
+
+
+def _add(
+    session: Session,
+    state: CandidateState,
+    clock: Clock,
+    *,
+    is_sample: bool = False,
+    channel: str = WHATSAPP,
+) -> Candidate:
     now = clock.now()
     row = Candidate(
-        phone=phone,
-        phone_hash=hash_phone(phone),
+        phone=state.phone,
+        phone_hash=hash_phone(state.phone),
+        channel=channel,
         is_sample=is_sample,
         country=state.country,
         language=state.language,
@@ -88,8 +133,8 @@ def get_or_create(
     )
     session.add(row)
     session.flush()
-    log_event(session, clock, "agent", "candidate_created", row.id, {"country": country})
-    return row, state
+    log_event(session, clock, "agent", "candidate_created", row.id, {"country": state.country})
+    return row
 
 
 def get_candidate(session: Session, candidate_id: int) -> Candidate:
@@ -239,6 +284,7 @@ def record_outbound(
     status: str,
     template: str | None = None,
     cost_usd: float | None = None,
+    buttons: Sequence[Button] = (),
 ) -> Message:
     """Store a message we sent. An upload link is left out: recruiters and the model read these,
     and whoever has the link can use it."""
@@ -246,6 +292,7 @@ def record_outbound(
     body = hide_upload_links(body)
     message = Message(candidate_id=row.id, direction="out", body=body, status=status,
                       sent_via=sent_via, template=template, cost_usd=cost_usd,
+                      buttons=[{"id": b.id, "label": b.label} for b in buttons] or None,
                       created_at=clock.now())  # fmt: skip
     session.add(message)
     session.flush()
@@ -265,8 +312,8 @@ def record_delivery(
         _add_flag(session, row, BLOCKED_FLAG)
         log_event(session, clock, "agent", BLOCKED_FLAG, row.id)
     return record_outbound(session, row, delivery.text, clock, sent_via=sent.sent_via,
-                           status=sent.status, template=template,
-                           cost_usd=sent.cost_usd)  # fmt: skip
+                           status=sent.status, template=template, cost_usd=sent.cost_usd,
+                           buttons=delivery.buttons)  # fmt: skip
 
 
 def _add_flag(session: Session, row: Candidate, flag: str) -> None:

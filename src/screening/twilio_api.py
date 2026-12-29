@@ -29,7 +29,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 from screening.clock import Stopwatch
-from screening.sending import Button, LoggedMessage, Outbound, SendResult
+from screening.sending import WEB_ADDRESS_PREFIX, Button, LoggedMessage, Outbound, SendResult
 from screening.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -287,6 +287,8 @@ class TwilioSender:
     async def send(self, message: Outbound) -> SendResult:
         if message.template is not None:
             raise ValueError("TwilioSender sends session messages only; templates are simulated")
+        if message.to.startswith(WEB_ADDRESS_PREFIX):  # Senders.pick stops this too
+            raise ValueError("a web chat candidate is never messaged through Twilio")
         async with self._lock:
             await self._wait_for_slot()
             try:

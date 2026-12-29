@@ -1,16 +1,16 @@
-# Simulated-candidate personas. The last eval step, off by default.
+# Simulated-candidate personas. The last eval step, not built yet: nothing reads this file.
 #
-# An LLM (sim_model) plays each persona, in its style, against the real agent.
+# The plan: an LLM plays each persona, in its style, against the real agent.
 # It knows the hidden truth and reveals it only when asked, in character.
 # Code then checks the agent's extracted fields and status against the truth,
 # field by field. No judge decides pass or fail.
 #
 # Run rules (see evals/scenarios/README.md, "Simulated candidates"):
 #   - each persona runs 5 times, pass bar is 80% (4 of 5) exact field and status match
-#   - skipped by default (pytest marker "sim"), run on demand
+#   - skipped by default, run on demand
 #   - stop at the agent's final message or 15 turns
 #   - every failure becomes a new hand-written scenario in evals/scenarios/
-#   - v1 sim_model is Claude, so results carry the note "Claude is testing Claude"
+#   - v1 uses Claude, so results carry the note "Claude is testing Claude"
 #
 # All people, numbers and places are invented.
 

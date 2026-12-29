@@ -2,6 +2,9 @@
 # start_date_max_days (30), so not now with ready-by 13 February (start date
 # minus 30 days). On that date the daily check moves them back to qualified
 # and sends a paid check-in template. Their yes gets the upload link.
+#
+# A target, skipped for now: the move back and the check-in template aren't
+# built yet (docs/roadmap.md). The not now outcome and its date are.
 id: start-date-too-far
 title: Start date too far, then moved back automatically
 plan_row: "22 (new)"
@@ -9,7 +12,8 @@ proves: [1, 2, 4, 5]
 what_it_proves: >
   The start-date gate, the ready-by maths, the closing message that sets
   expectations, and start_date_auto_promote moving a timing-only not now back
-  to qualified on the right day, with one utility template.
+  to qualified on the right day, with one utility template. Skipped for now:
+  the automatic move back and the check-in template aren't built (roadmap).
 decisions:
   - docs/decisions/start-date-and-ready-soon.md
   - docs/decisions/outcomes-and-statuses.md

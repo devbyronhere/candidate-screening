@@ -1,6 +1,6 @@
 # candidate-screening
 
-WhatsApp screening agent plus a recruiter tool for Grupo Sazón (fictional client), hiring delivery drivers in Spain and Mexico. Take-home for Orbio. Python. Hand-in Tue 29 Dec 2026.
+WhatsApp screening agent plus a recruiter tool for Grupo Sazón (fictional client), hiring delivery drivers in Spain and Mexico. WhatsApp is the production channel; the demo runs on a web chat. Take-home for Orbio. Python. Hand-in Tue 29 Dec 2026.
 
 ## Read first, in this order
 1. [docs/brief.md](docs/brief.md): the assignment. It is the requirements.
@@ -30,7 +30,7 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 6. No crash on junk input, LLM timeout or bad model output
 7. Recruiter tool: list, filter, open a candidate, see summary and transcript
 8. Messages short and on tone
-9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 121 of 125 runs ([scorecard](docs/eval-scorecard.md))
+9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 143 of 144 runs ([scorecard](docs/eval-scorecard.md))
 
 ## Statuses
 in progress, qualified, verified, not now, not eligible. Defined in [docs/decisions/outcomes-and-statuses.md](docs/decisions/outcomes-and-statuses.md).
@@ -38,7 +38,7 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 ## Layout
 - docs/: brief, design, requirements map, decisions, investigations, assumptions, roadmap, on-site checks
 - config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
-- src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
+- src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only), web/ (portal, webhook, upload page, demo chat), data/ (place names, postcodes, seed candidates), evals/ (scenario runner), and top-level files for the scheduler, sending, Twilio, sign-off and settings
 - migrations/: Alembic. tests/: unit tests with a fake model
 - evals/scenarios/, evals/cassettes/, samples/: scenario evals, recorded model calls, exported conversations. Runner in src/screening/evals/
 
@@ -51,6 +51,6 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 - Evals (replay, offline): `uv run pytest evals`; one file with `-k <scenario>`
 - Evals live (real Claude calls, costs money, never in CI): `uv run pytest evals --live -k <scenario>`; add `--record-cassettes` to save them for replay, `--export-samples` to write samples/
 - Sample data: `uv run screening-seed` (seven made-up candidates, empty database only, needs `PHONE_HASH_KEY`)
-- Run: `uv run screening-serve` (migrations, then the portal, webhook, scheduler and catch-up on port 8000). Needs `SESSION_SECRET` and `PHONE_HASH_KEY` (any long random values locally); with no Twilio account it's a portal-only run. Sandbox and Railway setup: [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md)
+- Run: `uv run screening-serve` (migrations, then the portal, webhook, scheduler and catch-up on port 8000). Needs `SESSION_SECRET` and `PHONE_HASH_KEY` (any long random values locally); with no Twilio account WhatsApp is off, which is how the demo runs ([why](docs/decisions/web-chat-for-the-demo.md)). WhatsApp and Railway setup: [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md)
 
 Coding rules and how each is checked: [docs/coding-rules.md](docs/coding-rules.md).

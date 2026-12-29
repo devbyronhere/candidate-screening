@@ -13,9 +13,9 @@
   {% if arrival == "unknown" %}
   <p><strong>We don't know if the first message arrived,</strong> because the send was cut off halfway. If it did, they'd be rejected twice.</p>
   {% elif arrival in ("did_not_arrive", "not_there") %}
-  <p><strong>The send was cut off halfway, and Twilio's log shows the message didn't arrive.</strong> You can send it again.</p>
+  <p><strong>The send was cut off halfway, and {{ "the web chat" if candidate.channel == "web" else "Twilio's log" }} shows the message didn't arrive.</strong> You can send it again.</p>
   {% endif %}
-  <p class="where-to-look">{% if arrival != "sample" %}<strong>{{ "Where to look:" if arrival == "unknown" else "What Twilio says:" }}</strong>{% endif %}
+  <p class="where-to-look">{% if arrival != "sample" %}<strong>{{ "Where to look:" if arrival == "unknown" else ("What the chat shows:" if candidate.channel == "web" else "What Twilio says:") }}</strong>{% endif %}
     {% if arrival == "unknown" %}
     Twilio's message log is the only place that shows it, and we couldn't get a clear answer from it. Ask whoever has your company's Twilio login to look under Monitor, Logs, Messaging, for {{ phone }}{% if sent_at %} around {{ sent_at }}{% endif %}. If the candidate has replied to the message, it arrived.
     {% else %}

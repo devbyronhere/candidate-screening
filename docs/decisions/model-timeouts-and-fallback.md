@@ -1,12 +1,12 @@
 ---
-title: Model timeouts, one retry, Sonnet fallback, then a canned reply
+title: Model timeouts, retries by failure type, Sonnet fallback, then a pre-written reply
 status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
 settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model, llm_fallback_budget_share, llm_retry_max_tokens, stalled_turn_retry_minutes]
 ---
-# Model timeouts, one retry, Sonnet fallback, then a canned reply
+# Model timeouts, retries by failure type, Sonnet fallback, then a pre-written reply
 
 Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative timeouts, per-step timings, retries by failure type, stall rescue, cold cache accepted). The original 5 second version is kept for the history.
 
@@ -55,10 +55,10 @@ Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative tim
 Still a draft in [open questions](../open-questions.md#twilio-webhook-build-29-dec): delays counted from the stall, not between tries.
 
 ## At a glance
-- **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, the candidate gets a canned "give me a moment" and the turn is saved for retry and flagged for review.
+- **Decision:** a short ladder on every model call. Haiku with a 30 second timeout and usually 1 retry, all inside 60 seconds. If that fails, Sonnet once. If that fails too, the candidate gets a canned "give me a moment" and the turn is retried later, then flagged if those tries fail as well.
 - **Why:** gate 6 says no crash on an LLM timeout or bad output. The SDK default is a 10 minute timeout with 2 retries, far past anything a chat can wait (Evidence, [Claude API note](../investigations/claude-api-for-extraction.md)).
-- **Basis:** Evidence for the SDK defaults, Judgment for the 5 seconds and the ladder.
-- **What would change it:** eval timings showing Haiku often needs more than 5 seconds.
+- **Basis:** Evidence for the SDK defaults, Judgment for the timeouts and the ladder.
+- **What would change it:** traces showing healthy answers cut off, or people waiting too long.
 
 ## Options
 | Option | Pros | Cons | Best for |
@@ -68,7 +68,7 @@ Still a draft in [open questions](../open-questions.md#twilio-webhook-build-29-d
 | C. Queue and retry later | Survives long outages | Candidate waits with no feedback; more moving parts | Back-office processing |
 
 ## Chosen and why
-**A.** The ladder:
+**A.** The ladder as first agreed (the timeout is now 30 seconds, see Byron's direction below):
 ```
 Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
    ─fail─► llm_fallback_model once ─fail─► "give me a moment" + turn saved for retry + flagged
@@ -93,7 +93,7 @@ Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
 | `turn_budget_seconds` | 60 | Hard cap on the whole ladder, because 30 s per try times retries and two calls would otherwise reach minutes |
 | `holding_message_after_seconds` | 10 | "Un segundo…" once, so a slow turn never feels like silence |
 
-- **Time every step.** The [turn trace](turn-traces-and-event-log.md) records the time of each step and attempt (extraction, validation, reply, checks, regenerate, fallback, send), with model, attempt and result. The report command shows typical and slow-case times per step, so each timeout is tuned from data.
+- **Time every step.** The [turn trace](turn-traces-and-event-log.md) records the time of each step and attempt in the turn, except sending, with model, attempt and result. A report command that shows typical and slow-case times per step is not built yet ([roadmap](../roadmap.md)).
 - **Retries by kind of failure,** all in our code and inside `turn_budget_seconds` (`llm_max_retries` and `llm_bad_output_retries` set the counts). The SDK's own retries are off.
 
 | Failure | Retry same model | Then |
@@ -111,13 +111,13 @@ Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
 
 | Setting | Default | When it's used |
 |---|---|---|
-| `stalled_turn_retry_minutes` | 1, 5, 15 | Extraction failed on every attempt. The saved turn is retried on these delays; the agent resumes with "perdona la espera". If all fail, the candidate gets a `system_stalled` flag (not a status) and goes to the portal's "Needs help" queue, with time left in their 24 h window |
-| `stall_suspect_hours` | 2 | The candidate went quiet this long after a fallback. Flagged "suspected", since a stiff reply may have lost them. Normal nudges still run |
-| `outage_stall_threshold` | 3 in an hour | Several stalls at once means a system problem. Portal banner in v1; an admin alert after the gate |
+| `stalled_turn_retry_minutes` | 1, 5, 15 | Extraction failed on every attempt. The saved turn is retried on these delays; the agent resumes with "perdona la espera". If all fail, the candidate gets a `system_stalled` flag (not a status), shown as a badge in the portal, with time left in their 24 h window |
+| `stall_suspect_hours` | 2 | **[Not built yet](../roadmap.md).** The candidate went quiet this long after a fallback. Flagged "suspected", since a stiff reply may have lost them. Normal nudges still run |
+| `outage_stall_threshold` | 3 in an hour | **[Not built yet](../roadmap.md).** Several stalls at once means a system problem. A portal banner first, an admin alert later |
 
-- **Gate fit:** part of gate item 6. Failures, stalls and recoveries are in the traces and in the report command (after the gate, ranked 4). Hosted tracing and alerts are a pilot idea, one tool only: [observability tools](../investigations/observability-tools.md) (Sentry recommended, Byron to decide).
+- **Gate fit:** part of gate item 6. Failures, stalls and recoveries are in the traces and events. Hosted tracing and alerts are for the pilot: Sentry for errors and alerts, Langfuse for prompts and evals ([observability tools](../investigations/observability-tools.md)).
 - **Cold cache on the fallback: accepted (Byron, 28 Dec).** Prompt caches belong to one model, so Sonnet's first fallback call processes the fixed prompt part (tone guide, examples, rules) from scratch: a fraction of a second slower and a fraction of a cent dearer. After that it stays warm for about 5 minutes, so in an outage only the first fallback is cold. Fallbacks are rare, so we build nothing for it. Rejected: warming Sonnet's cache when Haiku first fails (saves under a second, once), keeping it warm all day (costs money to save almost nothing), a 1-hour cache (only worth it if fallbacks are common). What would change it: traces showing fallbacks are frequent, then warm on first failure.
-- **Still to do:** our own latency test (about 60 calls, under $1) once a Claude API sign-in exists on this machine.
+- **Still to do:** our own latency test (about 60 calls, under $1).
 - Every rung is recorded in the [turn trace](turn-traces-and-event-log.md).
 
 ## Risks

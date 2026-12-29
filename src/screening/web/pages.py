@@ -19,6 +19,7 @@ from screening.store import candidates as store
 from screening.store import portal as portal_store
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
+from screening.web.chat import chat_url
 from screening.web.context import Portal, get_portal, render
 from screening.web.labels import DOCUMENT_LABELS, detail_rows, opted_out_label
 from screening.web.review import PROBLEMS, review_context
@@ -262,6 +263,7 @@ def candidate_detail(
     context = {
         "candidate": row,
         "phone": row.phone.removeprefix("whatsapp:"),
+        "web_chat_url": chat_url(row),
         "summary": summary,
         "details": detail_rows(fields, names),
         "questions": (summary.data.get("questions_for_recruiter", []) if summary else []),

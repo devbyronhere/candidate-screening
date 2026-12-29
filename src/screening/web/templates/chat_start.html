@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Demo chat{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/chat.js" defer></script>
+{% endblock %}
+{% block content %}
+<article class="chat-start">
+  <h1>Demo chat, standing in for WhatsApp</h1>
+  <p>Play a candidate who wants to deliver for Grupo Sazón. It's the same agent, checks and follow-ups as on WhatsApp.</p>
+  {% if problem %}<p class="error" role="alert">{{ problem }}</p>{% endif %}
+  <form method="post" action="/chat" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="chat-countries">
+      <legend>Where does the candidate want to work?</legend>
+      {% for code, name in COUNTRY_LABELS.items() %}
+      <label><input type="radio" name="country" value="{{ code }}" required{% if loop.first %} checked{% endif %}> {{ name }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">Start a new candidate</button>
+  </form>
+  <p class="muted">Made-up details only: no real names, ID numbers or documents. Each start is a separate candidate in the portal.</p>
+</article>
+{% endblock %}

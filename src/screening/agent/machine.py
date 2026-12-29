@@ -28,6 +28,7 @@ from screening.agent.dates import ResolvedDate, resolve_date
 from screening.agent.documents import missing_documents
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.geo import Gazetteer, LocationLookup
+from screening.agent.nationality import claimed_nationality
 from screening.agent.optional import (
     only_side_notes,
     optional_answered,
@@ -131,6 +132,8 @@ class Applied:
     call: CallReply | None = None  # what the message means for the recruiter call, if anything
     # They're verified and named the other country, so nothing changed and a recruiter looks at it.
     other_country: bool = False
+    # They told us a nationality that needs a permit here, so we ask about the right to work again.
+    other_nationality: bool = False
 
     @property
     def call_change(self) -> bool:
@@ -269,6 +272,7 @@ def apply_extraction(
             state.set_flag("incomplete:full_name", False)
     if ex.age_18_plus is not None:
         _set(state, applied, "age_18_plus", ex.age_18_plus)
+    ex = _without_other_nationality(state, ex, inbound, asked, applied, settings, held)
     if ex.right_to_work is not None:
         _set(state, applied, "right_to_work", ex.right_to_work)
     if ex.right_to_work_basis is not None:
@@ -833,6 +837,52 @@ def _names_the_other_country(
     return lookup.other_country or named not in (None, state.country)
 
 
+def _without_other_nationality(
+    state: CandidateState,
+    ex: Extraction,
+    inbound: Inbound,
+    asked: str | None,
+    applied: Applied,
+    settings: Settings,
+    held: frozenset[Gate],
+) -> Extraction:
+    """Drop a yes that rests only on a nationality from the other country: "soy mexicano" in Spain
+    (docs/decisions/right-to-work-and-age.md). A permit they've told us about stays, and so does a
+    no or a "not sure". A saved yes is asked again, once: after that, only a citizenship they name
+    that counts here gets them out of the permit photo (``work_permit_upload_required``)."""
+    basis = ex.right_to_work_basis
+    if basis == "permit" or (basis is None and ex.right_to_work != "yes"):
+        return ex
+    f, p = state.fields, state.progress
+    claimed = claimed_nationality(
+        inbound.text,
+        state.country,
+        settings,
+        names=(ex.full_name, f.full_name),
+        answering=p.other_nationality_said and asked == "right_to_work",
+    )
+    if claimed == "here":
+        return ex
+    if claimed is None:
+        # "Sí, tengo" after they told us the other one. The model reads it as citizen, because of
+        # what's in the chat, so the yes counts and what it rests on doesn't.
+        unknown = {"right_to_work_basis": None}
+        return ex.model_copy(update=unknown) if p.other_nationality_said else ex
+    dropped: dict[str, None] = {"right_to_work_basis": None}
+    if ex.right_to_work == "yes":
+        dropped["right_to_work"] = None
+    if f.right_to_work == "yes" and f.right_to_work_basis != "permit":
+        if "right_to_work" in held or p.opted_out:
+            state.add_flag(TO_CHECK_FLAG)  # nothing to ask them now, so a recruiter looks at it
+            return ex.model_copy(update=dropped)
+        if not p.other_nationality_said:
+            f.right_to_work = f.right_to_work_basis = None
+            p.attempts.pop("right_to_work", None)
+    p.other_nationality_said = True
+    applied.other_nationality = f.right_to_work is None
+    return ex.model_copy(update=dropped)
+
+
 def _other(country: Country) -> Country:
     return "MX" if country == "ES" else "ES"
 
@@ -846,6 +896,7 @@ def _switch_country(state: CandidateState, country: Country, applied: Applied) -
     f, p = state.fields, state.progress
     p.previous_country = state.country
     p.ask_right_to_work_afresh = True
+    p.other_nationality_said = False
     p.country_named = False
     state.country = country
     applied.country_changed = True
@@ -1095,6 +1146,8 @@ def _count_attempt(
     key = _attempt_key(asked)
     if key is None or key in state.progress.gave_up or _answered(state, asked, applied):
         return
+    if applied.other_nationality and asked != "right_to_work":
+        return  # not about this question, which waits while we ask that one again
     if asked == "keep_me" and applied.learned:
         return  # they corrected something else instead
     if _is_not_an_attempt(state, ex, key, settings, was_redacted(text)):
@@ -1130,6 +1183,8 @@ def _clear_but_incomplete(
     """A clear answer that only needs a detail: a first name, "bike", a city with no area, "ok" to
     "what's wrong?". Saying we didn't understand would be wrong, and a bit rude."""
     f, p = state.fields, state.progress
+    if applied.other_nationality:
+        return True
     if applied.needs_detail or applied.rejected.get(FIELD_OF_STEP.get(asked, "")) in _UNDERSTOOD:
         return True
     if asked == "full_name":

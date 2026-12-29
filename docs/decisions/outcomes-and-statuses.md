@@ -9,19 +9,19 @@ settings: [upload_reminder_hours]
 # Outcomes and statuses
 
 ## At a glance
-- **Decision:** Five statuses: in progress, qualified, verified, not now, not eligible. Only verified candidates sit in the recruiter queue.
+- **Decision:** Five statuses: in progress, qualified, verified, not now, not eligible. Only verified candidates can book a recruiter call. The portal lists everyone.
 - **Why:** Splitting "fixable later" from "won't fit" keeps good future riders, and splitting qualified from verified shows who still owes an upload.
 - **Basis:** Judgment for the split, Evidence for the human check on rejections (GDPR art. 22).
-- **What would change it:** The client wanting unverified leads in the queue too.
+- **What would change it:** The client wanting to call people before they upload.
 
 ## Decision
 
 | Status | Meaning |
 |---|---|
 | In progress | Still in the chat |
-| Qualified | Passes every gate, required upload not done yet. Gets reminders at 24 h and 72 h. Not in the queue. |
-| Verified | Required uploads done. In the recruiter queue. |
-| Not now | Fails a gate but could fix it: plans to get the right licence, vehicle or insurance, is moving into a zone, hours may change, or start date too far. Also no vehicle, bicycle only, and uploads unfinished. Has a ready-by date where given. |
+| Qualified | Passes every gate, required upload not done yet. Gets reminders at 24 h and 72 h, then stays qualified: silence never turns into not now |
+| Verified | Required uploads done, so they can book a call |
+| Not now | Fails a gate but could fix it: plans to get the right licence, vehicle, insurance or permit, or turns 18 later. Also a start date too far off, no store they'd travel to, no vehicle, and bicycle only. Has a ready-by date where given |
 | Not eligible | Fails a gate and says they have no plan to fix it (for example no licence and not planning to get one, or not insured and can't get cover). Also when a gate question never got a clear answer, see below |
 
 **Unanswered gates and one-word names.** Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
@@ -70,17 +70,17 @@ One function, `held_gates` in `store/outcome_changes.py`, says which gates a doc
 - Once a recruiter has decided, or the candidate is verified, that's every gate.
 - Before that, each document on file fixes the gate it proves: the licence photo and the DGT proof the licence, the residence card the right to work, the policy the insurance, and the registration the vehicle.
 
-Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
+**Not built yet:** a "pre-check passed" mark from an AI look at the documents ([roadmap](../roadmap.md)).
 
 How the three outcomes compare:
 
 | | Qualified or verified | Not now | Not eligible |
 |---|---|---|---|
 | Criteria | Passes every gate | Fails a gate, plans to fix it (sorted by the plan-to-fix follow-up) | Fails a gate, no plan to fix it |
-| What the candidate hears | Next steps, upload link, booking | What's missing, plan-to-fix question | "Not eligible at this time" plus a human contact |
-| Human check | Recruiter at interview | Recruiter batch review | Recruiter confirms before telling |
-| Keep-me question | Yes, with "Separately" prefix | Yes | Yes |
-| Re-engagement | n/a | Ready-by date, if they said yes | Only if they said yes |
+| What the candidate hears | Next steps, upload link, booking | What's missing, plan-to-fix question | "A recruiter will review your application". "Not eligible at this time" plus a human contact only once a recruiter confirms |
+| Human check | Recruiter at interview | Recruiter batch review ([not built yet](../roadmap.md)) | Recruiter confirms before telling |
+| Keep-me question | Once verified, after the call and optional questions, with a "Separately" prefix | Yes | Yes |
+| Re-engagement ([not built yet](../roadmap.md)) | n/a | Ready-by date, if they said yes | Only if they said yes |
 
 ## Why
 - A human confirms every rejection, as GDPR art. 22 expects (see [human sign-off](human-sign-off-on-outcomes.md)).
@@ -93,4 +93,4 @@ How the three outcomes compare:
 - **"What if they change an answer after the outcome?" (29 Dec)** The build first kept the status and only flagged it, so code wouldn't undo what they were told. Byron turned that round: the most recent thing they tell us is the truth, and only a document or a recruiter's decision outweighs it.
 
 ## What would change it
-- If recruiters want to call qualified people before upload, add a toggle to show them in the queue.
+- If recruiters want to call qualified people before upload: they're already in the portal, so only the booking rule would change.

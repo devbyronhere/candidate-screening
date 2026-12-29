@@ -1,19 +1,19 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. The hand-in steps are first, in [Now](#now-29-dec). After that: the [Twilio webhook build](#twilio-webhook-build-29-dec) gaps, when unfinished uploads turn into not now, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. The hand-in steps are first, in [Now](#now-29-dec). After that: the defaults each build took for Byron to confirm, optional uploads, distance defaults per vehicle or country, and the gate's scenario count.
 
 ## Now (29 Dec)
 **To-dos for Byron, in order:**
 - [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
 - [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
-- [x] **Pick the WhatsApp number** (29 Dec): our own registered sender, +1 606 755 8767, set as `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml).
-- [ ] **Set the env vars and deploy** ([checklist](setup-twilio-and-deploy.md), about 30 minutes on Railway).
-- [ ] **Test on WhatsApp:** the smoke test in the checklist, then one practice run of each chat in the [demo script](demo-script.md).
+- [x] **Decide how to film the chats** (29 Dec): on a web chat page. WhatsApp stays the production channel, switched off for the demo, because our replies were blocked ([decision](decisions/web-chat-for-the-demo.md)).
+- [ ] **Finish the deploy** ([checklist](setup-twilio-and-deploy.md)). It's live on Railway since 29 Dec, on the free trial. Before review, move to the paid Hobby plan ([why](decisions/hosting-railway-always-on.md)) and point it at the final branch.
+- [ ] **Practise:** Lucía's whole chat first, then one timed run of the [demo script](demo-script.md).
 - [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
-- [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
+- [ ] **Get the final branch (sign-off, uploads, booking and these docs) onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
 - [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
 
-**Gate item 9 is met (29 Dec):** 121 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md). **To record again:** `happy-path-spain-moped` in English. Its old recording had a Spanish sentence in an English reply, and its new one asked two questions in one message, so neither was kept. The other 132 recorded runs replay, 12 of them from three scenarios added since.
+**Gate item 9 is met (29 Dec):** 143 of 144 live runs passed across 29 scenario files, and six [sample conversations](../samples/README.md) are exported. All 144 replay offline. See the [scorecard](eval-scorecard.md).
 
 **Two calls to make** (two questions in one message, an answer that changes after the outcome, and how the silence nudge opens were decided on 29 Dec):
 
@@ -26,12 +26,10 @@
 | Question | Options or draft | Blocks |
 |---|---|---|
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
-| Which number runs the WhatsApp demo? | **Settled (29 Dec):** our own registered WhatsApp sender, +1 606 755 8767, not a sandbox. The trial account's sandbox only allowed testers from its signup country, one at a time | Nothing now |
-| Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
-| When does "qualified, uploads not done" become "not now"? [Outcomes](decisions/outcomes-and-statuses.md) lists unfinished uploads under both | Draft: stays qualified while upload reminders run (`upload_reminder_hours` 24 and 72), becomes not now after the last reminder with no upload | Status rules in the state machine, scheduler due items |
+| Do our buttons arrive on a real phone in WhatsApp? | Not known: our replies were blocked, so none arrived. Part of [going live](decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs). Record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | Distance defaults: per vehicle or per country? [Store matching](decisions/store-matching-by-distance.md) sets them per vehicle (car 12 km), the [comparable chains](investigations/comparable-chains-rider-ops.md) note talks per country (moto 10 km Spain, 12 km Mexico) | Draft: keep per vehicle, add an optional per-country override | Shape of `max_distance_km_by_vehicle` in config |
-| How many eval scenarios does gate item 9 need? The gate says about 15, the [evals decision](decisions/evals-with-claude-as-baseline.md) says 17, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Met on any of those counts: 25 files run, and 21 pass in every wording. Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
-| About 18 flow rules the eval scenarios found unclear (store list before vehicle, re-ask count, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
+| How many eval scenarios does gate item 9 need? The gate says about 15, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Met on either count: 29 files ran in the final live round, and 28 passed in every wording. Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
+| 15 flow rules the eval scenarios found unclear (store list before vehicle, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
 | The rules the build had to assume (28 Dec) | Listed with where they live in the code in [build assumptions](#build-assumptions-28-dec) below. Each is a setting or one small function, so a change is cheap | Nothing yet: the build runs on the drafts |
 
 ## Twilio webhook build (29 Dec)
@@ -39,17 +37,17 @@
 
 | Question or gap | What the code does now | Where it lives |
 |---|---|---|
-| Which number replies come from | **Settled (29 Dec):** our own registered WhatsApp sender, +1 606 755 8767 (`twilio_whatsapp_from`). It has to be the number candidates write to, or replies fail. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
-| Failed sends aren't retried | Stored as failed with Twilio's error code and logged. `twilio_send_retry_schedule` isn't built | `twilio_api.py` |
+| Which number replies come from | **On WhatsApp:** the one in `config/twilio.yaml`. Ours can't deliver replies, so a real client's verified number goes there ([web chat for the demo](decisions/web-chat-for-the-demo.md)). It has to be the number candidates write to, or replies fail. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
+| Failed sends aren't retried | Stored as failed with Twilio's error code and logged. Retries are on the [roadmap](roadmap.md) | `twilio_api.py` |
 | A restart mid-turn | Built (29 Dec). At start-up, each candidate's latest message from the last 24 h with no trace gets a retry row due now, so the first tick answers it, opening with "perdona la espera". Only the latest: an older one the candidate wrote past is never answered after a newer one | `stall_retry.py` (`queue_interrupted`), `scheduler.py` (`start_scheduler`) |
 | Stalled-turn retries: when the delays count from, and what the candidate hears | Built (29 Dec). Draft: `stalled_turn_retry_minutes` (1, 5, 15) are minutes after the stall, not between tries, so the last try is 15 min in. A failed try sends nothing. **Settled (Byron, 29 Dec, final):** giving up sends one "a recruiter will message you" line, inside the 24 hour window only ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)). Still for Byron to agree: counting the delays from the stall | `config/stalls.yaml`, `stall_retry.py` |
-| Stalled-turn retries need the model on the tick | The scheduler gets the Claude gateway only when Twilio is set up. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
-| Starting with no Twilio account (added 29 Dec) | Default taken: with neither Twilio variable the app starts as a portal only and logs a warning, since the local-dev switch is gone. With just one it refuses to start | `web/app.py` |
+| Stalled-turn retries need the model on the tick | The scheduler always gets the Claude gateway, with or without Twilio. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
+| Starting with no Twilio account (added 29 Dec) | Default taken: with neither Twilio variable WhatsApp is off and a warning is logged. The portal, the scheduler and the demo web chat run. With just one it refuses to start | `web/app.py` |
 | Several quick messages (changed 29 Dec) | Answered as separate turns, in order. **Default taken:** one sent before a question went out can't answer that question if it's a gate, consent or a yes or no. It's still read for anything else it says. A question we only repeated keeps its first time, so a "sí" already on its way counts. A message found late counts from when it was sent | `conversation.py` (`_same_question`), `agent/machine.py` (`step_answered`) |
 | A turn that crashes (added 29 Dec) | Default taken: it goes on the same retry schedule as a stalled one, instead of waiting for a restart | `conversation.py`, `stall_retry.py` (`after_crash`) |
+| An answer changed after the outcome (added 29 Dec) | **Settled (Byron, 29 Dec):** the latest answer wins and the outcome is worked out again, unless a document or a recruiter decision contradicts it ([outcomes](decisions/outcomes-and-statuses.md)). `held_gates` decides: each uploaded document holds the gate it proves, and everything is held once they're verified or a recruiter has decided | `agent/machine.py` (`_rework_outcome`), `store/outcome_changes.py` |
 | Someone names the other country once we hold a document of theirs, or a recruiter has decided on them. **Default taken, Byron to confirm** | Nothing changes, a recruiter gets a flag with what they wrote, and they hear a recruiter will look at it ([outcomes](decisions/outcomes-and-statuses.md)) | `agent/machine.py` (`_names_the_other_country`) |
 | A verified person changes an answer and no recruiter has decided on them. **Default taken, Byron to confirm** | A flag only, not To review ([outcomes](decisions/outcomes-and-statuses.md)) | `store/sign_offs.py` |
-| An answer changed after the outcome (added 29 Dec) | **Settled (Byron, 29 Dec):** the latest answer wins and the outcome is worked out again, unless a document or a recruiter decision contradicts it ([outcomes](decisions/outcomes-and-statuses.md)). **To fill in:** when uploads and sign-off land, `held_gates` should look at the real documents and decisions. Today "verified" counts as holding all of them | `agent/machine.py` (`_rework_outcome`), `store/outcome_changes.py` |
 | Which media gets deleted | All of it, photos and voice notes, unread, since code can't tell an ID photo apart | setting `delete_inbound_media`, `inbound.py` |
 | What a photo or voice note gets back (added 29 Dec) | Default taken: a pre-written line by file type, then the question again, and it's never a failed try ([WhatsApp boundary](decisions/whatsapp-boundary.md)). Only the type is read | `inbound.py`, `agent/turn.py` |
 | With no public address there's no upload link (29 Dec) | Set `PUBLIC_BASE_URL` to turn it on. Without it, the qualified message says a recruiter will send a secure link, and recruiters have no tool for that | `agent/turn.py`, `config/messages/fallbacks.yaml` |
@@ -65,7 +63,6 @@
 | The container runs as root (added 29 Dec) | Default taken: kept, because Railway's volume is only writable by root ([hosting](decisions/hosting-railway-always-on.md)). The pilot should start as root, then drop to an app user | `Dockerfile` |
 | Switching traces off (added 29 Dec) | Default taken: `trace_enabled` is removed. Nothing read it, and an untraced message would be answered again at every restart | `config/defaults.yaml` |
 | `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
-| The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
 
 ## Upload page and booking build (29 Dec)
 **TL;DR:** defaults taken where no decision said. Byron agrees or changes each. The reasons are in [journey and booking](decisions/journey-order-booking-and-reprompts.md) and [upload storage](decisions/document-upload-storage.md).
@@ -75,16 +72,35 @@
 | Which files does the page take? The decision says JPEG, PNG, HEIC and PDF | JPEG and PNG only | `config/uploads.yaml`, `photos.py` |
 | Who gets the link? | Qualified people only. Someone who sends a photo earlier hears that a link comes later | `agent/machine.py` |
 | Someone says "yes" to right to work and nothing else | No permit photo is asked for. A recruiter checks on the call | `agent/documents.py` |
+| Someone names only a nationality from the other country, like "soy mexicano" in Spain (added 29 Dec). **Default taken, Byron to confirm** | It isn't citizenship there. A permit they've told us about stays, otherwise we ask again: citizen there too, or a permit? Any yes to that which doesn't name a citizenship that counts there means the permit photo is asked for, and someone we still can't read goes to a recruiter. The wording is ours, not Byron's yet | `agent/nationality.py`, `config/defaults.yaml` (`nationality_words`), `fallbacks.yaml` (`right_to_work.other_nationality`) |
+| Known misses on nationality (added 29 Dec). All need the model to read "citizen" or a plain yes too, and none has been seen live | The permit photo can still be skipped when: they only mention a relative's citizenship and never their own ("estoy casado con una ciudadana española" as a first answer); they say "soy español por parte de mi mujer"; their nationality isn't on our list; or the model reads nothing at all from "soy mexicano" and then takes a later "sí, tengo" as citizen. The other way round, "soy mexicano y español de nacimiento" gets one question too many | `agent/nationality.py`, `agent/machine.py` |
 | How many calls fit in one time? | One per country. With 13 recruiters that may be too few | `config/booking.yaml` |
 | Can they change or cancel a call? **Default taken, Byron to confirm** | Not in the chat. We say a recruiter will message them to find another time, and flag it. The call stays booked, marked as needing a change. The portal can't edit one either | `agent/call_reply.py`, `agent/machine.py` |
 | None of the times offered work for them. **Default taken, Byron to confirm** | We say a recruiter will message them, and flag it. No second list, but they can still pick one from the first | `agent/booking.py`, `agent/call_reply.py` |
 | After "none of those", can an answer to the weekly hours question book a call? **Default taken, Byron to confirm** | Only if they name a row, a day, a date or a time. "Me da igual" and "3 días a la semana" never book, and "al final cualquiera" gets the list again. The cost is one extra message for someone who really meant the call | `agent/call_reply.py` |
 | Someone's "not sure" about their right to work | No permit photo is asked for, so they can book. A recruiter gets a flag | `agent/rules.py` |
-| Settings come only from config, but the public address differs per deployment | The `PUBLIC_BASE_URL` environment variable wins over the setting. The only exception | [settings as YAML](decisions/settings-yaml-pydantic.md) |
+| Settings come only from config, but the public address differs per deployment | The `PUBLIC_BASE_URL` environment variable wins over the setting. The only exception besides `PORT` | [settings as YAML](decisions/settings-yaml-pydantic.md) |
 | Carrying on after the last photo keeps failing | Three tries, a minute apart, then a recruiter gets a flag | `scheduler.py`, `config/uploads.yaml` |
 | Someone says STOP after booking | The call stays booked. No reminder goes | `scheduler.py` |
 | Which contract size does the hours line name? | None: the rule isn't written down | `agent/summary.py` |
 | Which field brings a tapped list row? Twilio doesn't document it | No tappable list. Call times are numbered text, and the candidate types one. Test a tap once the Twilio account works | `agent/booking.py`, [buttons and lists](decisions/interactive-messages-with-text-fallback.md) |
+
+## Demo web chat (29 Dec)
+**TL;DR:** a page at `/chat`, behind the portal login, that stands in for WhatsApp. From the stored message on, it's the same code. Defaults taken, Byron agrees or changes each.
+
+| Question or gap | What the code does now | Where it lives |
+|---|---|---|
+| How is a web candidate told apart? | `candidate.channel` is `whatsapp` or `web`. One function picks the sender from it, and refuses an address that belongs to the other channel | `sending.py` (`Senders.pick`) |
+| What stands in for the phone number? | `web:` and 26 random letters, hashed like a phone number. It's also the chat's address, see the next row | `store/candidates.py` (`start_web_chat`) |
+| Who can open a chat? **Known limit** | Any portal login can read and write in any web chat, and sees its upload link. Fine for one shared demo login and made-up data. Real use would tie a chat to whoever started it | `web/chat.py` (`_find`) |
+| How many chats can be started? **Known limit** | 50 in 24 hours, on the app's clock, so a test clock jump of a day frees them. It counts chats, not messages: one chat can run as long as someone keeps writing | `config/web_chat.yaml` |
+| Asking only to switch language. **Known rough edge** | "Can we do this in English please?" switches to English, but the reply opens with "Sorry, I didn't understand your last answer", since the question we asked wasn't answered. Left as it is for the hand-in | `agent/turn.py` |
+| What does picking a country do? | It settles the country, so a postcode found in both never asks "which country?". They can still change it in the chat. Both start in Spanish, Mexico with the es-MX wording | `store/candidates.py` (`start_web_chat`) |
+| Which buttons can be tapped? | Only the newest message's, until the candidate writes. A nudge that asks a question again brings its buttons, on the web chat only. After a call reminder or a rejection there are none, but a typed answer still counts. Buttons are now stored with each message, for WhatsApp too | `message.buttons`, `web/chat.py`, `scheduler.py` |
+| The upload link is hidden in the saved transcript | Still is. Only the chat page puts it back, always the newest link | `_chat_thread.html` |
+| Nudges after the 24 hour window | Simulated templates, as on WhatsApp, and labelled as simulated in the chat | `sending.py`, `_chat_thread.html` |
+| Where does the upload page send people back to? | A web candidate gets "Back to the chat", a WhatsApp one "Back to WhatsApp". A link that isn't valid only offers WhatsApp when it's connected | `web/uploads.py`, `config/messages/upload_page.yaml` |
+| How do new messages turn up? | The page asks every 1.5 seconds, only while its tab is showing | `config/web_chat.yaml`, `static/chat.js` |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.
@@ -105,7 +121,7 @@
 | STOP sets keep-me to no, even after an earlier yes (added 29 Dec) | STOP withdraws consent | `agent/machine.py` |
 | After STOP they get one goodbye, then nothing, even if they ask something later. No way back in by chat (added 29 Dec) | We've just told them we won't message again. A recruiter still sees what they write | `agent/turn.py`, [privacy](decisions/logging-security-privacy.md#stop-works-without-claude-29-dec) |
 | A message Claude couldn't read, followed by a newer one, is read later for an opt-out only. Its other answers aren't taken (changed 29 Dec) | A missed "stop writing to me" has to count. An old answer may be to a question we've since asked again | `agent/turn.py`, `store/candidates.py` (`missed_before`) |
-| A message Claude can never read is tried on 3 later turns, then a recruiter is flagged and the chat carries on. No nudge or template until they write something we can read (added 29 Dec) | It could cost a call every turn for good, and it may have asked us to stop. The portal can't clear flags, so this one stays on the candidate | `config/stalls.yaml` (`missed_message_max_tries`), `agent/turn.py` (`_note_unread`) |
+| A message Claude can never read is tried on 3 later turns, then a recruiter is flagged and the chat carries on. No nudge or template until they write something we can read (added 29 Dec) | It could cost a call every turn for good, and it may have asked us to stop. The portal can't clear flags, so this one stays on the candidate (on the [roadmap](roadmap.md)) | `config/stalls.yaml` (`missed_message_max_tries`), `agent/turn.py` (`_note_unread`) |
 | After the outcome, a message that could be a change or a question changes nothing and flags a recruiter (added 29 Dec) | Reopening a qualified chat by mistake is worse than a recruiter reading one message | `agent/asking.py` |
 | "I don't know yet" gets "No pasa nada." / "No problem.", then the question and an example. It still counts as a try (added 29 Dec) | We did understand them, and two tries keeps the chat moving | `config/common_answers.yaml` (`mentions`), `agent/machine.py` |
 | Vague but clear experience ("bastante", "a while") just gets "roughly how long?" (added 29 Dec) | It's a real answer that needs a number | `config/common_answers.yaml` (`mentions`), `config/messages/fallbacks.yaml` (`experience.how_long`) |
@@ -136,7 +152,7 @@
 | The recruiter summary is built by code, not the model | Can't invent or drop a field, costs nothing, always current | `agent/summary.py` |
 | Field evidence (source text and confidence) is a compact `evidence` list in the extraction, not three columns per field | Smaller schema for Haiku; the read-back confirm does the checking | `agent/extraction.py` |
 | The state is stored as one JSON column, with copies of the filter fields as columns. No separate `field_value` and `memory_item` tables yet | One source of truth for the agent; the portal filters on the columns. Tables can be split out later with a migration | `models.py` |
-| Phone numbers in logs and traces are HMAC-SHA256 with a key from `PHONE_HASH_KEY`. The app won't start without one (29 Dec, it used to fall back to a key in the repo) | A plain hash of a phone number, or one with a public key, is easy to reverse by brute force | `store/candidates.py` |
+| The hash that finds a candidate by phone is HMAC-SHA256 with a key from `PHONE_HASH_KEY`. The app won't start without one (29 Dec, it used to fall back to a key in the repo) | A plain hash of a phone number, or one with a public key, is easy to reverse by brute force | `store/candidates.py` |
 | No server-side `fallbacks` parameter on the Claude calls | Our own ladder already sends a refusal to Sonnet, and Haiku refusals have no server-side fallback | `llm/caller.py` |
 | A bare "yes" to the right to work, with no citizen or permit, leaves the upload rule unknown; the recruiter checks | Asking "citizen or permit?" every time is one more question | `agent/rules.py` (`work_permit_upload_required`) |
 
@@ -154,13 +170,12 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | The reply goes out just before the save, not inside it. If the save then fails, the message went but isn't stored | Keeps a slow send from holding the SQLite write lock. The scheduler does the opposite: it sends inside its transaction | `conversation.py` |
 | A stalled turn gets no nudges, only its retries on `stalled_turn_retry_minutes` (1, 5, 15); nudges are planned again once a retry works. A newer message from the candidate supersedes a waiting retry. After the last failed try the candidate is flagged `system_stalled`, which a later working turn clears, and is told once that a recruiter will message them | The candidate is waiting on us, so "are you still there?" would be wrong. Built 29 Dec | `conversation.py`, `stall_retry.py` |
 | Turns and nudges share one in-process lock per phone, and one tick runs at a time, so a nudge never lands mid-turn | Single instance by the hosting decision; more instances need the queue move | `conversation.py`, `scheduler.py` |
-| A failed send or a due row that errors is marked done and logged, not retried | Send retries come with the webhook and catch-up work | `scheduler.py`, `sending.py` (`send_safely`) |
+| A failed send or a due row that errors is marked done and logged, not retried | Send retries aren't built, they're on the [roadmap](roadmap.md) | `scheduler.py`, `sending.py` (`send_safely`) |
 | A skipped nudge (stale, not wanted, window closed) logs a `nudge_skipped` event; other skipped rows log `due_item_skipped` | So the transcript and events explain why nothing went | `scheduler.py` |
 | Next event refuses an item further away than `test_clock_max_jump_hours`, and says "nothing is due" when the queue is empty. Reset runs a tick too | Same cap as a custom jump, so a typo or a far item can't set off clean-up on demo data | `clock_control.py` |
 | The first scheduler tick runs at start-up, on real time, so anything due while the app was down goes at once | Restart safety from the due-items table | `scheduler.py` (`start_scheduler`) |
 | The holding message skips the window check and goes through the text sender | The candidate just wrote, so the window is open | `conversation.py` |
-| Buttons are returned with the reply but not sent yet; the sender is text only | Waits on the buttons decision and the Twilio sender | `conversation.py` |
-| Until Twilio is wired in, in-window messages go through a recording sender and show as `recorded` in the transcript | No sandbox yet (see the Twilio row above) | `scheduler.py` (`make_senders`), `sending.py` |
+| With no Twilio account set, messages go through a recording sender and show as `recorded` in the transcript | A run without Twilio still works, and tests never send | `scheduler.py` (`make_senders`), `sending.py` |
 
 ### Recruiter portal (28 Dec, second build)
 **TL;DR:** the portal follows the agreed login decision. These are the gaps and small calls it made on top.
@@ -169,7 +184,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 |---|---|---|
 | Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
 | The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
-| CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
+| CSRF is checked in a middleware for every POST, the login form and upload page included. Only the Twilio webhook is exempt, since its signature covers it | Covers anything mounted later, like an admin panel | `web/csrf.py` |
 | No body size cap before the CSRF check reads a form | **Done 29 Dec:** every request over `max_request_body_bytes` (64 KB) gets a 413 before it's read in full, the webhook included. Only a working upload link gets a bigger one (`upload_max_mb`) | `web/security.py` |
 | Anyone can keep the demo login locked (added 29 Dec) | Default taken: accepted for the demo and written down. The username is public and it's the only account, so five wrong passwords every 15 minutes lock reviewers out | [portal login](decisions/portal-login-password-session.md#known-cost-anyone-can-keep-the-demo-account-locked) |
 | Cookie sessions couldn't be revoked on the server: a copied cookie worked until it expired (`session_cookie_days`) | **Built 28 Dec (Byron's call):** a `portal_session` table holds a hash of each session id; logout and "Log out everywhere" revoke rows, sessions end 7 days after login, on real time. Removing a recruiter from config still cuts them off | [portal login](decisions/portal-login-password-session.md), `store/portal_sessions.py` |
@@ -207,7 +222,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | **Default taken 29 Dec, Byron to confirm:** once told, the same rejection can't be sent again unless their answers or the reasons change. The page says "They already got this message" and offers Keep the decision or moving them on | Asking "why?" shouldn't get someone rejected twice | `sign_off.py` (`_told_the_same`) |
 | **Default taken 29 Dec, Byron to confirm:** notices use the first name only, and no name when the text would pass 300 characters | A 60 character name took the licence notice to 344 | `agent/wording.py` (`rejection_notice`) |
 | **Byron to confirm:** a name with a curly brace in it is left out of messages, and a notice with a gap in its text is held back, never swapped for other words | The recruiter approved exact words | `agent/wording.py`, `sign_off.py` |
-| **Known gap:** a notice Twilio accepted reads "Sent on WhatsApp" and leaves To review, even if WhatsApp fails to deliver it later | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
+| **Known gap:** any message Twilio accepts reads "Sent on WhatsApp", even if WhatsApp never delivers it. Our live test showed it with ordinary replies. A rejection notice also leaves To review, so nobody knows the candidate wasn't told | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
 | **Byron to confirm:** the sign-off migration can't be undone once there are decisions | Undoing it would make everyone rejected look like a draft nobody has told | `migrations/` |
 | Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
 | **Byron to confirm:** someone moved to qualified gets the upload link when they next write, not straight away | The page tells the recruiter to contact them, and nothing is sent by a move | `sign_off.py` (`overturn`), `agent/machine.py` |
@@ -224,10 +239,8 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Their numbers start with 0 after the country code, which no number in Spain or Mexico does | We found no range set aside for fiction in either country, so these are ones nobody can have | `data/seed_candidates.yaml` |
 | It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
 
-**Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).
-
 ### Eval runner (28 Dec, second build)
-**TL;DR:** the runner had to read the scenario format in places the README doesn't settle. One finding is a real agent gap: a button tap with no text is lost on yes or no steps.
+**TL;DR:** the runner had to read the scenario format in places the README doesn't settle. The gaps it found in the agent are fixed.
 
 | Rule the runner assumes, or what it found | Why, or what it means | Where it lives |
 |---|---|---|
@@ -237,7 +250,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | **Finding (first live run):** replaying a failure dropped its alert flag, and no attempt recorded its tokens, so a live run couldn't add up its cost | **Fixed 28 Dec:** cassettes keep `alert`; each attempt records input and output tokens | `screening/evals/cassette.py`, `llm/caller.py` |
 | A tap is sent as the button's label (the text) plus its option id, as Twilio sends Body and ButtonPayload | Matches what Twilio delivers | `screening/evals/` |
 | `provisional_outcome` (9 files) isn't stored by the agent | **Parked 28 Dec (Byron's call):** showing it to recruiters is on the [roadmap](roadmap.md). Since 29 Dec the runner works it out from the stored answers with the agent's own gate rules, so the scenario keys are checked | `screening/evals/checks.py` |
-| Two scenarios use settings that don't exist (`start_date_auto_promote`, `verified_first_default`), so they're skipped | Come with their features | scenario files |
+| Two scenarios use settings that don't exist (`start_date_auto_promote`, `verified_first_default`), so they're skipped | They come with their features, both on the [roadmap](roadmap.md) | scenario files |
 | Keys the runner can't check load and show as not checked | **Settled 29 Dec:** the scorecard line names each one, and the README lists why | `evals/scenarios/README.md` |
 | **Settled (Byron, 29 Dec):** the silence nudge opens with "¡Sigamos, Lucía!" instead of "¿Seguimos?" ([re-prompts](decisions/journey-order-booking-and-reprompts.md)). **Default taken 29 Dec:** five questions that asked two things at once now ask one | The new one-question check caught them. A nudge with two questions also leaves a "sí" unclear | `config/messages/fallbacks.yaml` |
 | **Default taken 29 Dec:** message limits now count the whole message, lists included. Outcomes go from 500 to 300 characters, the read-back from 600 to 500, and a run of days reads as "lunes a viernes" | Live runs sent outcomes of 355 characters and a read-back of 506. The design says about 300 | `config/defaults.yaml` (`reply_max_chars_by_step`), `agent/turn.py`, `agent/wording.py` |
@@ -259,22 +272,27 @@ New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window
 
 What to do today is at the top, in [Now](#now-29-dec).
 
+### Compliance: before any real candidate
+Byron's call, 29 Dec 2026: these must be done after the demo and before launch. Details in the [roadmap](roadmap.md#compliance-must-be-done-before-launch).
+- [ ] **Build the deletion** of photos and records after `retention_months`, with a dry run and a log. Nothing deletes today.
+- [ ] **Client's data protection lead:** confirm the 12 months, and set the period for people who say no to being kept or never answer.
+- [ ] **Sign the model's data agreement,** with EU processing.
+- [ ] **Lawyer:** check the rejection wording for Spain and Mexico.
+
 ### After the hand-in
 Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions.
-- [ ] **Postcodes outside the two areas we loaded:** some Spanish postcodes also exist in Mexico (08500 is near Barcelona and in Mexico City), so that candidate is switched to Mexico. Seen on 29 Dec in a check of the state machine, not fixed.
-- [ ] **Finish the [coding rules](coding-rules.md):** turn the stub into the full list, each rule with its check (lint, CI or test) and source decision, then point CLAUDE.md at it.
-- [ ] **Unfinished uploads:** when does "qualified, uploads not done" become "not now"? Draft in the open questions above.
+- [ ] **Finish the [coding rules](coding-rules.md):** sort the "Other agreed rules" into the tables, each with its check (lint, CI or test).
 - [ ] **Optional uploads:** the link closes once required slots are in, which blocks optional ones. Draft fix in the open questions above.
 - [x] **Python tooling:** give real reasons for uv, ruff and the Python version beyond "modern and fast". Done 28 Dec: moved to 3.14 with the reasons in the [tooling decision](decisions/python-tooling-uv-ruff.md) and its block in [why we chose it](why-we-chose.md).
 - [ ] **FastAPI:** add evidence, not only judgment, for picking it over Flask and Django ([framework](decisions/web-framework-fastapi.md)).
-- [ ] **Verified candidates rank higher:** set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
+- [ ] **Verified candidates rank higher** (not built yet, on the [roadmap](roadmap.md)): set `verification_score_weight` and how we chose it ([ranking](decisions/verification-in-ranking.md)).
 - [ ] **Start date limit:** find a source or reasoning for 30 days, and settle whether it's Judgment or Assumption, since the decision and settings table disagree ([start date](decisions/start-date-and-ready-soon.md)).
 - [ ] **Country from phone number:** back the foreign-code mapping with evidence, or keep it labelled as an assumption with an on-site check ([country](decisions/country-from-phone-number.md)).
 - [ ] **Settings in config:** expand the two-bullet "why" ([settings](decisions/settings-in-config-admin-panel-after-gate.md)). The format is settled: YAML, changed only by a push ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
 ### Live checks still to do
-- [ ] Day-one Twilio test: stop the server, send a sandbox message, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
-- [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI; time a sandbox message round trip to the 200.
+- [ ] Twilio test, once WhatsApp is on for a real client: stop the server, send a message to the number, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
+- [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI. Once WhatsApp is on, time a message's round trip to the 200.
 - [x] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)). Done in `src/screening/data/`.
 - [ ] The latency test (about 60 calls, under $1), to check the timeouts against real numbers ([timeouts](decisions/model-timeouts-and-fallback.md)). First real calls are done ([live findings](live-eval-findings.md)).

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="{{ PICO_CSS.url }}" integrity="{{ PICO_CSS.integrity }}" crossorigin="anonymous">
   <link rel="stylesheet" href="/static/portal.css">
   <script src="{{ HTMX_JS.url }}" integrity="{{ HTMX_JS.integrity }}" crossorigin="anonymous" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body hx-headers='{{ {"X-CSRF-Token": csrf_token} | tojson }}'>
   {% include "_clock.html" %}
@@ -18,6 +19,7 @@
       <ul><li><a href="/" class="brand"><strong>Grupo Sazón</strong> recruiting</a></li></ul>
       {% if recruiter %}
       <ul>
+        <li><a href="/chat">Demo chat</a></li>
         <li class="who">{{ recruiter.name }}</li>
         <li>
           <form method="post" action="/logout" class="inline">

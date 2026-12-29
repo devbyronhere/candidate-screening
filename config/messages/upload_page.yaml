@@ -17,6 +17,10 @@ tips:
 privacy:
   es: "Solo la verá el equipo de selección de Grupo Sazón. No envíes documentos por WhatsApp."
   en: "Only Grupo Sazón's recruiting team will see it. Please don't send documents on WhatsApp."
+# For someone on the web chat.
+privacy_chat:
+  es: "Solo la verá el equipo de selección de Grupo Sazón. No envíes documentos por el chat."
+  en: "Only Grupo Sazón's recruiting team will see it. Please don't send documents in the chat."
 take_photo:
   es: "Hacer foto"
   es-MX: "Tomar foto"
@@ -78,6 +82,13 @@ done.text_stopped:
 done.back:
   es: "Volver a WhatsApp"
   en: "Back to WhatsApp"
+# For someone on the web chat.
+done.text_chat:
+  es: "Ya tenemos todo. Vuelve al chat: seguimos por ahí."
+  en: "We have everything. Go back to the chat: we'll carry on there."
+done.back_chat:
+  es: "Volver al chat"
+  en: "Back to the chat"
 
 not_valid.title:
   es: "Este enlace ya no funciona"
@@ -85,6 +96,10 @@ not_valid.title:
 not_valid.text:
   es: "Si aún te falta enviar una foto, escríbenos por WhatsApp y te mandamos uno nuevo."
   en: "If you still have a photo to send, message us on WhatsApp and we'll give you a new one."
+# When WhatsApp isn't connected.
+not_valid.text_chat:
+  es: "Si aún te falta enviar una foto, escríbenos en el chat y te mandamos uno nuevo."
+  en: "If you still have a photo to send, message us in the chat and we'll give you a new one."
 
 documents:
   licence: {es: "Carnet de conducir", es-MX: "Licencia de manejo", en: "Driving licence"}

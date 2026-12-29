@@ -26,7 +26,7 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 
 ## Chosen and why
 **A**, with the Haiku 5.5 rules from the [Claude API note](../investigations/claude-api-for-extraction.md) (Evidence):
-- Every schema field required and nullable. Enum casing normalised in code.
+- Every schema field required and nullable. A value outside the allowed list counts as bad output and is tried again.
 - Parse only when `stop_reason` is `end_turn`. Anything else counts as a failure.
 - Thinking is on by default and counts toward `max_tokens`, so `llm_max_tokens` defaults to 2,048 (raised from 1,024 on 29 Dec: 5.6% of recorded extraction tries were cut off).
 - Don't change `temperature` (400 on Haiku), no prefill, read content blocks by type.
@@ -38,7 +38,7 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 - **Call 2, reply** gets the cached tone guide, the memory, the chat, the [allowed facts](reply-checks-and-allowed-facts.md) and the step, and returns `text`, `asks`, `language` and `acknowledges`. Code runs the reply checks; on an enforced fail, one regenerate (a rare third call).
 - **Why two calls matters more now:** code picks the step between the calls, so the reply can be given exactly the right facts and checked against that step. One call (option B) couldn't.
 - **Watch in evals:** the bigger extraction schema may lower Haiku accuracy, and thinking counts toward `llm_max_tokens`. It did need raising, from 1,024 to 2,048 (29 Dec).
-- **Cost:** about 1.5 cents per conversation on Haiku, measured in live runs. The $0.008 in the options table was the estimate before that.
+- **Cost:** about 1.6 cents per conversation on Haiku, measured in live runs. The $0.008 in the options table was the estimate before that.
 
 ## Update: extraction schema in the prompt
 **TL;DR:** Haiku 5.5 can't enforce a schema as big as ours, so for the extract call the main model gets the schema written into its instructions, and our Pydantic model checks the reply. The reply call and the Sonnet fallback still get it enforced. Agreed by Byron on 28 Dec 2026.
@@ -54,7 +54,7 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 
 | Option | Valid | Speed | Cost per call | Per screening (about 20 turns) |
 |---|---|---|---|---|
-| **A. Schema in Haiku's prompt, checked by our code** | 4 of 4 | About 2.3 s | About $0.0007 | About 1.5 cents |
+| **A. Schema in Haiku's prompt, checked by our code** | 4 of 4 | About 2.3 s | About $0.0007 | About 1.6 cents |
 | B. Sonnet 5.6 for extraction, enforced | 4 of 4 | About 3.1 s | About $0.016 | About 32 cents |
 | C. Cut the schema to fit | Not tried in full | n/a | n/a | n/a. It loses fields we need, and still failed on size |
 
@@ -76,7 +76,7 @@ Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page a
 
 **TL;DR:** a screening may spend up to $1 on Claude calls (`max_cost_per_screening_usd`). Past that, evals fail the run, and a live chat carries on but logs `cost_limit_reached` and flags the candidate for a recruiter.
 
-- **I chose a $1 limit because** a screening measures about 1.5 cents (the table above), so $1 never touches a normal chat and only catches runaway retry loops or prompt growth. Byron's call. Basis: Judgment on Evidence (the measured cost).
+- **I chose a $1 limit because** a screening measures about 1.6 cents (the table above), so $1 never touches a normal chat and only catches runaway retry loops or prompt growth. Byron's call. Basis: Judgment on Evidence (the measured cost).
 - **How spend is counted:** each attempt records input, output, cache read and cache write tokens. `agent/cost.py` turns them into dollars with `llm_price_usd_per_million_tokens` (Claude API list prices, Dec 2026: Haiku 5.5 $0.10 in, $0.50 out; Sonnet 5.6 $2.00 in, $10.00 out; cache reads 0.1 times input, cache writes 1.25 times). A model missing from the table pays the dearest listed price, so spend can only be overstated.
 - **In evals:** every scorecard line shows the run's spend, and a run over the limit fails even when every check passes. Replayed calls recorded without token counts count as zero.
 - **At runtime:** after each turn, spend is summed from the candidate's stored turn traces. The first time it passes the limit, the candidate gets the `cost_limit_reached` flag (shown in the portal) and a `cost_limit_reached` event with the spend and the limit, no message text. It fires once, never on later turns.

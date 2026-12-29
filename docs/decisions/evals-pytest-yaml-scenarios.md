@@ -4,14 +4,14 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_tip_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
+settings: [eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_tip_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 
 Status: agreed by Byron on 28 Dec 2026, as pytest scenarios now with Langfuse planned for the pilot (see below).
 
 ## At a glance
-- **Decision:** one pytest runner for unit tests and scenarios. Each YAML scenario drives the real agent through the [sender interface and test clock](sender-interface-and-simulated-templates.md), with exact checks on fields and status. Simulated-candidate runs sit behind a flag and use the async client. Langfuse is planned for the pilot, beside the scenarios, not instead of them.
+- **Decision:** one pytest runner for unit tests and scenarios. Each YAML scenario drives the real agent through the [sender interface](sender-interface-and-simulated-templates.md) and a fake clock, with exact checks on fields and status. Simulated-candidate runs would be opt-in (**not built yet**, [roadmap](../roadmap.md)). Langfuse is planned for the pilot, beside the scenarios, not instead of them.
 - **Why:** gate 9 is the most convincing thing to show a reviewer. One command, exact and repeatable checks. The scenarios are the part no tool gives us, so they stay when Langfuse arrives.
 - **Basis:** Judgment for the harness, Evidence that the Batch API suits only single-turn tests, so multi-turn runs use the async client ([Claude API note](../investigations/claude-api-for-extraction.md)). Evidence for what Langfuse does and costs ([observability tools](../investigations/observability-tools.md)).
 - **What would change it:** a client-supplied eval tool or labelled real conversations.
@@ -25,7 +25,7 @@ Status: agreed by Byron on 28 Dec 2026, as pytest scenarios now with Langfuse pl
 ## Moving to Langfuse later
 - Keep the scenarios and their exact checks as they are; Langfuse adds reports, not the checks.
 - Send each eval run's scorecard to Langfuse as scores on a dataset run, so prompt versions compare side by side.
-- In the pilot, trace live turns with content capture off (reason codes and timings only, as in our own `turn_trace`), and score a sample with the naturalness judge.
+- In the pilot, trace live turns with content capture off (reason codes and timings only, as in our own `turn_trace`), and score a sample with the naturalness judge (not built yet).
 - Decide then whether it replaces or joins the error tracker ([roadmap](../roadmap.md), production ready).
 
 The what of the evals (three layers, our own expected answers, Claude as baseline) is already agreed in [evals with Claude as the baseline](evals-with-claude-as-baseline.md). This decision covers only how they run.
@@ -41,11 +41,11 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 ## Chosen and why
 **A.**
 - `pytest` runs unit tests and scripted scenarios. A marker runs the slower live-model scenarios.
-- `sim_evals_enabled` (off) gates the simulated candidate. When on, each persona runs `sim_runs_per_persona` (5) times and passes at `sim_pass_bar` (80%), as in the [simulated candidate note](../investigations/simulated-candidate-evals.md).
-- The scorecard (field accuracy, outcome, turns, re-asks, message length, language) prints after each run.
+- **Not built yet:** the simulated candidate, off by default. Each persona would run 5 times and pass at 80%, as in the [simulated candidate note](../investigations/simulated-candidate-evals.md). The three `sim_` settings for it don't exist yet ([roadmap](../roadmap.md)).
+- The scorecard prints a line per run: checks passed and failed, field accuracy, outcome, turns, longest message, pre-written replies and spend. Re-asks and language are checked too, and a miss is named in the failure report.
 - Model calls can be recorded once and replayed, so CI runs without an API key.
-- Passing runs export sample conversations to `samples/`.
-- Scenarios move time with the same [test clock](sender-interface-and-simulated-templates.md) as the demo: a step like `advance: 25h` or `advance: next_event`, then checks on what was sent and through which sender. Scenarios cover the in-window nudge (real sender), the window closing (simulated template), a reply reopening the window, and a jump during a live turn not cutting it short.
+- With `--export-samples`, passing runs write their conversation to `samples/`.
+- Scenarios move a fake clock: `wait: "+25h"` lets time pass and runs what's due, and `after: "+2m"` moves it before a message. Then they check what was sent and how. They cover the in-window nudges, the window closing (simulated template) and a reply reopening the window.
 
 ## What a pass is allowed to mean
 **Agreed 29 Dec 2026** (Byron is reviewing it on the decisions review page and may change it): recorded answers are never edited by hand, and hand-written ones are labelled.

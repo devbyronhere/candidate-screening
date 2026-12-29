@@ -19,6 +19,8 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
+from screening.vocab import WHATSAPP
+
 
 class UTCDateTime(TypeDecorator[datetime]):
     """Timezone-aware UTC in and out. SQLite drops the zone, so it is put back on load."""
@@ -53,8 +55,13 @@ NAME_SEARCH_MAX_LENGTH = 240
 
 class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
+    # The address we reply to: a WhatsApp number, or a random key for the demo web chat.
+    phone: str = Field(max_length=32, unique=True)
     phone_hash: str = Field(max_length=64, index=True)  # what logs and traces carry
+    # "whatsapp" or "web". ``Senders.pick`` chooses the sender from it.
+    channel: str = Field(
+        default=WHATSAPP, max_length=16, sa_column_kwargs={"server_default": WHATSAPP}
+    )
     is_sample: bool = Field(default=False)  # made up by screening-seed, so never messaged
     country: str = Field(max_length=2, index=True)
     language: str = Field(max_length=2)
@@ -118,6 +125,9 @@ class Message(SQLModel, table=True):
     direction: str = Field(max_length=8)  # "in" or "out"
     body: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
     button_id: str | None = Field(default=None, max_length=BUTTON_ID_MAX_LENGTH)
+    # The quick replies that went with a message of ours, as {"id", "label"}, so the web chat page
+    # can show them.
+    buttons: list[dict[str, str]] | None = _json(nullable=True)
     # What came with it: "pin", "voice", "document" or "other". Kept when the pin itself is gone.
     attachment: str | None = Field(default=None, max_length=16)
     # A shared location pin, so a turn can run again from the stored message alone. Cleared once

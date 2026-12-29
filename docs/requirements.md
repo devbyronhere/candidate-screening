@@ -4,11 +4,11 @@
 
 **How strong is the proof?**
 - **Unit tests** run on every push with a fake model. They prove our rules, not Claude's reading.
-- **Scenarios** run whole chats. In the final live round, 121 of 125 runs passed. Every scenario linked below as proof passed in all its wordings, except several fields in one message and ambiguous bike (3 of 4 each). Details on the [eval scorecard](eval-scorecard.md).
-- **136 runs replay** on every push, from recorded Claude answers: 120 of those, 12 from three scenarios added since, and 4 upload and booking runs.
+- **Scenarios** run whole chats. In the final live round, 143 of 144 runs passed. Every scenario linked below as proof passed in all its wordings. Details on the [eval scorecard](eval-scorecard.md).
+- **All 144 replay** on every push, from recorded Claude answers.
 
 ## Phase 1: process design
-All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Designed only status per stage.
+All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Not built yet status per stage.
 
 | Requirement | Section | Status |
 |---|---|---|
@@ -43,7 +43,7 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 | Re-engagement | [agent/nudges.py](../src/screening/agent/nudges.py), [scheduler.py](../src/screening/scheduler.py) | [test_nudges](../tests/test_nudges.py), [test_scheduler](../tests/test_scheduler.py), [goes quiet and returns](../evals/scenarios/goes-quiet-and-returns.yaml) | Built. The template after 24 hours is simulated |
 | Tests and evals | [tests/](../tests/), [evals/](../src/screening/evals/) | [CI](../.github/workflows/ci.yml), [scorecard](eval-scorecard.md) | Built. No simulated candidates or tone judge |
 | ATS integration design | [ATS integration](decisions/ats-integration.md) | A design, nothing to test | Done, design only as the brief asks |
-| Deployment design | [Hosting](decisions/hosting-railway-always-on.md), [path to a pilot](technical-design.md#pilot-upgrade-path), [Dockerfile](../Dockerfile) | Not proved: not deployed yet | Designed, deploy files ready |
+| Deployment design | [Hosting](decisions/hosting-railway-always-on.md), [path to a pilot](technical-design.md#pilot-upgrade-path), [Dockerfile](../Dockerfile) | No automated check. Steps in the [setup checklist](setup-twilio-and-deploy.md) | Live on Railway since 29 Dec, on the free trial. The demo runs on a web chat, WhatsApp is [off until there's a verified client number](decisions/web-chat-for-the-demo.md) |
 | Interview scheduling | [Journey and booking](decisions/journey-order-booking-and-reprompts.md), [booking.py](../src/screening/agent/booking.py) | [test_booking](../tests/test_booking.py), [test_call_reply](../tests/test_call_reply.py), [scenario](../evals/scenarios/upload-completes-then-booking.yaml), [96 phrases](../evals/booking_phrases.yaml) | Built: a fixed list of call times, one reminder. No calendar sync |
 | Sentiment analysis | | | Not built, on the [roadmap](roadmap.md) |
 | Analytics | Data only: every turn is saved in `turn_trace` | [test_store](../tests/test_store.py) checks the traces | Report not built |

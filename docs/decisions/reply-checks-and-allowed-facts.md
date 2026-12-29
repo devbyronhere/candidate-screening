@@ -9,7 +9,7 @@ settings: [reply_checks, reply_max_chars_by_step, public_job_facts, example_date
 # Checking every reply before it's sent, and the allowed facts it's checked against
 
 ## At a glance
-- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Thirteen checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
+- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Fourteen checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
 - **Why:** option A lets the model write freely so replies feel natural (see [agent architecture](agent-architecture-state-machine.md), add-on 6). The checks keep that freedom safe. But checks that are too strict block good, natural replies, so only checks that protect against real harm are enforced.
 - **Basis:** Judgment.
 - **What would change it:** shadow data showing a shadow check catches real problems (move it to enforce), or an enforced check firing on good replies (loosen it).
@@ -23,7 +23,7 @@ settings: [reply_checks, reply_max_chars_by_step, public_job_facts, example_date
    - **The allowed facts go into the prompt** as "the only facts you may mention".
 3. Code runs the checks below.
 4. On an enforced fail: regenerate once, telling the model gently what to fix ("a little shorter"). On a second fail: send the pre-written message for that step and language, from config.
-5. Failures are logged as reason codes only, never message text. Shadow fires are saved with the message in the database, so someone can review whether they were real problems.
+5. Failures are logged as reason codes only, never message text. Shadow fires are saved in the [turn trace](turn-traces-and-event-log.md), so someone can review whether they were real problems.
 
 ```python
 reply = await write_reply(context)
@@ -56,7 +56,7 @@ send(reply, buttons=build_buttons(step))
 | Other invented numbers | Shadow | High false-positive risk ("dos preguntas", "llevo 2 años") |
 | Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). **Nothing covers it at runtime today** (corrected 29 Dec): `asks` is the model's own claim and the judge isn't built. The prompt asks for one question, and the evals fail a run with two. **It stays unblocked** (agreed 29 Dec 2026 by Byron) |
 | Spain or Mexico word lists | Dropped at runtime, kept in evals | A Mexican reading "coche" understands it, so the harm is tiny, while false positives ("vale la pena" in Mexico, echoing the candidate's own "carro") and upkeep are real. As an eval check it still guides the prompt |
-| `acknowledges` keyword check | Dropped | If the model wrongly claims it acknowledged a remark, the remark just goes unmentioned, a small slip. The judge catches it in evals |
+| `acknowledges` keyword check | Dropped | If the model wrongly claims it acknowledged a remark, the remark just goes unmentioned, a small slip. The tone judge would catch it in evals, but it's not built yet |
 
 All modes live in one setting, `reply_checks`, one entry per check, with the defaults above.
 
@@ -90,9 +90,9 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 | Confirmed candidate fields | Ana, 28013, moped, A1, 15 March, 12 to 20 h, Mon and Wed dinner |
 | Memory | typed fields, plus each list item's interpretation and time frame ("March 2027", "125cc") |
 | The current step | its options (A1, A2, B), button labels, numbers in its wording |
-| Settings marked as sayable to candidates | `min_age` 18, upload link valid 7 days, `retention_months` 12, reminder times |
+| Settings marked as sayable to candidates | `min_age` 18, `start_date_max_days` 30, and `retention_months` 12 on the step that mentions it |
 | Matched stores | names, neighbourhoods, distances worked out by code |
-| Booking | slots offered, the booked time |
+| Booking | the times on offer, as the step's options |
 | Dates worked out by code | today, the ready-by date, start date minus 30 days. The model never does date maths |
 | The candidate's own messages | numbers only, never money |
 | Small counting words | uno to diez, one to ten |
@@ -104,12 +104,12 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 
 **Why `public_job_facts` is empty by default:** the client gave us no approved pay or shift wording. Until they do, the agent says a recruiter will tell them. It's also a clear demo point: the agent can't promise pay until the client approves the words.
 
-**How the match works:** pull numbers, money, times, dates and URLs from the reply (regex plus a Spanish-aware date parser such as `dateparser`); normalise both sides ("15:00", "3 pm" and "las 3 de la tarde" all become 15:00; "diez" becomes 10); allow sensible rounding ("unos 4 km" for 3.7 km). Leftover money, times, dates or URLs are enforced; other numbers are shadow.
+**How the match works:** pull numbers, money, times, dates and URLs from the reply (regex plus a Spanish-aware date parser such as `dateparser`); compare with the set. Numbers and times must match exactly: "3 pm" doesn't count as "15:00", and "4 km" doesn't count as 3.7. Treating those as the same is not built yet. Leftover money, times, dates or URLs are enforced; other numbers are shadow.
 
-**Rebuilt every turn, not maintained:** code builds the set fresh just before each reply call, with `build_allowed_facts(state, step, stores, settings)`.
+**Rebuilt every turn, not maintained:** code builds the set fresh just before each reply call, with `build_allowed_facts(state, step, settings, today, candidate_messages)`.
 - **Why:** every source is already stored and always current. A list kept and edited across the chat would have to mirror every change by hand and would drift: a corrected start date, a cancelled booking, a closed store or a changed setting would each leave a stale fact behind. Rebuilt from the truth each time, it's always right.
 - **Also:** no extra state to save, update or test, and it takes milliseconds.
-- **Kept for debugging:** a snapshot of the set used for each reply is saved with that message, so a blocked reply or an eval can be replayed exactly.
+- **Kept for debugging:** a snapshot of the set used for each reply is saved in the turn trace, so you can see what a blocked reply was checked against.
 - **Quirk:** numbers from the candidate's messages come from the chat that's sent. Past `chat_history_max_messages`, very old ones stop counting; anything important is already in fields or memory.
 
 ## How we got here
@@ -123,9 +123,9 @@ These are the questions that shaped this decision, kept so the reasoning can be 
 7. **The language check reads each sentence (29 Dec).** A live English reply had "Son puestos en España" in the middle, for two reasons: the prompt gave that sentence as its example whatever the chat's language, and the check counted the whole message, where only "en" was a word it knew. Now every example in the prompt comes in both languages, and the check reads each sentence. Before turning it on we ran it over the 1,525 recorded replies: it flagged one, and that one was a real mix.
 
 ## Evals this adds
-- **A must-pass set:** about 30 natural replies the checks must not block, including every example on this page. A check that blocks one is too strict. This tests the guards themselves.
-- Forbidden-content scenarios: pay invented, an ID requested in chat, an outcome before sign-off, a paraphrased rejection (caught by the judge, since word checks can't).
+- **A must-pass set:** natural replies the checks must not block, in `tests/test_checks.py`. A check that blocks one is too strict. This tests the guards themselves.
+- Forbidden-content scenarios: pay invented, an ID requested in chat, an outcome before sign-off, a paraphrased rejection (needs the tone judge, which isn't built yet, since word checks can't catch it).
 - Watch two numbers in a pilot: how often each check fires, and the fallback rate. Above about 2% means a check is too strict.
 
 ## Known limit
-Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered by the prompt, by only giving outcome wording once code has a confirmed outcome, and by the judge in evals. A small model-based checker for risky stages is a [next feature](../roadmap.md#2-next-features), only if evals show leaks.
+Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered today by the prompt, and by only giving outcome wording once code has a confirmed outcome. The tone judge that would catch it in evals isn't built yet. A small model-based checker for risky stages is a [next feature](../roadmap.md#2-next-features), only if evals show leaks.

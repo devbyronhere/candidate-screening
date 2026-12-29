@@ -1,0 +1,26 @@
+{# The messages of one web chat. chat.js swaps this whole block in, so everything typed is escaped
+   here, by Jinja, and never touched by the script. #}
+{% if not messages %}
+<p class="chat-note">Say hello to start, the way a candidate would. Starting in {{ COUNTRY_LABELS.get(country, country) }}.</p>
+{% endif %}
+{% for m in messages %}
+<div class="bubble {{ 'mine' if m.mine else 'theirs' }}{% if m.simulated %} simulated-template{% endif %}">
+  {% if m.simulated %}<span class="bubble-tag">Simulated WhatsApp template: 24 hours have passed, so a real one would be paid</span>{% endif %}
+  {% if m.failed %}<span class="bubble-tag">Not sent</span>{% endif %}
+  <div class="bubble-text">
+    {%- if m.mine or not link_url %}{{ m.body }}
+    {%- else %}{% for part in m.body.split(hidden_link) %}{% if not loop.first %}<a href="{{ link_url }}" target="_blank" rel="noopener noreferrer">{{ link_url | truncate(44, true) }}</a>{% endif %}{{ part }}{% endfor %}
+    {%- endif %}</div>
+  <time>{{ m.time }}</time>
+</div>
+{% endfor %}
+{% if typing %}
+<div class="bubble theirs typing" role="status" aria-label="Writing"><span></span><span></span><span></span></div>
+{% elif buttons %}
+<div class="chat-buttons">
+  {% for b in buttons %}<button type="button" data-button="{{ b.id }}">{{ b.label }}</button>{% endfor %}
+</div>
+{% endif %}
+{% if stopped %}
+<p class="chat-note">This candidate asked us to stop, so the app won't message them again.</p>
+{% endif %}

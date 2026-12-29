@@ -6,9 +6,10 @@ frozen ``Settings`` object at start-up, so a typo stops the app at once instead 
 misbehaving later. Defaults live only in the YAML: nothing here has a default value.
 
 Settings change only by editing the YAML and pushing. There are no database overrides and
-environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md), with one
-exception: ``PUBLIC_BASE_URL``, the address of this deployment. Tests and evals may layer
-overrides on top, which exist only in that process.
+environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md), with two
+exceptions: ``PUBLIC_BASE_URL``, the address of this deployment, and ``PORT``, which the host
+sets (read in run.py). Tests and evals may layer overrides on top, which exist only in that
+process.
 """
 
 from __future__ import annotations
@@ -179,6 +180,8 @@ class Settings(_Frozen):
     # Gates
     min_age: dict[Country, int]
     require_work_permit_upload: dict[Country, bool]
+    nationality_words: dict[Literal["ES", "EU", "MX"], tuple[str, ...]]
+    dual_nationality_words: tuple[str, ...] = Field(min_length=1)
     retention_months: int = Field(gt=0)
     bicycles_allowed: bool
     insurance_reask_enabled: bool
@@ -298,6 +301,11 @@ class Settings(_Frozen):
     max_request_body_bytes: int = Field(gt=0)
     shutdown_drain_seconds: float = Field(ge=0)
 
+    # The demo web chat
+    web_chats_per_day: int = Field(ge=0)
+    web_chat_message_max_chars: int = Field(gt=0)
+    web_chat_poll_seconds: float = Field(gt=0)
+
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)
     eval_max_message_chars: int = Field(gt=0)
@@ -321,6 +329,8 @@ class Settings(_Frozen):
             ):
                 if country not in table:
                     raise ValueError(f"{name} has no entry for {country}")
+        if not all(self.nationality_words.get(group) for group in ("ES", "EU", "MX")):
+            raise ValueError("nationality_words needs words for ES, EU and MX")
         if set(self.month_part_days) != set(get_args(MonthPart)):
             raise ValueError("month_part_days needs exactly start, middle and end")
         if any(h < self.whatsapp_window_hours for h in self.upload_reminder_hours):

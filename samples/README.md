@@ -9,9 +9,8 @@
 | [Not now](licence-mismatch-plans-to-fix-es-MX.md) | A car licence for a 125cc motorbike, with the right one coming in March | A fixable problem becomes a future rider with a date, not a no |
 | [Not eligible, as a draft](no-licence-no-plan-typos.md) | No licence and no plan to get one, with slang and typos | They're told a recruiter will review it. The agent never rejects anyone |
 | [Switches to English](language-switch-mid-chat-base.md) | Starts in Spanish, asks for English halfway | It switches at once and keeps every answer already given |
-| [Goes quiet, then comes back](goes-quiet-and-returns-back-after-window-base.md) | Two nudges, one template after 24 hours, then a reply a day later | It picks up at the same question. The script stops there, so this one doesn't reach an outcome |
+| [Goes quiet, then comes back](goes-quiet-and-returns-back-after-window-base.md) | Two nudges, one template after 24 hours, then a reply a day later | Her reply answers the question she stopped at, so it carries on with the next one. The script stops there, so this one doesn't reach an outcome |
 
 **Reading them:**
 - "Agent (recorded)" means the message was saved, not sent to a phone.
-- "Un segundo…" is the holding message, sent when Claude is slow.
 - Templates are simulated and labelled.
