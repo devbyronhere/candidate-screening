@@ -145,8 +145,8 @@ Built: the three outcomes, their messages, the keep-me question after not now an
 | | Qualified, then verified | Not now | Not eligible |
 |---|---|---|---|
 | When | Passes every gate | Fails a gate, plans to fix it | Fails a gate, no plan to fix it |
-| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | At the end of the chat: "a recruiter will review your answers and get back to you as soon as possible". Once confirmed: "not eligible at this time", plus a human contact |
-| Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | The drafted notice and reason, in a daily batch, nudged on WhatsApp each morning ([human sign-off](decisions/human-sign-off-on-outcomes.md)) |
+| Candidate hears | "You're a match", upload link, then booking once verified | What's missing, ready-by date confirmed | At the end of the chat: "a recruiter will review your answers and get back to you as soon as possible". Once confirmed: "not eligible at this time", what to fix if it's their licence, vehicle or insurance, plus a human contact |
+| Recruiter sees | Verified only, ranked, verified-first toggle | Batch review list | The drafted notice and reason, one candidate at a time, nudged on WhatsApp each morning ([human sign-off](decisions/human-sign-off-on-outcomes.md)) |
 | Next | Upload reminders at `upload_reminder_hours`, then the recruiter | Re-contact near the ready-by date, if they said yes to keep me | Nothing, unless they said yes to keep me |
 
 The statuses are in progress, qualified, verified, not now and not eligible ([outcomes and statuses](decisions/outcomes-and-statuses.md)). Every outcome ends with the keep-me question ([talent pool](decisions/talent-pool-keep-me-question.md)).

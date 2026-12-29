@@ -123,7 +123,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 > "This is what the recruiter gets. Everyone in one list, with their status. I can filter it, or search by name, with or without the accent.
 > Here's Lucía. The summary has everything she told us, so there's no need to read the chat. But the whole chat is here if I want it.
 > The summary is built by code from her answers, so it can't make anything up.
-> And here's Marco's draft, waiting for a person. I see why, and exactly what he'll get. I confirm, and only now is he told, with a way to reach someone. If the AI got it wrong, I overturn it and say why."
+> And here's Marco's draft, waiting for a person. I see why, and exactly what he'll get, with what he'd need to fix. I confirm, and only now is he told, with a way to reach someone. If the AI got it wrong, I overturn it and say why. And if he gets his licence and writes back, he returns to this list for a new decision."
 
 **With the sample data:** Bruno's 24 hour window has closed, so the page shows his notice as a simulated template before you confirm. Either notice is then saved in the transcript as "Sample, not sent". Nuria only missed her start date, so she's the one to overturn.
 

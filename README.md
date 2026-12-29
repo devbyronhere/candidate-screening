@@ -18,7 +18,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms) | Licence upload page, "verified", call booking |
 | **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
-| **Recruiter portal** | Login, list, filters, name search, summary, transcript. Confirm or overturn each not eligible draft | Ranked queue, confirming several drafts at once |
+| **Recruiter portal** | Login, list, filters, name search, summary, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily nudge to recruiters |
 | **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
 **Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
@@ -116,19 +116,19 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 2. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
 3. **A real WhatsApp number** with approved templates, plus retries for failed sends.
 4. **Postgres, a worker and monitoring,** in that order.
-5. **Faster reviews:** a daily WhatsApp nudge to recruiters, and confirming several drafts at once.
+5. **Faster reviews:** a daily WhatsApp nudge to recruiters, so they confirm while the notice is still free.
 
 ## Scaling to 10K candidates a week
 - **Load is modest.** 10K chats x about 18 messages x 2 Claude calls is around 36 calls a minute on average. Peaks will be much higher, so I'd load test.
 - **Claude is the small bill:** about $150 a week. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
 - **What breaks first is the single process.** SQLite, the in-app scheduler and the in-memory lock per candidate all assume one server.
 - **The fix, in order:** Postgres, photos in a bucket, then a queue with workers that keeps each candidate's messages in order. The agent code doesn't change.
-- **People are the real limit.** 13 recruiters need the ranked queue, self-booked calls and batch sign-off more than they need faster servers.
+- **People are the real limit.** 13 recruiters need the ranked queue, self-booked calls and quick sign-offs more than they need faster servers.
 
 ## Known limitations
 - **"Qualified" is where the journey stops today.** The agent says a recruiter will send a secure upload link, and nothing in the portal sends one yet.
-- **A sign-off is final.** There's no undo, and a notice that fails to send isn't tried again: the page says so, and the recruiter contacts them.
-- **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one before real candidates.
+- **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer. A notice that fails to send isn't tried again: the page says so, and the recruiter contacts them.
+- **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one, and have a lawyer check the wording, before real candidates.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
 - **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".

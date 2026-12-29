@@ -100,7 +100,8 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 - Not eligible outcomes are saved as drafts. The candidate is told a recruiter will review. The portal's **To review** tab lists them, longest wait first ([human sign-off](decisions/human-sign-off-on-outcomes.md)).
 - Confirm ─► `sign_off` row saved ─► notice sent (free in the window, simulated template after it) ─► the row says how it went.
 - Overturn ─► `sign_off` row and the new status saved together. Nothing is sent.
-- One decision per candidate: it takes the same per-candidate lock as a turn, and the row's key is the candidate. A page opened before the candidate's latest message can't decide.
+- An answer changed after a decision puts them back on the list. Keep, overturn or confirm ─► a new `sign_off` row for the next round, and the flag clears.
+- One decision per round: it takes the same per-candidate lock as a turn, and candidate plus round is unique. A page opened before the candidate's latest message or answers can't decide.
 
 ## Data model
 
@@ -115,7 +116,7 @@ The tables that exist, in [`models.py`](../src/screening/models.py):
 | `turn_trace` | One row per turn: step before and after, model attempts with tokens and timings, checks that failed |
 | `event` | Status changes, logins, skipped nudges, cost alerts |
 | `due_item` | Nudges and retries waiting for the scheduler |
-| `sign_off` | A recruiter's decision on a not eligible draft: who, when, why, and what happened to the notice |
+| `sign_off` | A row per recruiter decision: who, when, why, the answers they saw, and what happened to the notice |
 | `portal_session` | Recruiter logins, so a session can be ended on the server |
 | `job_checkpoint`, `test_clock` | Last catch-up run, and the demo clock's offset |
 

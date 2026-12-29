@@ -159,10 +159,12 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Default taken | Why | Where it lives |
 |---|---|---|
 | The way to reach a person is an email address, `rejection_contact_email`, made up for now | The bot answers the WhatsApp number, so "reply here" wouldn't reach a person | `config/portal.yaml` |
-| The notice doesn't give the reason | "Not eligible at this time" is the agreed wording, and a person can explain by email | `config/messages/fallbacks.yaml` (`rejection_notice`) |
-| One draft at a time, no confirming several at once, though the decision allows it | Each page shows the exact message, and a person looks at each case | `web/review.py` |
-| A decision is final, with no undo | The candidate may have been told already | `models.py` (`SignOff`) |
-| If the candidate wrote after the page was opened, the recruiter has to read it first. The same if the notice would now go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
+| The notice also leaves the reason out when a later answer made it untrue | Never tell someone they need a licence they've just said they have | `sign_off.py` |
+| Each reason is its own template name, such as `rejection_notice_licence` | Meta approves each text separately | `sign_off.py` |
+| No undo: a decision can only be made again once the candidate changes an answer | The candidate may have been told already | `sign_off.py` |
+| Deciding again, "not eligible" is only offered when a current answer fails a requirement | With nothing failing there are no grounds. Overturning and keeping are still there | `sign_off.py` (`open_review`) |
+| Keeping a decision needs a short reason too | The history has to say why the new answer didn't matter | `sign_off.py` |
+| If the candidate wrote, or their answers were updated, after the page was opened, the recruiter has to look first. The same if the notice would now read differently or go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
 | An "ok" to the notice isn't taken as a yes to the keep-me question before it. If they never answered it, their next message gets it asked again | Consent has to be clear | `sign_off.py` |
 | Overturning to qualified clears the reason; to not now keeps it. Flags stay | The flags are what to ask on the call | `sign_off.py` |
 | A failed notice isn't tried again. The page says they haven't been told | Send retries aren't built for any message yet | `sign_off.py` |

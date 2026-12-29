@@ -23,20 +23,45 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 
 ## How rejection notices reach the candidate
 - **End of chat:** "Thanks! A recruiter will review your answers and get back to you as soon as possible." No promised number of days and no setting, so there's no promise to break and nothing extra to build.
-- **Daily batch:** recruiters confirm not-eligible drafts in one list, and can confirm several at once.
+- **One at a time:** recruiters work through not-eligible drafts from one list, opening each candidate before confirming.
 - **Daily WhatsApp nudge to recruiters** (default 09:00 local): "12 candidates to review, 3 waiting over 24 h. Open queue ›" The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
   - Sent as a paid template to every recruiter in `recruiter_nudge_recipients` (all by default), since recruiters work in the portal and rarely message the company number. Nudge types and times are the `recruiter_nudges` list ([recruiter portal and WhatsApp](recruiter-portal-and-whatsapp.md)).
   - Replaces an earlier draft that nudged only recruiters active in the last 24 h, with a fallback group.
 - **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).
 - **Setting:** `send_rejection_notices`, on by default. Drafts older than `rejection_confirm_target_hours` (24) are flagged in the nudge.
 
-## What's built (29 Dec)
-**TL;DR:** a recruiter confirms or overturns each not eligible draft in the portal. The daily nudge, confirming several at once and the not now batch aren't built.
+## Added on 29 Dec 2026, agreed by Byron
+**TL;DR:** the notice only goes after a recruiter opened the candidate and confirmed. It says why when it's something they can fix. A changed answer brings a decided candidate back for a new decision.
 
-- **To review tab:** a count and every waiting draft, longest wait first, marked overdue after `rejection_confirm_target_hours`.
+**The notice only follows a person's click**
+- No bulk confirm and no automatic confirm. This replaces the first version, which let recruiters confirm several at once.
+- Why: a click on a list isn't a person looking at the case, which is what GDPR art. 22 asks for.
+- Tests check that nothing else in the code can send it.
+
+**The reason, when they can fix it**
+
+| Why they're not eligible | What the notice says |
+|---|---|
+| Licence, vehicle or insurance, and only that | What they need, and "if you get one, message us and we'll look again". Licence classes come from their own vehicle and country |
+| Age, right to work, incomplete answers, or several reasons | No reason. The recruiter sees a line saying so |
+
+- Every notice keeps the contact address, for questions or a second look by a person.
+- Why: a reason they can act on may bring back a good rider. The others are sensitive, or need a conversation.
+- **A lawyer should check the wording before real use,** in Spain and in Mexico.
+
+**Deciding again**
+- When someone changes an answer after a decision and it would change the outcome, they go back to **To review**, marked "Changed their answers", with the old and new values.
+- The recruiter keeps the decision or makes a new one. Keeping it, or moving them to qualified or not now, sends nothing. A new not eligible shows and sends the notice as usual.
+- Every decision stays in the history: who, when and why.
+- Why: people do get a licence or find out their insurance doesn't cover deliveries, and a person made the last call, so a person makes the next one.
+
+## What's built (29 Dec)
+**TL;DR:** everything in the section above, plus confirming and overturning each not eligible draft in the portal. The daily nudge and the not now batch aren't built.
+
+- **To review tab:** a count, every waiting draft and everyone who changed an answer after a decision, longest wait first, marked overdue after `rejection_confirm_target_hours`.
 - **Confirm** shows the exact message and how it will go, then sends it. With `send_rejection_notices` off, or after a STOP, the decision is saved and nothing goes.
 - **Overturn** moves them to qualified or not now, needs a reason, and sends nothing.
-- **Who decided, when, what and why** is saved in the `sign_off` table and shown on the page. One decision per candidate, whoever clicks.
+- **Who decided, when, what and why** is saved in the `sign_off` table, a row per decision, and shown on the page. One decision per round, whoever clicks.
 - Defaults taken along the way, for Byron to review: [open questions](../open-questions.md#recruiter-sign-off-29-dec). Code: `sign_off.py`, `web/review.py`. Tests: `tests/test_sign_off.py`.
 
 ## Why
@@ -45,4 +70,4 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 - Mexico's 2025 data protection law (LFPDPPP) also expects a clear notice and a way to reach a person.
 
 ## What would change it
-- Client legal advice that a batch review is enough for "not eligible" too.
+- Client legal advice that a batch review is enough for "not eligible" too, or that the notice should say more or less about the reason.
