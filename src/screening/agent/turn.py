@@ -235,6 +235,9 @@ async def _run(
     kept = booking.keep_call(new_state, applied.call, desk, clock.now())
     step = booking.tell_call(step, new_state, desk, clock.now(), change=applied.call_change,
                              kept=kept)  # fmt: skip
+    if applied.other_country and not new_state.progress.opted_out:
+        openings = ["other_country.recruiter_looks", *step.facts.get("openings", [])]
+        step = step.model_copy(update={"facts": step.facts | {"openings": openings}})
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
@@ -289,6 +292,7 @@ async def _run(
     pre_written = (
         goodbye or draft or told_again or new_country or asked_again
         or step.id == "work_country" or max_chars <= 0 or is_pre_written(step)
+        or applied.other_country  # left to itself, the model would say they've moved
     )  # fmt: skip
     code_opening: OpeningLine | None = None
     if asked_again:

@@ -128,6 +128,8 @@ class Progress(_Model):
         Literal["unknown", "ambiguous", "which_country", "other_country"] | None
     ) = None
     place_elsewhere: str | None = None  # that place in their words, used if they move country
+    # What they wrote when they named the other country once verified, for a recruiter to read.
+    other_country_said: str | None = None
     country_settled: bool = False  # they've answered which country they want to work in
     previous_country: Country | None = None  # the one we had before they moved
     ask_right_to_work_afresh: bool = False  # moved country, and not asked about the new one yet

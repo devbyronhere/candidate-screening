@@ -209,7 +209,7 @@ def settle(
     if asks or inbound.media_count or not inbound.text.strip() or (means is None and returning):
         return None
     changed = OUTCOME_CHANGED_FLAG in state.flags and OUTCOME_CHANGED_FLAG not in before.flags
-    if means is None and (applied.learned or changed):
+    if means is None and (applied.learned or changed or applied.other_country):
         return None
     if not late:
         failed_try(state, BOOKING, settings)

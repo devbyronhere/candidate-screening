@@ -54,8 +54,12 @@ When the status doesn't move, or nothing is sent:
 |---|---|
 | We hold a document that contradicts them | The status stays, and a recruiter sees the flag `answers_changed_after_outcome`. Correcting it back clears the flag |
 | They're verified, with or without a call booked | The same for any answer. The call stays booked |
+| They're verified and name the other country | Nothing changes: the country, status, answers and call all stay. A recruiter sees the flag `named_other_country` with what they wrote, and they hear that a recruiter will look at it. **Default taken, Byron to confirm** |
+| They're verified, change an answer, and no recruiter has ever decided on them | A flag only. They don't go to **To review**, which is for decisions. **Default taken, Byron to confirm** |
 | A recruiter already made a decision in the portal | The status stays, and they go back to **To review** with the old and new values. The recruiter keeps the decision or makes a new one, which clears the flag ([human sign-off](human-sign-off-on-outcomes.md)) |
 | They said STOP | The change is saved and logged, with no message |
+
+**Why the country gets its own rule:** moving country clears the postcode, right to work and licence, and a verified person's photos prove those for the country they applied in. Anything else in that message ("ahora vivo en México y tengo la A2") is about the other country, so it isn't saved either. The recruiter reads it in the flag. A question like "¿puedo trabajar en México?" raises nothing.
 
 **After a recruiter's decision, the answers themselves are compared, not only the outcome.** Say a recruiter let someone through with no start date, and that person then loses their insurance. Their answers work out as not eligible both times, but the recruiter only knew about the start date, so it's flagged.
 

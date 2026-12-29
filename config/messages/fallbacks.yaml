@@ -272,6 +272,12 @@ booking.change:
 booking.kept:
   es: "¡Perfecto! Mantenemos tu llamada con un reclutador, el {call_time}."
   en: "Great! We'll keep your call with a recruiter, on {call_time}."
+# Verified, and now they name the other country. Nothing changes until a recruiter has looked
+# (docs/decisions/outcomes-and-statuses.md).
+other_country.recruiter_looks:
+  es: "Gracias por avisar. Un reclutador lo mirará y, de momento, no cambia nada."
+  es-MX: "Gracias por avisar. Un reclutador lo va a revisar y, por ahora, no cambia nada."
+  en: "Thanks for telling us. A recruiter will look at it, and nothing changes for now."
 call_time:
   es: "{weekday} {date} a las {clock} (hora de Madrid)"
   es-MX: "{weekday} {date} a las {clock} (hora de Ciudad de México)"

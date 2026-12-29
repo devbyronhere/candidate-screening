@@ -306,6 +306,18 @@ def test_a_message_that_may_have_changed_an_answer_goes_back_to_whoever_decided(
     assert not journey.waiting()
 
 
+def test_naming_the_other_country_goes_back_to_whoever_decided(journey):
+    journey.up_to_the_times()
+    assert not journey.waiting()
+    reply = journey.says("Ahora vivo en México", location_text="México")
+    assert "Un reclutador lo mirará" in reply
+    assert (journey.state().country, journey.state().status) == ("ES", "verified")
+    assert journey.waiting()
+    assert "Named the other country, check the chat" in journey.page()
+    journey.post("keep", journey.form(note=NOTE))
+    assert not journey.waiting()
+
+
 @pytest.mark.parametrize(
     ("text", "opt_out"),
     [("STOP", None), ("Ya tengo trabajo, no me escribáis más", True)],

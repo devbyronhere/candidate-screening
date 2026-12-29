@@ -129,6 +129,8 @@ class Applied:
     # The outcome changed for someone who said STOP, so it's saved and nothing is sent.
     silent: bool = False
     call: CallReply | None = None  # what the message means for the recruiter call, if anything
+    # They're verified and named the other country, so nothing changed and a recruiter looks at it.
+    other_country: bool = False
 
     @property
     def call_change(self) -> bool:
@@ -221,6 +223,14 @@ def apply_extraction(
     ):
         state.language = ex.language
         applied.language_changed = True
+    verified = state.status is Status.VERIFIED
+    if verified and (said := _names_the_other_country(state, ex, inbound, settings)):
+        # We hold their documents for this country. Anything else in the message ("ahora vivo en
+        # México y tengo la A1") is about the other one, so none of it is taken.
+        applied.other_country = True
+        p.other_country_said = said
+        state.add_flag(OTHER_COUNTRY_FLAG)
+        ex, asked, inbound = only_side_notes(ex), None, replace(inbound, pin=None)
     if asked == BOOKING:
         ex = without_lookalikes(ex)
     elif applied.call is not None:
@@ -774,6 +784,29 @@ def _apply_location(
 
 
 _COUNTRY_OF_BUTTON: dict[str, Country] = {"ES": "ES", "MX": "MX"}
+
+# Said once verified. They stay where their documents are from until a recruiter has looked.
+OTHER_COUNTRY_FLAG = "named_other_country"
+
+
+def _names_the_other_country(
+    state: CandidateState, ex: Extraction, inbound: Inbound, settings: Settings
+) -> str | None:
+    """What they wrote, when it puts them in the other country: its name, a place that's only
+    there, or a pin. A question ("¿puedo trabajar en México?") doesn't."""
+    gazetteer = Gazetteer.default()
+    if inbound.pin is not None and settings.location_pin_allowed:
+        lookup = LocationLookup(gazetteer.nearest(*inbound.pin))
+    elif ex.location_text and asking.read(inbound.text) == "tells":
+        lookup = gazetteer.lookup(
+            ex.location_text, state.country, fuzzy_cutoff=settings.location_fuzzy_cutoff
+        )
+    else:
+        return None
+    named = lookup.place.country if lookup.place else lookup.country
+    if not lookup.other_country and named in (None, state.country):
+        return None
+    return inbound.shown[: settings.memory_note_max_chars]
 
 
 def _other(country: Country) -> Country:

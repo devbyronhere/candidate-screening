@@ -91,6 +91,7 @@ FLAG_LABELS: dict[str, str] = {
     "system_stalled": "Reply got stuck, follow up",
     "message_not_read": "A message wasn't read, check the chat",
     "may_have_changed_an_answer": "May have changed an answer, check the chat",
+    "named_other_country": "Named the other country, check the chat",
     "cost_limit_reached": "Cost limit reached",
     "answers_changed_after_outcome": "Changed their answers",
     "wrote_after_notice": "Wrote after the message",

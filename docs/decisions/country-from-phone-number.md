@@ -25,6 +25,7 @@ settings: [country_from_phone_prefix, prefix_country_map, default_country]
 
 - **Say it, don't ask it.** The country is stated naturally, never as "we assumed": "These are delivery roles in Mexico City. Where would you like to work from?" If the candidate says otherwise, switch.
 - **What they say wins.** The city or country they name, or a location pin, overrides the number. The right to work and the licence are then asked again for the new country (added 29 Dec, a build default in [open questions](../open-questions.md#build-assumptions-28-dec)).
+- **Once they're verified, naming the other country moves nobody.** We hold their documents, so a recruiter looks at it first ([outcomes](outcomes-and-statuses.md)). Default taken 29 Dec, Byron to confirm.
 - **A place that's only in the other country gets a question, not a pushback** (agreed 29 Dec 2026 by Byron). "Barcelona 08020" on a Mexican number gets "We hire in Spain and in Mexico. Which country do you want to work in?", with a button for each. It never switches by itself, since one mistyped digit would wipe their answers.
   - They pick the other country: we switch, and use the place they already gave.
   - They stay: we ask where they live. The same place again counts as a failed try, so it can't go round in circles.
