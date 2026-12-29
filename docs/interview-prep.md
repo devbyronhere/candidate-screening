@@ -32,7 +32,7 @@
 - A friendly AI dispatcher asks the screening questions, one idea per message, in Spanish or English. Several answers in one message are fine.
 - It sorts them into **qualified**, **not now** (fixable, with a date) or **not eligible** (a recruiter confirms first).
 - Recruiters open a portal: a list they can filter and search, each person with a summary and full transcript.
-- Qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call with one tap. Designed next: the list becomes a ranked queue.
+- Qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call by typing the number of a time. Designed next: the list becomes a ranked queue.
 
 **How it flows.**
 ```

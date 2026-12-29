@@ -79,7 +79,7 @@ Each choice links to its decision record in [decisions/](decisions/README.md). T
               start date, experience ── no overlap or start too far? ─► plan-to-fix
  5 Confirm    one-line read-back of the answers, "anything wrong?"
  6 Outcome    qualified ─► upload link (licence, + work permit for non-citizens)
-                 ─► verified ─► book a recruiter call (slot list, one tap)
+                 ─► verified ─► book a recruiter call (numbered times)
               not now ─► what's missing + ready-by date
               not eligible ─► drafted, recruiter confirms, then told
  7 Optional   "two quick optional questions": vehicle in your name, hours a week

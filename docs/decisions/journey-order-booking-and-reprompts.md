@@ -39,7 +39,8 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 **Built (29 Dec).** Defaults taken, Byron to review:
 - **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
 - **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
-- **Code reads the answer, never the model:** a tap, a number, or "jueves a las 10". It never guesses. If two times fit, or the message has a "no" in it, the list goes again.
+- **The times go as numbered text, not a tappable list,** because Twilio doesn't document what a tap sends back ([buttons and lists](interactive-messages-with-text-fallback.md)).
+- **Code reads the answer, never the model:** a number, "la segunda", or "jueves a las 10". It never guesses. If two times fit, the message has a "no" in it, or the number may count something else ("dame 5 minutos"), the list goes again.
 - **After two answers it can't match,** a recruiter arranges the call and the candidate is flagged.
 - **If someone else just took the time,** they hear so and get a fresh list. That doesn't count as a failed try. The database's unique constraint decides, so it holds in a race.
 - **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked.

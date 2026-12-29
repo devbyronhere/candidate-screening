@@ -80,7 +80,7 @@
 | Can they change or cancel a call? | Not in the chat. A recruiter does it by hand, and the portal can't edit one either | `agent/booking.py` |
 | Someone says STOP after booking | The call stays booked. No reminder goes | `scheduler.py` |
 | Which contract size does the hours line name? | None: the rule isn't written down | `agent/summary.py` |
-| Does a real list picker work on the sandbox, and which field brings the tapped row? | Reads `ListId`, then the row's words. Not tried live | `twilio_api.py`, `inbound.py` |
+| Which field brings a tapped list row? Twilio doesn't document it | No tappable list. Call times are numbered text, and the candidate types one. Test a tap once the Twilio account works | `agent/booking.py`, [buttons and lists](decisions/interactive-messages-with-text-fallback.md) |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.

@@ -408,6 +408,7 @@
 
 ### Buttons and lists with a text fallback · Agreed
 - **I chose:** quick replies (up to 3 buttons) and list pickers (up to 10 rows), with a setting that switches to numbered text.
+- **As built (29 Dec, Byron reviewing):** buttons, but no list pickers. Call times are numbered text, because Twilio doesn't document what a list tap sends back and we couldn't test one.
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
   - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.

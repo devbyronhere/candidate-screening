@@ -41,7 +41,7 @@ Every setting named so far:
 | `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
 | `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
 | `call_slots` | 30 min, 10:00 to 18:00, Monday to Friday, per country | Assumption | Recruiter call slots offered for booking |
-| `call_slots_offered`, `call_slots_offered_per_day` | 10, 5 | Evidence + Judgment | Times in one list (WhatsApp allows 10 rows), and how many from one day ([journey](journey-order-booking-and-reprompts.md)) |
+| `call_slots_offered`, `call_slots_offered_per_day` | 10, 5 | Evidence + Judgment | Times in one message (a tappable WhatsApp list, if we add one, allows 10), and how many from one day ([journey](journey-order-booking-and-reprompts.md)) |
 | `call_slots_days_ahead`, `call_min_notice_minutes` | 14, 60 | Judgment | How far ahead a call can be, and how soon |
 | `call_reminder_enabled`, `call_reminder_minutes_before` | On, 60 | Judgment | One reminder before the booked call |
 | `optional_questions` | Vehicle in own name, hours a week | Judgment | Asked once each after booking |
