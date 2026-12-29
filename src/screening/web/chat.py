@@ -1,5 +1,4 @@
-"""The demo web chat, standing in for WhatsApp
-(docs/decisions/sender-interface-and-simulated-templates.md).
+"""The demo web chat, standing in for WhatsApp (docs/decisions/web-chat-for-the-demo.md).
 
     /chat ─► pick Spain or Mexico ─► a new candidate with a random address ─► /chat/{key}
 

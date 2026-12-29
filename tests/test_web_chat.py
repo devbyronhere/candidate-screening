@@ -25,7 +25,7 @@ from screening.clock import FixedClock
 from screening.conversation import InboundResult, handle_inbound
 from screening.db import session_scope
 from screening.inbound import InboundProcessor, parse_webhook
-from screening.models import Candidate, Message
+from screening.models import Candidate, Document, Message
 from screening.scheduler import make_senders, run_tick
 from screening.sending import (
     Outbound,
@@ -142,19 +142,8 @@ def test_a_chat_goes_the_whole_way_from_hello_to_a_booked_call(site: Site):
     row = site.candidate(chat)
     assert (row.full_name, row.channel) == (NAME, "web")
 
-    # On to the read-back, then a yes: they qualify and the upload link comes, ready to click.
-    with session_scope(site.engine) as session:
-        row = store.find_web_chat(session, chat.removeprefix("/chat/"))
-        assert row is not None
-        state = _at_the_read_back(site.settings)
-        state.phone = row.phone
-        state.fields.right_to_work_basis = "citizen"
-        store.save_state(session, row, state, site.settings, site.clock)
-    site.gateway.replies.append(None)
-    page = site.say(chat, "sí", confirmation="yes")
-    link = re.search(rf'<a href="{BASE}(/u/[\w-]+)" target="_blank" rel="noopener', page)
-    assert link, page
-    assert "[secure link]" not in page
+    link = _qualify(site, chat)
+    assert "[secure link]" not in site.look(chat)
 
     # The photo goes in on the upload page, and the call times turn up in the chat by themselves.
     assert upload(site.browser, link.group(1), photo()).status_code == 303
@@ -169,6 +158,48 @@ def test_a_chat_goes_the_whole_way_from_hello_to_a_booked_call(site: Site):
     assert "Call booked" in card
     assert "[secure link]" in card  # recruiters still don't see the link itself
     assert site.whatsapp.sent == []
+
+
+def _qualify(site: Site, chat: str) -> re.Match[str]:
+    """On to the read-back, then a yes: they qualify, and the upload link comes, ready to click."""
+    with session_scope(site.engine) as session:
+        row = store.find_web_chat(session, chat.removeprefix("/chat/"))
+        assert row is not None
+        state = _at_the_read_back(site.settings)
+        state.phone = row.phone
+        state.fields.right_to_work_basis = "citizen"
+        store.save_state(session, row, state, site.settings, site.clock)
+    site.gateway.replies.append(None)
+    page = site.say(chat, "sí", confirmation="yes")
+    link = re.search(rf'<a href="{BASE}(/u/[\w-]+)" target="_blank" rel="noopener', page)
+    assert link, page
+    return link
+
+
+def test_a_photo_holds_a_web_candidate_to_the_country_it_was_sent_for(site: Site):
+    """They can pick a country at the start and change it later, but not once we hold a photo."""
+    chat = site.start()
+    link = _qualify(site, chat)
+    assert upload(site.browser, link.group(1), photo()).status_code == 303
+    row = site.candidate(chat)
+    with Session(site.engine) as session:
+        assert session.exec(select(Document.country)).all() == ["ES"]
+    site.say(chat, "Ahora vivo en México", location_text="México")
+    state = _state(site, chat)
+    assert (state.country, site.candidate(chat).country) == ("ES", "ES")
+    assert "named_other_country" in state.flags
+    assert "named the other country" in site.browser.get(f"/candidates/{row.id}").text
+
+
+def test_a_photo_sends_no_call_times_while_a_web_message_is_unread(site: Site):
+    chat = site.start()
+    link = _qualify(site, chat)
+    site.gateway.extractions.append(None)
+    site.post(chat, text="una cosa más")
+    said = len(site.messages(chat, "out"))
+    assert upload(site.browser, link.group(1), photo()).status_code == 303
+    assert len(site.messages(chat, "out")) == said
+    assert "uploads_done_failed" in _state(site, chat).flags
 
 
 def test_a_tap_sends_the_button_and_its_label(site: Site):
