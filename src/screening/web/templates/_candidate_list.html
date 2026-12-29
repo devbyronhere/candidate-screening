@@ -1,0 +1,64 @@
+{# One list of candidates, drawn twice: a table on a wide window and cards on a narrow one.
+   portal.css shows one and hides the other, from screen readers too. Both get every value from the
+   same ``cell`` macro, so they can't drift.
+
+   columns: (key, heading) pairs, in the table's order.
+   cell:    a macro that takes (key, item) and gives what goes in that column, or nothing.
+   face:    the keys a card always shows. The rest go under More information, empty ones left out.
+   action:  a macro for the table's last cell. A card doesn't need it: the name is the same link. #}
+{% macro candidate_list(columns, items, cell, face, action=none) %}
+<div class="overflow-auto candidate-rows">
+  <table class="striped candidates">
+    <thead>
+      <tr>
+        {% for key, heading in columns %}
+        <th scope="col">{{ heading }}</th>
+        {% endfor %}
+        {% if action %}
+        <th scope="col"><span class="visually-hidden">Open</span></th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        {% for key, heading in columns %}
+        <td>{{ cell(key, item) | trim }}</td>
+        {% endfor %}
+        {% if action %}
+        <td>{{ action(item) | trim }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="candidate-cards">
+  {% for item in items %}
+  <li>
+    <div class="face">
+      {% for key in face %}
+      <div>{{ cell(key, item) | trim }}</div>
+      {% endfor %}
+    </div>
+    {# The id lets portal.js open it again after HTMX swaps the list. #}
+    <details id="more-{{ item.row.id }}">
+      <summary>More information<span class="visually-hidden"> about {{ item.row.full_name or "this candidate" }}</span></summary>
+      <dl class="key-data">
+        {% for key, heading in columns if key not in face %}
+        {% set value = cell(key, item) | trim %}
+        {% if value %}
+        <dt>{{ heading }}</dt><dd>{{ value }}</dd>
+        {% endif %}
+        {% endfor %}
+      </dl>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{# The cells both lists share. #}
+{% macro name_link(c) %}<a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a>{% endmacro %}
+{% macro status_badge(c) %}<span class="badge status-{{ c.status }}">{{ c.status | status_label }}</span>{% endmacro %}
+{% macro flag_badges(flags) %}{% for flag in flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}{% endmacro %}
