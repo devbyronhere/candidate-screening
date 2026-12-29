@@ -77,7 +77,11 @@
 | Who gets the link? | Qualified people only. Someone who sends a photo earlier hears that a link comes later | `agent/machine.py` |
 | Someone says "yes" to right to work and nothing else | No permit photo is asked for. A recruiter checks on the call | `agent/documents.py` |
 | How many calls fit in one time? | One per country. With 13 recruiters that may be too few | `config/booking.yaml` |
-| Can they change or cancel a call? | Not in the chat. A recruiter does it by hand, and the portal can't edit one either | `agent/booking.py` |
+| Can they change or cancel a call? **Default taken, Byron to confirm** | Not in the chat. We say a recruiter will message them to find another time, and flag it. The call stays booked, marked as needing a change. The portal can't edit one either | `agent/machine.py`, `agent/optional.py` (`wants_another_time`) |
+| None of the times offered work for them. **Default taken, Byron to confirm** | We say a recruiter will message them, and flag it. No second list | `agent/booking.py` (`none_fit`) |
+| Someone's "not sure" about their right to work | No permit photo is asked for, so they can book. A recruiter gets a flag | `agent/rules.py` |
+| Settings come only from config, but the public address differs per deployment | The `PUBLIC_BASE_URL` environment variable wins over the setting. The only exception | [settings as YAML](decisions/settings-yaml-pydantic.md) |
+| Carrying on after the last photo keeps failing | Three tries, a minute apart, then a recruiter gets a flag | `scheduler.py`, `config/uploads.yaml` |
 | Someone says STOP after booking | The call stays booked. No reminder goes | `scheduler.py` |
 | Which contract size does the hours line name? | None: the rule isn't written down | `agent/summary.py` |
 | Which field brings a tapped list row? Twilio doesn't document it | No tappable list. Call times are numbered text, and the candidate types one. Test a tap once the Twilio account works | `agent/booking.py`, [buttons and lists](decisions/interactive-messages-with-text-fallback.md) |

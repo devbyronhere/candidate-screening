@@ -116,6 +116,13 @@ Every setting named so far:
 | `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders ([scheduler](scheduler-in-app-due-items.md)) |
 | `upload_max_mb` | 10 | Judgment | Largest upload accepted per file ([upload storage](document-upload-storage.md)) |
 | `upload_allowed_types` | JPEG, PNG (HEIC and PDF later) | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
+| `uploads_dir` | `data/uploads` | Judgment | Where the photos are kept: on the data volume, outside the static folder (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_megapixels` | 50 | Evidence | Largest picture accepted; the biggest iPhone photo is 48 megapixels (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_megapixels_whole` | 16 | Evidence (measured 29 Dec) | The lower limit for a PNG or progressive JPEG, which can't be shrunk while it's opened and so fills the memory (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_photo_max_side_px` | 2,400 | Judgment | Longest side of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_jpeg_quality` | 85 | Judgment | Quality of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_parallel` | 1 | Evidence (measured 29 Dec) | Photos opened at once, the rest wait; the worst one takes 215 MB (added in the build, [upload storage](document-upload-storage.md)) |
+| `uploads_done_max_attempts` | 3 | Judgment | Tries at carrying the chat on after the last photo, a minute apart, before a recruiter gets a flag (added in the build, [scheduler](scheduler-in-app-due-items.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders ([upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then ([upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |
@@ -134,7 +141,7 @@ Every setting named so far:
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
-| `eval_min_replayed_runs` | 121 | Judgment | The suite fails if fewer runs have a cassette. 121 is every run that passed in the final live round on 29 Dec. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 126 | Judgment | The suite fails if fewer runs have a cassette. 126 is every run that passed in the live rounds on 29 Dec, upload and booking included. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |

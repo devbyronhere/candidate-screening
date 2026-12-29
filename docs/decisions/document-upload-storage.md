@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md, ../investigations/hosting-fly-vs-vercel.md]
-settings: [upload_max_mb, upload_allowed_types, upload_link_valid_days, upload_link_single_use]
+settings: [uploads_dir, upload_max_mb, upload_allowed_types, upload_max_megapixels, upload_max_megapixels_whole, upload_photo_max_side_px, upload_jpeg_quality, upload_max_parallel, upload_link_valid_days, upload_link_single_use]
 ---
 # Store document uploads on our own volume, behind login
 
@@ -12,6 +12,9 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 **Built (29 Dec), in the smallest version that works.** Defaults taken, Byron to review:
 - **JPEG and PNG only,** not HEIC or PDF. Every photo is opened and redrawn as a new JPEG, which is what drops EXIF and anything hidden in the file, and HEIC and PDF each need another library that reads files from strangers. The page asks for JPEG or PNG, and iPhones then usually convert HEIC themselves (Assumption, check on a real phone).
+- **Memory is capped,** because a tiny file can unpack into a huge picture (a 190 KB one took 674 MB). A normal phone photo may have up to 50 megapixels (`upload_max_megapixels`), since it can be shrunk while it's opened. A PNG or a progressive JPEG can't, so it stops at 16 (`upload_max_megapixels_whole`). Photos are opened one at a time (`upload_max_parallel`). Measured on 29 Dec: about 95 MB for a phone photo, 215 MB for the worst file let through.
+- **What's kept** is a copy at most 2,400 pixels on its long side (`upload_photo_max_side_px`), at JPEG quality 85 (`upload_jpeg_quality`), in `uploads_dir`.
+- **No stray files:** if a photo can't be written or recorded in full, the file is deleted.
 - **The link** holds a 256-bit token. We store a random nonce and the token's hash, so a stolen database alone opens nothing, yet a reminder can send the same link again. It's hidden from the transcript, the logs and the model.
 - **The 7 days start again** each time the link is sent.
 - **A guessed, expired or closed link** looks the same to whoever tries it, and only a working link may send more than 64 KB.

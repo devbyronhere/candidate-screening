@@ -108,3 +108,7 @@ variants:
       u3: "si a mi nombre"
       u4: "12-20"
       u5: "siii"
+  - id: typed-time   # the day and time in words, not the row's number
+    say:
+      u2: "Hoy a las 13:30 me viene bien"
+      u4: "de 12 a 20h"

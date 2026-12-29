@@ -8,7 +8,7 @@ settings: [require_licence_upload, require_insurance_upload, require_registratio
 ---
 # Licence photo upload before recruiter contact
 
-**Built (29 Dec):** the page asks for exactly what these settings require, and the last photo makes the candidate "verified". With nothing required, a qualified person is verified at once and books straight away. The work permit slot shows when someone says they work on a permit. A bare "yes" to right to work doesn't say which it is, so it asks for no permit photo (default taken, Byron to review).
+**Built (29 Dec):** the page asks for exactly what these settings require, and the last photo makes the candidate "verified". With nothing required, a qualified person is verified at once and books straight away. The work permit slot shows when someone says they work on a permit. A bare "yes" to right to work doesn't say which it is, so it asks for no permit photo (default taken, Byron to review). Nor does "not sure": that goes to a recruiter with a flag, as [right to work and age](right-to-work-and-age.md) says. If someone changes an answer and nothing is missing any more, they're verified in that same message.
 
 ## At a glance
 - **Decision:** In the main flow, a candidate must upload a licence photo before booking or talking to a recruiter. This is a setting, on by default. The support sign-up path is exempt.

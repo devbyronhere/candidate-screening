@@ -45,7 +45,7 @@ This replaces `config/defaults.py` in the [settings in config](settings-in-confi
 **A, changed only by a push.**
 - Each entry holds the value, the reason and a link to its decision, which is exactly what the [working rules](../../CLAUDE.md) ask for.
 - Lists and tables (`in_window_nudges`, `stores`, `max_distance_km_by_vehicle`) fit YAML naturally.
-- **No drift from env either:** environment variables hold secrets only (see [logging and privacy](logging-security-privacy.md)), never settings. Otherwise Railway variables would become a hidden second layer.
+- **No drift from env either:** environment variables hold secrets only (see [logging and privacy](logging-security-privacy.md)), never settings, with one exception, `PUBLIC_BASE_URL` (explained at the top). Otherwise Railway variables would become a hidden second layer.
 - **Anything in `config/` is read-only in the app.** The admin can show settings, stores and recruiters with their reasons, but not edit them ([web framework](web-framework-fastapi.md)).
 - Every turn trace records the config version (the git commit the app runs), so any conversation can be matched to the exact settings it ran on ([turn traces](turn-traces-and-event-log.md)).
 - Evals load a test YAML on top of the defaults to switch settings per scenario. That layer exists only in tests.

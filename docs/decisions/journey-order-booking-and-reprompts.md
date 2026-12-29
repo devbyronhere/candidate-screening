@@ -40,8 +40,12 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
 - **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
 - **The times go as numbered text, not a tappable list,** because Twilio doesn't document what a tap sends back ([buttons and lists](interactive-messages-with-text-fallback.md)).
-- **Code reads the answer, never the model:** a number, "la segunda", or "jueves a las 10". It never guesses. If two times fit, the message has a "no" in it, or the number may count something else ("dame 5 minutos"), the list goes again.
+- **Code reads the answer, never the model:** a number, "la segunda", or "jueves a las 10". It never guesses. If two times fit, the message has a "no" in it, or any word could change what the number means ("dame 5 minutos", "después de las 4"), the list goes again. A question about a time doesn't book it, but "¿puede ser la 3?" does.
 - **After two answers it can't match,** a recruiter arranges the call and the candidate is flagged.
+- **"None of those work"** is a clear answer, so nobody hears "I didn't understand". They're told a recruiter will message them, and a recruiter gets a flag (`no_offered_time_fits`). **Default taken, Byron to confirm.**
+- **"I can't make it" after booking:** they're told a recruiter will message them to find another time, and a recruiter gets a flag (`call_change_wanted`). The call stays booked, marked as needing a change in the summary, and no reminder goes. Nothing in that message is saved as an answer to the optional questions. **Default taken, Byron to confirm.**
+- **No free time at all:** they hear a recruiter will arrange the call, and a recruiter gets a flag (`no_free_call_time`). It clears once times can be offered again.
+- **The call time shown always comes from the booking,** in the country it was booked for, even if they move country later. Once the call has started, we stop saying "your call is on…".
 - **If someone else just took the time,** they hear so and get a fresh list. That doesn't count as a failed try. The database's unique constraint decides, so it holds in a race.
 - **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked.
 - **The optional questions** are whether the vehicle is in their name and the hours they'd like (`optional_questions`). Each is asked once.
