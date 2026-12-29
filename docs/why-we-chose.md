@@ -142,7 +142,7 @@
   - About 3 in 10 platform riders in Mexico are migrants, and under 18s can't legally drive for work there.
   - The step only reaches people on a permit, so it costs citizens nothing. A bare "yes" is checked on the call instead.
   - An under 18 with no licence is asked about each separately, and the ready date is the later one. Turning 18 isn't having a licence, so one date would have the recruiter call back too early.
-- **Added 29 Dec, a default for Byron to confirm:** "soy mexicano" in a chat about Spain gets asked again: citizen there too, or a permit? After that, a yes that names no citizenship means the permit photo is asked for. I chose that because the model read it as "citizen", 3 times out of 3, which skipped the photo. One extra question costs less than a permit nobody saw.
+- **Added 29 Dec, a default for Byron to confirm:** "soy mexicano" in a chat about Spain gets asked again: citizen there too, or a permit? After that, a yes that names no citizenship means the permit photo is asked for. The reason: the model read it as "citizen", 3 times out of 3, which skipped the photo. One extra question costs less than a permit nobody saw.
 - **Not:** proof in Spain only (the first draft). Letting the birthday stand in for the licence date. The idea that Mexico sees fewer had no evidence.
 - **Would change if:** a lawyer's view, or pilot data showing heavy drop-off (then "checked at contract").
 - **Detail:** [Ask about right to work and age](decisions/right-to-work-and-age.md)
