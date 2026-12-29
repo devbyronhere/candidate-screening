@@ -204,6 +204,13 @@ outcome.not_now.ready_by:
 outcome.not_eligible:
   es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá.\n{keep_me}"
   en: "Thanks for your answers{name}. A recruiter will review your application and get back to you.\n{keep_me}"
+# The same, when the only thing missing is something they can fix. {tip} says what the job needs and
+# what to do about it, never a decision (docs/decisions/human-sign-off-on-outcomes.md). With the
+# consent question it can't fit in reply_max_chars, so it has its own limit in
+# reply_max_chars_by_step.
+outcome.not_eligible.tip:
+  es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá. {tip}\n{keep_me}"
+  en: "Thanks for your answers{name}. A recruiter will review your application and get back to you. {tip}\n{keep_me}"
 upload:
   es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
   en: "Here's the link to upload your documents again: {upload_link}"
@@ -230,12 +237,12 @@ done.opted_out:
 # "sí" to a bare "shall we carry on?" would have become "yes, I'm over 18". It opens with a
 # statement, so the message holds one question and a "sí" can only answer that one.
 nudge.silence:
-  es: "Seguimos cuando quieras{name}. {question}"
-  en: "We can carry on whenever you like{name}. {question}"
+  es: "¡Sigamos{name}! {question}"
+  en: "Let's carry on{name}! {question}"
 # When there's no question to repeat. No question mark, so there's nothing to say yes to.
 nudge.silence.open:
-  es: "Seguimos cuando quieras{name}. Te quedan pocas preguntas para terminar tu solicitud."
-  en: "We can carry on whenever you like{name}. Just a few questions left to finish your application."
+  es: "¡Sigamos{name}! Te quedan pocas preguntas para terminar tu solicitud."
+  en: "Let's carry on{name}! Just a few questions left to finish your application."
 # The same rule holds for the next two: a bare "reply to this" gets a "sí" that would answer a gate.
 nudge.before_close:
   es: "Aún estás a tiempo de terminar tu solicitud{name}. {question}"
@@ -278,6 +285,11 @@ not_understood:
 example:
   es: "Por ejemplo: {example}."
   en: "For example: {example}."
+# Opens the next message, once, after we've given up on a question (`max_field_attempts`). Byron's
+# exact words. It's true: the question is flagged, so the recruiter sees it's still open.
+question_skipped:
+  es: "No pasa nada, un reclutador te lo preguntará."
+  en: "No problem, a recruiter will ask you about that."
 # Opens the right to work question when they've just told us they want to work in the other country.
 country_switched:
   es: "Vale, {country_name} entonces."
@@ -358,6 +370,30 @@ reasons:
   not_insured: {es: "el seguro tiene que cubrir los repartos", en: "your insurance has to cover deliveries"}
   start_date_too_far: {es: "buscamos a alguien que empiece antes", en: "we need someone who can start sooner"}
   incomplete_answers: {es: "nos faltan algunas respuestas", en: "we're missing some answers"}
+
+# What to do about the one thing missing, inside the not eligible draft. It says what the job needs,
+# because it's a hard requirement, and never that it would "improve their chances". {needed} is the
+# licence codes for their own vehicle and country, from licence_rules in config/. Only reasons they
+# can fix are here: nothing for age, the right to work or answers we never got.
+tips:
+  no_licence: &licence_tip
+    es: "Para este puesto hace falta {licence} ({needed}). Si te lo sacas, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta {licence} ({needed}). Si la sacas, escríbenos y la agregamos a tu solicitud."
+    en: "This job needs a {licence} ({needed}). If you get one, message us and we'll add it to your application."
+  licence_mismatch: *licence_tip
+  not_insured:
+    es: "Para este puesto hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo agregamos a tu solicitud."
+    en: "This job needs insurance that covers you for deliveries. If you get it, message us and we'll add it to your application."
+  no_vehicle: &vehicle_tip
+    es: "Para este puesto hace falta ciclomotor, moto o coche. Si consigues uno, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta moto, motoneta o carro. Si consigues uno, escríbenos y lo agregamos a tu solicitud."
+    en: "This job needs a motorbike, moped or car. If you get one, message us and we'll add it to your application."
+  bicycle_only: *vehicle_tip
+licence_kinds:
+  moped: {es: "carnet para ciclomotor", es-MX: "licencia para motoneta", en: "licence for a moped"}
+  motorbike: {es: "carnet de moto", es-MX: "licencia de moto", en: "motorbike licence"}
+  car: {es: "carnet de coche", es-MX: "licencia de carro", en: "car licence"}
 
 readback:
   postcode: {es: "CP", en: "Postcode"}

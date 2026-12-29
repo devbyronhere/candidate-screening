@@ -63,6 +63,10 @@ class Wording:
         entry = self._data[group].get(item)
         return self._pick(entry, language, country) if entry else item
 
+    def labels(self, group: str) -> list[str]:
+        """Every label of a group, in every language."""
+        return [text for entry in self._data[group].values() for text in entry.values()]
+
     def option(self, option_id: str, language: Language, country: Country) -> str:
         return self.label("options", option_id, language, country)
 
@@ -205,19 +209,30 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     if f.get("ready_by"):
         parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang, today)
     if f.get("needed_licences"):
-        *most, last = [w.option(c, lang, country) for c in f["needed_licences"]]
-        parts["needed"] = joiner.join([", ".join(most), last] if most else [last])
+        labels = [w.option(c, lang, country) for c in f["needed_licences"]]
+        parts["needed"] = _one_of(labels, joiner)
     if "retention_months" in f:
         months = parts["retention_months"] = str(f["retention_months"])
         parts["keep_me"] = w.text("keep_me", lang, country, retention_months=months)
     if step.kind == "outcome" and f.get("reason"):
         parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
+        if "tip" in f:
+            # The codes alone: the vehicle is named right before them.
+            tip = w.label("tips", f["reason"], lang, country)
+            kind = w.label("licence_kinds", f["tip"]["vehicle"] or "", lang, country)
+            needed = _one_of(f["tip"]["classes"], joiner)
+            parts["tip"] = tip.format(licence=kind, needed=needed)
     if step.options:
         labels = [w.option(o, lang, country) for o in step.options]
         parts["options"] = ", ".join(labels)
         if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
             parts["options"] = joiner.join(label.lower() for label in labels)
     return parts
+
+
+def _one_of(items: list[str], joiner: str) -> str:
+    """ "A1, A2 o A"."""
+    return joiner.join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
 
 
 # WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
@@ -265,6 +280,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"outcome.{step.outcome.value}"
         if "ready_by" in parts and w.has(f"{key}.ready_by"):
             key = f"{key}.ready_by"
+        elif "tip" in parts:
+            key = f"{key}.tip"
     elif step.kind == "clarify":
         key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
     elif step.reask_reason is not None:

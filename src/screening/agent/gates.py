@@ -34,6 +34,13 @@ GateStatus = Literal["pending", "pass", "fail"]
 ALWAYS_NOT_NOW: frozenset[Reason] = frozenset({Reason.NO_VEHICLE, Reason.BICYCLE_ONLY})
 # Fails that never get a plan-to-fix question.
 NO_PLAN_QUESTION: frozenset[Reason] = frozenset({Reason.OUTSIDE_AREA, Reason.START_DATE_TOO_FAR})
+# Something they can go and get. When it's the only thing missing, the not eligible draft says what
+# the job needs (docs/decisions/human-sign-off-on-outcomes.md). A missing vehicle is always a not
+# now today, which already says so, and is here in case that rule changes.
+CAN_BE_FIXED: frozenset[Reason] = frozenset(
+    {Reason.NO_LICENCE, Reason.LICENCE_MISMATCH, Reason.NOT_INSURED, Reason.NO_VEHICLE,
+     Reason.BICYCLE_ONLY}
+)  # fmt: skip
 
 
 @dataclass(frozen=True)

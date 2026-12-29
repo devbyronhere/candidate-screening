@@ -210,6 +210,9 @@ async def _run(
     # The limit is for the message as they get it, so what code adds counts and the model gets
     # what's left. Only the upload link doesn't.
     limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    if applied.skipped:
+        line = Wording.default().text("question_skipped", new_state.language, new_state.country)
+        opening = f"{opening} {line}".strip()
     inserted = sum(len(parts[key]) for key in PLACEHOLDERS if key in parts)
     max_chars = limit - len(opening) - inserted - len(consent)
     # Nothing left to ask, so there's nothing for the model to word, and left to itself it
@@ -246,6 +249,7 @@ async def _run(
         returning,
         settings,
         they_asked=they_asked,
+        question_skipped=applied.skipped,
     )
     reply: Reply | None = None
     problems: list[str] = []
@@ -422,6 +426,7 @@ def _reply_request(
     returning: bool,
     settings: Settings,
     they_asked: list[str],
+    question_skipped: bool,
 ) -> ReplyRequest:
     memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
@@ -431,6 +436,7 @@ def _reply_request(
             "facts": json.loads(json.dumps(step.facts, default=str)),
             "first_message": state.last_step is None,
             "returning": returning,
+            "question_skipped": question_skipped,
         }
         | _previous_country(state),
         parts=parts,

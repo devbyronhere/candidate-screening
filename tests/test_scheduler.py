@@ -148,7 +148,7 @@ async def test_back_within_the_window_gets_one_nudge_and_a_recap(engine, setting
     assert _sent(outcomes, "in_window") == ["silence"]
     assert _sent(outcomes, "outside_window") == []
     # It asks the pending question again, so a bare "sí" back is the answer to it.
-    assert world.outbound()[-1].body == "Seguimos cuando quieras, Lucía. ¿Tienes 18 años o más?"
+    assert world.outbound()[-1].body == "¡Sigamos, Lucía! ¿Tienes 18 años o más?"
 
     await world.say("Perdona, se me fue el santo al cielo", age_18_plus=True)
     assert world.gateway.reply_requests[-1].step["returning"] is True
@@ -623,6 +623,25 @@ async def test_after_stop_a_changed_answer_is_saved_and_nothing_is_sent(engine, 
     assert _outcome_changes(world) == [
         {"from": "qualified", "to": "not_now", "reason": "no_licence"}
     ]
+
+
+async def test_once_a_recruiter_has_decided_a_changed_answer_is_only_flagged(
+    engine, settings, monkeypatch
+):
+    asked_about: list[int] = []
+
+    def decided(session: Session, candidate_id: int) -> bool:
+        asked_about.append(candidate_id)
+        return True
+
+    monkeypatch.setattr("screening.store.outcome_changes.has_decided", decided)
+    world = World(engine, settings)
+    await _to_qualified(world)
+    await world.say("Al final no tengo carnet", licence_held=False)
+    assert set(asked_about) == {world.candidate_id}
+    assert world.state().status == Status.QUALIFIED
+    assert "answers_changed_after_outcome" in world.state().flags
+    assert _outcome_changes(world) == []
 
 
 async def test_a_verified_candidate_keeps_the_status_and_is_flagged(engine, settings):

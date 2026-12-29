@@ -771,6 +771,129 @@ async def test_an_answer_we_cant_use_is_asked_again_saying_so_with_an_example(
     assert NOT_UNDERSTOOD[country, language] not in again.text
 
 
+SKIPPED = {
+    "es": "No pasa nada, un reclutador te lo preguntará.",
+    "en": "No problem, a recruiter will ask you about that.",
+}
+
+
+@pytest.mark.parametrize(("country", "language"), LOCALES)
+@pytest.mark.parametrize("model_works", [True, False])
+@pytest.mark.parametrize(
+    ("step_id", "next_id"),
+    [("location", "start_date"), ("plan_to_fix.licence", "start_date"),
+     ("start_date", "experience"), ("experience", "confirm")],
+)  # fmt: skip
+async def test_giving_up_on_a_question_says_a_recruiter_will_ask_it_once(
+    settings, step_id, next_id, model_works, country, language
+):
+    state = _asked(step_id, country, language)
+    if step_id == "experience":  # the last question, so the read-back is next
+        state.fields.start_date = CLOCK.now().date()
+    first = await _turn(state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert SKIPPED[language] not in first.text
+    said = {
+        "start_date": {"es": "¿Cuándo podrías empezar?", "en": "When could you start?"},
+        "experience": {"es": "¿Has repartido antes?", "en": "Have you done deliveries before?"},
+        "confirm": {"es": "{readback}\n¿Está bien?", "en": "{readback}\nIs that right?"},
+    }[next_id][language]
+    reply = Reply(text=said, asks=[next_id], language=language, acknowledges=[])
+    gateway = FakeGateway([ex()], [reply] if model_works else [None])
+    second = await _turn(first.state, "asdf qwerty", gateway, settings)
+    assert second.step is not None
+    assert second.step.id == next_id
+    assert second.used_fallback is not model_works
+    assert second.text.startswith(SKIPPED[language])
+    assert second.text.count("?") == 1
+    limit = settings.reply_max_chars_by_step.get(second.step.length_key, settings.reply_max_chars)
+    assert len(second.text) <= limit
+    # The model knows it's been said, and gets what's left of the limit.
+    request = gateway.reply_requests[0]
+    assert request.step["question_skipped"] is True
+    assert request.max_chars <= limit - len(SKIPPED[language])
+    third = await _turn(second.state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert SKIPPED[language] not in third.text
+
+
+@pytest.mark.parametrize("step_id", ["confirm", "keep_me"])
+async def test_no_such_line_when_there_is_nothing_left_to_ask(settings, step_id):
+    """A read-back keeps the answers they gave, and silence on consent is a no."""
+    state = _asked("experience", "ES", "es")
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    if step_id == "keep_me":
+        state = _not_now_state()
+        state.fields.keep_me, state.progress.keep_me_pending = "no", True
+    state.last_step = step_id
+    first = await _turn(state, "asdf qwerty", FakeGateway([ex()]), settings)
+    second = await _turn(first.state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert step_id in second.state.progress.gave_up
+    assert SKIPPED["es"] not in second.text
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "vehicle", "tip"),
+    [
+        ("ES", "es", "motorbike", "Para este puesto hace falta carnet de moto (A1, A2 o A). "
+         "Si te lo sacas, escríbenos y lo añadimos a tu solicitud."),
+        ("ES", "es", "car", "hace falta carnet de coche (B). Si te lo sacas"),
+        ("ES", "es", "moped", "hace falta carnet para ciclomotor (AM, A1, A2, A o B). Si te lo"),
+        ("MX", "es", "motorbike", "Para este puesto hace falta licencia de moto (A1 o A2). "
+         "Si la sacas, escríbenos y la agregamos a tu solicitud."),
+        ("MX", "es", "car", "hace falta licencia de carro (A). Si la sacas"),
+        ("ES", "en", "motorbike", "This job needs a motorbike licence (A1, A2 or A). "
+         "If you get one, message us and we'll add it to your application."),
+    ],
+)  # fmt: skip
+async def test_a_not_eligible_draft_says_which_licence_the_job_needs(
+    settings, country, language, vehicle, tip
+):
+    state = _asked("plan_to_fix.licence", country, language)
+    state.fields.vehicle_type = vehicle
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    state.confirm("start_date")
+    state.confirm("readback")
+    gateway = FakeGateway([ex(plan_has_plan=False)])
+    result = await _turn(state, "no", gateway, settings)
+    assert result.state.status == Status.NOT_ELIGIBLE
+    assert gateway.reply_requests == []
+    assert tip in result.text
+    lines = result.text.split("\n")
+    assert len(lines) == 2  # then the consent question
+    assert ("¿Guardamos tus datos" if language == "es" else "Can we keep your details") in lines[1]
+    assert len(result.text) <= settings.reply_max_chars_by_step["outcome_with_tip"]
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "tip"),
+    [("ES", "es", "hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo "
+      "añadimos a tu solicitud."),
+     ("MX", "es", "hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo "
+      "agregamos a tu solicitud."),
+     ("ES", "en", "This job needs insurance that covers you for deliveries. If you get it, message "
+      "us and we'll add it to your application.")],
+)  # fmt: skip
+@pytest.mark.parametrize("also", [None, "right_to_work", "unanswered"])
+async def test_the_insurance_tip_only_comes_when_nothing_else_is_missing(
+    settings, also, country, language, tip
+):
+    state = _asked("plan_to_fix.insurance", country, language)
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    state.fields.insured_for_rider, state.progress.insurance_reasked = "no", True
+    state.confirm("start_date")
+    state.confirm("readback")
+    if also == "right_to_work":
+        state.fields.right_to_work = "no"
+        state.progress.plans["right_to_work"] = PlanAnswer(has_plan=False)
+    if also == "unanswered":
+        state.fields.age_18_plus = None
+        state.progress.gave_up.append("age_18_plus")
+    result = await _turn(state, "no", FakeGateway([ex(plan_has_plan=False)]), settings)
+    assert result.state.status == Status.NOT_ELIGIBLE
+    assert (tip in result.text) is (also is None)
+    if also is not None:
+        assert len(result.text) <= settings.reply_max_chars
+
+
 @pytest.mark.parametrize(("country", "language"), LOCALES)
 @pytest.mark.parametrize(
     ("step_id", "text", "said"),

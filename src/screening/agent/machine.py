@@ -114,6 +114,8 @@ class Applied:
     # The question whose answer we couldn't use, so asking it again says so. Never set for a clear
     # answer that needs a detail, a question to us or an off-topic message.
     not_understood: str | None = None
+    # We've just given up on a question, so it stays open and the reply says a recruiter will ask.
+    skipped: bool = False
     # The outcome changed for someone who said STOP, so it's saved and nothing is sent.
     silent: bool = False
 
@@ -366,16 +368,19 @@ def _rework_outcome(
     status stays and a recruiter sees a flag."""
     was = gates.decide_outcome(before, settings, today)
     now = gates.decide_outcome(state, settings, today)
-    if was == now:
-        return
     p = state.progress
     gates_before = gates.evaluate(before, settings, today)
     gates_now = gates.evaluate(state, settings, today)
     changed: set[Gate] = {g for g in GATES if gates_before[g] != gates_now[g]
                or before.progress.plans.get(g) != p.plans.get(g)}  # fmt: skip
     if changed & held:
+        # The recruiter may have decided against what the answers say, so two answers can work out
+        # the same and still matter: no start date, which they let through, and now no insurance.
         told = Status.QUALIFIED if state.status == Status.VERIFIED else state.status
-        state.set_flag(OUTCOME_CHANGED_FLAG, (now.status, now.reasons) != (told, state.reasons))
+        back = was != now and (now.status, now.reasons) == (told, state.reasons)
+        state.set_flag(OUTCOME_CHANGED_FLAG, not back)
+        return
+    if was == now:
         return
     state.set_flag(OUTCOME_CHANGED_FLAG, False)
     for gate in changed:
@@ -943,7 +948,12 @@ def _count_attempt(
     _failed_try(state, key, settings)
     if not _clear_but_incomplete(state, ex, asked, applied):
         applied.not_understood = asked
+    applied.skipped = key in state.progress.gave_up and asked not in _NOTHING_LEFT_TO_ASK
 
+
+# Giving up on one of these leaves nothing for a recruiter to ask: a read-back keeps the answer they
+# gave, consent stays a no, and the country is named again when we ask where they live.
+_NOTHING_LEFT_TO_ASK = frozenset({"keep_me", "work_country", *CONFIRM_STEPS})
 
 # Why code turned an answer down when we did understand it.
 _UNDERSTOOD = frozenset({"ambiguous", "other_country", "in_the_past", "no_days_or_shifts",
@@ -1216,6 +1226,11 @@ def _outcome_step(state: CandidateState, settings: Settings, today: date) -> Ste
         return Step(
             id="upload", kind="outcome", outcome=outcome.status, facts=facts, upload_link=True
         )
+    only_one = len(outcome.reasons) == 1 and outcome.reason in gates.CAN_BE_FIXED
+    if outcome.status == Status.NOT_ELIGIBLE and only_one:
+        vehicle = gates.effective_vehicle(state, settings)
+        classes = settings.licence_rules[state.country][vehicle].classes if vehicle else []
+        facts["tip"] = {"vehicle": vehicle, "classes": list(classes)}
     if state.fields.keep_me is not None and not state.progress.keep_me_pending:
         # A second outcome, after an answer they changed. They've said whether to keep their
         # details, so nobody asks again.

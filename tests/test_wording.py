@@ -8,7 +8,10 @@ from datetime import date
 import pytest
 
 from conftest import Chat, ex, make_settings
+from screening.agent.checks import check_outcome_before_signoff
+from screening.agent.gates import CAN_BE_FIXED
 from screening.agent.machine import next_step, pending_step, readback_facts
+from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.agent.wording import (
@@ -96,6 +99,25 @@ def test_an_outcome_asks_for_the_agreed_consent_and_fits(
         assert ("No afecta a esta solicitud" if language == "es" else "doesn't affect") in text
         assert text.count("?") == 1
         assert len(text) <= settings.reply_max_chars
+
+
+@pytest.mark.parametrize(("language", "country"), LOCALES)
+@pytest.mark.parametrize("vehicle", ["moped", "motorbike", "car"])
+def test_the_tip_states_the_need_and_a_next_step_and_never_a_decision(
+    settings, vehicle, language, country
+):
+    classes = list(settings.licence_rules[country][vehicle].classes)
+    for reason in CAN_BE_FIXED:
+        step = _outcome(Status.NOT_ELIGIBLE, reason=reason.value,
+                        tip={"vehicle": vehicle, "classes": classes})  # fmt: skip
+        text = fallback_text(step, _state(language, country, "Guadalupe Ferrer Gil"))
+        assert ("Para este puesto hace falta" if language == "es" else "This job needs") in text
+        assert ("escríbenos" if language == "es" else "message us") in text
+        assert "{" not in text
+        assert text.count("?") == 1  # the consent question
+        assert len(text) <= settings.reply_max_chars_by_step["outcome_with_tip"]
+        reply = Reply(text=text, asks=["keep_me"], language=language, acknowledges=[])
+        assert check_outcome_before_signoff(reply, step) is None
 
 
 def test_how_long_we_keep_details_is_a_setting():
@@ -309,10 +331,24 @@ def test_the_readback_labels_come_from_the_messages_file():
 # --- The silence nudge ----------------------------------------------------------------------
 
 
-def test_the_nudge_asks_the_pending_question_again():
+@pytest.mark.parametrize(
+    ("language", "name", "asks_again", "nothing_to_ask"),
+    [
+        ("es", "Lucía Ferrer Gil", "¡Sigamos, Lucía! ¿Tienes vehículo propio para repartir?",
+         "¡Sigamos, Lucía! Te quedan pocas preguntas para terminar tu solicitud."),
+        ("es", None, "¡Sigamos! ¿Tienes vehículo propio para repartir?",
+         "¡Sigamos! Te quedan pocas preguntas para terminar tu solicitud."),
+        ("en", "Lucía Ferrer Gil",
+         "Let's carry on, Lucía! Do you have your own vehicle for deliveries?",
+         "Let's carry on, Lucía! Just a few questions left to finish your application."),
+        ("en", None, "Let's carry on! Do you have your own vehicle for deliveries?",
+         "Let's carry on! Just a few questions left to finish your application."),
+    ],
+)  # fmt: skip
+def test_the_nudge_asks_the_pending_question_again(language, name, asks_again, nothing_to_ask):
     step = Step(id="own_vehicle", kind="reask")
-    text = nudge_text("nudge.silence", _state(), step)
-    assert text == "Seguimos cuando quieras, Lucía. ¿Tienes vehículo propio para repartir?"
+    assert nudge_text("nudge.silence", _state(language, name=name), step) == asks_again
+    assert nudge_text("nudge.silence", _state(language, name=name)) == nothing_to_ask
 
 
 NUDGES = ["nudge.silence", "nudge.before_close", "template.resume_application"]

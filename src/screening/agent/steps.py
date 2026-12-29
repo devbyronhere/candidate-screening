@@ -42,7 +42,7 @@ class Step(BaseModel):
     def length_key(self) -> str:
         """Which ``reply_max_chars_by_step`` entry applies."""
         if self.kind == "outcome":
-            return "outcome"
+            return "outcome_with_tip" if "tip" in self.facts else "outcome"
         if self.id == "confirm":
             return "confirm"
         if self.id == "store_choice":

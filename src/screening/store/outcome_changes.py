@@ -9,6 +9,7 @@ from screening.agent.state import GATES, CandidateState, Gate
 from screening.clock import Clock
 from screening.models import Candidate
 from screening.store.candidates import log_event
+from screening.store.decided import has_decided
 from screening.vocab import Status
 
 
@@ -17,11 +18,13 @@ def held_gates(session: Session, row: Candidate) -> frozenset[Gate]:
     changes one of these, the status stays and a recruiter sees a flag. Any other is worked out
     again.
 
-    Uploads and recruiter decisions plug in here: return the gates the documents on file prove (a
-    licence photo is "licence", a residence card "right_to_work"), and every gate once a recruiter
-    has decided. Until then the one sign of a document is the verified status, which means the
-    required ones are in."""
-    return frozenset(GATES) if row.status == Status.VERIFIED else frozenset()
+    Every gate is held once a recruiter has decided. Uploads plug in here too: return the gates the
+    documents on file prove (a licence photo is "licence", a residence card "right_to_work"). Until
+    then the one sign of a document is the verified status, which means the required ones are
+    in."""
+    assert row.id is not None
+    held = row.status == Status.VERIFIED or has_decided(session, row.id)
+    return frozenset(GATES) if held else frozenset()
 
 
 def log_changed_outcome(

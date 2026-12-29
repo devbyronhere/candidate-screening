@@ -15,7 +15,7 @@ from screening.agent import gates
 from screening.agent.extraction import ShiftGrid
 from screening.agent.machine import Inbound, apply_extraction
 from screening.agent.rules import work_permit_upload_required
-from screening.agent.state import CandidateState, Gate
+from screening.agent.state import GATES, CandidateState, Gate
 from screening.vocab import Country, Language, Reason, Status
 
 GRID = ShiftGrid(
@@ -972,6 +972,30 @@ def test_an_answer_against_a_document_we_hold_is_only_flagged(settings):
     assert "answers_changed_after_outcome" not in chat.state.flags
     say(insured_for_rider="no")  # no document for that one
     assert chat.state.status == Status.IN_PROGRESS
+
+
+def test_after_a_decision_a_change_is_flagged_even_if_the_answers_work_out_the_same(settings):
+    """A recruiter let someone through with no start date. Then they lose their insurance: not
+    eligible by the answers both times, but the recruiter only knew about the first."""
+    chat = _qualified(settings)
+    chat.state.fields.start_date = None
+    chat.state.progress.gave_up.append("start_date")
+    chat.state.status, chat.state.reasons = Status.QUALIFIED, []  # the recruiter's decision
+    before = chat.state.model_copy(deep=True)
+
+    def say(held, **said):
+        apply_extraction(chat.state, ex(**said), Inbound(), settings, TODAY, held)
+
+    decided = frozenset(GATES)
+    say(decided, preferred_schedule="morning")
+    assert "answers_changed_after_outcome" not in chat.state.flags  # no gate is about that
+    say(decided, insured_for_rider="no")
+    was = gates.decide_outcome(before, settings, TODAY)
+    assert was == gates.decide_outcome(chat.state, settings, TODAY)
+    assert was.status == Status.NOT_ELIGIBLE
+    assert "answers_changed_after_outcome" in chat.state.flags
+    assert chat.state.status == Status.QUALIFIED
+    assert chat.state.progress.outcome_told  # the decision stands, and nothing is asked again
 
 
 def test_a_message_from_before_the_question_never_gives_consent(settings):
