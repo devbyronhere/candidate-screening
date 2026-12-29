@@ -29,9 +29,21 @@ settings: [upload_reminder_hours]
 - The candidate hears "a recruiter will review your application", never that they were rejected. The recruiter can ask the missing question and decide.
 - A missing answer that isn't a gate (name, availability, experience) is only flagged. A one-word name is kept and flagged `incomplete:full_name`.
 
-**An answer that changes after the outcome.** Build default 29 Dec 2026, Byron to decide.
-- If it would change the outcome, the status stays as the candidate was told, and the recruiter sees the flag `answers_changed_after_outcome`. Correcting it back clears the flag.
-- Why: a person signs off outcomes, so code shouldn't quietly undo one.
+**The latest answer wins, after the outcome too.** Status: Agreed 29 Dec 2026 by Byron.
+- "Actually I have no licence" takes the licence away and the outcome is worked out again. It goes both ways: "I do have the AM after all" can make them qualified again.
+- Losing a gate asks the normal plan-to-fix question first, then gives the new outcome.
+- Only a clear statement about their own answer counts. "What if I had no licence?" changes nothing.
+- Each change is logged as an `outcome_changed` event with the old and new status.
+
+When the status doesn't move, or nothing is sent:
+
+| Case | What happens |
+|---|---|
+| We hold a document that contradicts them | The status stays, and a recruiter sees the flag `answers_changed_after_outcome`. Correcting it back clears the flag |
+| A recruiter already made a decision in the portal | The same: flagged, never changed |
+| They said STOP | The change is saved and logged, with no message |
+
+One function, `held_gates` in `store/outcome_changes.py`, says which gates a document or a recruiter decision has fixed. Until uploads and sign-off are built, it treats a verified candidate as having every gate fixed (build default).
 
 Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
 
@@ -53,6 +65,7 @@ How the three outcomes compare:
 ## How we got here
 - **"What if they never answer a gate?" (29 Dec)** The first build only looked for failed gates, so someone who never gave their age came out qualified. We compared "qualified plus a flag" with "draft for a recruiter" and took the draft, since a person already signs off every not eligible.
 - **"What if they only give one name?" (29 Dec)** The eval scenario expected the one word to be kept and flagged, but the code threw it away, so its live runs failed. We kept the scenario's version: the name is for contact, not identity checks, and a recruiter can ask for the rest.
+- **"What if they change an answer after the outcome?" (29 Dec)** The build first kept the status and only flagged it, so code wouldn't undo what they were told. Byron turned that round: the most recent thing they tell us is the truth, and only a document or a recruiter's decision outweighs it.
 
 ## What would change it
 - If recruiters want to call qualified people before upload, add a toggle to show them in the queue.

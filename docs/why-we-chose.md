@@ -81,7 +81,7 @@
   - Splitting qualified from verified shows who still owes an upload.
   - A human confirms every rejection, as GDPR art. 22 expects.
 - **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
-- **An answer changed after the outcome (29 Dec, Byron to decide):** I chose to keep the status and flag it because a person signs off outcomes, so code shouldn't quietly undo what the candidate was told.
+- **The latest answer wins, after the outcome too (agreed 29 Dec):** I chose to work the outcome out again because the most recent thing they tell us is the truth, and a recruiter calling someone with no licence wastes both their time. A document we hold or a recruiter's decision outweighs it, so then it's only flagged. The first build only flagged every change.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -142,7 +142,8 @@
   - Licence rules and everyday words (coche vs carro, móvil vs celular) differ by country.
   - The number is free, early information.
   - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
-- **A bare postcode doesn't switch the country (29 Dec, Byron to review):** I chose to ask again because Spain and Mexico both use five digits, so one typo would have moved someone and wiped their answers. Naming a city or country still switches.
+- **"Which country do you want to work in?" (agreed 29 Dec):** I chose to ask when they give a place only the other country has because insisting on our guess is wrong, and switching on a typo would wipe their answers.
+- **Code writes the first question after a switch (agreed 29 Dec):** I chose pre-written wording because a live chat moved to Spain and then asked if they could work in Mexico. The model was following its own earlier messages, so it's also told about the change, and a check blocks the old country.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
 
@@ -151,8 +152,19 @@
 - **Because:**
   - A good candidate starting in two months shouldn't be lost, or called too early.
   - Only time-based blockers move automatically. "I'll have my A1 by March" gets a check-in, because it has to be proven.
+- **"Whenever" means as soon as possible (agreed 29 Dec):** I chose to take it as today, "whenever lol" included, because someone who says it is free to start, and asking again only slows them down.
 - **Would change if:** the client hires further ahead, for example for a new store opening.
 - **Detail:** [Start date decides "ready soon"](decisions/start-date-and-ready-soon.md)
+
+### A list of common short answers, read by code · Agreed
+- **I chose:** one config list of short answers and what they mean, per question and language. A whole-message match beats the model.
+- **Because:**
+  - The model read "None" and "cuando sea" differently from run to run. A fixed phrase should always mean the same thing.
+  - It only covers the question just asked, and only phrases with one possible meaning, so it can't guess.
+  - Anyone can read it and add to it without touching code.
+- **Not:** examples in the prompt alone (the model can still vary), or matching a phrase inside a longer message ("no, tengo dos años" contains "no").
+- **Would change if:** real chats show a listed phrase being used to mean something else.
+- **Detail:** [A list of common short answers](decisions/common-answers-list.md)
 
 ## Documents
 
@@ -266,6 +278,8 @@
 - **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
 - **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
+- **Saying "I didn't understand" (agreed 29 Dec):** I chose a pre-written line plus an example because a candidate who gets the same question twice should know why, and the model often skipped it.
+- **Two questions in one message (agreed 29 Dec):** I chose not to block it because it's rare, and counting question marks also blocks natural replies.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 
