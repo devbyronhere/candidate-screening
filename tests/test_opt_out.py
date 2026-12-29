@@ -11,16 +11,17 @@ from datetime import timedelta
 import pytest
 from sqlmodel import Session, select
 
-from conftest import ex
+from conftest import ex, make_settings
 from fakes import FakeGateway
 from screening.agent.common_answers import CommonAnswers, asks_to_stop
 from screening.agent.machine import Inbound
-from screening.agent.state import CandidateState
+from screening.agent.state import UNREAD_FLAG, CandidateState
 from screening.agent.wording import Wording
 from screening.conversation import handle_inbound, run_stored_turn, store_inbound
 from screening.models import Event
 from screening.stall_retry import STALL_FLAG, queue_interrupted
 from screening.store import candidates as store
+from test_after_the_outcome import _events
 from test_scheduler import NAME, PHONE, World, _to_qualified
 
 LOCALES = [("+34600000013", "es", "STOP"), ("+34600000013", "es", "Dame de baja, por favor"),
@@ -225,6 +226,127 @@ async def test_nobody_is_nudged_while_a_message_is_still_unread(engine, settings
     world.gateway = FakeGateway([ex(), ex(opt_out=True)])
     await world.inbound("¿Hay alguien?", "SM-last")
     assert world.state().progress.opted_out
+
+
+class OneBadMessage(FakeGateway):
+    """Reads everything except the messages it's told it can't."""
+
+    def __init__(self, *unreadable: str):
+        super().__init__()
+        self.unreadable = unreadable
+
+    async def extract(self, request, budget_seconds):
+        self.extractions = [None if request.message in self.unreadable else ex()]
+        return await super().extract(request, budget_seconds)
+
+    def times_read(self, text: str) -> int:
+        return sum(r.message == text for r in self.extract_requests)
+
+
+async def _tap(world: World, option: str, sid: str) -> None:
+    await handle_inbound(world.engine, phone=PHONE, inbound=Inbound(text="Sí", button_id=option),
+                         twilio_sid=sid, gateway=world.gateway, senders=world.senders,
+                         settings=world.settings, clock=world.clock)  # fmt: skip
+
+
+async def test_a_tap_on_an_old_button_does_not_lose_a_missed_opt_out(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    await world.say("Tengo 25", age_18_plus=True)
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    sent = len(world.outbound())
+    world.gateway = FakeGateway([ex(opt_out=True)])
+    await _tap(world, "age_18_plus:yes", "SM-old-tap")
+    assert world.state().progress.opted_out
+    assert world.pending() == []
+    await _silence_for_days(world)
+    assert _new_messages(world, sent) == [GOODBYE["es"]]
+
+
+@pytest.mark.parametrize("gave_up", [True, False], ids=["after-the-last-retry", "before-it"])
+async def test_a_recruiter_is_told_until_the_missed_message_is_read(engine, settings, gave_up):
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    if gave_up:
+        await world.wait(timedelta(hours=1))
+        assert world.state().flags == [STALL_FLAG]
+    world.gateway = OneBadMessage(LONG)
+    await world.inbound("¿Hola?", "SM-again")
+    assert UNREAD_FLAG in world.state().flags
+    world.gateway = FakeGateway([ex(), ex()])
+    await world.inbound("¿Hay alguien?", "SM-last")
+    assert not {UNREAD_FLAG, STALL_FLAG} & set(world.state().flags)
+    assert world.pending() != []
+
+
+async def test_a_longer_opt_out_then_stop_gets_one_goodbye(engine, settings):
+    """STOP lands while the longer one is being read, so that reply is dropped."""
+    world = World(engine, settings)
+    await world.start()
+    sent = len(world.outbound())
+    stop: list[int | None] = []
+
+    class StopArrives(FakeGateway):
+        async def extract(self, request, budget_seconds):
+            stop.append(store_inbound(engine, phone=PHONE, inbound=Inbound(text="STOP"),
+                                      twilio_sid="SM-stop", settings=settings,
+                                      clock=world.clock))  # fmt: skip
+            return await super().extract(request, budget_seconds)
+
+    world.gateway = StopArrives([ex(opt_out=True)])
+    await world.inbound(LONG, "SM-long")
+    assert _new_messages(world, sent) == []
+    assert stop[0] is not None
+    await run_stored_turn(engine, stop[0], gateway=world.gateway, senders=world.senders,
+                          settings=settings, clock=world.clock)  # fmt: skip
+    await _silence_for_days(world)
+    assert _new_messages(world, sent) == [GOODBYE["es"]]
+
+
+@pytest.mark.parametrize("tries", [1, 3])
+async def test_a_message_that_can_never_be_read_is_left_to_a_recruiter(engine, tries):
+    settings = make_settings(missed_message_max_tries=tries)
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    world.gateway = OneBadMessage(LONG)
+    for n in range(tries):
+        await world.inbound("¿Hola?", f"SM-{n}")
+        assert world.pending() == []
+        assert UNREAD_FLAG in world.state().flags
+    assert world.gateway.times_read(LONG) == tries
+    sent = len(world.outbound())
+    await _silence_for_days(world)
+    assert _new_messages(world, sent) == []  # it may have asked us to stop
+    await _tap(world, "full_name:yes", "SM-old-tap")  # says nothing we can read
+    assert world.pending() == []
+    await world.inbound("Sigo aquí", "SM-back")
+    assert world.gateway.times_read(LONG) == tries
+    assert world.pending() != []
+    assert UNREAD_FLAG in world.state().flags  # nobody has read it yet
+    [event] = _events(world, "missed_message_given_up")
+    assert event == {"tries": tries}
+
+
+async def test_each_missed_message_has_its_own_tries(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    await world.inbound("¿Cuánto se tarda?", "SM-fine")
+    world.gateway = OneBadMessage(LONG)
+    await world.inbound("¿Hola?", "SM-1")
+    await world.inbound("¿Hola?", "SM-2")
+    assert world.gateway.times_read("¿Cuánto se tarda?") == 1  # read once, so not again
+    assert world.gateway.times_read(LONG) == 2
+    world.gateway = FakeGateway([ex(), ex(opt_out=True)])
+    await world.inbound("¿Hola?", "SM-3")
+    assert world.state().progress.opted_out
+    assert UNREAD_FLAG not in world.state().flags
 
 
 async def test_no_nudge_goes_out_if_the_model_never_comes_back(engine, settings):

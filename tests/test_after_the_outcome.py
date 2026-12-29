@@ -215,7 +215,8 @@ def test_a_bare_yes_after_the_outcome_is_not_a_plan(settings, answer):
     chat = _qualified(settings)
     chat.say(licence_held=False)
     chat.say(plan_has_plan=False)
-    chat.say(text="sí", plan_has_plan=True, **answer)
+    # Not on the common answers list, which would drop the plan before the guard sees it.
+    chat.say(text="sí, me parece bien", plan_has_plan=True, **answer)
     assert chat.state.progress.plans == {"licence": PlanAnswer(has_plan=False)}
     assert chat.state.status == Status.NOT_ELIGIBLE
 

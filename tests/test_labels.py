@@ -6,7 +6,8 @@ from typing import get_args
 
 import pytest
 
-from screening.agent.state import GATES, Fields
+from screening.agent.machine import TO_CHECK_FLAG
+from screening.agent.state import GATES, UNREAD_FLAG, Fields
 from screening.agent.steps import CONFIRM_STEPS, FIELD_OF_STEP
 from screening.stall_retry import STALL_FLAG
 from screening.store.candidates import BLOCKED_FLAG, COST_LIMIT_FLAG
@@ -49,7 +50,9 @@ def test_every_field_and_question_that_can_be_flagged_has_a_label():
 
 
 def test_every_flag_the_app_sets_on_its_own_has_a_label():
-    assert {STALL_FLAG, BLOCKED_FLAG, COST_LIMIT_FLAG} <= set(FLAG_LABELS)
+    assert {STALL_FLAG, BLOCKED_FLAG, COST_LIMIT_FLAG, UNREAD_FLAG, TO_CHECK_FLAG} <= set(
+        FLAG_LABELS
+    )
 
 
 def test_no_label_shows_an_underscore():

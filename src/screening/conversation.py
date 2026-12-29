@@ -89,7 +89,7 @@ class _Loaded:
     history: list[HistoryMessage]
     previous_inbound_at: datetime | None
     held: frozenset[Gate]
-    missed: list[str]
+    missed: dict[int, str]
 
 
 async def handle_inbound(
@@ -284,9 +284,13 @@ async def _run_locked(
                     # Anything stored by now was written before they could read this question.
                     stored = store.transcript(session, loaded.candidate_id)
                     result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
-                if not result.unread:
-                    result.state.progress.read_up_to = message_id
+                if stopped:
+                    result.state.progress.goodbye_sent = False  # dropped, so STOP's turn says it
+                result.state.progress.read_up_to = message_id
                 store.save_state(session, row, result.state, settings, clock)
+                if len(result.state.progress.never_read) > len(before.progress.never_read):
+                    store.log_event(session, clock, "agent", "missed_message_given_up", row.id,
+                                    {"tries": settings.missed_message_max_tries})  # fmt: skip
                 log_changed_outcome(session, row, before, result.state, clock)
                 store.forget_pins(session, message)
             if sent is not None:
@@ -297,12 +301,10 @@ async def _run_locked(
             # Over the spend limit: flag it for a recruiter once, and carry on talking.
             store.check_cost_limit(session, row, settings, clock)
             # Every message opens a new window, so the plan starts again. A stalled turn gets
-            # none: the candidate is waiting on us, and its retries answer them. Nor does one with
-            # an earlier message still unread, since that may be the one asking us to stop.
+            # none: the candidate is waiting on us, and its retries answer them.
             assert row.last_inbound_at is not None
-            quiet = result.stalled or result.unread
-            plan = [] if quiet else plan_nudges(result.state, row.last_inbound_at, settings,
-                                                clock.now())  # fmt: skip
+            plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
+                                                         settings, clock.now())  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
@@ -360,7 +362,7 @@ def _load(
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
             held=held_gates(session, row),
-            missed=store.missed_before(session, message, state.progress.read_up_to or 0),
+            missed=store.missed_before(session, message, state.progress),
         )
 
 

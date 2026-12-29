@@ -72,6 +72,8 @@ FLAG_LABELS: dict[str, str] = {
     "insurance_not_sure": "Not sure: insurance",
     "message_blocked": "Message blocked, follow up",
     "system_stalled": "Reply got stuck, follow up",
+    "message_not_read": "A message wasn't read, check the chat",
+    "may_have_changed_an_answer": "May have changed an answer, check the chat",
     "cost_limit_reached": "Cost limit reached",
 }
 

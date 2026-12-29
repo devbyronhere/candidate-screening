@@ -74,6 +74,10 @@ class PlanAnswer(_Model):
     ready_by: date | None = None
 
 
+# A message of theirs that Claude hasn't been able to read, for a recruiter to look at.
+UNREAD_FLAG = "message_not_read"
+
+
 class ToldOutcome(_Model):
     """An outcome as the candidate heard it."""
 
@@ -125,8 +129,14 @@ class Progress(_Model):
     upload_link_sent: bool = False
     opted_out: bool = False
     goodbye_sent: bool = False  # the one reply they get after opting out
-    # Every message up to this stored id has been read for an opt-out, answered or not.
+    # Every message up to this stored id has been read for an opt-out, or is in ``unread_tries``:
+    # the ones no turn could read yet, by stored id, with how many later turns have tried.
     read_up_to: int | None = None
+    unread_tries: dict[int, int] = Field(default_factory=dict)
+    never_read: list[int] = Field(default_factory=list)  # given up on, for a recruiter to read
+    # We've just given up on one. It may have asked us to stop, so nothing goes out unprompted
+    # until they write something we can read.
+    wait_for_them: bool = False
 
 
 class MemoryItem(_Model):

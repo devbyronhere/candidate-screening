@@ -39,8 +39,9 @@ settings: [upload_reminder_hours]
 
 | They write | What happens |
 |---|---|
-| A change and a question: "Al final no tengo carnet, ¿pasa algo?" | The change is taken and the question is answered |
-| Only a question or a what-if | Nothing changes, whatever the model read. "Y si no tengo" is a what-if, "y sí, no tengo" isn't |
+| A change and a question: "Al final no tengo carnet, ¿pasa algo?", or "Ya no tengo carnet puedo seguir?" with no comma | The change is taken and the question is answered |
+| Only a question or a what-if: "Puedo seguir sin carnet, ¿verdad?" | Nothing changes, whatever the model read. "Y si no tengo" is a what-if, "y sí, no tengo" isn't |
+| It could be either: "Al final no tengo carnet, ¿verdad?" | Nothing changes. If the model read a new answer into it, a recruiter sees the flag `may_have_changed_an_answer` and reads the chat |
 | "Puedo empezar ya", weeks after "not now, too far off" | Compared with the outcome they were told, not one worked out again today. So they hear they qualify now |
 | A new postcode near other stores | They're asked which stores again. The same outcome afterwards isn't logged as a change |
 | A place in the other country | They're asked [which country](country-from-phone-number.md) they want, and nothing is wiped until they say |

@@ -39,7 +39,7 @@ Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative tim
 |---|---|
 | Stall | Extraction fails all the way: "give me a moment" goes out, the state isn't saved, no nudges are planned, and a `stall_retry` due row is written for `stalled_turn_retry_minutes[0]` after the stall (`stall_retry.py`, `conversation.py`) |
 | Retry | The scheduler tick reruns the stored message through `run_stored_turn`, with no holding message. If it works, the reply opens with "perdona la espera", the state is saved, nudges are planned again and `system_stalled` clears. If it fails, nothing is sent and the next delay gets a row |
-| Give up | After the last delay (1, 5, 15 minutes after the stall), the candidate gets the `system_stalled` flag and nothing more is scheduled. A later turn that works clears the flag |
+| Give up | After the last delay (1, 5, 15 minutes after the stall), the candidate gets the `system_stalled` flag and nothing more is scheduled. A later turn that works clears the flag. If that turn still can't read the earlier message, `message_not_read` takes its place ([STOP](logging-security-privacy.md#stop-works-without-claude-29-dec)) |
 | What the candidate hears | One line on give-up, in their language: "we're having a technical problem, a recruiter will message you" (`stall_gave_up` in fallbacks.yaml). **Final, Byron's call, 29 Dec 2026** |
 | No silence nudge | While a stalled turn waits for its retry, no nudge is planned: the stall clears the candidate's pending nudges, since they are waiting on us, not quiet. A retry that works plans nudges from its reply. After giving up there are none either; a recruiter takes over |
 | Newer message | Supersedes a waiting retry, so an old message is never answered after a new one |

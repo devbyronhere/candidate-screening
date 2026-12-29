@@ -6,3 +6,8 @@ stalled_turn_retry_minutes:
   value: [1, 5, 15]
   reason: Minutes after the stall at which the saved turn is retried; after the last one fails the candidate is flagged system_stalled for a recruiter. An empty list flags at once.
   decision: docs/decisions/model-timeouts-and-fallback.md
+
+missed_message_max_tries:
+  value: 3
+  reason: Later turns that try again to read a message nobody could, in case it asks us to stop. Enough to outlast a short outage. After that a recruiter reads it, so one bad message can't cost a call every turn or hold up the chat.
+  decision: docs/decisions/logging-security-privacy.md

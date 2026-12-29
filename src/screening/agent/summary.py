@@ -113,6 +113,10 @@ _ACT_ON = {
     "insurance_not_sure": "They aren't sure their insurance covers deliveries. Check the policy.",
     "answers_changed_after_outcome": "What they say now doesn't match a document we hold or a "
     "decision already made. Check which is right.",
+    "may_have_changed_an_answer": "Something they wrote after their outcome may change an answer. "
+    "Read the chat.",
+    "message_not_read": "We couldn't read one of their messages, and it may ask us to stop. Read "
+    "the chat before you write to them.",
     "message_blocked": "One of our messages was held back. Write to them.",
     "system_stalled": "We couldn't answer their last message. Write to them.",
 }  # fmt: skip

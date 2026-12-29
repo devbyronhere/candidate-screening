@@ -145,6 +145,7 @@ class Settings(_Frozen):
 
     # Stalled turns
     stalled_turn_retry_minutes: tuple[Annotated[float, Field(gt=0)], ...]
+    missed_message_max_tries: int = Field(ge=1)
 
     # Language and country
     default_language: Language

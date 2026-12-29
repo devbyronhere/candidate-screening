@@ -64,7 +64,12 @@ def plan_nudges(
 
     A message can reach us hours late (the catch-up job). A silence nudge that would already be
     due when we reply is counted from ``replied_at`` instead, or it would land right behind the
-    reply."""
+    reply.
+
+    None while a message of theirs is unread, or right after giving up on one: it may have asked us
+    to stop (docs/decisions/logging-security-privacy.md)."""
+    if state.progress.unread_tries or state.progress.wait_for_them:
+        return []
     current = stage(state)
     rules = settings.reprompt_enabled_by_stage.get(current) if current else None
     if rules is None:

@@ -18,7 +18,7 @@ from screening.agent.cost import cost_usd, over_limit
 from screening.agent.machine import message_shown
 from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, Progress
 from screening.agent.summary import summary_data, summary_text
 from screening.agent.turn import HistoryMessage, TurnResult
 from screening.clock import Clock
@@ -387,9 +387,9 @@ def turn_ran(session: Session, message_id: int) -> bool:
     return session.exec(query).first() is not None
 
 
-def missed_before(session: Session, message: Message, read_up_to: int) -> list[str]:
+def missed_before(session: Session, message: Message, progress: Progress) -> dict[int, str]:
     """What they typed before ``message`` that no turn could read, because each one stalled or
-    never ran, and that hasn't been read since. Oldest first."""
+    never ran, and that hasn't been read or given up on since. By id, oldest first."""
     read = select(TurnTrace.message_id).where(
         col(TurnTrace.message_id).is_not(None), col(TurnTrace.stalled).is_(False)
     )
@@ -399,13 +399,14 @@ def missed_before(session: Session, message: Message, read_up_to: int) -> list[s
             Message.candidate_id == message.candidate_id,
             Message.direction == "in",
             col(Message.id) < message.id,
-            col(Message.id) > read_up_to,
+            (col(Message.id) > (progress.read_up_to or 0))
+            | col(Message.id).in_(progress.unread_tries),
             col(Message.button_id).is_(None),
             col(Message.id).not_in(read),
         )
         .order_by(col(Message.id))
     ).all()
-    return [m.body for m in rows if m.body.strip()]
+    return {m.id: m.body for m in rows if m.id is not None and m.body.strip()}
 
 
 def unanswered_inbound(session: Session, since: datetime) -> list[Message]:
