@@ -75,7 +75,7 @@ upload_link_single_use:
 
 uploads_done_max_attempts:
   value: 3
-  reason: How many ticks may fail to carry the chat on after the last photo, a minute apart, before a recruiter gets a flag. Enough to get past a locked database.
+  reason: Most tries at carrying the chat on after the last photo, about a minute apart and the upload page's own included, before a recruiter gets a flag. Enough to get past a locked database.
   decision: docs/decisions/scheduler-in-app-due-items.md
 
 upload_reminder_hours:

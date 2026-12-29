@@ -24,6 +24,9 @@ from screening.settings import Settings
 PhotoProblem = Literal["empty", "too_big", "too_many_pixels", "not_a_photo"]
 
 _START_OF_SCAN = 0xDA
+# Many phones put a second picture in the file, for HDR or depth. Pillow calls that JPEG an MPO, and
+# opens the first one.
+_JPEGS = ("JPEG", "MPO")
 
 
 class PhotoRefused(Exception):
@@ -48,7 +51,7 @@ def clean_photo(data: bytes, settings: Settings) -> bytes:
         with Image.open(BytesIO(data), formats=settings.upload_allowed_types) as photo:
             # All from the file's header, before any of the picture is unpacked.
             most = settings.upload_max_megapixels
-            if photo.format != "JPEG" or _in_several_scans(photo, data):
+            if photo.format not in _JPEGS or _in_several_scans(photo, data):
                 most = min(most, settings.upload_max_megapixels_whole)
             if photo.width * photo.height > most * 1_000_000:
                 raise PhotoRefused("too_many_pixels")

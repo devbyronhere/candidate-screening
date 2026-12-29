@@ -8,10 +8,12 @@ import asyncio
 import logging
 import os
 import re
+import sqlite3
 import stat
 import struct
 import zlib
 from collections.abc import Iterator
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
@@ -25,13 +27,13 @@ from starlette.testclient import TestClient
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
-from screening import scheduler, storage
+from screening import after_upload, storage
 from screening.agent.documents import required_documents
 from screening.agent.machine import Inbound
 from screening.agent.state import CandidateState
 from screening.clock import FixedClock
 from screening.conversation import InboundResult, handle_inbound
-from screening.db import session_scope
+from screening.db import make_engine, session_scope
 from screening.models import Candidate, Document, DueItem, Event, Message, UploadLink
 from screening.photos import PhotoRefused, clean_photo
 from screening.scheduler import run_tick
@@ -288,16 +290,16 @@ async def test_carrying_on_is_tried_again_after_an_error_then_left_to_a_recruite
     app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
     with portal_client(app) as browser:
         send(browser, path, photo())
-    real, calls = scheduler.carry_on, 0
+    real, calls = after_upload.question_text, 0
 
-    async def sometimes(*args):
+    def sometimes(*args):
         nonlocal calls
         calls += 1
         if calls <= failures:
-            raise RuntimeError("database is locked")
-        return await real(*args)
+            raise RuntimeError("something broke")
+        return real(*args)
 
-    monkeypatch.setattr(scheduler, "carry_on", sometimes)
+    monkeypatch.setattr(after_upload, "question_text", sometimes)
     outcomes = []
     for _ in range(6):
         ticks = await run_tick(engine, upload_settings, clock, senders)
@@ -315,6 +317,77 @@ async def test_carrying_on_is_tried_again_after_an_error_then_left_to_a_recruite
         summary = store.get_summary(session, 1)
         assert summary is not None
         assert "Their photos are in" in summary.text
+    # They write anyway and get the times, so there's nothing left to chase.
+    monkeypatch.setattr(after_upload, "question_text", real)
+    result = await says(engine, upload_settings, clock, senders, "hola, ya las he subido")
+    assert result.step_id == "booking"
+    assert candidate(engine).flags == []
+
+
+async def test_a_locked_database_never_sends_the_call_times_twice(
+    engine, upload_settings, clock, senders
+):
+    """Someone else holds the database through the page's own try and two ticks. Nothing can be
+    saved, so nothing may be sent. Once it's free the times go out, once."""
+    quick = upload_settings.model_copy(update={"sqlite_busy_timeout_ms": 20})
+    path = qualified(engine, upload_settings, clock)
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
+    with portal_client(app) as browser:
+        send(browser, path, photo())
+    impatient = make_engine(quick, engine.url.render_as_string())
+    with closing(sqlite3.connect(engine.url.database, isolation_level=None)) as other:
+        other.execute("BEGIN IMMEDIATE")
+        await after_upload.carry_on_soon(impatient, 1, quick, clock, senders)
+        for _ in range(2):
+            ticks = await run_tick(impatient, quick, clock, senders)
+            assert [t.outcome for t in ticks if t.kind == "uploads_done"] == ["retry"]
+        assert senders.text.sent == []
+        other.execute("ROLLBACK")
+    for _ in range(3):
+        await run_tick(impatient, quick, clock, senders)
+    impatient.dispose()
+    assert len(senders.text.sent) == 1
+    assert "Responde con su número" in senders.text.sent[0].text
+    assert candidate(engine).status == "verified"
+
+
+async def test_a_message_that_went_is_never_sent_again_when_its_record_fails(
+    engine, upload_settings, clock, senders, monkeypatch
+):
+    path = qualified(engine, upload_settings, clock)
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
+    with portal_client(app) as browser:
+        send(browser, path, photo())
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(store, "record_delivery", broken)
+    for _ in range(3):
+        await run_tick(engine, upload_settings, clock, senders)
+    assert len(senders.text.sent) == 1
+    assert candidate(engine).flags == []
+
+
+async def test_every_try_counts_even_when_giving_up_cant_be_saved(
+    engine, upload_settings, clock, senders, monkeypatch
+):
+    path = qualified(engine, upload_settings, clock)
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)  # no senders
+    with portal_client(app) as browser:
+        send(browser, path, photo())
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database is locked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "save_state", broken)
+        for _ in range(upload_settings.uploads_done_max_attempts + 1):
+            await run_tick(engine, upload_settings, clock, senders)
+    ticks = await run_tick(engine, upload_settings, clock, senders)
+    assert [t.outcome for t in ticks if t.kind == "uploads_done"] == ["error"]
+    assert candidate(engine).flags == ["uploads_done_failed"]
+    assert senders.text.sent == []
 
 
 def test_someone_who_said_stop_gets_no_message(engine, upload_settings, clock, senders, phone):
@@ -654,11 +727,36 @@ def test_a_normal_phone_photo_up_to_50_megapixels_works(upload_settings, size):
         assert image.width <= image.height
 
 
-def test_too_many_pixels_is_not_called_too_many_megabytes(engine, upload_settings, clock, phone):
+def two_pictures_in_one(size: tuple[int, int]) -> bytes:
+    """The JPEG many phones write, with a small second picture for HDR or depth."""
+    out = BytesIO()
+    second = Image.new("RGB", (size[0] // 4, size[1] // 4), "blue")
+    Image.new("RGB", size, "grey").save(out, "MPO", save_all=True, append_images=[second])
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("size", [(4032, 3024), (5712, 4284), (8064, 6048)])
+def test_a_phone_photo_with_a_second_picture_inside_works_and_loses_it(upload_settings, size):
+    data = two_pictures_in_one(size)
+    with Image.open(BytesIO(data)) as before:
+        assert before.format == "MPO"
+    clean = clean_photo(data, upload_settings)
+    with Image.open(BytesIO(clean)) as image:
+        assert (image.format, getattr(image, "n_frames", 1)) == ("JPEG", 1)
+        assert max(image.size) <= upload_settings.upload_photo_max_side_px
+        assert image.getpixel((9, 9)) == (128, 128, 128)
+    with pytest.raises(PhotoRefused, match="too_many_pixels"):
+        clean_photo(two_pictures_in_one((9248, 6936)), upload_settings)
+
+
+def test_too_many_pixels_says_what_really_helps(engine, upload_settings, clock, phone):
+    """Not a new photo, which the same camera makes just as big, and not megabytes."""
     path = qualified(engine, upload_settings, clock)
     answer = send(phone, path, png_bomb())
     assert answer.status_code == 422
     assert "resolución" in answer.text
+    assert "captura de pantalla" in answer.text
+    assert clean_photo(flat((1440, 3200), "PNG"), upload_settings)  # a big phone's screenshot
     assert 'role="alert">Esa foto pesa' not in answer.text
 
 

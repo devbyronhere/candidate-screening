@@ -122,7 +122,7 @@ Every setting named so far:
 | `upload_photo_max_side_px` | 2,400 | Judgment | Longest side of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
 | `upload_jpeg_quality` | 85 | Judgment | Quality of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
 | `upload_max_parallel` | 1 | Evidence (measured 29 Dec) | Photos opened at once, the rest wait; the worst one takes 215 MB (added in the build, [upload storage](document-upload-storage.md)) |
-| `uploads_done_max_attempts` | 3 | Judgment | Tries at carrying the chat on after the last photo, a minute apart, before a recruiter gets a flag (added in the build, [scheduler](scheduler-in-app-due-items.md)) |
+| `uploads_done_max_attempts` | 3 | Judgment | Tries at carrying the chat on after the last photo, about a minute apart and the upload page's own included, before a recruiter gets a flag (added in the build, [scheduler](scheduler-in-app-due-items.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders ([upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then ([upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |

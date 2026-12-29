@@ -64,8 +64,6 @@ from screening.vocab import UTILITY
 
 log = logging.getLogger(__name__)
 
-UPLOADS_DONE_FAILED_FLAG = "uploads_done_failed"
-
 # One tick at a time in this process: the interval job and a test clock jump can otherwise
 # overlap and pick up the same row.
 _tick_lock = asyncio.Lock()
@@ -114,6 +112,7 @@ async def _run_item(
     now: datetime,
     gateway: ModelGateway | None,
 ) -> TickOutcome | None:
+    kind, candidate_id = "", None
     try:
         with session_scope(engine) as session:
             item = due.get_open(session, item_id)
@@ -136,31 +135,17 @@ async def _run_item(
         async with phone_lock(phone):
             return await send(engine, item_id, settings, clock, senders, now)
     except Exception as exc:
-        # Mark it done so a broken row can't fail every minute. The type and the row id only: an
-        # error's text can quote the message it was sending.
+        # The type and the row id only: an error's text can quote the message it was sending.
         log.error("due item %s failed: %s", item_id, type(exc).__name__)
-        if (again := _try_again(engine, item_id, settings, clock)) is not None:
-            return again
-        return _finish(engine, item_id, clock, now, "error")
-
-
-def _try_again(
-    engine: Engine, item_id: int, settings: Settings, clock: Clock
-) -> TickOutcome | None:
-    """Leave an uploads_done row due after an error, for the next tick: losing it would strand
-    someone who did everything we asked. After ``uploads_done_max_attempts`` a recruiter gets a
-    flag instead. None means the row is to be closed, as any other kind is at once."""
-    with session_scope(engine) as session:
-        item = due.get_open(session, item_id)
-        if item is None or item.kind != due.UPLOADS_DONE or item.candidate_id is None:
+        if kind == due.UPLOADS_DONE:
+            # Left due: losing it would strand someone who did everything we asked. It counts its
+            # own tries and closes itself (screening.after_upload).
+            return TickOutcome(item_id, kind, candidate_id, "retry")
+        try:  # Closed, so a broken row can't fail every minute.
+            return _finish(engine, item_id, clock, now, "error")
+        except Exception as again:  # a locked database, say, which mustn't stop the other rows
+            log.error("due item %s could not be closed: %s", item_id, type(again).__name__)
             return None
-        if due.count_failure(session, item) < settings.uploads_done_max_attempts:
-            return TickOutcome(item_id, item.kind, item.candidate_id, "retry")
-        row = store.get_candidate(session, item.candidate_id)
-        state = CandidateState.model_validate(row.state)
-        state.add_flag(UPLOADS_DONE_FAILED_FLAG)
-        store.save_state(session, row, state, settings, clock)
-        return None
 
 
 async def _send_nudge(

@@ -75,7 +75,7 @@ About 1 to 2 days (Judgment), best done together with the [webhook](twilio-webho
 - The inbound catch-up, every `inbound_reconcile_minutes` (5) and on start-up ([webhook](twilio-webhook-ack-then-reply.md)). Built 29 Dec as its own loop inside the app rather than a due row: it needs no row, no test clock and no candidate lock, and it starts and stops with the app like the tick does.
 - Twilio send retries at 5 min, 30 min and 2 h. The 10 s and 1 min retries are too fine for a 60 s tick, so they run inside the background turn.
 
-**The one row that's tried again (29 Dec, default taken, Byron to review):** `uploads_done`, which carries the chat on after the last photo. A lost nudge costs one message, but losing this one would leave someone with all their photos in and no call. If it fails, it stays open and the next tick tries again, `uploads_done_max_attempts` (3) times. Then a recruiter gets a flag.
+**The one row that's tried again (29 Dec, default taken, Byron to review):** `uploads_done`, which carries the chat on after the last photo. A lost nudge costs one message, but losing this one would leave someone with all their photos in and no call. If it fails, it stays open and the next tick tries again, up to `uploads_done_max_attempts` (3) tries, the upload page's own included. Then a recruiter gets a flag, which clears once times are offered. Each try is counted and saved before anything is sent, so a locked database can't send the list twice.
 
 **Since the test clock design (28 Dec):** a [test clock](sender-interface-and-simulated-templates.md) jump runs a tick at once, so anything now due fires straight away. **Next event** reads the earliest open row in the due-items table and jumps to its time. Jumps go forward only.
 

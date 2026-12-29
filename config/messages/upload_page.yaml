@@ -43,9 +43,10 @@ problem.too_big:
   es-MX: "Esa foto pesa demasiado. El máximo son {max_mb} MB. Intenta tomar una nueva."
   en: "That photo is too big. The limit is {max_mb} MB. Try taking a new one."
 problem.too_many_pixels:
-  es: "Esa foto tiene demasiada resolución. Haz una nueva con la cámara del móvil."
-  es-MX: "Esa foto tiene demasiada resolución. Toma una nueva con la cámara del celular."
-  en: "That photo's resolution is too high. Take a new one with your phone's camera."
+  # A new photo from the same camera would be just as big. A screenshot of it never is.
+  es: "Esa foto tiene demasiada resolución. Ábrela en el móvil, haz una captura de pantalla y sube la captura."
+  es-MX: "Esa foto tiene demasiada resolución. Ábrela en el celular, toma una captura de pantalla y sube la captura."
+  en: "That photo's resolution is too high. Open it on your phone, take a screenshot and upload that instead."
 # The form came from an old session, so nothing was saved.
 problem.not_sent:
   es: "Esa foto no se ha guardado. Vuelve a la página y prueba otra vez."
