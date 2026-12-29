@@ -31,7 +31,7 @@ SENT_VIA_LABELS: dict[str, str] = {
 # What the candidate heard after a sign-off, by ``SignOff.notice``. A notice that failed or was cut
 # off has its own wording in _sign_off.html.
 NOTICE_LABELS: dict[str, str] = {
-    "sent": "Told on WhatsApp",
+    "sent": "Sent on WhatsApp",
     "recorded": "Message recorded, not sent: no WhatsApp account is connected",
     "simulated": "Simulated template, logged and not delivered",
     "sample": "Sample, not sent: this candidate is made up",
@@ -87,6 +87,8 @@ FLAG_LABELS: dict[str, str] = {
     "system_stalled": "Reply got stuck, follow up",
     "cost_limit_reached": "Cost limit reached",
     "answers_changed_after_outcome": "Changed their answers",
+    "wrote_after_notice": "Wrote after the message",
+    "asked_after_notice": "Asked about the decision",
 }
 
 # Flags about one field, stored as ``reasked:start_date``.
@@ -177,7 +179,9 @@ def _spoken_answers(answers: dict[str, Any]) -> dict[str, str]:
         return value_label(value).lower() if value not in (None, "") else "not given"
 
     def owned(has: bool | None, which: str | None) -> str:
-        return which or ("none" if has is False else "not given")
+        if which:
+            return which
+        return "not given" if has is None else "yes, type not given" if has else "none"
 
     vehicle = answers.get("vehicle_type")
     licence, years = answers.get("licence_class"), answers.get("licence_years_held")

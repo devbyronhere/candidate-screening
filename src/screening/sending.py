@@ -26,6 +26,12 @@ log = logging.getLogger(__name__)
 # How our templates write a placeholder. Nothing we send has a reason to look like this.
 _UNFILLED_RE = re.compile(r"\{[a-z_]{1,40}\}")
 
+
+def has_gap(text: str) -> bool:
+    """Whether a message still has a placeholder nothing filled in."""
+    return _UNFILLED_RE.search(text) is not None
+
+
 # "unknown": the connection dropped halfway, so it may have gone. Only a sign-off tells it apart
 # from "failed", since only a rejection is worth a person checking.
 SendStatus = Literal["sent", "simulated", "recorded", "sample", "failed", "unknown"]

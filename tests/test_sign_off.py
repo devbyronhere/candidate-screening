@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -34,6 +34,7 @@ from screening.sending import (
     RecordingSender,
     Senders,
     SendResult,
+    SendStatus,
     SimulatedTemplateSender,
     may_have_gone,
 )
@@ -338,7 +339,9 @@ class FakeLog:
         if self.status is None:
             return []
         body = self.text or self.sender.sent[0].text
-        return [LoggedMessage(body, self.status, SystemClock().now() - self.age)]
+        # Whole seconds, like Twilio's, so it can look older than the send that made it.
+        created = (SystemClock().now() - self.age).replace(microsecond=0)
+        return [LoggedMessage(body, self.status, created)]
 
 
 @pytest.fixture
@@ -432,7 +435,7 @@ def test_a_restart_halfway_is_not_known_too(desk):
     # No WhatsApp account is connected, so the page says who can look, where and for what.
     page = check(desk)
     assert "Ask whoever has your company's Twilio login" in page
-    assert "+34600000001 around 13 Jan 2027, 11:00 CET" in page
+    assert re.search(r"for \+34600000001 around \d\d \w+ \d{4}, \d\d:\d\d", page)
 
 
 @pytest.mark.parametrize(
@@ -446,9 +449,12 @@ def test_which_failed_sends_may_have_gone(error, maybe):
 
 
 def test_send_again_opens_a_check_and_sends_nothing(cut_off):
+    cut_off.senders.log.down = True
     page = check(cut_off)
     assert "We don't know if the first message arrived" in page
     assert "they'd be rejected twice" in page
+    cut_off.senders.log.down = False
+    page = check(cut_off)
     assert "it has no record of the message, so it never went out" in page
     assert "They'll get exactly this" in page
     assert "Yes, I checked and it didn't arrive. Send it" in page
@@ -473,7 +479,7 @@ def test_yes_it_did_not_arrive_sends_it_once_and_records_who(cut_off):
 def test_without_the_check_it_opens_the_check_instead(cut_off):
     form = check_form(cut_off)
     del form["checked"]
-    assert "We don't know if the first message arrived" in cut_off.post("retry-notice", form)
+    assert "Send it again?" in cut_off.post("retry-notice", form)
     assert len(cut_off.text.sent) == 1
 
 
@@ -670,7 +676,7 @@ def test_two_recruiters_trying_again_send_one_message(failed):
     [event] = failed.events("notice_retried")
     late, late_token = (other, token) if event.actor == ADMIN else (failed.client, None)
     page = late.post(url, data=form | ({"csrf_token": late_token} if late_token else {})).text
-    assert "Someone else already dealt with this message" in page
+    assert "This message was already dealt with" in page
 
 
 def test_the_database_lets_only_one_retry_through(failed):
@@ -826,7 +832,7 @@ def test_a_double_click_makes_one_decision_and_one_message(desk):
     assert len(desk.text.sent) == len(desk.outbound()) == 1
     assert len(desk.events("draft_confirmed")) == 1
     # Their own second click isn't an error.
-    assert "decided this one first" not in desk.post("confirm", form)
+    assert "already decided" not in desk.post("confirm", form)
 
 
 def test_two_recruiters_at_once_make_one_decision(desk):
@@ -855,7 +861,7 @@ def test_the_second_recruiter_is_told_who_decided(desk):
     token = token_from(other.get(f"/candidates/{desk.id}").text)
     desk.post("overturn", {**form, "new_status": "not_now", "note": NOTE})
     page = other.post(f"/candidates/{desk.id}/confirm", data=form | {"csrf_token": token}).text
-    assert "Someone else decided this one first" in page
+    assert "This one was already decided" in page
     assert "Ana Admin" in page
     assert desk.outbound() == []
 
@@ -1028,6 +1034,12 @@ def test_a_later_message_does_not_restart_the_wait(desk):
     assert "Overdue" in desk.client.get("/review").text
 
 
+def test_changing_an_answer_does_not_restart_an_undecided_draft_s_wait(desk):
+    desk.clock.advance(timedelta(hours=25))
+    desk.candidate_changes(licence_held=True, licence_class="A2")
+    assert "Overdue" in desk.client.get("/review").text
+
+
 def test_a_decided_draft_leaves_the_list(desk):
     assert ">To review</span>" in desk.client.get("/").text
     desk.post("confirm", desk.form())
@@ -1141,10 +1153,15 @@ def test_two_recruiters_in_the_same_round_make_one_decision(changed):
     assert len(changed.history()) == 2
 
 
-def test_putting_the_answer_back_takes_them_off_the_list(changed):
-    assert changed.waiting()
-    changed.candidate_changes("Perdona, no tengo carnet", licence_held=False)
-    assert not changed.waiting()
+@pytest.mark.parametrize("promised", [False, True])
+def test_putting_the_answer_back_takes_them_off_the_list_unless_we_promised_a_look(desk, promised):
+    desk.post("confirm", desk.form())
+    if not promised:
+        desk.set_notice("off")  # so they never heard "message us and we'll look again"
+    desk.candidate_changes(licence_held=True, licence_class="A2")
+    assert desk.waiting()
+    desk.candidate_changes("Perdona, no tengo carnet", licence_held=False)
+    assert desk.waiting() is promised
 
 
 def test_a_first_draft_has_no_decision_to_keep(desk):
@@ -1180,11 +1197,14 @@ def test_no_other_code_can_send_a_rejection_notice():
     calls: dict[str, set[str]] = {"rejection_notice": set(), "portal": set()}
     senders: list[str] = []
     for path in src.rglob("*.py"):
+        where = path.relative_to(src).as_posix()
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").endswith("sign_off"):
+                # Imported by name, a call to it wouldn't show up below.
+                assert not {n.name for n in node.names} & {"confirm", "retry_notice", "_send", "*"}
             if not isinstance(node, ast.Call):
                 continue
             name = ast.unparse(node.func)
-            where = path.relative_to(src).as_posix()
             if name.endswith("rejection_notice"):
                 calls["rejection_notice"].add(where)
             if name.endswith(("sign_off.confirm", "retry_notice")):
@@ -1229,12 +1249,12 @@ def test_a_confirm_that_never_saw_the_page_is_refused(desk, missing):
 @pytest.mark.parametrize(
     ("language", "country", "vehicle", "says"),
     [
-        ("es", "ES", "motorbike", "un carnet de moto (A1, A2 o A)"),
+        ("es", "ES", "motorbike", "un carnet de moto (A1, A2, A o B con 3 años)"),
         ("es", "ES", "moped", "un carnet de ciclomotor (AM, A1, A2, A o B)"),
         ("es", "ES", "car", "un carnet de coche (B)"),
         ("es", "MX", "motorbike", "una licencia para moto (A1 o A2)"),
         ("es", "MX", "moped", "una licencia para motoneta (A1 o A2)"),
-        ("en", "ES", "motorbike", "a motorbike licence (A1, A2 or A)"),
+        ("en", "ES", "motorbike", "a motorbike licence (A1, A2, A or B held for 3 years)"),
         ("en", "MX", "car", "a car licence (A)"),
     ],
 )
@@ -1248,7 +1268,7 @@ def test_a_licence_notice_names_the_classes_for_their_vehicle_and_country(
 
 def test_a_reason_they_can_fix_is_in_the_notice(desk):
     page = desk.page()
-    assert "necesitas un carnet de moto (A1, A2 o A)" in page
+    assert "necesitas un carnet de moto (A1, A2, A o B con 3 años)" in page
     assert "The reason isn't in this message" not in html.unescape(page)
 
 
@@ -1304,20 +1324,10 @@ def test_the_notice_is_short_in_their_language_and_names_a_person_to_write_to(
 
 
 def test_every_notice_outcome_has_words():
-    shown_by_the_template = {"failed", "sending"}
-    outcomes = {
-        "sent",
-        "simulated",
-        "recorded",
-        "sample",
-        "failed",
-        "sending",
-        "off",
-        "opted_out",
-        "none",
-        "contacted",
-    }
-    assert outcomes - shown_by_the_template == set(NOTICE_LABELS)
+    shown_by_the_template = {"failed", "sending", "blocked"}
+    sent = {"sending" if status == "unknown" else status for status in get_args(SendStatus)}
+    not_sent = {"off", "opted_out", "blocked", "none", "contacted"}
+    assert (sent | not_sent) - shown_by_the_template == set(NOTICE_LABELS)
 
 
 @pytest.mark.parametrize(

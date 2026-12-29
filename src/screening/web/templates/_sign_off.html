@@ -9,6 +9,7 @@
 {%- endmacro %}
 {% macro notice_result(status) -%}
 {% if status == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told.
+      {%- elif status == "blocked" %}<span class="badge failed">Not sent</span> The message had a gap in it that our app should have filled in, so it was held back. They haven't been told.
       {%- elif status == "sending" %}<span class="badge unknown">Not known</span> We don't know if this message arrived, because the send was cut off halfway. The transcript here can't show it either way. Check before you contact them or send it again, so they aren't rejected twice.
       {%- else %}{{ status | notice_label }}
       {%- endif %}
@@ -41,12 +42,12 @@
 {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
 {% if review and review.open %}
   <header>
-    <strong>{% if review.open.again %}Changed their answers{% else %}Draft: not eligible{% endif %}</strong>
+    <strong>{% if review.open.again %}{{ review.back }}{% else %}Draft: not eligible{% endif %}</strong>
     <span class="muted">Waiting {{ review.waiting }}</span>
     {% if review.overdue %}<span class="badge overdue">Overdue</span>{% endif %}
   </header>
-  {% if review.open.again %}
-  <p class="muted">They changed this after the last decision:</p>
+  {% if review.open.changed or review.changes %}
+  <p class="muted">They changed this after the {{ "last decision" if review.open.again else "draft" }}:</p>
   <ul class="changes">
     {% for change in review.changes %}
     <li>{{ change }}</li>
@@ -54,7 +55,12 @@
     <li>None of the answers below, so check their last messages.</li>
     {% endfor %}
   </ul>
-  {% else %}
+  {% elif review.open.again %}
+  <p>They wrote back after we told them, and none of their answers changed. Read their last messages in the transcript.</p>
+  {% endif %}
+  {% if not review.open.again and not review.reasons %}
+  <p><strong>Nothing in their answers rules them out any more,</strong> so there's nothing to confirm. Move them on below. <span class="muted">Nobody has told them yet.</span></p>
+  {% elif not review.open.again %}
   <p>
     <strong>Why:</strong> {{ review.reasons | map("humanise") | join(", ") }}.
     <span class="muted">Nobody has told them yet.</span>

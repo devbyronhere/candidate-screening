@@ -272,6 +272,19 @@ licence_for:
   moped: {es: "ciclomotor", es-MX: "motoneta", en: "moped"}
   motorbike: {es: "moto", en: "motorbike"}
   car: {es: "coche", es-MX: "carro", en: "car"}
+# The last of the classes where a B only counts once held for long enough (a motorbike in Spain).
+licence_b_with_years:
+  es: "B con {years} años"
+  en: "B held for {years} years"
+# When they write back after that notice. It said we'd look again, so the first line goes once and a
+# recruiter really is told. The second answers a question, such as "why?", which the chat can't.
+after_notice.look_again:
+  es: "Gracias por escribirnos. Un reclutador volverá a mirar tu solicitud."
+  es-MX: "Gracias por escribirnos. Un reclutador va a revisar tu solicitud otra vez."
+  en: "Thanks for writing. A recruiter will look at your application again."
+after_notice.contact:
+  es: "Si tienes dudas sobre la decisión, escribe a {contact} y te responderá una persona."
+  en: "If you have questions about the decision, write to {contact} and a person will reply."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."

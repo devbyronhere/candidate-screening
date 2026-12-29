@@ -81,6 +81,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Without the decisions, everyone already rejected would look like a draft nobody has told, and
+    # could be rejected a second time.
+    decisions = sa.select(sa.func.count()).select_from(sa.table("sign_off"))
+    if op.get_bind().execute(decisions).scalar():
+        raise RuntimeError(
+            "sign_off holds recruiter decisions, so this migration can't be undone. "
+            "Go back to a backup instead."
+        )
     with op.batch_alter_table("candidate", schema=None) as batch_op:
         batch_op.drop_column("is_sample")
         batch_op.drop_column("waiting_since")

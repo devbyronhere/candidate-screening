@@ -209,6 +209,7 @@
 - **The reason in the notice (29 Dec):** I chose to say why only for a licence, vehicle or insurance, because they can fix those and come back. Age, right to work and mixed cases are sensitive or need a conversation, so a person explains. A lawyer should check the wording before real use.
 - **Deciding again (29 Dec):** I chose to send someone who changes an answer after a decision back to the recruiter because a person made the last call, so a person makes the next one. Every decision stays in the history.
 - **A notice that fails (29 Dec):** I chose a Try again button over automatic retries because every notice should follow a person's click. They stay in To review until they've been told, so nobody is forgotten.
+- **Writing back after the notice (29 Dec, Byron to confirm):** I chose to send them back to a recruiter whatever they write, because the notice promises we'll look again. Only STOP, "ok" and "thanks" don't.
 - **A notice that was cut off (29 Dec):** I chose a check before sending again because it may have arrived, and nobody should be rejected twice. We ask Twilio's log because our own transcript can't show it.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)

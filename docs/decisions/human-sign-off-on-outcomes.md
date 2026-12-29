@@ -1,10 +1,10 @@
 ---
 title: A person signs off on every negative outcome
 status: agreed
-date: 2026-12-26
+date: 2026-12-29
 basis: Evidence
 backed_by: [../investigations/legal-ai-act-gdpr-mexico-incentives.md]
-settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_contact_email, notice_lookup_slack_seconds, recruiter_nudges, recruiter_nudge_recipients]
+settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_contact_email, acknowledgement_words, notice_lookup_slack_seconds, recruiter_nudges, recruiter_nudge_recipients]
 ---
 # A person signs off on every negative outcome
 
@@ -71,16 +71,31 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 |---|---|
 | Delivered, or accepted and on its way | **It arrived**. Sending again isn't offered |
 | Failed, or it never got it | **Yes, I checked and it didn't arrive. Send it** |
-| No clear answer (Twilio is down, or no account is connected) | Either one, after asking whoever has the Twilio login. The page says where to look and for which number |
+| No clear answer on any try (Twilio is down, or no account is connected) | Either one, after asking whoever has the Twilio login. The page says where to look and for which number |
 
 - **It arrived** counts the notice as sent, sends nothing and takes them off To review.
 - Twilio is asked again on the click, and the same refusals apply as for Try again. The page shows who did what and when.
+- The lookup covers every try of that notice, not only the last one, since an earlier one may have got there unseen. A clear failure after a cut-off try stays "Not known" for the same reason.
 - How we got here: at first "Not known" had no button and said to check the transcript. Byron chose a button with a check in between, since a recruiter needs a way to finish the case.
+
+**When they write back after the notice** (defaults taken, Byron to confirm the wording)
+
+| They write | What they hear | What the recruiter sees |
+|---|---|---|
+| Anything new, such as "I have an A2 now" | Once: a recruiter will look at your application again | Back in To review, "Wrote after the message" or "Changed their answers" |
+| A question, such as "why?" | Every time: the contact address, where a person replies | Back in To review, "Asked about the decision" |
+| STOP, or only "ok" or "thanks" (`acknowledgement_words`) | The usual short reply | Nothing |
+
+- Why: the notice says "message us and we'll look again", so that has to be true whatever they write. The chat can't explain a decision, so it never says a recruiter will answer there.
+
+**When a draft's answers change before anyone decides**
+- The page shows the old and new value, and the reason that applies now.
+- If nothing rules them out any more, there's no Confirm. The recruiter moves them on.
 
 ## What's built (29 Dec)
 **TL;DR:** everything in the section above, plus confirming and overturning each not eligible draft in the portal. The daily nudge and the not now batch aren't built.
 
-- **To review tab:** a count, every waiting draft, everyone who changed an answer after a decision and everyone whose notice failed or was cut off, longest wait first, marked overdue after `rejection_confirm_target_hours`.
+- **To review tab:** a count, every waiting draft, everyone who changed an answer or wrote back after a decision and everyone whose notice failed or was cut off, longest wait first, marked overdue after `rejection_confirm_target_hours`.
 - **Confirm** shows the exact message and how it will go, then sends it. With `send_rejection_notices` off, or after a STOP, the decision is saved and nothing goes.
 - **Overturn** moves them to qualified or not now, needs a reason, and sends nothing.
 - **Who decided, when, what and why** is saved in the `sign_off` table, a row per decision, and shown on the page. One decision per round, whoever clicks.

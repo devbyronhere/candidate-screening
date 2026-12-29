@@ -2,8 +2,8 @@
 (docs/decisions/human-sign-off-on-outcomes.md).
 
 Three kinds wait: a not eligible draft nobody has decided on, someone a recruiter did decide on who
-changed an answer since, and someone whose notice failed or was cut off, so they may not know. Each
-decision is one ``sign_off`` row, numbered by ``round``."""
+changed an answer or wrote back to the notice since, and someone whose notice didn't clearly go, so
+they may not know. Each decision is one ``sign_off`` row, numbered by ``round``."""
 
 from __future__ import annotations
 
@@ -20,9 +20,17 @@ from screening.agent.machine import OUTCOME_CHANGED_FLAG
 from screening.models import Candidate, Event, Message, SignOff
 from screening.vocab import Status
 
-# A notice nobody can say arrived: it failed, or it was cut off and may have gone ("sending").
+# A notice nobody can say arrived: it failed, it was held back for a gap in its text, or it was cut
+# off and may have gone ("sending").
 NOT_KNOWN = "sending"
-UNSETTLED = ("failed", NOT_KNOWN)
+UNSETTLED = ("failed", "blocked", NOT_KNOWN)
+# One that went, as far as we know, or a recruiter told them.
+TOLD = ("sent", "simulated", "recorded", "sample", "contacted")
+
+# They wrote back after the notice, or asked something about it. With a changed answer, what brings
+# someone back after a decision. The next decision clears them all.
+WROTE_FLAG, ASKED_FLAG = "wrote_after_notice", "asked_after_notice"
+REVIEW_FLAGS = (OUTCOME_CHANGED_FLAG, WROTE_FLAG, ASKED_FLAG)
 
 # Event kinds about a notice: a send starting and its result, then what a recruiter did about one
 # that didn't clearly go: sent it again, told the candidate themselves, or found it had arrived.
@@ -101,23 +109,44 @@ def claim_notice(session: Session, decision_id: int, was: str, notice: str) -> b
     return claimed.rowcount == 1
 
 
+def _standing(session: Session, candidate_id: int) -> SignOff | None:
+    """The decision that counts now. Keeping a decision doesn't replace it, a new one does."""
+    replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
+    return replacing[-1] if replacing else None
+
+
 def untold(session: Session, candidate_id: int) -> SignOff | None:
-    """The standing not eligible decision whose notice failed or was cut off, so the candidate may
-    not know. None while it's still being sent. Keeping a decision doesn't replace it, a new one
-    does."""
+    """The standing not eligible decision whose notice didn't clearly go, so the candidate may not
+    know. None while it's still being sent."""
     if is_sending(candidate_id):
         return None
-    replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
-    if replacing and replacing[-1].notice in UNSETTLED:
-        return replacing[-1]
-    return None
+    standing = _standing(session, candidate_id)
+    return standing if standing is not None and standing.notice in UNSETTLED else None
 
 
-def last_send(session: Session, candidate_id: int, decision_id: int) -> Event | None:
-    """The latest time this decision's notice was handed to a sender."""
+def heard_no(session: Session, candidate_id: int) -> bool:
+    """Whether they're not eligible by a recruiter's decision, and have been told."""
+    standing = _standing(session, candidate_id)
+    return standing is not None and standing.notice in TOLD
+
+
+def sends(session: Session, candidate_id: int, decision_id: int | None) -> list[Event]:
+    """Every time this decision's notice was handed to a sender, oldest first."""
     query = select(Event).where(Event.candidate_id == candidate_id, Event.kind == NOTICE_SENDING)
-    started = session.exec(query.order_by(col(Event.id).desc())).all()
-    return next((e for e in started if e.detail["decision"] == decision_id), None)
+    started = session.exec(query.order_by(col(Event.id))).all()
+    return [e for e in started if e.detail["decision"] == decision_id]
+
+
+def was_cut_off(session: Session, candidate_id: int, decision_id: int) -> bool:
+    """Whether an earlier try of this notice may have gone. Call it while a send is running, before
+    its result is logged: any other try with no result was cut off by a restart."""
+    results = [
+        e.detail["status"]
+        for e in notice_events(session, candidate_id)
+        if e.kind == NOTICE_SENT and e.detail["decision"] == decision_id
+    ]
+    earlier = len(sends(session, candidate_id, decision_id)) - 1
+    return NOT_KNOWN in results or earlier > len(results)
 
 
 def notice_events(session: Session, candidate_id: int) -> list[Event]:
@@ -149,11 +178,10 @@ def _is_untold() -> Any:
 
 def _needs_decision() -> Any:
     decided = select(SignOff.id).where(SignOff.candidate_id == Candidate.id).exists()
-    changed = sa.cast(col(Candidate.flags), sa.String).contains(
-        f'"{OUTCOME_CHANGED_FLAG}"', autoescape=True
-    )
+    flags = sa.cast(col(Candidate.flags), sa.String)
+    back = sa.or_(*(flags.contains(f'"{flag}"', autoescape=True) for flag in REVIEW_FLAGS))
     draft = col(Candidate.status) == Status.NOT_ELIGIBLE.value
-    return sa.or_(sa.and_(draft, ~decided), sa.and_(decided, changed))
+    return sa.or_(sa.and_(draft, ~decided), sa.and_(decided, back))
 
 
 def _is_waiting() -> Any:

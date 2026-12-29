@@ -10,8 +10,10 @@
 <p><a href="/candidates/{{ candidate.id }}">&larr; {{ candidate.full_name or "Name not given" }}</a></p>
 <h1>{{ "Don't send it again" if found else "Send it again?" }}</h1>
 <article class="sign-off">
-  {% if not found %}
+  {% if arrival == "unknown" %}
   <p><strong>We don't know if the first message arrived,</strong> because the send was cut off halfway. If it did, they'd be rejected twice.</p>
+  {% elif arrival in ("did_not_arrive", "not_there") %}
+  <p><strong>The send was cut off halfway, and Twilio's log shows the message didn't arrive.</strong> You can send it again.</p>
   {% endif %}
   <p class="where-to-look">{% if arrival != "sample" %}<strong>{{ "Where to look:" if arrival == "unknown" else "What Twilio says:" }}</strong>{% endif %}
     {% if arrival == "unknown" %}

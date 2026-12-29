@@ -41,6 +41,7 @@ SIGNATURE_HEADER = "X-Twilio-Signature"
 API_BASE = "https://api.twilio.com"
 CONTENT_URL = "https://content.twilio.com/v1/Content"
 NOT_FOUND = 404
+SERVER_ERROR = 500
 
 # WhatsApp's own limits for a quick reply, from Twilio's docs (twilio-sandbox-limits.md):
 # three buttons, each title at most 20 characters, a body of at most 1,024.
@@ -349,7 +350,10 @@ class TwilioSender:
         try:
             sid = await self._client.send_message(fields)
         except TwilioError as error:
-            code = error.code if error.code is not None else error.http_status
+            # A server error keeps its status, since Twilio may have taken the message anyway
+            # (``may_have_gone``). Its own code (20500) would read as a refusal.
+            refused = error.code is not None and error.http_status < SERVER_ERROR
+            code = error.code if refused else error.http_status
             log.warning("twilio send failed: twilio_%s", code)
             return SendResult(status="failed", sent_via=self.name, error=f"twilio_{code}")
         return SendResult(status="sent", sent_via=self.name, provider_id=sid)

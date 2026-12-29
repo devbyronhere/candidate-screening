@@ -161,7 +161,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | The way to reach a person is an email address, `rejection_contact_email`, made up for now | The bot answers the WhatsApp number, so "reply here" wouldn't reach a person | `config/portal.yaml` |
 | The notice also leaves the reason out when a later answer made it untrue | Never tell someone they need a licence they've just said they have | `sign_off.py` |
 | Each reason is its own template name, such as `rejection_notice_licence` | Meta approves each text separately | `sign_off.py` |
-| No undo: a decision can only be made again once the candidate changes an answer | The candidate may have been told already | `sign_off.py` |
+| No undo: a decision can only be made again once the candidate changes an answer or writes back | The candidate may have been told already | `sign_off.py` |
 | Deciding again, "not eligible" is only offered when a current answer fails a requirement | With nothing failing there are no grounds. Overturning and keeping are still there | `sign_off.py` (`open_review`) |
 | Keeping a decision needs a short reason too | The history has to say why the new answer didn't matter | `sign_off.py` |
 | If the candidate wrote, or their answers were updated, after the page was opened, the recruiter has to look first. The same if the notice would now read differently or go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
@@ -172,6 +172,13 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Sending again isn't offered when Twilio's log shows the message as delivered or on its way | A recruiter can't know better than the log. If it fails later, the page says so next time | `sign_off.py`, `send_again.html` |
 | A timeout, a dropped connection or a Twilio server error counts as "Not known", not "Not sent". Only a refusal, or never connecting, is "Not sent" | Twilio may have accepted it before the line dropped | `sending.py` (`may_have_gone`) |
 | After a restart mid-send, **It arrived** doesn't add the message to the transcript. The sign-off box shows who said so | We only keep a hash of what was being sent | `sign_off.py` |
+| **Byron to confirm:** someone who writes after the notice goes back to To review and hears once "a recruiter will look at your application again". A question gets the contact address every time. Not for STOP, or only "ok" or "thanks" | The notice promises a second look, and the chat can't explain a decision | `after_outcome.py`, `after_notice.*` in `config/messages/fallbacks.yaml` |
+| **Byron to confirm:** if the notice failed or was cut off, writing back gets the usual reply instead. They're already in To review | They may not have heard the decision yet, so we don't talk about it | `after_outcome.py` |
+| **Byron to confirm:** a first draft whose answers changed shows the current reason, and has no Confirm when nothing fails any more | No grounds left to reject | `sign_off.py` (`open_review`) |
+| **Byron to confirm:** the motorbike reason in Spain also names a B held for 3 years. Notices with a reason can run up to 5% over the 300 character limit | Someone 6 months short only has to wait. The reason, the promise to look again and a person to write to all matter more than a few characters | `agent/wording.py` |
+| **Byron to confirm:** a name with a curly brace in it is left out of messages, and a notice with a gap in its text is held back, never swapped for other words | The recruiter approved exact words | `agent/wording.py`, `sign_off.py` |
+| **Byron to confirm:** a notice Twilio accepted reads "Sent on WhatsApp" and leaves To review, even if WhatsApp fails to deliver it later | Knowing better needs Twilio's status callback, which isn't built | `web/labels.py` |
+| **Byron to confirm:** the sign-off migration can't be undone once there are decisions | Undoing it would make everyone rejected look like a draft nobody has told | `migrations/` |
 | Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
 
 ### Sample candidates (29 Dec)

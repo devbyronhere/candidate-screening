@@ -147,7 +147,10 @@ def format_readback(facts: dict[str, Any], state: CandidateState, today: date | 
 
 
 def first_name(state: CandidateState) -> str:
-    return state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
+    """What to call them, or "" when we don't know. A name with a curly brace in it is a pasted
+    template ("{nombre}"), and would read as a placeholder of ours, so it counts as unknown."""
+    name = state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
+    return "" if "{" in name or "}" in name else name
 
 
 def _name_part(state: CandidateState) -> str:
@@ -178,7 +181,11 @@ def rejection_notice(state: CandidateState, settings: Settings, fix: str | None 
     if fix == "licence":
         vehicle = effective_vehicle(state, settings)
         assert vehicle is not None, "a licence only fails for a vehicle we know"
-        *most, last = settings.licence_rules[country][vehicle].classes
+        rule = settings.licence_rules[country][vehicle]
+        covers: list[str] = [*rule.classes]
+        if rule.b_with_years is not None:
+            covers.append(w.text("licence_b_with_years", lang, country, years=rule.b_with_years))
+        *most, last = covers
         joiner = f" {w.label('joiners', 'or', lang, country)} "
         values["classes"] = joiner.join([", ".join(most), last] if most else [last])
         values["vehicle"] = w.label("licence_for", vehicle, lang, country)

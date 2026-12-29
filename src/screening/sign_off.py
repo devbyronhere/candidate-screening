@@ -33,6 +33,7 @@ from typing import Any, Literal
 
 from sqlalchemy.engine import Engine
 
+from screening.after_outcome import answers_of
 from screening.agent import gates
 from screening.agent.machine import OUTCOME_CHANGED_FLAG
 from screening.agent.nudges import window_closes_at, window_open
@@ -42,7 +43,7 @@ from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock
 from screening.db import Session, session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Candidate, SignOff
-from screening.sending import Outbound, Senders, may_have_gone, send_safely
+from screening.sending import Outbound, Senders, has_gap, may_have_gone, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
@@ -65,16 +66,16 @@ FIXABLE: dict[Reason, str] = {
     Reason.NOT_INSURED: "insurance",
 }
 
-# The answers the outcome rests on, saved with each decision so a later change can be shown.
-_ANSWERS = (
-    "age_18_plus", "right_to_work", "postcode", "own_vehicle", "vehicle_type", "licence_held",
-    "licence_class", "licence_years_held", "insured_for_rider", "start_date",
-)  # fmt: skip
-
-Route = Literal["message", "template", "off", "opted_out"]
+Route = Literal[
+    "message",
+    "template",
+    "off",
+    "opted_out",
+    "blocked",  # a placeholder in the text wasn't filled in, so it never goes
+]
 Result = Literal[
     "done",
-    "already_decided",  # by someone else, or the other way
+    "already_decided",  # by someone else, or the other way in another tab
     "not_a_draft",
     "wrote_since",  # the candidate wrote after the page was opened
     "answers_updated",  # their last message was still being read when the page was opened
@@ -113,7 +114,8 @@ class Notice:
 class Review:
     """What a recruiter can decide about a candidate who is waiting for them."""
 
-    again: bool  # they decided before, and an answer changed since
+    again: bool  # they decided before, and an answer changed or the candidate wrote back since
+    changed: bool  # an answer changed since the draft or the last decision
     reasons: list[Reason]  # why they'd be not eligible, by their answers now
     ready_by: date | None
     notice: Notice | None  # None when nothing in their answers fails: no grounds to reject
@@ -130,12 +132,15 @@ def open_review(
     state = CandidateState.model_validate(row.state)
     answers = _outcome_now(state, settings, clock)
     again = sign_offs.has_decided(session, row.id)
-    reasons = answers.reasons if again else state.reasons or [r for r in [state.reason] if r]
+    changed = OUTCOME_CHANGED_FLAG in state.flags
+    # A draft keeps the reason it was made for, until an answer behind it changes.
+    by_answers = again or changed
+    reasons = answers.reasons if by_answers else state.reasons or [r for r in [state.reason] if r]
     notice = None
-    if reasons or not again:
+    if reasons or not by_answers:
         notice = _plan_notice(row, state, reasons, answers.reasons, settings, clock.now())
     moves = tuple(s for s in OVERTURN_TO if not again or s != row.status)
-    return Review(again, reasons, answers.ready_by, notice, moves)
+    return Review(again, changed, reasons, answers.ready_by, notice, moves)
 
 
 def _outcome_now(state: CandidateState, settings: Settings, clock: Clock) -> gates.Outcome:
@@ -230,11 +235,10 @@ async def find_arrival(
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
         phone, is_sample = row.phone, row.is_sample
-        started = sign_offs.last_send(session, candidate_id, decision_id)
-        detail = started.detail if started is not None else None
+        tried = [e.detail for e in sign_offs.sends(session, candidate_id, decision_id)]
     if is_sample:
         return "sample"
-    if senders.log is None or detail is None:
+    if senders.log is None or not tried:
         return "unknown"
     try:
         logged = await senders.log.sent_to(phone)
@@ -242,17 +246,22 @@ async def find_arrival(
         log.warning("could not look up a rejection notice: %s", type(exc).__name__)
         return "unknown"
     slack = timedelta(seconds=settings.notice_lookup_slack_seconds)
-    since = datetime.fromisoformat(detail["started"]) - slack
-    recent = [m for m in logged if m.created_at >= since]
-    statuses = {m.status for m in recent if _digest(m.body) == detail["text"]}
+    # Every try counts, not only the latest: an earlier one can have got there unseen.
+    started = [datetime.fromisoformat(t["started"]) - slack for t in tried]
+    texts = {t["text"] for t in tried}
+    recent = [m for m in logged if m.created_at >= min(started)]
+    ours = [m for m in recent if _digest(m.body) in texts]
+    statuses = {m.status for m in ours}
     if statuses & _DELIVERED:
         return "arrived"
     if statuses - _UNDELIVERED:
         return "on_its_way"
-    if statuses:
+    if any(m.created_at >= max(started) for m in ours):
         return "did_not_arrive"
     # Another message to them since then could be ours with its text changed on the way.
-    return "unknown" if recent else "not_there"
+    if len(recent) > len(ours):
+        return "unknown"
+    return "did_not_arrive" if ours else "not_there"
 
 
 def _digest(text: str) -> str:
@@ -277,6 +286,8 @@ def _plan_notice(
     def notice(route: Route, **values: Any) -> Notice:
         return Notice(route, text, template, gives_reason=kind is not None, **values)
 
+    if has_gap(text):  # ``send_safely`` would swap it for other words, which nobody read
+        return notice("blocked")
     if state.progress.opted_out:
         return notice("opted_out")
     if not settings.send_rejection_notices:
@@ -300,11 +311,6 @@ def seen_now(session: Session, row: Candidate) -> Seen:
     stored = json.dumps(row.state, sort_keys=True, default=str)
     digest = hashlib.sha256(stored.encode()).hexdigest()[:16]
     return Seen(sign_offs.last_inbound_id(session, row.id), digest)
-
-
-def answers_of(state: CandidateState) -> dict[str, Any]:
-    fields = state.fields.model_dump(mode="json")
-    return {name: fields[name] for name in _ANSWERS}
 
 
 async def confirm(
@@ -536,7 +542,9 @@ async def _send(
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
         store.record_delivery(session, row, delivery, clock, outbound.template)
-        sign_offs.set_notice(session, decision_id, status)
+        # This try clearly failed, but an earlier one that was cut off may still have arrived.
+        unclear = status == "failed" and sign_offs.was_cut_off(session, candidate_id, decision_id)
+        sign_offs.set_notice(session, decision_id, sign_offs.NOT_KNOWN if unclear else status)
         store.log_event(
             session, clock, "portal", sign_offs.NOTICE_SENT, candidate_id,
             {"decision": decision_id, "status": status, "error": delivery.result.error},
@@ -606,7 +614,7 @@ async def keep(
                                  new=Status(row.status), note=note)  # fmt: skip
             if not sign_offs.add(session, decision):
                 return "already_decided"
-            state.set_flag(OUTCOME_CHANGED_FLAG, False)
+            _looked_at(state)
             store.save_state(session, row, state, settings, clock, actor=recruiter)
             store.log_event(session, clock, recruiter, "decision_kept", candidate_id,
                             {"status": row.status})  # fmt: skip
@@ -642,12 +650,19 @@ def _decision(
 def _set_outcome(
     state: CandidateState, status: Status, reasons: list[Reason], ready_by: date | None
 ) -> None:
-    """The recruiter's outcome on the state. The changed answer has now been looked at."""
+    """The recruiter's outcome on the state."""
     state.status = status
     state.reasons = [] if status is Status.QUALIFIED else list(reasons)
     state.reason = state.reasons[0] if state.reasons else None
     state.ready_by = ready_by if status is Status.NOT_NOW else None
-    state.set_flag(OUTCOME_CHANGED_FLAG, False)
+    _looked_at(state)
+
+
+def _looked_at(state: CandidateState) -> None:
+    """A recruiter has seen what brought them back, so the next message starts over."""
+    for flag in sign_offs.REVIEW_FLAGS:
+        state.set_flag(flag, False)
+    state.progress.answers_before_change = None
 
 
 def _phone(engine: Engine, candidate_id: int) -> str:

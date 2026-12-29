@@ -8,7 +8,7 @@ the page never repeats a decision. HTMX follows the same redirect and swaps the 
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from starlette.responses import RedirectResponse, Response
 
 from screening import sign_off
+from screening.after_outcome import answers_of
 from screening.agent.state import CandidateState
 from screening.db import Session, session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Candidate, SignOff
@@ -25,7 +26,7 @@ from screening.store import sign_offs
 from screening.vocab import Status
 from screening.web.auth import current_recruiter
 from screening.web.context import Portal, get_portal, render
-from screening.web.labels import STATUS_LABELS, answer_changes, waiting_label
+from screening.web.labels import FLAG_LABELS, STATUS_LABELS, answer_changes, waiting_label
 
 router = APIRouter()
 PortalDep = Annotated[Portal, Depends(get_portal)]
@@ -33,7 +34,8 @@ PortalDep = Annotated[Portal, Depends(get_portal)]
 # Why a click didn't go through, by ``sign_off.Result``. The page never shows anything else, so a
 # made-up ``?problem=`` in a link does nothing.
 PROBLEMS: dict[str, str] = {
-    "already_decided": "Someone else decided this one first. Their decision is below.",
+    "already_decided": "This one was already decided, so your click changed nothing. "
+    "The decision is below.",
     "not_a_draft": "This candidate isn't waiting for a review.",
     "wrote_since": "They wrote after you opened this page. Read their last message, then decide.",
     "answers_updated": "Their answers were updated after you opened this page. "
@@ -42,7 +44,7 @@ PROBLEMS: dict[str, str] = {
     "again. Wait a few minutes, then decide.",
     "notice_changed": "The message, or how it goes out, changed after you opened this page. "
     "Check it below first.",
-    "already_retried": "Someone else already dealt with this message. What happened is below.",
+    "already_retried": "This message was already dealt with. What happened is below.",
     "decision_replaced": "This candidate has changed since, so that message no longer applies.",
     "reason_needed": "Fill in the reason, up to "
     f"{SIGN_OFF_NOTE_MAX_LENGTH} characters, and pick a status if you're moving them.",
@@ -94,6 +96,7 @@ def review_context(session: Session, portal: Portal, row: Candidate) -> dict[str
         "open": review,
         **_waiting(portal, row),
         "changes": _changes(row, made),
+        "back": _why_back(row),
         "reasons": [r.value for r in review.reasons],
         "notice": review.notice,
         "window_closes": _window_closes(portal, row, review.notice),
@@ -131,11 +134,15 @@ def _shown_decision(
 
 
 def _changes(row: Candidate, made: list[SignOff]) -> list[str]:
-    """What they changed since the last decision, as "Licence: none, now B"."""
-    if not made:
-        return []
-    now = sign_off.answers_of(CandidateState.model_validate(row.state))
-    return answer_changes(made[-1].answers, now)
+    """What they changed since the last decision, or since the draft, as "Licence: none, now B"."""
+    state = CandidateState.model_validate(row.state)
+    before = made[-1].answers if made else state.progress.answers_before_change
+    return answer_changes(before, answers_of(state)) if before else []
+
+
+def _why_back(row: Candidate) -> str:
+    """Why someone is waiting again, or a draft reads differently now. "" for an ordinary draft."""
+    return next((FLAG_LABELS[f] for f in sign_offs.REVIEW_FLAGS if f in row.flags), "")
 
 
 def _waiting(portal: Portal, row: Candidate) -> dict[str, Any]:
@@ -152,13 +159,13 @@ def review_list(request: Request, portal: PortalDep) -> Response:
         for row in sign_offs.waiting(session, limit):
             assert row.id is not None
             made = sign_offs.history(session, row.id)
-            again = bool(made) and sign_offs.needs_decision(session, row.id)
+            back = _why_back(row)
             untold = sign_offs.untold(session, row.id)
             items.append(
                 {
                     "row": row,
-                    "again": again,
-                    "changes": _changes(row, made) if again else [],
+                    "back": back,
+                    "changes": _changes(row, made) if back else [],
                     "untold": untold.notice if untold is not None else None,
                     **_waiting(portal, row),
                 }
@@ -166,6 +173,7 @@ def review_list(request: Request, portal: PortalDep) -> Response:
         context = {
             "waiting": items,
             "to_review": sign_offs.count_waiting(session),
+            "review_flags": sign_offs.REVIEW_FLAGS,
             "target_hours": f"{portal.settings.rejection_confirm_target_hours:g}",
         }
     return render(request, portal, "review.html", context)
@@ -246,8 +254,12 @@ async def send_again(request: Request, portal: PortalDep, candidate_id: int) -> 
         if untold is None or not untold.not_known:
             return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
         review = review_context(session, portal, row)
-        started = sign_offs.last_send(session, candidate_id, untold.decision_id)
-        sent_at = portal.local_time(started.created_at, row.country) if started else ""
+        # Real times, since Twilio's log doesn't follow the test clock.
+        tried = [
+            portal.local_time(datetime.fromisoformat(e.detail["started"]), row.country)
+            for e in sign_offs.sends(session, candidate_id, untold.decision_id)
+        ]
+        sent_at = " and ".join(dict.fromkeys(tried))
     arrival = await sign_off.find_arrival(
         portal.engine, candidate_id, untold.decision_id, portal.senders, portal.settings
     )

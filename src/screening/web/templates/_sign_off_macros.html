@@ -26,6 +26,8 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
         Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % notice.cost_usd }}. It's logged here, not delivered.
         {%- elif notice.route == "opted_out" %}
         They said STOP, so nothing will be sent.
+        {%- elif notice.route == "blocked" %}
+        <strong>Nothing will be sent:</strong> this message has a gap in it that our app should have filled in. Tell them yourself, and report it.
         {%- else %}
         Rejection notices are switched off, so nothing will be sent.
         {%- endif %}

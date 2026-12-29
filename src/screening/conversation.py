@@ -30,6 +30,7 @@ from weakref import WeakValueDictionary
 from sqlalchemy.engine import Engine
 
 from screening import stall_retry
+from screening.after_outcome import follow_up
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
@@ -225,6 +226,7 @@ async def _run_locked(
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             on_slow=None if retry_item_id is not None else on_slow,
         )
+        follow_up(engine, loaded.candidate_id, loaded.state, loaded.inbound, result, settings)
 
         text = result.text
         if retry_item_id is not None and not result.stalled:

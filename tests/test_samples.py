@@ -41,6 +41,8 @@ class Phone(FakeTwilio):
         if self.is_sample:
             # Not an Exception, which the senders would turn into a failed send.
             pytest.fail(f"Twilio was called for a sample candidate: {request.url}")
+        if request.method == "GET":
+            return httpx.Response(200, json={"messages": []})
         return httpx.Response(201, json={"sid": "SMout"})
 
 
@@ -181,6 +183,11 @@ async def test_trying_a_notice_again(engine, is_sample, notice):
     methods = [r.method for r in world.twilio.requests]
     asked = ["GET"] if notice == "sending" else []
     assert methods == ([] if is_sample else [*asked, "POST"])
+    if asked:
+        with session_scope(engine) as session:
+            events = sign_offs.notice_events(session, world.candidate_id)
+            [arrival] = [e.detail["arrival"] for e in events if e.kind == sign_offs.NOTICE_RETRIED]
+        assert arrival == ("sample" if is_sample else "not_there")
 
 
 async def test_a_blocked_message_to_a_sample_is_not_sent_either():

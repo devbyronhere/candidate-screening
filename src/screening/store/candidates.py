@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from screening.agent.cost import cost_usd, over_limit
-from screening.agent.machine import OUTCOME_CHANGED_FLAG, message_shown
+from screening.agent.machine import message_shown
 from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
@@ -108,7 +108,8 @@ def save_state(
     """Store the state and refresh the filter columns, the store links and the summary. ``actor``
     is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
-    newly_changed = OUTCOME_CHANGED_FLAG in state.flags and OUTCOME_CHANGED_FLAG not in row.flags
+    flagged = set(sign_offs.REVIEW_FLAGS)
+    newly_changed = bool(flagged & set(state.flags)) and not flagged & set(row.flags)
     f = state.fields
     row.state = state.model_dump(mode="json")
     row.country = state.country
