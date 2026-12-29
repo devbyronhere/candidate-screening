@@ -6,7 +6,7 @@
 **To-dos for Byron, in order:**
 - [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
 - [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
-- [ ] **Check the Twilio sandbox number** in the console against `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml). The trial account showed a different one.
+- [x] **Pick the WhatsApp number** (29 Dec): our own registered sender, +1 606 755 8767, set as `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml).
 - [ ] **Set the env vars and deploy** ([checklist](setup-twilio-and-deploy.md), about 30 minutes on Railway).
 - [ ] **Test on WhatsApp:** the smoke test in the checklist, then one practice run of each chat in the [demo script](demo-script.md).
 - [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
@@ -26,7 +26,7 @@
 | Question | Options or draft | Blocks |
 |---|---|---|
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
-| Which Twilio account runs the WhatsApp demo? (28 Dec) The new trial account has a sandbox (+1 737 250 8034), but trial testers must have a number from the signup country (+62), which Byron doesn't have to hand, and only one tester at a time. The main upgraded account shows no WhatsApp sandbox we could find | Parked. Build and test the webhook offline against Twilio's request format, record sample conversations through the simulated sender. Later: upgrade the trial (risk: the sandbox may disappear on upgrade, as it seems to have on the main account) or register a real WhatsApp sender | A live WhatsApp demo, the day-one sandbox test |
+| Which number runs the WhatsApp demo? | **Settled (29 Dec):** our own registered WhatsApp sender, +1 606 755 8767, not a sandbox. The trial account's sandbox only allowed testers from its signup country, one at a time | Nothing now |
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | When does "qualified, uploads not done" become "not now"? [Outcomes](decisions/outcomes-and-statuses.md) lists unfinished uploads under both | Draft: stays qualified while upload reminders run (`upload_reminder_hours` 24 and 72), becomes not now after the last reminder with no upload | Status rules in the state machine, scheduler due items |
 | Distance defaults: per vehicle or per country? [Store matching](decisions/store-matching-by-distance.md) sets them per vehicle (car 12 km), the [comparable chains](investigations/comparable-chains-rider-ops.md) note talks per country (moto 10 km Spain, 12 km Mexico) | Draft: keep per vehicle, add an optional per-country override | Shape of `max_distance_km_by_vehicle` in config |
@@ -39,7 +39,7 @@
 
 | Question or gap | What the code does now | Where it lives |
 |---|---|---|
-| Which sandbox number replies come from | `twilio_whatsapp_from` is the usual sandbox number, +1 415 523 8886. The trial account showed +1 737 250 8034, so check it on the console and change the setting if needed. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
+| Which number replies come from | **Settled (29 Dec):** our own registered WhatsApp sender, +1 606 755 8767 (`twilio_whatsapp_from`). It has to be the number candidates write to, or replies fail. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
 | Failed sends aren't retried | Stored as failed with Twilio's error code and logged. `twilio_send_retry_schedule` isn't built | `twilio_api.py` |
 | A restart mid-turn | Built (29 Dec). At start-up, each candidate's latest message from the last 24 h with no trace gets a retry row due now, so the first tick answers it, opening with "perdona la espera". Only the latest: an older one the candidate wrote past is never answered after a newer one | `stall_retry.py` (`queue_interrupted`), `scheduler.py` (`start_scheduler`) |
 | Stalled-turn retries: when the delays count from, and what the candidate hears | Built (29 Dec). Draft: `stalled_turn_retry_minutes` (1, 5, 15) are minutes after the stall, not between tries, so the last try is 15 min in. A failed try sends nothing. **Settled (Byron, 29 Dec, final):** giving up sends one "a recruiter will message you" line, inside the 24 hour window only ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)). Still for Byron to agree: counting the delays from the stall | `config/stalls.yaml`, `stall_retry.py` |
