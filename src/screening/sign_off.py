@@ -33,7 +33,7 @@ from typing import Any, Literal
 
 from sqlalchemy.engine import Engine
 
-from screening.after_outcome import answers_of
+from screening.after_outcome import answers_of, only_acknowledges
 from screening.agent import gates
 from screening.agent.machine import OUTCOME_CHANGED_FLAG
 from screening.agent.nudges import window_closes_at, window_open
@@ -118,8 +118,9 @@ class Review:
     changed: bool  # an answer changed since the draft or the last decision
     reasons: list[Reason]  # why they'd be not eligible, by their answers now
     ready_by: date | None
-    notice: Notice | None  # None when nothing in their answers fails: no grounds to reject
+    notice: Notice | None  # None when nothing in their answers fails, or they've heard this one
     moves: tuple[Status, ...]
+    told: str | None = None  # as in ``SignOff.notice``: how they heard this same rejection already
 
 
 def open_review(
@@ -136,11 +137,24 @@ def open_review(
     # A draft keeps the reason it was made for, until an answer behind it changes.
     by_answers = again or changed
     reasons = answers.reasons if by_answers else state.reasons or [r for r in [state.reason] if r]
+    told = _told_the_same(session, row.id, state, reasons)
     notice = None
-    if reasons or not by_answers:
+    if told is None and (reasons or not by_answers):
         notice = _plan_notice(row, state, reasons, answers.reasons, settings, clock.now())
     moves = tuple(s for s in OVERTURN_TO if not again or s != row.status)
-    return Review(again, changed, reasons, answers.ready_by, notice, moves)
+    return Review(again, changed, reasons, answers.ready_by, notice, moves, told)
+
+
+def _told_the_same(
+    session: Session, candidate_id: int, state: CandidateState, reasons: list[Reason]
+) -> str | None:
+    """How they already heard this rejection, if neither their answers nor the reasons have changed
+    since. Nobody is rejected twice for the same thing."""
+    made = sign_offs.standing(session, candidate_id)
+    if made is None or made.notice not in sign_offs.TOLD:
+        return None
+    same = made.answers == answers_of(state) and reasons == state.reasons
+    return made.notice if same else None
 
 
 def _outcome_now(state: CandidateState, settings: Settings, clock: Clock) -> gates.Outcome:
@@ -187,6 +201,7 @@ class Untold:
     status: str  # as in ``SignOff.notice``: "failed", or "sending" for one that was cut off
     tries: int
     notice: Notice
+    replied: bool  # it may have arrived, and they've written something since for a recruiter
 
     @property
     def not_known(self) -> bool:
@@ -211,7 +226,13 @@ def open_retry(session: Session, row: Candidate, settings: Settings, clock: Cloc
     current = _outcome_now(state, settings, clock).reasons
     notice = _plan_notice(row, state, state.reasons, current, settings, clock.now())
     made = tries(session, row.id).get(decision.id, [])
-    return Untold(decision.id, decision.notice, len(made), notice)
+    replied = decision.notice == sign_offs.NOT_KNOWN and any(
+        m.direction == "in"
+        and m.created_at > decision.decided_at
+        and (m.attachment is not None or not only_acknowledges(m.body, settings))
+        for m in store.transcript(session, row.id)
+    )
+    return Untold(decision.id, decision.notice, len(made), notice, replied)
 
 
 # Whether a notice that was cut off got there, as far as Twilio's own log can say.
@@ -431,8 +452,8 @@ async def mark_contacted(
             untold = _checked_retry(session, row, recruiter, shown_try, settings, clock)
             if not isinstance(untold, Untold):
                 return untold
-            return _settle(session, candidate_id, untold, "contacted", sign_offs.NOTICE_CONTACTED,
-                           recruiter, clock)  # fmt: skip
+            return _settle(session, row, untold, "contacted", sign_offs.NOTICE_CONTACTED,
+                           recruiter, settings, clock)  # fmt: skip
 
 
 async def mark_arrived(
@@ -453,22 +474,29 @@ async def mark_arrived(
                 return untold
             if not untold.not_known:
                 return "already_retried"  # it clearly failed since
-            return _settle(session, candidate_id, untold, "sent", sign_offs.NOTICE_ARRIVED,
-                           recruiter, clock)  # fmt: skip
+            return _settle(session, row, untold, "sent", sign_offs.NOTICE_ARRIVED,
+                           recruiter, settings, clock)  # fmt: skip
 
 
 def _settle(
     session: Session,
-    candidate_id: int,
+    row: Candidate,
     untold: Untold,
     notice: str,
     kind: str,
     recruiter: str,
+    settings: Settings,
     clock: Clock,
 ) -> Result:
     if not sign_offs.claim_notice(session, untold.decision_id, untold.status, notice):
         return "already_retried"
-    store.log_event(session, clock, recruiter, kind, candidate_id, {"decision": untold.decision_id})
+    if untold.replied:  # what they wrote still needs a look, so they keep their place in To review
+        waiting_since = row.waiting_since
+        state = CandidateState.model_validate(row.state)
+        state.add_flag(sign_offs.WROTE_FLAG)
+        store.save_state(session, row, state, settings, clock, actor=recruiter)
+        row.waiting_since = waiting_since
+    store.log_event(session, clock, recruiter, kind, row.id, {"decision": untold.decision_id})
     return "done"
 
 

@@ -174,10 +174,13 @@ def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> 
 
 def rejection_notice(state: CandidateState, settings: Settings, fix: str | None = None) -> str:
     """What the candidate hears once a recruiter has confirmed they're not eligible. ``fix`` is
-    what they could put right, "licence", "vehicle" or "insurance"; without it, no reason goes."""
+    what they could put right, "licence", "vehicle" or "insurance"; without it, no reason goes.
+    Greets them by first name only, and by none when that takes it over ``reply_max_chars``."""
     w = Wording.default()
     lang, country = state.language, state.country
-    values = {"name": _name_part(state), "contact": settings.rejection_contact_email}
+    first = first_name(state).split()[:1]
+    values = {"name": f", {first[0]}" if first else "",
+              "contact": settings.rejection_contact_email}  # fmt: skip
     if fix == "licence":
         vehicle = effective_vehicle(state, settings)
         assert vehicle is not None, "a licence only fails for a vehicle we know"
@@ -190,7 +193,10 @@ def rejection_notice(state: CandidateState, settings: Settings, fix: str | None 
         values["classes"] = joiner.join([", ".join(most), last] if most else [last])
         values["vehicle"] = w.label("licence_for", vehicle, lang, country)
     key = f"rejection_notice.{fix}" if fix else "rejection_notice"
-    return w.text(key, lang, country, **values)
+    text = w.text(key, lang, country, **values)
+    if len(text) > settings.reply_max_chars:
+        text = w.text(key, lang, country, **values | {"name": ""})
+    return text
 
 
 def safe_text(state: CandidateState) -> str:

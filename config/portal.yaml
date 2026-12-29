@@ -41,7 +41,7 @@ rejection_contact_email:
   decision: docs/decisions/human-sign-off-on-outcomes.md
 
 acknowledgement_words:
-  value: [ok, okay, oki, vale, si, ya, bien, bueno, perfecto, entendido, de, acuerdo, gracias, muchas, mil, igualmente, saludos, adios, thanks, thank, you, "yes", fine, great, good, understood, got, it, bye, cheers]
+  value: [ok, okay, oki, vale, si, "no", ya, bien, bueno, perfecto, entendido, de, acuerdo, gracias, muchas, mil, igualmente, saludos, adios, thanks, thank, you, "yes", fine, great, good, understood, got, it, bye, cheers]
   reason: After a rejection notice, a message made only of these words (no accents, any case, emoji ignored) doesn't send the candidate back to a recruiter. Anything else does.
   decision: docs/decisions/human-sign-off-on-outcomes.md
 

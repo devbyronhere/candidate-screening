@@ -3,10 +3,10 @@ hears back (docs/decisions/human-sign-off-on-outcomes.md). The chat turn calls `
 
     rejected and told ──► new message ──► back to To review, "a recruiter will look again", once
                      ├──► a question  ──► back to To review, the contact address, every time
-                     └──► STOP, "ok", "thanks", an answer to keep-me ──► the turn's own reply
+                     └──► STOP, or only "ok", "no" or "thanks" ──► the turn's own reply
 
 The notice promises a second look, so it has to happen whatever they write, not only when an
-answer changed."""
+answer changed. ``screening.stall_retry`` does the same for a message the model couldn't read."""
 
 from __future__ import annotations
 
@@ -43,17 +43,21 @@ def follow_up(
     inbound: Inbound,
     result: TurnResult,
     settings: Settings,
+    *,
+    retried: bool,
 ) -> None:
-    """Finish a turn that came after the outcome. Changes ``result`` in place, before it's sent."""
+    """Finish a turn that came after the outcome. Changes ``result`` in place, before it's sent.
+    ``retried`` is a message the model couldn't read at first: they're flagged for it already, and
+    haven't heard anything about it yet."""
     if result.stalled or not before.progress.outcome_told:
         return
     _keep_first_answers(before, result.state)
-    if result.state.progress.opted_out or _nothing_new(before, inbound, result, settings):
+    if result.state.progress.opted_out or _nothing_new(inbound, result, settings):
         return
     with session_scope(engine) as session:
         if not sign_offs.heard_no(session, candidate_id):
             return
-    _answer_after_notice(inbound, result, settings)
+    _answer_after_notice(result, settings, retried)
 
 
 def _keep_first_answers(before: CandidateState, state: CandidateState) -> None:
@@ -65,27 +69,28 @@ def _keep_first_answers(before: CandidateState, state: CandidateState) -> None:
         state.progress.answers_before_change = answers_of(before)
 
 
-def _nothing_new(
-    before: CandidateState, inbound: Inbound, result: TurnResult, settings: Settings
-) -> bool:
-    if result.applied is None or inbound.pin is not None or inbound.media_count:
-        return False
-    if set(result.applied.learned) - {"keep_me"} or result.questions:
-        return False
-    answered_keep_me = before.last_step == "keep_me" and not result.state.progress.keep_me_pending
-    if inbound.button_id is not None or answered_keep_me:
-        return True
-    said = fold(inbound.text)
+def only_acknowledges(text: str, settings: Settings) -> bool:
+    """Whether a message is only "ok", "no", "thanks" and the like, with nothing for a recruiter."""
+    said = fold(text)
     if any(c.isdigit() or c == "?" for c in said):
         return False
     return set(re.findall(r"[^\W_]+", said)) <= set(settings.acknowledgement_words)
 
 
-def _answer_after_notice(inbound: Inbound, result: TurnResult, settings: Settings) -> None:
+def _nothing_new(inbound: Inbound, result: TurnResult, settings: Settings) -> bool:
+    if result.applied is None or inbound.pin is not None or inbound.media_count:
+        return False
+    if set(result.applied.learned) - {"keep_me"} or result.questions:
+        return False
+    # Never by the keep-me answer alone: "no, look again" answers it and asks for more.
+    return inbound.button_id is not None or only_acknowledges(inbound.text, settings)
+
+
+def _answer_after_notice(result: TurnResult, settings: Settings, retried: bool) -> None:
     state = result.state
     lines: list[str] = []
     only_asks = bool(result.questions) and not (result.applied and result.applied.learned)
-    if not only_asks and sign_offs.WROTE_FLAG not in state.flags:
+    if not only_asks and (retried or sign_offs.WROTE_FLAG not in state.flags):
         state.add_flag(sign_offs.WROTE_FLAG)
         lines.append("after_notice.look_again")
     if result.questions:

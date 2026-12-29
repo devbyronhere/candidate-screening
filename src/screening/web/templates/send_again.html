@@ -22,6 +22,7 @@
     {{ answer }}
     {% endif %}
   </p>
+  {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript first.</p>{% endif %}
   <div class="choices">
     {% if can_send %}
     <form {{ form_attributes("retry-notice") }}>
@@ -42,7 +43,7 @@
     {% if arrival != "sample" %}
     <form {{ form_attributes("arrived") }}>
       <h2>It arrived</h2>
-      <p>Nothing is sent. It counts as sent, and they leave To review.</p>
+      <p>Nothing is sent. It counts as sent, and {{ "they stay in To review, since they wrote back" if review.untold.replied else "they leave To review" }}.</p>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="shown_try" value="{{ review.untold.token }}">
       <button type="submit"{% if not found %} class="secondary"{% endif %}>It arrived</button>

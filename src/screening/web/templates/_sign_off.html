@@ -56,7 +56,10 @@
     {% endfor %}
   </ul>
   {% elif review.open.again %}
-  <p>They wrote back after we told them, and none of their answers changed. Read their last messages in the transcript.</p>
+  <p>They wrote back after the decision, and none of their answers changed. Read their last messages in the transcript.</p>
+  {% endif %}
+  {% if review.open.told %}
+  <p class="told"><strong>{{ "They've already been told." if review.open.told == "contacted" else "They already got this message." }}</strong> It can't be sent again unless their answers or the reason change. Keep the decision, or move them on.</p>
   {% endif %}
   {% if not review.open.again and not review.reasons %}
   <p><strong>Nothing in their answers rules them out any more,</strong> so there's nothing to confirm. Move them on below. <span class="muted">Nobody has told them yet.</span></p>

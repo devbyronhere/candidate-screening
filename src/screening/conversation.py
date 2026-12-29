@@ -183,8 +183,8 @@ async def _retry_later(
             assert row.id is not None
             candidate_id, phone = row.id, row.phone
             state = CandidateState.model_validate(row.state)
-        if tell:
-            text = stall_retry.gave_up_text(state)
+            text = stall_retry.gave_up_text(session, candidate_id, state) if tell else None
+        if text is not None:
             await _send_and_record(engine, candidate_id, phone, state, text, senders, clock)
     except Exception as exc:
         # The database itself may be what's broken. The caller raises the first error.
@@ -226,7 +226,8 @@ async def _run_locked(
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             on_slow=None if retry_item_id is not None else on_slow,
         )
-        follow_up(engine, loaded.candidate_id, loaded.state, loaded.inbound, result, settings)
+        follow_up(engine, loaded.candidate_id, loaded.state, loaded.inbound, result, settings,
+                  retried=retry_item_id is not None)  # fmt: skip
 
         text = result.text
         if retry_item_id is not None and not result.stalled:
@@ -269,7 +270,8 @@ async def _run_locked(
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
-            gave_up = stall_retry.gave_up_text(loaded.state)
+            with session_scope(engine) as session:
+                gave_up = stall_retry.gave_up_text(session, loaded.candidate_id, loaded.state)
             await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, gave_up,
                                    senders, clock)  # fmt: skip
         if sent is None:

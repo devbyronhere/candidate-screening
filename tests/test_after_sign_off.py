@@ -4,7 +4,9 @@ decided, or it isn't clear what they were told (docs/decisions/human-sign-off-on
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html
+import re
 from datetime import timedelta
 from email.utils import format_datetime
 from typing import Any
@@ -12,11 +14,16 @@ from typing import Any
 import httpx
 import pytest
 
+from conftest import ex
+from fakes import FakeGateway
 from screening import sign_off
+from screening.agent.machine import Inbound
 from screening.agent.state import CandidateState
 from screening.agent.wording import rejection_notice
 from screening.clock import SystemClock
+from screening.conversation import handle_inbound
 from screening.db import session_scope
+from screening.scheduler import run_tick
 from screening.sending import LoggedMessage, Outbound, SendResult, may_have_gone
 from screening.store import candidates as store
 from screening.store import sign_offs
@@ -33,7 +40,7 @@ from test_sign_off import (  # noqa: F401
     desk,
 )
 from test_twilio import MESSAGES_PATH, FakeTwilio
-from test_web import recruiters  # noqa: F401
+from test_web import recruiters, token_from  # noqa: F401
 
 LOOK_AGAIN = "Un reclutador volverá a mirar tu solicitud"
 WHO_TO_ASK = "escribe a seleccion@gruposazon.example y te responderá una persona"
@@ -132,6 +139,150 @@ def test_someone_moved_on_by_a_recruiter_is_not_after_a_notice(desk):  # noqa: F
     desk.post("overturn", desk.form(new_status="not_now", note=NOTE))
     assert LOOK_AGAIN not in says(desk, "Hola otra vez")
     assert not desk.waiting()
+
+
+@pytest.mark.parametrize(
+    ("text", "answers"),
+    [("No, creo que os habéis equivocado, miradlo otra vez", {"keep_me": "no"}),
+     ("Sí, y mirad mi solicitud otra vez por favor", {"keep_me": "yes"})],
+)  # fmt: skip
+def test_a_second_look_asked_for_with_the_keep_me_answer_counts(told, text, answers):
+    says(told, "ok")  # which gets the keep-me question
+    assert told.state().last_step == "keep_me"
+    assert LOOK_AGAIN in says(told, text, **answers)
+    assert told.waiting()
+    assert told.state().fields.keep_me == answers["keep_me"]
+
+
+@pytest.mark.parametrize("text", ["No", "no gracias", "No, gracias!"])
+def test_a_plain_no_is_a_late_answer_but_no_look_again_is_a_request(told, text):
+    assert LOOK_AGAIN not in says(told, text)
+    assert not told.waiting()
+    assert LOOK_AGAIN in says(told, "No, mirad otra vez")
+    assert told.waiting()
+
+
+def says_with_the_model_down(at: Desk, text: str) -> None:
+    at.clock.advance(timedelta(minutes=5))
+    asyncio.run(
+        handle_inbound(at.engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=None,
+                       gateway=FakeGateway(extractions=[None]), senders=at.senders,
+                       settings=at.settings, clock=at.clock)
+    )  # fmt: skip
+
+
+def ticks(at: Desk, *readings: Any) -> None:
+    """Every retry falls due, and the model answers with ``readings``, then is down again."""
+    gateway = FakeGateway(extractions=[*readings, *[None] * 10])
+    for _ in at.settings.stalled_turn_retry_minutes:
+        at.clock.advance(timedelta(minutes=max(at.settings.stalled_turn_retry_minutes)))
+        asyncio.run(run_tick(at.engine, at.settings, at.clock, at.senders, gateway))
+
+
+def test_writing_back_with_the_model_down_still_gets_a_second_look(told):
+    before = len(told.outbound())
+    says_with_the_model_down(told, "Ya tengo el A2")
+    assert told.waiting()  # straight away, not only once the retries have run out
+    ticks(told)
+    heard = [m.body for m in told.outbound()[before:]]
+    assert LOOK_AGAIN in heard[-1]
+    assert not any("seguir con tu solicitud" in text for text in heard)
+    assert "Wrote after the message" in told.client.get("/review").text
+
+
+def test_a_retry_that_works_says_a_recruiter_will_look_again(told):
+    says_with_the_model_down(told, "Ya tengo el A2")
+    ticks(told, ex(licence_held=True, licence_class="A2"))
+    assert LOOK_AGAIN in told.outbound()[-1].body
+    assert told.waiting()
+
+
+def test_a_message_the_model_never_read_is_not_lost_behind_an_ok(told):
+    says_with_the_model_down(told, "Creo que os habéis equivocado")
+    says(told, "ok")
+    assert told.waiting()
+
+
+def test_a_bare_thanks_with_the_model_down_waits_for_the_retry(told):
+    says_with_the_model_down(told, "Gracias")
+    assert not told.waiting()
+    ticks(told, ex())
+    assert not told.waiting()
+    assert LOOK_AGAIN not in told.outbound()[-1].body
+
+
+@pytest.mark.parametrize("notice", ["failed", "sending", "off"])
+def test_with_the_model_down_nobody_rejected_is_told_they_carry_on(told, notice):
+    told.set_notice(notice)
+    says_with_the_model_down(told, "¿Hola?")
+    ticks(told)
+    assert "seguir con tu solicitud" not in told.outbound()[-1].body
+    assert told.waiting()
+
+
+@pytest.mark.parametrize("action", ["arrived", "contacted"])
+def test_someone_who_answered_a_cut_off_notice_stays_in_to_review(cut_off, action):  # noqa: F811
+    says(cut_off, "Creo que os habéis equivocado, miradlo otra vez")
+    cut_off.senders.log.status = "delivered"
+    page = check(cut_off)
+    assert "They've written since" in page
+    assert "they stay in To review" in page
+    [shown] = set(re.findall(r'name="shown_try" value="([^"]+)"', page))
+    after = cut_off.post(action, {"csrf_token": token_from(page), "shown_try": shown})
+    assert cut_off.decision().notice == ("sent" if action == "arrived" else "contacted")
+    assert "Wrote after the message" in after
+    assert cut_off.waiting()
+
+
+@pytest.mark.parametrize("text", [None, "Vale, gracias"])
+def test_it_arrived_settles_it_when_they_had_nothing_to_add(cut_off, text):  # noqa: F811
+    if text:
+        says(cut_off, text)
+    cut_off.senders.log.status = "delivered"
+    page = check(cut_off)
+    assert ("They've written since" in page) is bool(text)
+    [shown] = set(re.findall(r'name="shown_try" value="([^"]+)"', page))
+    cut_off.post("arrived", {"csrf_token": token_from(page), "shown_try": shown})
+    assert not cut_off.waiting()
+
+
+def test_the_same_rejection_is_never_offered_twice(told):
+    shown = told.decision().round
+    first = rejection_notice(told.state(), told.settings, "licence")
+    old_form = {"shown_notice": f"message-{hashlib.sha256(first.encode()).hexdigest()[:16]}"}
+    says(told, "¿Por qué?", questions=["¿Por qué?"])
+    page = html.unescape(told.page())
+    assert "They already got this message" in page
+    assert "Confirm and send" not in page
+    assert "Keep the decision" in page
+    assert "Move them" in page
+    # Nor does a click made up to look like one send it.
+    told.post("confirm", told.form(**old_form))
+    assert len(told.text.sent) == 1
+    assert told.decision().round == shown
+
+
+def test_a_changed_answer_still_opens_a_new_notice(told):
+    says(told, "Tengo el B", licence_held=True, licence_class="B", licence_years_held=1)
+    page = html.unescape(told.page())
+    assert "Confirm and send" in page
+    assert "They already got this message" not in page
+
+
+def test_an_answer_put_back_is_the_same_rejection(told):
+    says(told, "Ya tengo el A2", licence_held=True, licence_class="A2")
+    says(told, "Perdona, no tengo carnet", licence_held=False)
+    page = html.unescape(told.page())
+    assert "They already got this message" in page
+    assert "Confirm and send" not in page
+
+
+def test_someone_a_recruiter_told_is_not_said_to_have_got_a_message(told):
+    told.set_notice("contacted")
+    says(told, "¿Por qué?", questions=["¿Por qué?"])
+    page = html.unescape(told.page())
+    assert "They've already been told" in page
+    assert "Confirm and send" not in page
 
 
 # A draft whose answers changed before anyone decided

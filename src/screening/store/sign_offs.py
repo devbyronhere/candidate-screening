@@ -109,7 +109,7 @@ def claim_notice(session: Session, decision_id: int, was: str, notice: str) -> b
     return claimed.rowcount == 1
 
 
-def _standing(session: Session, candidate_id: int) -> SignOff | None:
+def standing(session: Session, candidate_id: int) -> SignOff | None:
     """The decision that counts now. Keeping a decision doesn't replace it, a new one does."""
     replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
     return replacing[-1] if replacing else None
@@ -120,14 +120,20 @@ def untold(session: Session, candidate_id: int) -> SignOff | None:
     know. None while it's still being sent."""
     if is_sending(candidate_id):
         return None
-    standing = _standing(session, candidate_id)
-    return standing if standing is not None and standing.notice in UNSETTLED else None
+    made = standing(session, candidate_id)
+    return made if made is not None and made.notice in UNSETTLED else None
 
 
 def heard_no(session: Session, candidate_id: int) -> bool:
     """Whether they're not eligible by a recruiter's decision, and have been told."""
-    standing = _standing(session, candidate_id)
-    return standing is not None and standing.notice in TOLD
+    made = standing(session, candidate_id)
+    return made is not None and made.notice in TOLD
+
+
+def rejected(session: Session, candidate_id: int) -> bool:
+    """Whether they're not eligible by a recruiter's decision, told or not."""
+    made = standing(session, candidate_id)
+    return made is not None and made.decision == "confirmed"
 
 
 def sends(session: Session, candidate_id: int, decision_id: int | None) -> list[Event]:

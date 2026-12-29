@@ -66,7 +66,7 @@ Every setting named so far:
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this are marked overdue in the portal, and later in the recruiter reminder |
 | `rejection_contact_email` | A made-up address | Assumption | The way to reach a person, named in every rejection notice |
-| `acknowledgement_words` | ok, vale, gracias, thanks and similar | Judgment | A message of only these after a rejection notice doesn't bring the candidate back to a recruiter |
+| `acknowledgement_words` | ok, no, vale, gracias, thanks and similar | Judgment | A message of only these after a rejection notice doesn't bring the candidate back to a recruiter |
 | `notice_lookup_slack_seconds` | 60 | Judgment | How much before a cut-off send a message in Twilio's log still counts as that one, to cover clock skew |
 | `recruiter_nudges` | Daily review 09:00 local; call reminder 15 min before; overdue alert past `rejection_confirm_target_hours` | Judgment | List of recruiter WhatsApp nudges, each with type, time and on or off. Counts and links only ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
 | `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |

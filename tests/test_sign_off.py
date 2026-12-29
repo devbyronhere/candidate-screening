@@ -1323,6 +1323,29 @@ def test_the_notice_is_short_in_their_language_and_names_a_person_to_write_to(
     assert ("Maximiliano" in text) == (name is not None)
 
 
+@pytest.mark.parametrize("fix", [None, "licence", "vehicle", "insurance"])
+@pytest.mark.parametrize("vehicle", ["moped", "motorbike"])
+@pytest.mark.parametrize(("language", "country"), [("es", "ES"), ("es", "MX"), ("en", "ES")])
+def test_a_long_name_never_takes_a_notice_over_the_limit(
+    settings, language: Language, country: Country, vehicle: VehicleType, fix
+):
+    state = CandidateState(phone=PHONE, country=country, language=language)
+    state.fields.own_vehicle, state.fields.vehicle_type = True, vehicle
+    nameless = rejection_notice(state, settings, fix)
+    # The first name only, whichever name we have.
+    state.memory.preferred_name = "Maximiliano " + "Fernando " * 5 + "Jo"
+    text = rejection_notice(state, settings, fix)
+    assert "Maximiliano" in text
+    assert "Fernando" not in text
+    assert len(text) <= settings.reply_max_chars
+    # One long word: with the licence reason it doesn't fit, so the notice goes without a name.
+    state.memory.preferred_name = "M" * 60
+    text = rejection_notice(state, settings, fix)
+    assert len(text) <= settings.reply_max_chars
+    if fix == "licence":
+        assert text == nameless
+
+
 def test_every_notice_outcome_has_words():
     shown_by_the_template = {"failed", "sending", "blocked"}
     sent = {"sending" if status == "unknown" else status for status in get_args(SendStatus)}

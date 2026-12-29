@@ -46,6 +46,7 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 | Age, right to work, incomplete answers, or several reasons | No reason. The recruiter sees a line saying so |
 
 - Every notice keeps the contact address, for questions or a second look by a person.
+- Notices use the first name only, and leave it out when the text would pass `reply_max_chars` (default taken, Byron to confirm).
 - Why: a reason they can act on may bring back a good rider. The others are sensitive, or need a conversation.
 - **A lawyer should check the wording before real use,** in Spain and in Mexico.
 
@@ -85,8 +86,12 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 |---|---|---|
 | Anything new, such as "I have an A2 now" | Once: a recruiter will look at your application again | Back in To review, "Wrote after the message" or "Changed their answers" |
 | A question, such as "why?" | Every time: the contact address, where a person replies | Back in To review, "Asked about the decision" |
-| STOP, or only "ok" or "thanks" (`acknowledgement_words`) | The usual short reply | Nothing |
+| STOP, or only "ok", "no" or "thanks" (`acknowledgement_words`) | The usual short reply | Nothing |
+| Anything the model can't read, because it's down | "Give me a moment", then that a recruiter will look again | Back in To review straight away |
 
+- "No, look again" answers the keep-me question and asks for a second look, so it counts as a request.
+- **The same rejection never goes twice.** If neither their answers nor the reasons have changed since the notice, there's no Confirm. The page says "They already got this message", and the recruiter keeps the decision or moves them on.
+- Someone who replied to a notice that was cut off stays in To review after **It arrived** or **I've told them**, and the check page says they've written.
 - Why: the notice says "message us and we'll look again", so that has to be true whatever they write. The chat can't explain a decision, so it never says a recruiter will answer there.
 
 **When a draft's answers change before anyone decides**
