@@ -112,7 +112,7 @@ def save_state(
     is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
     flagged = set(sign_offs.REVIEW_FLAGS)
-    newly_changed = bool(flagged & set(state.flags)) and not flagged & set(row.flags)
+    was_flagged, is_flagged = bool(flagged & set(row.flags)), bool(flagged & set(state.flags))
     f = state.fields
     row.state = state.model_dump(mode="json")
     row.country = state.country
@@ -128,9 +128,11 @@ def save_state(
     row.last_step = state.last_step
     row.flags = list(state.flags)
     row.updated_at = clock.now()
-    # A draft nobody has decided on yet keeps its place in the queue when an answer changes.
+    # A draft nobody has decided on yet keeps its place in the queue when an answer changes, and so
+    # does someone already waiting whose last photo makes them verified.
     assert row.id is not None
-    if before != row.status or (newly_changed and sign_offs.has_decided(session, row.id)):
+    came_back = is_flagged and not was_flagged and sign_offs.has_decided(session, row.id)
+    if came_back or (before != row.status and not (was_flagged and is_flagged)):
         row.waiting_since = row.updated_at
     session.add(row)
     _save_stores(session, row, state)

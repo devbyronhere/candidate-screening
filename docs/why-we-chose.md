@@ -213,6 +213,7 @@
 - **A notice that fails (29 Dec):** I chose a Try again button over automatic retries because every notice should follow a person's click. They stay in To review until they've been told, so nobody is forgotten.
 - **Writing back after the notice (29 Dec, Byron to confirm):** I chose to send them back to a recruiter whatever they write, because the notice promises we'll look again. Only STOP, "ok", "no" and "thanks" don't. I chose never to offer the same rejection twice, because asking "why?" isn't new information.
 - **A notice that was cut off (29 Dec):** I chose a check before sending again because it may have arrived, and nobody should be rejected twice. We ask Twilio's log because our own transcript can't show it.
+- **A rejection after a call was booked (29 Dec, default taken, Byron to confirm):** I chose to stop the reminder and the upload link because nobody should hear "remember your call" after a no. The call itself stays for the recruiter to take out, because cancelling isn't built.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 

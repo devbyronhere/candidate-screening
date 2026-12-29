@@ -141,7 +141,9 @@ def open_review(
     notice = None
     if told is None and (reasons or not by_answers):
         notice = _plan_notice(row, state, reasons, answers.reasons, settings, clock.now())
-    moves = tuple(s for s in OVERTURN_TO if not again or s != row.status)
+    # Verified is qualified with the documents in, so there's nothing to move them to there.
+    stands = Status.QUALIFIED if row.status == Status.VERIFIED else row.status
+    moves = tuple(s for s in OVERTURN_TO if not again or s != stands)
     return Review(again, changed, reasons, answers.ready_by, notice, moves, told)
 
 
@@ -367,7 +369,7 @@ async def confirm(
             decision_id = decision.id
             _set_outcome(state, Status.NOT_ELIGIBLE, review.reasons, None)
             if notice.sends:
-                _close_keep_me(state)
+                _close_questions(state)
             store.save_state(session, row, state, settings, clock, actor=recruiter)
             store.log_event(session, clock, recruiter, "draft_confirmed", candidate_id,
                             {"reason": decision.reason, "notice": notice.route})  # fmt: skip
@@ -427,7 +429,7 @@ async def retry_notice(
                 ):
                     return "already_retried"
                 state = CandidateState.model_validate(row.state)
-                _close_keep_me(state)
+                _close_questions(state)
                 store.save_state(session, row, state, settings, clock, actor=recruiter)
                 store.log_event(session, clock, recruiter, sign_offs.NOTICE_RETRIED, candidate_id,
                                 {"decision": untold.decision_id, "notice": notice.route,
@@ -526,11 +528,10 @@ def _checked_retry(
     return "done" if made and made[-1].by == recruiter else "already_retried"
 
 
-def _close_keep_me(state: CandidateState) -> None:
-    """The keep-me question was our last message, and now the notice is. An "ok" to the notice
-    isn't consent, so a typed reply no longer answers that question."""
-    if state.progress.keep_me_pending:
-        state.last_step = "done"
+def _close_questions(state: CandidateState) -> None:
+    """Our last message was a question, and now it's the notice. An "ok" to the notice isn't
+    consent, a call time or an optional answer, so a typed reply no longer answers any of them."""
+    state.last_step = "done"
 
 
 async def _send(

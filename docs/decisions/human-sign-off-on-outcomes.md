@@ -98,6 +98,12 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 - The page shows the old and new value, and the reason that applies now.
 - If nothing rules them out any more, there's no Confirm. The recruiter moves them on.
 
+**Where a decision meets the upload page and the call** (defaults taken 29 Dec, Byron to confirm)
+- **Moved to qualified:** nothing goes until they write. Their next message gets the upload link, then "verified" and the call follow as for anyone else.
+- **Not eligible after they'd booked:** the upload link stops working, times offered earlier book nothing, and no call reminder goes. The booked call itself stays on their page and keeps its time, since the chat can't cancel one yet.
+- **An answer changes once they're verified:** they stay verified and the call stays booked while a recruiter looks. The choices are keep, not now, or not eligible.
+- **Why:** nobody should get "remember your call" after a rejection, and only a person changes a decision.
+
 ## What's built (29 Dec)
 **TL;DR:** everything in the section above, plus confirming and overturning each not eligible draft in the portal. The daily nudge and the not now batch aren't built.
 

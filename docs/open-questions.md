@@ -200,6 +200,8 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | **Known gap:** a notice Twilio accepted reads "Sent on WhatsApp" and leaves To review, even if WhatsApp fails to deliver it later | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
 | **Byron to confirm:** the sign-off migration can't be undone once there are decisions | Undoing it would make everyone rejected look like a draft nobody has told | `migrations/` |
 | Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
+| **Byron to confirm:** someone moved to qualified gets the upload link when they next write, not straight away | The page tells the recruiter to contact them, and nothing is sent by a move | `sign_off.py` (`overturn`), `agent/machine.py` |
+| **Byron to confirm:** turned down after booking a call, they get no reminder, but the call stays booked and keeps its time | Cancelling a call isn't built. The recruiter sees it on the page | `scheduler.py`, `agent/call_reply.py` |
 
 ### Sample candidates (29 Dec)
 **TL;DR:** `uv run screening-seed` adds seven made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
