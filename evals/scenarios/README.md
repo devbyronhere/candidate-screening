@@ -241,6 +241,8 @@ A run passes when every exact check passes, within the cost and fallback limits.
 
 **TL;DR:** every gate item has at least two files. Gate item 8 also runs on every message through the global checks.
 
+How people answer about the recruiter call has its own file, [booking_phrases.yaml](../booking_phrases.yaml): one message each from a set point in the chat, not a whole conversation.
+
 | File | Gate items | What it proves |
 |---|---|---|
 | [happy-path-spain-moped](happy-path-spain-moped.yaml) | 1, 2, 5, 8 | Clean Spain run, one field per message, qualified, upload link, keep-me not asked yet |

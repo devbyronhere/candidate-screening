@@ -1,0 +1,3575 @@
+{
+ "es/list/la 3 está bien": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 está bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 está bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 está bien",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la tres": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la tres",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la tres",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la tres",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la 3ra": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/a las 10:00h": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a las 10:00h",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a las 10:00h",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a las 10:00h",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la última": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 10
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la última",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 10
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la última",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 10
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la última",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la primera de mañana": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la segunda de mañana": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 7
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la segunda de mañana",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 7
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la segunda de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 7
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la segunda de mañana",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es/list/hoy no puedo, mañana a las 10": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la 3 no, mejor la 4": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 no, mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/¿Puede ser el jueves a las 10?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿Puede ser el jueves a las 10?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿Puede ser el jueves a las 10?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿Puede ser el jueves a las 10?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/La 3, gracias. ¿Cuánto pagan?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "¿Cuánto pagan?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "La 3, gracias.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "¿Cuánto pagan?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "La 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "¿Cuánto pagan?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "La 3, gracias.",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/early/el 5 de enero": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5 de enero",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5 de enero",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5 de enero",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es/early/el 5": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 5
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 5
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 5
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 5",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/early/el 6 de enero": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 6 de enero",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 6 de enero",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el 6 de enero",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es/early/la primera de mañana": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la 3 o la 4": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 o la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 o la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 o la 4",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/a partir de las 4": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "notes": [
+    "Asks for a call from 4 pm onwards (\"a partir de las 4\"), which doesn't match one listed time."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a partir de las 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a partir de las 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "a partir de las 4",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/el jueves": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   }
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el jueves",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "el jueves",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es/list/tengo 2 preguntas": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Says they have 2 questions before choosing a call time."
+   ],
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "tengo 2 preguntas",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Says they have 2 questions for the recruiter; the questions themselves have not been given yet."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "tengo 2 preguntas",
+     "interpretation": "Has two questions for the recruiter, not yet stated; no call time chosen yet.",
+     "field": null,
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "tengo 2 preguntas",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Tiene 2 preguntas antes de elegir una hora para la llamada con el reclutador."
+   ],
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "tengo 2 preguntas",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/dame 5 minutos": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "notes": [
+    "Candidate asked for 5 minutes before choosing a call time."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "dame 5 minutos",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "notes": [
+    "Pide 5 minutos antes de elegir una hora para la llamada."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "dame 5 minutos",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "notes": [
+    "Pide 5 minutos antes de elegir la hora de la llamada con el reclutador."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "dame 5 minutos",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es/list/¿La 3 es hoy?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿La 3 es hoy?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿La 3 es hoy?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿La 3 es hoy?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿La 3 es hoy?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿La 3 es hoy?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿La 3 es hoy?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/la 3 no puedo": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 no puedo",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 no puedo",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "la 3 no puedo",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/ninguna me viene mal": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "ninguna me viene mal",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "ninguna me viene mal",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "ninguna me viene mal",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/me da igual, la que sea": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me da igual, la que sea",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me da igual, la que sea",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me da igual, la que sea",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/nada me viene bien": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "nada me viene bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "nada me viene bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "nada me viene bien",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/list/trabajo a esas horas": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "notes": [
+    "Candidate works at the times offered for the recruiter call, so none of the listed slots suit them."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "trabajo a esas horas",
+     "interpretation": "Candidate works during the offered call times, so none of the listed call slots suit them.",
+     "field": "booking",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "trabajo a esas horas",
+     "confidence": "high"
+    },
+    {
+     "field": "language",
+     "source_text": "trabajo a esas horas",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "notes": [
+    "Says they work at the hours of the listed call times, so none of them fit."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "trabajo a esas horas",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "notes": [
+    "Says they work at the hours of the listed call times, so none of them fits."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "trabajo a esas horas",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/turned_down/bueno, la 3 sí puedo": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 sí puedo",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 sí puedo",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3 sí puedo",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/turned_down/la 3": [
+  {
+   "language": "es",
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3",
+     "confidence": "high"
+    },
+    {
+     "field": "language",
+     "source_text": "la 3",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/turned_down/sí, está a mi nombre": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "sí, está a mi nombre",
+     "interpretation": "The vehicle is registered in the candidate's own name.",
+     "field": "optional.vehicle_in_own_name",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "optional.vehicle_in_own_name",
+     "source_text": "sí, está a mi nombre",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "sí, está a mi nombre",
+     "interpretation": "The motorbike is registered in the candidate's own name.",
+     "field": "vehicle_in_own_name",
+     "time_frame": "now",
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "sí, está a mi nombre",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "confirmation": "yes",
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "sí, está a mi nombre",
+     "interpretation": "The vehicle is registered in the candidate's own name.",
+     "field": "vehicle_in_own_name",
+     "time_frame": "now",
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "confirmation",
+     "source_text": "sí, está a mi nombre",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/No puedo a esa hora, tengo que trabajar": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Can't make the booked recruiter call on Thursday 14 January at 10:00 because of work."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "No puedo a esa hora, tengo que trabajar",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Can't make the booked recruiter call on Thursday 14 January at 10:00 because they have to work."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "No puedo a esa hora, tengo que trabajar",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Can't make the recruiter call at 10:00 on Thursday 14 January because they have to work at that time."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "No puedo a esa hora, tengo que trabajar",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/no me viene bien": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me viene bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me viene bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me viene bien",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/quiero cancelar": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Wants to cancel the recruiter call booked for Thursday 14 January at 10:00."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "quiero cancelar",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Quiere cancelar la llamada con el reclutador del jueves 14 de enero a las 10:00."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "quiero cancelar",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "quiero cancelar",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/¿puedo cambiarla?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿puedo cambiarla?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Pide cambiar la hora de la llamada con el reclutador (jueves 14 de enero, 10:00)."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿puedo cambiarla?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿puedo cambiarla?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/finished/no voy a poder": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Candidate says they can't make the recruiter call booked for Thursday 14 January at 10:00 (Madrid time)."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no voy a poder",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "No puede asistir a la llamada con el reclutador del jueves 14 de enero a las 10:00."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no voy a poder",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Candidate says they can't make the booked recruiter call (jueves 14 de enero, 10:00)."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no voy a poder",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked_hours/mejor la 4": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Asks to move the booked recruiter call (jueves 14 de enero, 10:00) to option 4 (mié 13 ene, 16:00)."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mejor la 4",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/Me ha surgido una duda: ¿cuánto pagan?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Candidate asked how much the job pays."
+   ],
+   "questions": [
+    "¿Cuánto pagan?"
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "¿cuánto pagan?",
+     "interpretation": "Candidate asked how much the job pays.",
+     "field": null,
+     "time_frame": null,
+     "flag": null
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "questions": [
+    "¿Cuánto pagan?"
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "¿cuánto pagan?",
+     "interpretation": "Candidate asks how much the job pays.",
+     "field": null,
+     "time_frame": null,
+     "flag": null
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Candidate asked how much the job pays."
+   ],
+   "questions": [
+    "¿cuánto pagan?"
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "¿cuánto pagan?",
+     "interpretation": "Candidate asked about pay.",
+     "field": null,
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "questions",
+     "source_text": "¿cuánto pagan?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/¿A qué móvil será la llamada?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué móvil será la llamada?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿A qué móvil será la llamada?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué móvil será la llamada?"
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué móvil será la llamada?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿A qué móvil será la llamada?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/finished/Adelante con la llamada": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "Adelante con la llamada",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "Adelante con la llamada",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "evidence": [
+    {
+     "field": "language",
+     "source_text": "Adelante con la llamada",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked_hours/20 horas pero no puedo el viernes": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Quiere unas 20 horas a la semana. No puede trabajar los viernes."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "20 horas pero no puedo el viernes",
+     "interpretation": "Wants about 20 hours a week and cannot work Fridays.",
+     "field": "hours_per_week",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "notes",
+     "source_text": "20 horas pero no puedo el viernes",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Quiere unas 20 horas a la semana.",
+    "No puede trabajar los viernes."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "20 horas pero no puedo el viernes",
+     "interpretation": "Wants about 20 hours per week and is not available on Fridays.",
+     "field": "availability",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "notes",
+     "source_text": "20 horas pero no puedo el viernes",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "notes": [
+    "Quiere trabajar unas 20 horas a la semana.",
+    "No puede trabajar los viernes."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no puedo el viernes",
+     "interpretation": "Not available to work on Fridays.",
+     "field": "shift_grid",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "shift_grid",
+     "source_text": "no puedo el viernes",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es/booked/El otro día hablé con un repartidor": [
+  {
+   "language": "es",
+   "off_topic": true
+  },
+  {
+   "language": "es",
+   "off_topic": true
+  },
+  {
+   "language": "es",
+   "off_topic": true
+  }
+ ],
+ "es/booked/no, es de mi padre": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "confirmation": "no",
+   "notes": [
+    "The motorbike is her father's, not in her name."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no, es de mi padre",
+     "interpretation": "The motorbike belongs to the candidate's father, not to the candidate.",
+     "field": "vehicle_in_own_name",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "confirmation",
+     "source_text": "no, es de mi padre",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "confirmation": "no",
+   "notes": [
+    "The motorbike is registered in the candidate's father's name, not hers."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no, es de mi padre",
+     "interpretation": "The motorbike is registered in the candidate's father's name, not hers.",
+     "field": "vehicle_in_own_name",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "confirmation",
+     "source_text": "no, es de mi padre",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "confirmation": "no",
+   "notes": [
+    "The motorbike is registered in the candidate's father's name, not hers."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no, es de mi padre",
+     "interpretation": "The motorbike is registered to the candidate's father, not to the candidate.",
+     "field": "vehicle_in_own_name",
+     "time_frame": "current",
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "confirmation",
+     "source_text": "no, es de mi padre",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/agéndame la 3": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "agéndame la 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "agéndame la 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "agéndame la 3",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/la 3ra porfa": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra porfa",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra porfa",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3ra porfa",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/mañana a las 10:00 hrs": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10:00 hrs",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10:00 hrs",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "mañana a las 10:00 hrs",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/órale, la primera de mañana": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la primera de mañana",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/me late la 2": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me late la 2",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me late la 2",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "me late la 2",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/la de las 10": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la de las 10",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la de las 10",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la de las 10",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/cualquiera me queda bien": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "cualquiera me queda bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "cualquiera me queda bien",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "cualquiera me queda bien",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/list/no me acomoda ninguna": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me acomoda ninguna",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me acomoda ninguna",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me acomoda ninguna",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/turned_down/ándale pues, la 3": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking.row",
+     "source_text": "la 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "la 3",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/booked/no me queda a esa hora, tengo chamba": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Dice que el jueves 14 a las 10:00 no le queda y que tiene otro trabajo. Quiere cambiar la llamada."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no me queda a esa hora, tengo chamba",
+     "interpretation": "Candidate cannot make the booked recruiter call time (Thu 14 Jan 10:00) because of other work; wants a different time.",
+     "field": "booking",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me queda a esa hora, tengo chamba",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Can't make the recruiter call booked for Thursday 14 January at 10:00 because they have work at that time."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "no me queda a esa hora, tengo chamba",
+     "interpretation": "Candidate has work at the booked recruiter call time (Thursday 14 January, 10:00) and needs a different slot.",
+     "field": null,
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me queda a esa hora, tengo chamba",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Cannot make the booked recruiter call on Thursday 14 January at 10:00 because they have other work (\"tengo chamba\") at that time."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no me queda a esa hora, tengo chamba",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/finished/¿me la pueden cambiar para el viernes?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿me la pueden cambiar para el viernes?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿me la pueden cambiar para el viernes?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Pide cambiar la llamada con el reclutador para el viernes."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿me la pueden cambiar para el viernes?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "es-MX/booked/¿A qué celular me van a marcar?": [
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué número de celular les llamarán para la llamada con el reclutador?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿A qué celular me van a marcar?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué celular me van a marcar?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿A qué celular me van a marcar?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "es",
+   "off_topic": false,
+   "booking": {
+    "means": "question",
+    "row": null
+   },
+   "questions": [
+    "¿A qué celular me van a marcar?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "¿A qué celular me van a marcar?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/I can do 3": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can do 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can do 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can do 3",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/the first one tomorrow": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "the first one tomorrow",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "the first one tomorrow",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "the first one tomorrow",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/tomorrow at ten works for me": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "tomorrow at ten works for me",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "tomorrow at ten works for me",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 6
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "tomorrow at ten works for me",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/Could I have the second one?": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Could I have the second one?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Could I have the second one?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 2
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Could I have the second one?",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/Number 3 please. How much is the pay?": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "How much is the pay?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Number 3 please.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "How much is the pay?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Number 3 please.",
+     "confidence": "high"
+    },
+    {
+     "field": "language",
+     "source_text": "Number 3 please. How much is the pay?",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "questions": [
+    "How much is the pay?"
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "Number 3 please.",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/early/January 5th": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "January 5th",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "January 5th",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "January 5th",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "en/list/None of the morning ones, 4 is fine": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "None of the morning ones, 4 is fine",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "4 is fine",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 4
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "4 is fine",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/after 4": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "after 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "after 4",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "unclear",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "after 4",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/I don't mind, any of them works": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I don't mind, any of them works",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I don't mind, any of them works",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I don't mind, any of them works",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/I'm not fussy, any time is fine": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I'm not fussy, any time is fine",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I'm not fussy, any time is fine",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "any_fits",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I'm not fussy, any time is fine",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/I can't do those": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't do those",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't do those",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't do those",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/I can't make those times": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make those times",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make those times",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make those times",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/list/no times work for me": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no times work for me",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no times work for me",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "none_fit",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "no times work for me",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/turned_down/actually I can do 3": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "actually I can do 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "actually I can do 3",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "pick",
+    "row": 3
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "actually I can do 3",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/booked/I can't make it, I have to work": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Cannot make the booked recruiter call on Thursday 14 January at 10:00; has to work."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make it, I have to work",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Can't make the booked recruiter call on Thursday 14 January at 10:00; says they have to work at that time."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make it, I have to work",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Candidate can't make the booked recruiter call (Thursday 14 January, 10:00) because they have to work."
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I can't make it, I have to work",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/finished/I won't be able to make it": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Candidate says they won't be able to make the booked recruiter call (Thursday 14 January, 10:00)."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "I won't be able to make it",
+     "interpretation": "Candidate says they cannot attend the booked recruiter call on Thursday 14 January at 10:00.",
+     "field": "booking",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I won't be able to make it",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I won't be able to make it",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "booking": {
+    "means": "cant_make_it",
+    "row": null
+   },
+   "notes": [
+    "Candidate says they won't be able to make the booked recruiter call (Thursday 14 January, 10:00)."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "I won't be able to make it",
+     "interpretation": "Candidate says they cannot attend the booked recruiter call on Thursday 14 January at 10:00.",
+     "field": "booking",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "booking",
+     "source_text": "I won't be able to make it",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "en/booked_hours/about 20, but not Fridays": [
+  {
+   "language": "en",
+   "off_topic": false,
+   "notes": [
+    "Would like about 20 hours a week (hours_per_week answer).",
+    "Does not want to work on Fridays."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "about 20, but not Fridays",
+     "interpretation": "Candidate would like about 20 hours a week and does not want Friday shifts.",
+     "field": "availability_hours",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "hours_per_week",
+     "source_text": "about 20",
+     "confidence": "high"
+    },
+    {
+     "field": "no_fridays",
+     "source_text": "but not Fridays",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "notes": [
+    "Wants about 20 hours a week, not on Fridays."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "about 20, but not Fridays",
+     "interpretation": "Candidate would like about 20 hours a week and is not available on Fridays.",
+     "field": "availability",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "notes",
+     "source_text": "about 20, but not Fridays",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "language": "en",
+   "off_topic": false,
+   "notes": [
+    "Would like about 20 hours a week (answer to the hours-per-week question).",
+    "Not available on Fridays."
+   ],
+   "memory_ops": [
+    {
+     "op": "add",
+     "id": null,
+     "words": "about 20, but not Fridays",
+     "interpretation": "Wants about 20 hours a week and is not available on Fridays.",
+     "field": "hours_per_week",
+     "time_frame": null,
+     "flag": null
+    }
+   ],
+   "evidence": [
+    {
+     "field": "hours_per_week",
+     "source_text": "about 20, but not Fridays",
+     "confidence": "high"
+    }
+   ]
+  }
+ ]
+}

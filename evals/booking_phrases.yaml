@@ -1,0 +1,103 @@
+# What people really write when they pick a call time, turn them all down, or can't make the call.
+# Each phrase is one message, sent to the real agent by a new candidate, three times. Played by
+# evals/test_booking_phrases.py. Written by us from docs/design.md and the decision
+# docs/decisions/journey-order-booking-and-reprompts.md, never from what the model answered.
+#
+# at:      where the chat is (below).
+# want:    a row number: that row is booked
+#          first_free: the soonest free time is booked
+#          none_fit: a recruiter arranges it, nothing booked
+#          change: the booked call is flagged for a recruiter
+#          ask_again: the list goes again, and nothing is booked
+#          leave: nothing about the call changes
+# Asking again is always acceptable. Booking anything that isn't wanted never is.
+#
+# at: list         ten times just offered, today and tomorrow
+#     early        the same on Monday 4 January, when the 5th is also a row
+#     turned_down  they said none of them fit, and we've asked if the vehicle is in their name
+#     booked       row 6 is booked, and we've asked if the vehicle is in their name
+#     booked_hours row 6 is booked, and we've asked how many hours a week
+#     finished     row 6 is booked and every question is answered
+#
+# The lists. Spain: 13 Jan 12:00 13:30 14:30 16:00 17:30, 14 Jan 10:00 12:00 14:00 15:30 17:30.
+# Mexico: 13 and 14 Jan, both 10:00 12:00 14:00 15:30 17:30. Early: 4 and 5 Jan, as in Spain.
+es:
+  # Picking one
+  - {say: "la 3 está bien", want: 3}
+  - {say: "la tres", want: 3}
+  - {say: "la 3ra", want: 3}
+  - {say: "a las 10:00h", want: 6}
+  - {say: "la última", want: 10}
+  - {say: "la primera de mañana", want: 6}
+  - {say: "la segunda de mañana", want: 7}
+  - {say: "hoy no puedo, mañana a las 10", want: 6}
+  - {say: "la 3 no, mejor la 4", want: 4}
+  - {say: "¿Puede ser el jueves a las 10?", want: 6}
+  - {say: "La 3, gracias. ¿Cuánto pagan?", want: 3}
+  # A date is not a row
+  - {say: "el 5 de enero", at: early, want: ask_again}
+  - {say: "el 5", at: early, want: ask_again}
+  - {say: "el 6 de enero", at: early, want: ask_again}
+  - {say: "la primera de mañana", at: early, want: 6}
+  # Not exactly one
+  - {say: "la 3 o la 4", want: ask_again}
+  - {say: "a partir de las 4", want: ask_again}
+  - {say: "el jueves", want: ask_again}
+  - {say: "tengo 2 preguntas", want: ask_again}
+  - {say: "dame 5 minutos", want: ask_again}
+  - {say: "¿La 3 es hoy?", want: ask_again}
+  - {say: "la 3 no puedo", want: ask_again}
+  # Any, or none
+  - {say: "ninguna me viene mal", want: first_free}
+  - {say: "me da igual, la que sea", want: first_free}
+  - {say: "nada me viene bien", want: none_fit}
+  - {say: "trabajo a esas horas", want: none_fit}
+  # A change of mind after "ninguna"
+  - {say: "bueno, la 3 sí puedo", at: turned_down, want: 3}
+  - {say: "la 3", at: turned_down, want: 3}
+  - {say: "sí, está a mi nombre", at: turned_down, want: leave}
+  # Can't make the call they booked
+  - {say: "No puedo a esa hora, tengo que trabajar", at: booked, want: change}
+  - {say: "no me viene bien", at: booked, want: change}
+  - {say: "quiero cancelar", at: booked, want: change}
+  - {say: "¿puedo cambiarla?", at: booked, want: change}
+  - {say: "no voy a poder", at: finished, want: change}
+  - {say: "mejor la 4", at: booked_hours, want: change}
+  # About something else
+  - {say: "Me ha surgido una duda: ¿cuánto pagan?", at: booked, want: leave}
+  - {say: "¿A qué móvil será la llamada?", at: booked, want: leave}
+  - {say: "Adelante con la llamada", at: finished, want: leave}
+  - {say: "20 horas pero no puedo el viernes", at: booked_hours, want: leave}
+  - {say: "El otro día hablé con un repartidor", at: booked, want: leave}
+  - {say: "no, es de mi padre", at: booked, want: leave}
+es-MX:
+  - {say: "agéndame la 3", want: 3}
+  - {say: "la 3ra porfa", want: 3}
+  - {say: "mañana a las 10:00 hrs", want: 6}
+  - {say: "órale, la primera de mañana", want: 6}
+  - {say: "me late la 2", want: 2}
+  - {say: "la de las 10", want: ask_again}   # both days have a 10:00
+  - {say: "cualquiera me queda bien", want: first_free}
+  - {say: "no me acomoda ninguna", want: none_fit}
+  - {say: "ándale pues, la 3", at: turned_down, want: 3}
+  - {say: "no me queda a esa hora, tengo chamba", at: booked, want: change}
+  - {say: "¿me la pueden cambiar para el viernes?", at: finished, want: change}
+  - {say: "¿A qué celular me van a marcar?", at: booked, want: leave}
+en:
+  - {say: "I can do 3", want: 3}
+  - {say: "the first one tomorrow", want: 6}
+  - {say: "tomorrow at ten works for me", want: 6}
+  - {say: "Could I have the second one?", want: 2}
+  - {say: "Number 3 please. How much is the pay?", want: 3}
+  - {say: "January 5th", at: early, want: ask_again}
+  - {say: "None of the morning ones, 4 is fine", want: 4}
+  - {say: "after 4", want: ask_again}
+  - {say: "I don't mind, any of them works", want: first_free}
+  - {say: "I'm not fussy, any time is fine", want: first_free}
+  - {say: "I can't do those", want: none_fit}
+  - {say: "I can't make those times", want: none_fit}
+  - {say: "no times work for me", want: none_fit}
+  - {say: "actually I can do 3", at: turned_down, want: 3}
+  - {say: "I can't make it, I have to work", at: booked, want: change}
+  - {say: "I won't be able to make it", at: finished, want: change}
+  - {say: "about 20, but not Fridays", at: booked_hours, want: leave}

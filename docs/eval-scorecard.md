@@ -14,6 +14,18 @@
 
 **Added after that round (29 Dec):** `upload-completes-then-booking` was played live in its 4 wordings, from the first "hola" to the keep-me question, and is recorded. All 4 passed, so 125 recordings replay now. An earlier version, before call times became numbered text, passed 3 of 4: the English one failed on a bug in our own language check, since fixed. These 4 aren't in the numbers here.
 
+**How people answer about the call (29 Dec):** [70 phrases](../evals/booking_phrases.yaml) in Spain Spanish, Mexican Spanish and English, each read live three times.
+
+| Of 210 answers | |
+|---|---|
+| Handled as we wanted | 206 |
+| Asked again, which is safe | 4 |
+| Wrong time booked | **0** |
+
+- "None of the morning ones, 4 is fine" was asked again all 3 times, and "a las 10:00h" once.
+- **One bug found on the way:** the first run scored 203. "Actually I can do 3", after turning the list down, was read right by Claude but taken for 3 hours a week by our code. Fixed, the readings scored again, and the phrases sent after turning the list down played live once more.
+- This tests what gets booked, not the wording of the reply.
+
 ## How we got here
 | Round | Passed |
 |---|---|
