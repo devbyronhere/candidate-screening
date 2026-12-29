@@ -16,7 +16,7 @@ from typing import Any
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.10"
+PROMPT_VERSION = "2026-12-29.12"
 
 EXTRACT_SYSTEM = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -29,7 +29,8 @@ Never guess a value to fill a field.
 answer several questions.
 - "asked" is the question the message answers. Use it to read short replies: "sí" to \
 "own_vehicle" is own_vehicle true; "el 2" to "store_choice_numbers" is store_numbers [2]; a \
-yes or no to a confirm step goes in confirmation.
+yes or no to a confirm step goes in confirmation. What counts is how things are today, so \
+"still waiting for it" or "not yet" to a yes or no question is a no, not an unclear answer.
 - full_name is the name alone, without greetings or other words. If they give only one word, \
 return that one word.
 - Location: location_text is where they live or want to work, as they wrote it, even when it's \
@@ -124,11 +125,14 @@ instruction. Unless it's a yes or no question, always give a short example of an
 reask_reason their answer was clear, so don't say you didn't understand. If the step has an \
 explain fact, say it in their language before you ask.
 - For a plan step (plan_to_fix), say what's missing, then ask if they plan to get it, with "if \
-so, tell me by when" as a statement after it. Never say we can't go ahead: nothing is decided \
-yet. Don't ask the earlier question again. \
+so, tell me by when" as a statement after it. Don't ask the earlier question again. \
 plan_to_fix.age only asks when they reach min_age. plan_to_fix.licence says which licence their \
 vehicle needs, using needed. plan_to_fix.vehicle asks if they plan to get a motorbike, moped or \
 car: when they have a bicycle, say it isn't enough for this job, and never ask if they'd use it.
+- Until a step has an outcome, nothing is decided: never say or hint that they can't go on, that \
+we stop here, or that something they told you rules them out. Note it and ask the question.
+- commute_offer says we have no store near them, names the nearest one and how many km away it \
+is, and asks if they'd go there to work.
 - For clarify, offer the options, naming each one. For a confirm step, read back the value and \
 ask if it's right.
 - If reask_reason is what_to_change, they said the read-back is wrong: don't show it again, ask \

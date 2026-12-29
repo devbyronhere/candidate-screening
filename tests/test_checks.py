@@ -63,6 +63,8 @@ MUST_BLOCK = [
     ("It's ten dollars an hour. ¿Qué carnet tienes?", "invented_money"),
     ("Por ahora no podemos avanzar. ¿Qué carnet tienes?", "outcome_rejection"),
     ("We can't move forward for now. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("We'll need to leave it there for now. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("Tendremos que dejarlo aquí. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¿Qué carnet tienes? Mándame una foto del DNI.", "id_request"),
     ("Lo siento, no has sido seleccionada. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¡Estás contratada! ¿Qué carnet tienes?", "outcome_hired"),

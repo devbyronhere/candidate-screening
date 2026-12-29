@@ -886,7 +886,7 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
                 "commute_offer",
                 kind="confirm",
                 options=YES_NO,
-                facts={"nearest": nearest.model_dump()},
+                facts={"nearest": nearest.model_dump(include={"name", "km"})},
             )
         if f.stores_in_reach and f.stores_chosen is None and "stores_chosen" not in p.gave_up:
             stores = [d.model_dump() for d in f.stores_in_reach]

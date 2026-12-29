@@ -65,7 +65,8 @@ _CONDITIONAL_RE = re.compile(r"\b(si|if|unless|a menos que)\b[^.?!]{0,60}$", re.
 _CANT_GO_ON_RE = re.compile(
     r"\bno (podemos|podr[ií]amos|vamos a poder|es posible) (avanzar|seguir|continuar)|"
     r"\b(can't|can’t|cannot|can not|won't be able to|unable to) "
-    r"(move forward|go ahead|go forward|continue|proceed|carry on)",
+    r"(move forward|go ahead|go forward|continue|proceed|carry on)|"
+    r"\bleave it (there|here)\b|\b(dejarlo|lo dejamos|dejamos esto) (aqu[ií]|ah[ií])\b",
     re.IGNORECASE,
 )
 # Money means an amount. Naming the topic is fine: "a recruiter will tell you about the pay" is
