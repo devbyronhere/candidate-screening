@@ -5,6 +5,8 @@
                                              RecordingSender in tests and evals
     after it, a template   ──► SimulatedTemplateSender while ``simulated_templates`` is on
 
+    a made-up sample candidate ──► nobody, whichever was picked. ``send_safely`` stops there
+
 Which one is used is decided from our own clock, not Twilio's, so a test clock jump routes a
 nudge to the simulated sender exactly as a real day would.
 """
@@ -23,7 +25,10 @@ log = logging.getLogger(__name__)
 # How our templates write a placeholder. Nothing we send has a reason to look like this.
 _UNFILLED_RE = re.compile(r"\{[a-z_]{1,40}\}")
 
-SendStatus = Literal["sent", "simulated", "recorded", "failed"]
+SendStatus = Literal["sent", "simulated", "recorded", "sample", "failed"]
+
+# The status and ``sent_via`` of a message to a made-up candidate: stored, never sent.
+SAMPLE: Literal["sample"] = "sample"
 
 
 @dataclass(frozen=True)
@@ -99,8 +104,13 @@ class Delivery:
     blocked: bool = False  # the message had an unfilled placeholder, so ``safe_text`` went
 
 
-async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> Delivery:
+async def send_safely(
+    sender: Sender, message: Outbound, *, is_sample: bool, safe_text: str
+) -> Delivery:
     """The one way out to a candidate.
+
+    ``is_sample`` is the candidate's own mark: a made-up number could belong to someone, so for
+    them no sender is called at all.
 
     A message that still has an unfilled placeholder is a bug, and must never be seen: the
     pre-written ``safe_text`` goes instead, without its buttons. A send error becomes a failed
@@ -110,6 +120,9 @@ async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> D
     if blocked:
         log.error("a message had an unfilled placeholder, safe wording sent: %s", blocked.group())
         message = replace(message, text=safe_text, buttons=())
+    if is_sample:
+        result = SendResult(status=SAMPLE, sent_via=SAMPLE)
+        return Delivery(message.text, result, blocked=blocked is not None)
     try:
         result = await sender.send(message)
     except Exception as exc:

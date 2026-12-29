@@ -24,6 +24,7 @@ SENT_VIA_LABELS: dict[str, str] = {
     "twilio": "WhatsApp",
     "recorded": "Recorded",
     "simulated_template": "Simulated template",
+    "sample": "Sample, not sent",
 }
 
 
@@ -33,6 +34,7 @@ NOTICE_LABELS: dict[str, str] = {
     "sent": "Told on WhatsApp",
     "recorded": "Message recorded, not sent: no WhatsApp account is connected",
     "simulated": "Simulated template, logged and not delivered",
+    "sample": "Sample, not sent: this candidate is made up",
     "off": "Not told: rejection notices are switched off",
     "opted_out": "Not told: they said STOP",
     "none": "Nothing was sent",

@@ -55,6 +55,7 @@ class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
     phone_hash: str = Field(max_length=64, index=True)  # what logs and traces carry
+    is_sample: bool = Field(default=False)  # made up by screening-seed, so never messaged
     country: str = Field(max_length=2, index=True)
     language: str = Field(max_length=2)
     status: str = Field(max_length=16, index=True)

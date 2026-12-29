@@ -16,7 +16,7 @@
 - [ ] App running and connected to WhatsApp ([setup checklist](setup-twilio-and-deploy.md)). Rejoin the sandbox if it's been 3 days.
 - [ ] **One phone is one candidate.** Best is three numbers joined to the sandbox, so the portal shows three people.
 - [ ] **Only one phone?** Run locally. After each chat, film that candidate's portal page. Then stop the app, delete `data/screening.db` and its `-wal` and `-shm` files, and start again. The portal section will only show the last person.
-- [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds seven made-up candidates, and never messages them on its own. **With Twilio connected, don't confirm Nuria:** her window is open, so the app would try to message her made-up number. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno and Nuria as well as Marco.
+- [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds seven made-up candidates, and never messages them, even with Twilio connected, so both sample drafts are safe to click. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno and Nuria as well as Marco.
 - [ ] **Which number you use matters.** Numbers starting +52, +1 or another +5 start as Mexico. Most others start as Spain, including +34 and +62. Use a Spain-start number for sections 2 and 4. Any number works for section 3.
 - [ ] Hide the real phone number. It shows on the candidate page in the portal.
 - [ ] Phone mirrored on screen, notifications off. Portal logged in as `demo` in a second window.
@@ -125,7 +125,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 > The summary is built by code from her answers, so it can't make anything up.
 > And here's Marco's draft, waiting for a person. I see why, and exactly what he'll get. I confirm, and only now is he told, with a way to reach someone. If the AI got it wrong, I overturn it and say why."
 
-**With the sample data:** Bruno's 24 hour window has closed, so his notice shows as a simulated template. Nuria only missed her start date, so she's the one to overturn.
+**With the sample data:** Bruno's 24 hour window has closed, so the page shows his notice as a simulated template before you confirm. Either notice is then saved in the transcript as "Sample, not sent". Nuria only missed her start date, so she's the one to overturn.
 
 **Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "carry on whenever you like" nudge arrives on the phone for real.
 

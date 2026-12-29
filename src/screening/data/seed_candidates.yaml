@@ -1,12 +1,15 @@
 # Made-up candidates for `uv run screening-seed` (src/screening/seed.py). Nobody here is real.
 #
+# Neither Spain nor Mexico sets numbers aside for fiction, as far as we could find. These start with
+# 0 after the country code, which no number in either country does, so they can't be anyone's.
+#
 # say    what the candidate writes
 # tap    the button they tapped, if any
 # reads  what Claude would read from the message, by Extraction field. Nothing here sets a status,
 #        a flag or a summary: the app works those out.
 
 # Qualified, Spain, Spanish. Leaves a question for the recruiter.
-- phone: "+34600000101"
+- phone: "+34000000101"
   hours_ago: 3
   chat:
     - say: "Hola, quiero ser repartidora"
@@ -32,7 +35,7 @@
       reads: {confirmation: "yes"}
 
 # Qualified, Mexico, nearly everything in one message, then switches to English.
-- phone: "+525500000102"
+- phone: "+520000000102"
   hours_ago: 20
   chat:
     - say: "Hola, quiero ser repartidor"
@@ -53,7 +56,7 @@
       reads: {language: en, confirmation: "yes"}
 
 # Not now, Spain, English. Can only start in 8 weeks.
-- phone: "+34600000103"
+- phone: "+34000000103"
   hours_ago: 28
   chat:
     - say: "Hi, I'd like to work as a driver"
@@ -79,7 +82,7 @@
       reads: {language: en, keep_me: "yes"}
 
 # Not now, Mexico, Spanish. No licence yet, but getting one.
-- phone: "+525500000104"
+- phone: "+520000000104"
   hours_ago: 50
   chat:
     - say: "Buenas, me interesa el trabajo de repartidor"
@@ -105,7 +108,7 @@
       reads: {keep_me: "yes"}
 
 # Not eligible draft, Spain, Spanish. No licence, no plan to get one, and only gives one name.
-- phone: "+34600000105"
+- phone: "+34000000105"
   hours_ago: 26
   chat:
     - say: "Hola, quiero ser repartidor"
@@ -134,7 +137,7 @@
 
 # Not eligible draft, Spain, Spanish. Everything fits, but she never gives a start date. One for a
 # recruiter to overturn after a call.
-- phone: "+34600000107"
+- phone: "+34000000107"
   hours_ago: 5
   chat:
     - say: "Hola, busco trabajo de repartidora"
@@ -162,7 +165,7 @@
       reads: {keep_me: "yes"}
 
 # In progress, Mexico, Spanish. Wasn't sure about the insurance, then went quiet.
-- phone: "+525500000106"
+- phone: "+520000000106"
   hours_ago: 1
   chat:
     - say: "Hola, vi el anuncio"

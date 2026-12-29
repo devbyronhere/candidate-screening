@@ -528,7 +528,17 @@ def test_the_notice_is_short_in_their_language_and_names_a_person_to_write_to(
 
 def test_every_notice_outcome_has_words():
     shown_by_the_template = {"failed", "sending"}
-    outcomes = {"sent", "simulated", "recorded", "failed", "sending", "off", "opted_out", "none"}
+    outcomes = {
+        "sent",
+        "simulated",
+        "recorded",
+        "sample",
+        "failed",
+        "sending",
+        "off",
+        "opted_out",
+        "none",
+    }
     assert outcomes - shown_by_the_template == set(NOTICE_LABELS)
 
 

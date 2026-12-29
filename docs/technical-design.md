@@ -88,6 +88,7 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 **Candidate nudges (built)**
 - Every turn rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template). Upload reminders come with the upload page.
 - The scheduler ticks every minute, sends what is due through the sender interface and marks it done. A restart loses nothing.
+- Every message goes out through `send_safely`. For a made-up sample candidate (`is_sample`) it stops there: the message is stored as "Sample, not sent" and no sender is called.
 - In-window nudges go through `TwilioSender`. After-window templates go through `SimulatedTemplateSender` and show as "simulated" in the portal.
 - A test clock lets evals and the demo jump "25 hours later" in seconds.
 

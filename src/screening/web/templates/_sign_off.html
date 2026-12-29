@@ -25,7 +25,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
       <p class="muted">
         {%- if review.notice.route == "message" %}
         Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
-        {%- if review.recorded_only %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
+        {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
         {%- elif review.notice.route == "template" %}
         <span class="badge simulated">Simulated template</span>
         Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % review.notice.cost_usd }}. It's logged here, not delivered.
@@ -34,6 +34,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
         {%- else %}
         Rejection notices are switched off, so nothing will be sent.
         {%- endif %}
+        {%- if candidate.is_sample and review.notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
       </p>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="seen_message" value="{{ review.seen_message }}">

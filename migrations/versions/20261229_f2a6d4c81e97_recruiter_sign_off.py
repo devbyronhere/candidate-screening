@@ -36,6 +36,9 @@ def upgrade() -> None:
         batch_op.add_column(
             sa.Column("status_changed_at", sa.DateTime(timezone=True), nullable=True)
         )
+        batch_op.add_column(
+            sa.Column("is_sample", sa.Boolean(), nullable=False, server_default=sa.false())
+        )
     # Candidates already there: the event log knows when their status last changed. Without an
     # event it never did, so it's when they were created.
     candidate = sa.table(
@@ -43,6 +46,7 @@ def upgrade() -> None:
         sa.column("id", sa.Integer),
         sa.column("created_at", sa.DateTime(timezone=True)),
         sa.column("status_changed_at", sa.DateTime(timezone=True)),
+        sa.column("is_sample", sa.Boolean),
     )
     event = sa.table(
         "event",
@@ -60,13 +64,21 @@ def upgrade() -> None:
             status_changed_at=sa.func.coalesce(last_change, candidate.c.created_at)
         )
     )
+    # Sample candidates added before the mark existed: only screening-seed sent as "sample".
+    message = sa.table(
+        "message", sa.column("candidate_id", sa.Integer), sa.column("sent_via", sa.String)
+    )
+    seeded = sa.select(message.c.candidate_id).where(message.c.sent_via == "sample")
+    op.execute(sa.update(candidate).where(candidate.c.id.in_(seeded)).values(is_sample=sa.true()))
     with op.batch_alter_table("candidate", schema=None) as batch_op:
         batch_op.alter_column(
             "status_changed_at", existing_type=sa.DateTime(timezone=True), nullable=False
         )
+        batch_op.alter_column("is_sample", existing_type=sa.Boolean(), server_default=None)
 
 
 def downgrade() -> None:
     with op.batch_alter_table("candidate", schema=None) as batch_op:
+        batch_op.drop_column("is_sample")
         batch_op.drop_column("status_changed_at")
     op.drop_table("sign_off")

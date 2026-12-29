@@ -134,7 +134,10 @@ async def _send(
         outbound = Outbound(to=state.phone, text=notice.text, template=TEMPLATE, category=CATEGORY)
     sender = senders.pick(outbound, window_open=notice.route == "message")
     assert sender is not None, "a message inside the window and a template always have a sender"
-    delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+    with session_scope(engine) as session:
+        is_sample = store.get_candidate(session, candidate_id).is_sample
+    delivery = await send_safely(sender, outbound, is_sample=is_sample,
+                                 safe_text=safe_text(state))  # fmt: skip
     # Safe wording instead of the notice means they haven't been told.
     status = "failed" if delivery.blocked else delivery.result.status
     with session_scope(engine) as session:

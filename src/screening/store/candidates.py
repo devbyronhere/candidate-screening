@@ -57,8 +57,9 @@ def hash_phone(phone: str) -> str:
 
 
 def get_or_create(
-    session: Session, phone: str, settings: Settings, clock: Clock
+    session: Session, phone: str, settings: Settings, clock: Clock, *, is_sample: bool = False
 ) -> tuple[Candidate, CandidateState]:
+    """``is_sample`` marks a new candidate as made up, so nothing is ever sent to them."""
     row = session.exec(select(Candidate).where(Candidate.phone == phone)).first()
     if row is not None:
         return row, CandidateState.model_validate(row.state)
@@ -68,6 +69,7 @@ def get_or_create(
     row = Candidate(
         phone=phone,
         phone_hash=hash_phone(phone),
+        is_sample=is_sample,
         country=state.country,
         language=state.language,
         status=state.status.value,

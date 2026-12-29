@@ -81,6 +81,7 @@ class InboundResult:
 class _Loaded:
     candidate_id: int
     phone: str
+    is_sample: bool
     inbound: Inbound
     state: CandidateState
     history: list[HistoryMessage]
@@ -234,7 +235,8 @@ async def _run_locked(
             outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
             sender = senders.pick(outbound, window_open=True)
             assert sender is not None, "a free-text reply inside the window always has a sender"
-            sent = await send_safely(sender, outbound, safe_text=safe_text(result.state))
+            sent = await send_safely(sender, outbound, is_sample=loaded.is_sample,
+                                     safe_text=safe_text(result.state))  # fmt: skip
 
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
@@ -314,6 +316,7 @@ def _load(
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
+            is_sample=row.is_sample,
             inbound=inbound,
             state=state,
             history=store.history_before(session, message, settings.chat_history_max_messages),
@@ -362,7 +365,10 @@ async def _send_and_record(
     clock: Clock,
 ) -> None:
     outbound = Outbound(to=phone, text=text)
-    sent = await send_safely(senders.text, outbound, safe_text=safe_text(state))
+    with session_scope(engine) as session:
+        is_sample = store.get_candidate(session, candidate_id).is_sample
+    sent = await send_safely(senders.text, outbound, is_sample=is_sample,
+                             safe_text=safe_text(state))  # fmt: skip
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
         store.record_delivery(session, row, sent, clock)

@@ -173,8 +173,9 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Default taken | Why | Where it lives |
 |---|---|---|
 | Scripted chats go through the real turn code. Only Claude's reading of each message is scripted | The portal can't show a status, flag or summary the app wouldn't produce | `seed.py`, `data/seed_candidates.yaml` |
-| Replies are the pre-written wording, marked "Sample" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
-| No nudges are planned for them, and nothing is sent on its own. Confirming a sample draft inside its 24 hour window does try to send if Twilio is connected | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
+| Replies are the pre-written wording, marked "Sample, not sent" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
+| They're marked `is_sample` in the database, and nothing is ever sent to them, even with Twilio connected and whatever a recruiter clicks. No nudges are planned for them either | A made-up number could belong to someone | `send_safely` in `sending.py`, `tests/test_samples.py` |
+| Their numbers start with 0 after the country code, which no number in Spain or Mexico does | We found no range set aside for fiction in either country, so these are ones nobody can have | `data/seed_candidates.yaml` |
 | It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
 
 **Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).
