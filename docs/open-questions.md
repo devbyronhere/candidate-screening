@@ -256,6 +256,13 @@ New settings, in `config/nudges.yaml` and `config/portal.yaml`: `whatsapp_window
 
 What to do today is at the top, in [Now](#now-29-dec).
 
+### Compliance: before any real candidate
+Byron's call, 29 Dec 2026: these must be done after the demo and before launch. Details in the [roadmap](roadmap.md#compliance-must-be-done-before-launch).
+- [ ] **Build the deletion** of photos and records after `retention_months`, with a dry run and a log. Nothing deletes today.
+- [ ] **Client's data protection lead:** confirm the 12 months, and set the period for people who say no to being kept or never answer.
+- [ ] **Sign the model's data agreement,** with EU processing.
+- [ ] **Lawyer:** check the rejection wording for Spain and Mexico.
+
 ### After the hand-in
 Settle the gaps and strengthen thin reasoning, so every block in [why we chose it](why-we-chose.md) holds up under questions.
 - [ ] **Postcodes outside the two areas we loaded:** some Spanish postcodes also exist in Mexico (08500 is near Barcelona and in Mexico City), so that candidate is switched to Mexico. Seen on 29 Dec in a check of the state machine, not fixed.

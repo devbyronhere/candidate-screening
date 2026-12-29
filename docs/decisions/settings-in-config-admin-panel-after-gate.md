@@ -31,7 +31,7 @@ Every setting named so far:
 | `require_registration_upload` | Off | Judgment | Registration needed before recruiter contact |
 | `require_dgt_proof_upload` | Off | Judgment | Spain DGT proof needed before recruiter contact |
 | `upload_reminder_hours` | 24, 72 | Judgment | When upload reminders go |
-| `retention_months` | 12 | Assumption | Talent pool keep period, set by the client's DPO |
+| `retention_months` | 12 | Assumption | How long we say we keep their details, confirmed by the client's DPO. Nothing deletes by it yet: that must be built before any real candidate uses this (Byron, 29 Dec 2026, [roadmap](../roadmap.md#compliance-must-be-done-before-launch)) |
 | `verification_score_weight` | To be set | Judgment | Score boost for uploads |
 | `verified_first_default` | On | Judgment | Queue toggle starts on |
 | `whatsapp_window_hours` | 24 | Evidence | Meta's customer service window, after the candidate's last message ([24 h window](whatsapp-first-24h-window.md)) |

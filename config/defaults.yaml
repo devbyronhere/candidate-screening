@@ -143,7 +143,7 @@ require_work_permit_upload:
 
 retention_months:
   value: 12
-  reason: How long the keep-me question says we keep their details. Assumption, for the client's data protection officer to set. It's only the wording; nothing deletes by it yet.
+  reason: How long the keep-me question says we keep their details. Assumption, for the client's data protection officer to set. It's only the wording; nothing deletes by it yet, and that must be built before any real candidate uses this (docs/roadmap.md).
   decision: docs/decisions/talent-pool-keep-me-question.md
 
 bicycles_allowed:

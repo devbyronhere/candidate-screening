@@ -21,7 +21,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **Not built:** the purge at `retention_months`, for photos as for everything else.
 
 ## At a glance
-- **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and deleted at retention end. The [upload page](documents-via-upload-page.md) opens with a signed token per candidate.
+- **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and to be deleted after `retention_months` (not built yet). The [upload page](documents-via-upload-page.md) opens with a signed token per candidate.
 - **Why:** these are the most sensitive data we hold, and they never go through WhatsApp ([WhatsApp boundary](whatsapp-boundary.md)). This keeps them on our disk with the controls that matter.
 - **Basis:** Judgment for the design, Evidence for camera input and cookie rules ([portal stack](../investigations/portal-stack.md)).
 - **What would change it:** the pilot. Then a private EU bucket with signed links.
@@ -39,7 +39,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - Random file names, never the candidate's name or ID number.
 - The link expires after `upload_link_valid_days` (7), which covers the 24 h and 72 h reminders.
 - `upload_link_single_use` (on) closes the link once every required slot is in. Until then it reopens with progress saved, as the [upload page decision](documents-via-upload-page.md) needs.
-- Files are purged with the candidate record at `retention_months`.
+- Files are deleted with the candidate record after `retention_months`. **Not built yet.** It must be done before any real candidate uses this (Byron, 29 Dec 2026, [roadmap](../roadmap.md#compliance-must-be-done-before-launch)).
 
 **Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo) and are in the volume backups. Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
 
