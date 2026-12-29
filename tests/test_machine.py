@@ -15,8 +15,8 @@ from screening.agent import gates
 from screening.agent.extraction import ShiftGrid
 from screening.agent.machine import Inbound, apply_extraction
 from screening.agent.rules import work_permit_upload_required
-from screening.agent.state import CandidateState
-from screening.vocab import Reason, Status
+from screening.agent.state import CandidateState, Gate
+from screening.vocab import Country, Language, Reason, Status
 
 GRID = ShiftGrid(
     mon=["dinner"], tue=None, wed=["dinner"], thu=["dinner"], fri=None, sat=["lunch", "dinner"],
@@ -287,7 +287,7 @@ def test_invalid_answer_twice_moves_on_and_flags(settings):
     chat.say(preferred_schedule="flexible")
     chat.say(shift_grid=GRID)
     assert chat.say(confirmation="yes").id == "start_date"
-    step = chat.say(start_date_text="cuando sea jaja")
+    step = chat.say(start_date_text="el 47 de nuncembre jaja")
     assert (step.id, step.kind) == ("start_date", "reask")
     assert chat.say(start_date_text="ni idea, ahí vemos").id == "experience"
     assert "failed_twice:start_date" in chat.state.flags
@@ -722,16 +722,15 @@ def test_an_answer_about_the_old_country_is_asked_again(settings):
     ("country", "text"),
     [("ES", "La Paz"), ("ES", "Monterrey"), ("MX", "Salamanca"), ("MX", "28010")],
 )
-def test_a_name_or_postcode_both_countries_have_asks_instead_of_moving_them(
-    settings, country, text
-):
+def test_a_name_or_postcode_only_the_other_country_has_asks_which_country(settings, country, text):
     """The two countries share names and five digit postcodes, so one we only know in the other
-    country says nothing. The question comes back naming the country."""
+    country says nothing by itself. We ask which country they want to work in, and it's no failed
+    try: their answer was clear."""
     chat = Chat(settings, country=country)
     chat.say(full_name="Andrés Pérez Mora", age_18_plus=True, right_to_work="yes")
     step = chat.say(location_text=text)
-    assert (step.id, step.kind, step.name_country) == ("location", "reask", True)
-    assert step.facts["unresolved"] == "other_country"
+    assert (step.id, step.kind, step.options) == ("work_country", "ask", ["ES", "MX"])
+    assert chat.state.progress.attempts == {}
     assert (chat.state.country, chat.state.fields.right_to_work) == (country, "yes")
 
 
@@ -872,19 +871,107 @@ def test_no_to_the_read_back_with_nothing_to_change_ends(settings):
     assert "failed_twice:confirm" in chat.state.flags
 
 
-def test_a_gate_answer_that_changes_after_the_outcome_is_flagged_not_acted_on(settings):
-    chat = _through_location(settings)
-    chat.say(own_vehicle=True, vehicle_type="moped", licence_class="AM")
+PLACES = [("ES", "es"), ("MX", "es"), ("ES", "en")]
+
+
+def _qualified(settings, country: Country = "ES", language: Language = "es") -> Chat:
+    chat = Chat(settings, country=country, language=language)
+    chat.say(full_name="Lucía Ferrer Gil", age_18_plus=True, right_to_work="yes")
+    chat.say(location_text="28010" if country == "ES" else "06700")
+    chat.say(button="store_all")
+    chat.say(own_vehicle=True, vehicle_type="motorbike", licence_class="A1")
     _finish_work_fit(chat)
     chat.say(confirmation="yes")
     assert chat.state.status == Status.QUALIFIED
-    chat.say(experience_years=4)  # not a gate
+    return chat
+
+
+@pytest.mark.parametrize(("country", "language"), PLACES)
+def test_losing_a_gate_after_the_outcome_asks_the_plan_then_gives_the_new_one(
+    settings, country, language
+):
+    chat = _qualified(settings, country, language)
+    chat.say(experience_years=4)  # not a gate, so nothing reopens
+    assert chat.state.status == Status.QUALIFIED
+    assert chat.say(licence_held=False).id == "plan_to_fix.licence"
+    assert chat.state.status == Status.IN_PROGRESS
+    step = chat.say(plan_has_plan=False)
+    assert (step.kind, step.outcome) == ("outcome", Status.NOT_ELIGIBLE)
+    assert (chat.state.status, chat.state.reason) == (Status.NOT_ELIGIBLE, Reason.NO_LICENCE)
     assert "answers_changed_after_outcome" not in chat.state.flags
+
+
+@pytest.mark.parametrize(("country", "language"), PLACES)
+def test_getting_a_gate_back_after_the_outcome_qualifies_them(settings, country, language):
+    chat = _qualified(settings, country, language)
     chat.say(licence_held=False)
+    chat.say(plan_has_plan=False)
+    step = chat.say(licence_class="A1")
+    assert (step.id, step.kind, chat.state.status) == ("upload", "outcome", Status.QUALIFIED)
+    # Lost a second time, the old "no plan" is out of date, so it's asked again.
+    assert chat.say(licence_held=False).id == "plan_to_fix.licence"
+
+
+def test_a_later_plan_moves_not_eligible_to_not_now_without_asking_consent_twice(settings):
+    chat = _qualified(settings)
+    chat.say(licence_held=False)
+    chat.say(plan_has_plan=False)
+    chat.say(keep_me="yes")
+    step = chat.say(plan_has_plan=True, plan_ready_by_text="1 de marzo")
+    assert (step.id, step.kind, chat.state.status) == ("done", "outcome", Status.NOT_NOW)
+    assert chat.state.ready_by == date(2027, 3, 1)
+    assert chat.state.fields.keep_me == "yes"
+
+
+def test_a_gate_nobody_answered_can_be_answered_after_the_outcome(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil", right_to_work="yes", location_text="28010")
+    chat.say(text="mmm")
+    chat.say(text="mmm")
+    chat.say(button="store_all")
+    chat.say(own_vehicle=True, vehicle_type="motorbike", licence_class="A1")
+    _finish_work_fit(chat)
+    chat.say(confirmation="yes")
+    assert "incomplete:age_18_plus" in chat.state.flags
+    chat.say(age_18_plus=True)
+    assert chat.state.status == Status.QUALIFIED
+    assert "incomplete:age_18_plus" not in chat.state.flags
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["¿Y si no tuviera carnet?", "Y si no tuviera carnet", "¿Qué pasa si no tengo licencia?",
+     "What if I had no licence?", "what happens if i lose my licence"],
+)  # fmt: skip
+def test_a_what_if_after_the_outcome_changes_nothing(settings, text):
+    chat = _qualified(settings)
+    chat.say(text=text, licence_held=False)
+    assert chat.state.status == Status.QUALIFIED
+    assert chat.state.fields.licence_class == "A1"
+
+
+@pytest.mark.parametrize(
+    "text", ["No tengo carnet, al final. ¿Pasa algo?", "Actually I have no licence"]
+)
+def test_a_clear_statement_counts_even_beside_a_question(settings, text):
+    chat = _qualified(settings)
+    assert chat.say(text=text, licence_held=False).id == "plan_to_fix.licence"
+
+
+def test_an_answer_against_a_document_we_hold_is_only_flagged(settings):
+    chat = _qualified(settings)
+    held: frozenset[Gate] = frozenset({"licence"})
+
+    def say(**said):
+        apply_extraction(chat.state, ex(**said), Inbound(), settings, TODAY, held)
+
+    say(licence_held=False)
     assert chat.state.status == Status.QUALIFIED
     assert "answers_changed_after_outcome" in chat.state.flags
-    chat.say(licence_class="AM")  # a slip, put right
+    say(licence_class="A1")  # a slip, put right
     assert "answers_changed_after_outcome" not in chat.state.flags
+    say(insured_for_rider="no")  # no document for that one
+    assert chat.state.status == Status.IN_PROGRESS
 
 
 def test_a_message_from_before_the_question_never_gives_consent(settings):

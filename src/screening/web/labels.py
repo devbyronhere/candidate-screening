@@ -53,6 +53,7 @@ FIELD_LABELS: dict[str, str] = {
     "keep_me": "keep for future openings",
     # Questions that aren't an answer of their own, but can still be asked twice.
     "commute_offer": "commute",
+    "work_country": "country to work in",
     "store_choice_confirm": "store choice",
     "shift_grid_confirm": "days and shifts",
     "start_date_confirm": "start date",

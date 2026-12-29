@@ -84,6 +84,7 @@ CONFIRM_STEPS: dict[str, str] = {
 
 # Fixed choices per step, as option ids. Labels per language live in config/messages.yaml.
 YES_NO = ["yes", "no"]
+COUNTRIES = ["ES", "MX"]
 STORE_CHOICE = ["store_all", "store_choose"]
 AVAILABILITY = ["full_time", "part_time", "weekends"]
 SCHEDULE = ["morning", "afternoon", "evening", "flexible"]

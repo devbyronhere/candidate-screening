@@ -29,6 +29,8 @@ from screening.vocab import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
+# Word lists, not settings: agent/common_answers.py reads and checks this one.
+_NOT_SETTINGS = frozenset({"common_answers.yaml"})
 
 MonthPart = Literal["start", "middle", "end"]
 
@@ -296,7 +298,7 @@ class _Entry(BaseModel):
 
 def read_entries(config_dir: Path = CONFIG_DIR) -> dict[str, _Entry]:
     """Read every setting entry from config/*.yaml, checking each has a reason and a decision."""
-    files = sorted(config_dir.glob("*.yaml"))
+    files = sorted(p for p in config_dir.glob("*.yaml") if p.name not in _NOT_SETTINGS)
     if not files:
         raise SettingsError(f"no settings files in {config_dir}")
     entries: dict[str, _Entry] = {}

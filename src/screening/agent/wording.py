@@ -11,7 +11,7 @@ from datetime import date
 from functools import cache
 from itertools import groupby
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -46,6 +46,9 @@ class Wording:
 
     def has(self, key: str) -> bool:
         return key in self._data
+
+    def has_label(self, group: str, item: str) -> bool:
+        return item in self._data[group]
 
     def _pick(self, entry: dict[str, str], language: Language, country: Country) -> str:
         return entry.get(f"{language}-{country}") or entry[language]
@@ -238,11 +241,25 @@ def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[s
     return parts
 
 
+# What code opens a pre-written question with, when there's something to say first.
+OpeningLine = Literal["not_understood", "country_switched"]
+
+
+def example_text(step: Step, state: CandidateState) -> str:
+    """An answer they could copy: "Por ejemplo: "el 1 de febrero" o "ya"."."""
+    w = Wording.default()
+    key = f"{step.id}.{step.reask_reason}" if step.reask_reason else step.id
+    group = next((k for k in (key, step.id) if w.has_label("examples", k)), "yes_no")
+    example = w.label("examples", group, state.language, state.country)
+    return w.text("example", state.language, state.country, example=example)
+
+
 def question_text(step: Step, state: CandidateState) -> str:
     """The pre-written question or message for a step on its own, with nothing opening it."""
     w = Wording.default()
     parts = code_parts(step, state) | {"name": _name_part(state)}
     parts.setdefault("upload_link", "{upload_link}")
+    parts.setdefault("keep_me", "")  # answered already, so a second outcome doesn't ask
     key = step.id
     if step.kind == "outcome" and step.outcome is not None:
         key = f"outcome.{step.outcome.value}"
@@ -258,22 +275,32 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"{step.id}.{step.facts['variant']}"
     if not step.upload_link and w.has(f"{key}.no_link"):
         key = f"{key}.no_link"
-    return w.text(key, state.language, state.country, **parts)
+    return w.text(key, state.language, state.country, **parts).strip()
 
 
-def fallback_text(step: Step, state: CandidateState, they_asked: bool = False) -> str:
+def fallback_text(
+    step: Step,
+    state: CandidateState,
+    they_asked: bool = False,
+    code_opening: OpeningLine | None = None,
+) -> str:
     """The pre-written message for a step, with a link placeholder left for code to fill. When
-    they asked something it says a recruiter will answer, since pre-written words can't."""
+    they asked something it says a recruiter will answer, since pre-written words can't.
+    ``not_understood`` says so and adds an example of what to write."""
     w = Wording.default()
     opening: list[str] = []
     if state.last_step is None and step.kind != "waiting":
         opening.append("ai_notice")
+    elif code_opening is not None:
+        opening.append(code_opening)
     if they_asked and step.kind not in ("outcome", "waiting") and step.id != "done":
         opening.append("question_prefix")
-    elif state.last_step is not None and step.kind == "reask" and step.reask_reason is None:
-        # With a reason, their answer was understood: the question itself says why we ask again.
-        opening.append("reask_prefix")
-    if step.kind == "plan":
+    not_understood = code_opening == "not_understood"
+    if step.kind == "plan" and not not_understood:
         opening.append("plan_lead")
-    lines = [w.text(key, state.language, state.country) for key in opening]
-    return " ".join([*lines, question_text(step, state)])
+    country = w.label("countries", state.country, state.language, state.country)
+    lines = [w.text(k, state.language, state.country, country_name=country) for k in opening]
+    lines.append(question_text(step, state))
+    if not_understood and step.id != "shift_grid":  # that question always has one
+        lines.append(example_text(step, state))
+    return " ".join(lines)

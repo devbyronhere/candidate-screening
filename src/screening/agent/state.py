@@ -97,9 +97,19 @@ class Progress(_Model):
     start_date_relative: bool = False
     clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
     clarify_availability: list[Availability] | None = None  # the same for availability
-    location_unresolved: Literal["unknown", "ambiguous", "other_country"] | None = None
+    # "which_country": the place they named is only in the other country, so we ask which one they
+    # want to work in. "other_country": they named another one after telling us.
+    location_unresolved: (
+        Literal["unknown", "ambiguous", "which_country", "other_country"] | None
+    ) = None
+    place_elsewhere: str | None = None  # that place in their words, used if they move country
+    country_settled: bool = False  # they've answered which country they want to work in
+    previous_country: Country | None = None  # the one we had before they moved
+    ask_right_to_work_afresh: bool = False  # moved country, and not asked about the new one yet
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
+    # The status they had before an answer they changed, until the new outcome.
+    status_before_change: Status | None = None
     upload_link_sent: bool = False
     opted_out: bool = False
 

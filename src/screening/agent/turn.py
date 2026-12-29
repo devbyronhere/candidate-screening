@@ -40,9 +40,10 @@ from screening.agent.machine import (
 )
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
-from screening.agent.state import CandidateState, MemoryItem
+from screening.agent.state import CandidateState, Gate, MemoryItem
 from screening.agent.steps import Step
 from screening.agent.wording import (
+    OpeningLine,
     Wording,
     button_labels,
     fallback_text,
@@ -93,15 +94,26 @@ async def run_turn(
     *,
     upload_link: str | None = None,
     returning: bool = False,
+    held: frozenset[Gate] = frozenset(),
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
-    ``returning`` means the candidate is back after a pause, so the reply opens with a recap."""
+    ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
+    ``held`` is for ``apply_extraction``: the gates a changed answer can't undo."""
     stopwatch = Stopwatch()
     holding = _start_holding(state, settings, on_slow)
     try:
         return await _run(
-            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, returning
+            state,
+            inbound,
+            history,
+            gateway,
+            settings,
+            clock,
+            stopwatch,
+            upload_link,
+            returning,
+            held,
         )
     finally:
         if holding is not None:
@@ -118,6 +130,7 @@ async def _run(
     stopwatch: Stopwatch,
     upload_link: str | None,
     returning: bool,
+    held: frozenset[Gate],
 ) -> TurnResult:
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
@@ -169,6 +182,7 @@ async def _run(
         inbound,
         settings,
         lambda country: local_date(clock, settings.country_timezones[country]),
+        held,
     )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
@@ -182,6 +196,9 @@ async def _run(
     mark("decide", started, step.id)
     # "Let's pick up where we left off" only when there's something left to pick up.
     returning = returning and step.kind not in ("outcome", "waiting")
+
+    if applied.silent:
+        return TurnResult(state=new_state, text="", attempts=attempts, trace=trace, applied=applied)
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
@@ -202,7 +219,22 @@ async def _run(
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
-    pre_written = goodbye or draft or max_chars <= 0
+    # The same goes for a second outcome with nothing left to ask, for asking which country they
+    # want to work in, for the first right to work question about a new one (the chat so far is
+    # about the old one, and the model has followed that) and for asking again after an answer we
+    # couldn't use, which has to say so.
+    told_again = step.id == "done" and step.kind == "outcome"
+    new_country = step.id == "right_to_work" and new_state.progress.ask_right_to_work_afresh
+    asked_again = applied.not_understood == step.id and step.kind != "clarify"
+    pre_written = (
+        goodbye or draft or told_again or new_country or asked_again
+        or step.id == "work_country" or max_chars <= 0
+    )  # fmt: skip
+    code_opening: OpeningLine | None = None
+    if asked_again:
+        code_opening = "not_understood"
+    elif new_country and applied.country_changed:
+        code_opening = "country_switched"
     request = _reply_request(
         new_state,
         step,
@@ -248,7 +280,7 @@ async def _run(
         else:
             raw += consent
     else:
-        raw = fallback_text(step, new_state, bool(they_asked))
+        raw = fallback_text(step, new_state, bool(they_asked), code_opening)
         if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
@@ -399,7 +431,8 @@ def _reply_request(
             "facts": json.loads(json.dumps(step.facts, default=str)),
             "first_message": state.last_step is None,
             "returning": returning,
-        },
+        }
+        | _previous_country(state),
         parts=parts,
         placeholders=sorted(placeholders_for(step, state, settings)),
         allowed_facts=facts,
@@ -410,6 +443,16 @@ def _reply_request(
         max_chars=max_chars,
         they_asked=redact_all(they_asked),
     )
+
+
+def _previous_country(state: CandidateState) -> dict[str, str]:
+    """Once they've moved country, every later reply is told so: the chat it reads still says the
+    jobs are in the old one."""
+    was = state.progress.previous_country
+    if was is None:
+        return {}
+    name = Wording.default().label("countries", was, state.language, state.country)
+    return {"previous_country": name}
 
 
 def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:

@@ -125,6 +125,12 @@ _COUNTRY_RE: dict[Country, re.Pattern[str]] = {
     "MX": re.compile(r"\b(m[eé]xico|mexican[oa]?s?)\b", re.IGNORECASE),
 }
 
+# "Estos puestos son en", right before a country.
+_JOBS_ARE_IN = re.compile(
+    r"\b(puestos?|trabajos?|vacantes?|jobs?|positions?|roles?)\b[^.?!\n]{0,25}\b(en|in)\s+$",
+    re.IGNORECASE,
+)
+
 # Shadow: words a message for each step is expected to use, besides its option labels.
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "full_name": ("nombre", "llamas", "name"),
@@ -320,14 +326,15 @@ def check_other_country(
     still about the old one, and a "sí" to a question about it would be stored for the new one. So
     once the other country comes up, the question itself has to name the right one and only that:
     "Sorry, I asked about Mexico by mistake. Can you work in Spain?" is fine. Their own name can
-    be a country's ("Ana España"), so that comes out first."""
-    if step.id != "right_to_work":
-        return None
+    be a country's ("Ana España"), so that comes out first. In any other message, only saying the
+    jobs are in the other country is wrong."""
     text = _without_placeholders(reply.text)
     for own in [*(state.fields.full_name or "").split(), *facts.words]:
         text = re.sub(rf"\b{re.escape(own)}\b", " ", text, flags=re.IGNORECASE)
     other: Country = "MX" if state.country == "ES" else "ES"
-    if not _COUNTRY_RE[other].search(text):
+    if any(_JOBS_ARE_IN.search(text[: m.start()]) for m in _COUNTRY_RE[other].finditer(text)):
+        return "other_country_named"
+    if step.id != "right_to_work" or not _COUNTRY_RE[other].search(text):
         return None
     question = " ".join(s for s in _SENTENCE_RE.split(text) if "?" in s)
     right = _COUNTRY_RE[state.country].search(question) and not _COUNTRY_RE[other].search(question)

@@ -75,6 +75,11 @@ location.name_country:
   es: "Los puestos son en {country_name}. ¿Dónde vives? Me vale el código postal o el barrio."
   es-MX: "Los puestos son en {country_name}. ¿Dónde vives? Me sirve el código postal o la colonia."
   en: "These jobs are in {country_name}. Where do you live? Your postcode or neighbourhood is fine."
+# The place they named is only in the other country, so ask rather than insist on ours
+# (docs/decisions/country-from-phone-number.md). Always sent as it is here, with a button each.
+work_country:
+  es: "Contratamos en España y en México. ¿En qué país quieres trabajar?"
+  en: "We hire in Spain and in Mexico. Which country do you want to work in?"
 store_choice.name_country:
   es: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
   es-MX: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
@@ -263,10 +268,21 @@ stall_gave_up:
 question_prefix:
   es: "Eso te lo dirá un reclutador."
   en: "A recruiter will answer that for you."
-reask_prefix:
-  es: "Perdona, no lo he entendido bien."
-  es-MX: "Perdona, no te entendí bien."
-  en: "Sorry, I didn't quite get that."
+# Opens the question when their last answer couldn't be used, with an example after it. Byron's
+# exact words, and code sends them (docs/decisions/reply-checks-and-allowed-facts.md). Not for a clear
+# answer that only needs a detail.
+not_understood:
+  es: "Perdona, no he entendido tu última respuesta."
+  es-MX: "Perdona, no entendí tu última respuesta."
+  en: "Sorry, I didn't understand your last answer."
+example:
+  es: "Por ejemplo: {example}."
+  en: "For example: {example}."
+# Opens the right to work question when they've just told us they want to work in the other country.
+country_switched:
+  es: "Vale, {country_name} entonces."
+  es-MX: "Va, {country_name} entonces."
+  en: "OK, {country_name} then."
 clarify:
   es: "¿Te refieres a {options}?"
   en: "Do you mean {options}?"
@@ -275,10 +291,36 @@ availability.clarify:
   es-MX: "¿Qué te queda mejor: {options}?"
   en: "Which suits you best: {options}?"
 
+# What an answer looks like, by step, for the line above. A step that isn't here takes yes_no.
+examples:
+  yes_no: {es: '"sí" o "no"', en: '"yes" or "no"'}
+  full_name: {es: '"Ana García López"', en: '"Ana García López"'}
+  right_to_work: {es: '"sí, tengo nacionalidad española" o "no"', es-MX: '"sí, tengo nacionalidad mexicana" o "no"', en: '"yes, I have Spanish nationality" or "no"', en-MX: '"yes, I have Mexican nationality" or "no"'}
+  work_country: {es: '"España" o "México"', en: '"Spain" or "Mexico"'}
+  location: {es: '"28010" o "Chamberí"', es-MX: '"06700" o "Roma Norte"', en: '"28010" or "Chamberí"', en-MX: '"06700" or "Roma Norte"'}
+  store_choice: {es: '"todas" o "prefiero elegir"', en: '"all of them" or "let me choose"'}
+  store_choice_numbers: {es: '"1 y 2"', en: '"1 and 2"'}
+  vehicle_type: {es: '"moto" o "coche"', es-MX: '"moto" o "carro"', en: '"motorbike" or "car"'}
+  licence_class: {es: '"B" o "ninguno"', es-MX: '"A1" o "ninguna"', en: '"B" or "none"', en-MX: '"A1" or "none"'}
+  licence_years_held: {es: '"4 años"', en: '"4 years"'}
+  insured_for_rider: {es: '"sí", "no" o "no lo sé"', en: '"yes", "no" or "not sure"'}
+  availability: {es: '"media jornada"', es-MX: '"medio tiempo"', en: '"part time"'}
+  preferred_schedule: {es: '"por la tarde" o "me da igual"', en: '"evenings" or "any"'}
+  start_date: {es: '"el 1 de febrero" o "ya"', en: '"1 February" or "now"'}
+  experience: {es: '"6 meses en Glovo" o "ninguna"', es-MX: '"6 meses en Rappi" o "ninguna"', en: '"6 months with Glovo" or "none"', en-MX: '"6 months with Rappi" or "none"'}
+  confirm.what_to_change: {es: '"empiezo el 1 de febrero"', en: '"I start on 1 February"'}
+  plan_to_fix.age: {es: '"el 2 de marzo"', en: '"2 March"'}
+  plan_to_fix.right_to_work: &plan {es: '"sí, en marzo" o "no"', en: '"yes, in March" or "no"'}
+  plan_to_fix.vehicle: *plan
+  plan_to_fix.licence: *plan
+  plan_to_fix.insurance: *plan
+
 options:
   # Quoted: PyYAML reads bare yes and no as booleans.
   "yes": {es: "Sí", en: "Yes"}
   "no": {es: "No", en: "No"}
+  ES: {es: "España", en: "Spain"}
+  MX: {es: "México", en: "Mexico"}
   not_sure: {es: "No lo sé", en: "Not sure"}
   store_all: {es: "Todas", en: "All of them"}
   store_choose: {es: "Prefiero elegir", en: "Let me choose"}

@@ -33,7 +33,7 @@ from screening import stall_retry
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, Gate
 from screening.agent.steps import CONFIRM_STEPS
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.agent.wording import safe_text
@@ -44,6 +44,7 @@ from screening.sending import Button, Delivery, Outbound, Senders, SendResult, s
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
+from screening.store.outcome_changes import held_gates, log_changed_outcome
 from screening.vocab import MediaKind
 
 log = logging.getLogger(__name__)
@@ -85,6 +86,7 @@ class _Loaded:
     state: CandidateState
     history: list[HistoryMessage]
     previous_inbound_at: datetime | None
+    held: frozenset[Gate]
 
 
 async def handle_inbound(
@@ -222,6 +224,7 @@ async def _run_locked(
             settings,
             clock,
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
+            held=loaded.held,
             on_slow=None if retry_item_id is not None else on_slow,
         )
 
@@ -229,7 +232,8 @@ async def _run_locked(
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
         sent: Delivery | None = None
-        if retry_item_id is None or not result.stalled:
+        silent = result.applied is not None and result.applied.silent
+        if not silent and (retry_item_id is None or not result.stalled):
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
             sender = senders.pick(outbound, window_open=True)
@@ -249,6 +253,7 @@ async def _run_locked(
                     stored = store.transcript(session, loaded.candidate_id)
                     result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
                 store.save_state(session, row, result.state, settings, clock)
+                log_changed_outcome(session, row, loaded.state, result.state, clock)
                 store.forget_pins(session, message)
             if sent is not None:
                 store.record_delivery(session, row, sent, clock)
@@ -318,6 +323,7 @@ def _load(
             state=state,
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
+            held=held_gates(session, row),
         )
 
 
