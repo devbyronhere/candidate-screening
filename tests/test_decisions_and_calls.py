@@ -19,6 +19,7 @@ from fakes import FakeGateway
 from screening.agent.documents import required_documents
 from screening.agent.extraction import CallAnswer
 from screening.agent.machine import Inbound, finalise_outcome, next_step
+from screening.agent.nudges import may_have_said_stop
 from screening.agent.reach import refresh_reach
 from screening.agent.state import CandidateState
 from screening.conversation import handle_inbound, store_inbound
@@ -507,16 +508,34 @@ def reopened(journey: Journey) -> None:
     assert (state.status, state.flags) == ("in_progress", [])
 
 
-@pytest.mark.parametrize("text", ["Ahora vivo en Monterrey", "Vivo en Monterrey, ¿vale?"])
-def test_the_photo_keeps_them_in_their_country_while_the_chat_is_open_again(journey, text):
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        ("Ahora vivo en Monterrey", "Monterrey"),
+        ("Vivo en Monterrey, ¿vale?", "Monterrey"),
+        ("Ahora vivo en México, ¿no?", "México"),  # could be telling us or asking
+    ],
+)
+def test_the_photo_keeps_them_in_their_country_while_the_chat_is_open_again(journey, text, place):
     reopened(journey)
     before = journey.state()
-    reply = journey.says(text, location_text="Monterrey")
+    reply = journey.says(text, location_text=place)
     after = journey.state()
     assert (after.country, after.fields) == ("ES", before.fields)
     assert after.flags == ["named_other_country"]
     assert "Un reclutador lo" in reply
     assert after.last_step == before.last_step
+
+
+def test_only_asking_about_the_other_country_moves_nobody_while_the_chat_is_open_again(journey):
+    """The model filled the place in, though they only asked."""
+    reopened(journey)
+    before = journey.state()
+    journey.says("¿Puedo trabajar en México?", location_text="México")
+    after = journey.state()
+    assert (after.country, after.fields) == ("ES", before.fields)
+    assert "named_other_country" not in after.flags
+    assert after.last_step == before.last_step == "store_choice"
 
 
 def test_a_photo_counts_only_for_the_country_it_was_sent_for(journey):
@@ -579,6 +598,23 @@ def test_the_last_photo_sends_nothing_while_an_opt_out_may_be_unread(journey, gi
     assert "uploads_done_failed" in journey.state().flags
     assert journey.everything_sent() == before
     assert journey.booking() is None
+
+
+def test_the_last_photo_sends_nothing_once_the_retries_have_run_out(journey):
+    undecided(journey, basis="citizen")
+    path = journey.get_link()
+    journey.writes(UNREAD, FakeGateway(extractions=[None]))
+    for _ in journey.settings.stalled_turn_retry_minutes:
+        journey.clock.advance(timedelta(minutes=20))
+        journey.tick(FakeGateway(extractions=[None]))
+    state = journey.state()
+    assert "system_stalled" in state.flags
+    assert not may_have_said_stop(state)  # so that flag is all there is to go by
+    before = journey.everything_sent()
+    journey.upload_everything(path)
+    assert journey.state().status == "verified"
+    assert "uploads_done_failed" in journey.state().flags
+    assert journey.everything_sent() == before
 
 
 @pytest.mark.parametrize("stops", [True, False])
