@@ -57,7 +57,7 @@ T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
 TOKEN = "test-auth-token"
 CREDENTIALS = TwilioCredentials("ACtest", TOKEN)
 PHONE = "whatsapp:+34600000021"
-SANDBOX = "whatsapp:+14155238886"
+OUR_NUMBER = make_settings().twilio_whatsapp_from
 BASE = "https://testserver"
 URL = BASE + WEBHOOK_PATH
 SECRET = "test-session-secret-" + "x" * 32
@@ -154,7 +154,7 @@ class World:
 
 
 def inbound(sid: str = "SM1", body: str = "hola", **extra: str) -> dict[str, str]:
-    return {"MessageSid": sid, "AccountSid": "ACtest", "From": PHONE, "To": SANDBOX,
+    return {"MessageSid": sid, "AccountSid": "ACtest", "From": PHONE, "To": OUR_NUMBER,
             "Body": body, "NumMedia": "0", **extra}  # fmt: skip
 
 
@@ -390,7 +390,7 @@ async def test_text_send_posts_from_to_and_body_with_basic_auth():
     assert (result.status, result.sent_via, result.provider_id) == ("sent", "twilio", "SMabc")
     [request] = fake.requests
     assert str(request.url) == "https://api.twilio.com" + MESSAGES_PATH
-    assert form(request) == {"From": SANDBOX, "To": PHONE, "Body": "¿Cómo te llamas?"}
+    assert form(request) == {"From": OUR_NUMBER, "To": PHONE, "Body": "¿Cómo te llamas?"}
     assert request.headers["authorization"].startswith("Basic ")
 
 
@@ -418,7 +418,7 @@ async def test_buttons_go_as_a_quick_reply_whose_content_is_deleted_after_the_se
     }
     assert body["types"]["twilio/text"] == {"body": "¿Tienes 18 años o más?"}
     sends = [form(r) for r in fake.to("POST", "api.twilio.com")]
-    assert sends == [{"From": SANDBOX, "To": PHONE, "ContentSid": "HX1"}]
+    assert sends == [{"From": OUR_NUMBER, "To": PHONE, "ContentSid": "HX1"}]
 
 
 async def test_a_refused_quick_reply_falls_back_to_text_with_the_labels():
@@ -510,8 +510,8 @@ def test_twilio_credentials_come_from_env_both_or_neither(monkeypatch, caplog):
 
 
 def listed(sid: str, body: str, sent: datetime, direction: str = "inbound") -> dict[str, Any]:
-    return {"sid": sid, "from": PHONE if direction == "inbound" else SANDBOX,
-            "to": SANDBOX if direction == "inbound" else PHONE, "body": body,
+    return {"sid": sid, "from": PHONE if direction == "inbound" else OUR_NUMBER,
+            "to": OUR_NUMBER if direction == "inbound" else PHONE, "body": body,
             "direction": direction, "num_media": "0",
             "date_sent": sent.strftime("%a, %d %b %Y %H:%M:%S +0000")}  # fmt: skip
 
@@ -554,7 +554,7 @@ async def test_catch_up_skips_stored_messages_and_answers_missed_ones(world: Wor
     assert len(world.sender.sent) == answered + 2
 
     [query, *_] = [r for r in world.twilio.requests if r.method == "GET"]
-    assert query.url.params["To"] == SANDBOX
+    assert query.url.params["To"] == OUR_NUMBER
     overlap = timedelta(minutes=world.settings.inbound_reconcile_overlap_minutes)
     assert query.url.params["DateSent>"] == (T0 - overlap).strftime("%Y-%m-%dT%H:%M:%SZ")
 

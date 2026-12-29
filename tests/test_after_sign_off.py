@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
-from conftest import ex
+from conftest import ex, make_settings
 from fakes import FakeGateway
 from screening import sign_off
 from screening.agent.machine import Inbound
@@ -467,9 +467,9 @@ def in_twilio_s_log(body: str, status: str) -> dict[str, Any]:
         "account_sid": "ACtest", "api_version": "2010-04-01", "body": body, "date_created": made,
         "date_sent": None if status == "queued" else made, "date_updated": made,
         "direction": "outbound-api", "error_code": None, "error_message": None,
-        "from": "whatsapp:+14155238886", "messaging_service_sid": None, "num_media": "0",
-        "num_segments": "1", "price": None, "price_unit": "USD", "sid": "SMlogged",
-        "status": status, "subresource_uris": {}, "to": "whatsapp:+34600000001",
+        "from": make_settings().twilio_whatsapp_from, "messaging_service_sid": None,
+        "num_media": "0", "num_segments": "1", "price": None, "price_unit": "USD",
+        "sid": "SMlogged", "status": status, "subresource_uris": {}, "to": "whatsapp:+34600000001",
         "uri": f"{MESSAGES_PATH[:-5]}/SMlogged.json",
     }  # fmt: skip
 
