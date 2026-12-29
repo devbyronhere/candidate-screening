@@ -53,20 +53,38 @@
 | An answer changed after the outcome (added 29 Dec) | **Byron to decide.** Default taken: if it would change the outcome ("I don't have a licence after all"), the status stays as they were told and a recruiter sees `answers_changed_after_outcome`. The other option is to work the outcome out again and tell them | `agent/machine.py` (`_flag_changed_outcome`) |
 | Which media gets deleted | All of it, photos and voice notes, unread, since code can't tell an ID photo apart | setting `delete_inbound_media`, `inbound.py` |
 | What a photo or voice note gets back (added 29 Dec) | Default taken: a pre-written line by file type, then the question again, and it's never a failed try ([WhatsApp boundary](decisions/whatsapp-boundary.md)). Only the type is read | `inbound.py`, `agent/turn.py` |
-| There's no upload page, so no upload link (added 29 Dec) | Default taken: the qualified message says a recruiter will send a secure link. Recruiters have no tool for that yet, so for now they'd send one by hand | `agent/turn.py`, `config/messages/fallbacks.yaml` |
+| With no public address there's no upload link (29 Dec) | Set `PUBLIC_BASE_URL` to turn it on. Without it, the qualified message says a recruiter will send a secure link, and recruiters have no tool for that | `agent/turn.py`, `config/messages/fallbacks.yaml` |
 | How long a location pin is kept (added 29 Dec) | Default taken: the coordinates are cleared as soon as its turn is saved. Only the postcode stays | `store/candidates.py` (`forget_pins`) |
 | A typed ID number stays in Twilio's own message log (added 29 Dec) | Default taken: we clean our copy only. Twilio can blank a message's text through its API, which would close the gap | `store/candidates.py` (`record_inbound`) |
 | A tap recovered by the catch-up job | Twilio's list API has no `ButtonPayload`, so a missed tap is read as its label text | `inbound.py` (`catch_up`) |
 | The first catch-up on a fresh database | Only sets the checkpoint, so it never replays an account's older messages. A message sent before the very first start is not recovered | `inbound.py` (`catch_up`) |
 | Two copies of the app on one Twilio account | Each catch-up would answer messages the other got. The checklist says run one copy; `inbound_reconcile_enabled` turns it off | `config/twilio.yaml` |
 | `PORT` is read from the environment | An exception to "env vars hold secrets only": Railway assigns the port. `server_port` is the default | `run.py` |
-| The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `public_base_url` is a setting, not an env var, for a proxy that rewrites the host | `web/webhook.py`, `config/twilio.yaml` |
+| The URL the signature is checked against | Rebuilt from the proxy's forwarded headers. `PUBLIC_BASE_URL` wins when set, so it must be exactly the address Twilio calls | `web/webhook.py`, `config/twilio.yaml` |
 | Quick-reply content items (changed 29 Dec) | Default taken: made for each send and deleted 60 s later, since the text can hold a name. To check on the first live send: the buttons still arrive. Language is `default_language` | `twilio_api.py`, setting `quick_reply_keep_seconds` |
 | A message recovered after its 24 hour window (added 29 Dec) | Default taken: no reply, since WhatsApp refuses free text by then. The candidate is flagged for a recruiter | `inbound.py` (`start`) |
 | The container runs as root (added 29 Dec) | Default taken: kept, because Railway's volume is only writable by root ([hosting](decisions/hosting-railway-always-on.md)). The pilot should start as root, then drop to an app user | `Dockerfile` |
 | Switching traces off (added 29 Dec) | Default taken: `trace_enabled` is removed. Nothing read it, and an untraced message would be answered again at every restart | `config/defaults.yaml` |
 | `DATABASE_URL` | **Settled 29 Dec:** no longer read. Migrations and the app both use the `database_url` setting, so they can't split. A scratch database goes on the command line: `uv run alembic -x url=sqlite:///scratch.db upgrade head` | `migrations/env.py`, `db.py` |
 | The Docker image | Not built locally (no Docker running); the first Railway build is its first test | `Dockerfile` |
+
+## Upload page and booking build (29 Dec)
+**TL;DR:** defaults taken where no decision said. Byron agrees or changes each. The reasons are in [journey and booking](decisions/journey-order-booking-and-reprompts.md) and [upload storage](decisions/document-upload-storage.md).
+
+| Question or gap | What the code does now | Where it lives |
+|---|---|---|
+| Which files does the page take? The decision says JPEG, PNG, HEIC and PDF | JPEG and PNG only | `config/uploads.yaml`, `photos.py` |
+| Who gets the link? | Qualified people only. Someone who sends a photo earlier hears that a link comes later | `agent/machine.py` |
+| Someone says "yes" to right to work and nothing else | No permit photo is asked for. A recruiter checks on the call | `agent/documents.py` |
+| How many calls fit in one time? | One per country. With 13 recruiters that may be too few | `config/booking.yaml` |
+| Can they change or cancel a call? **Default taken, Byron to confirm** | Not in the chat. We say a recruiter will message them to find another time, and flag it. The call stays booked, marked as needing a change. The portal can't edit one either | `agent/call_reply.py`, `agent/machine.py` |
+| None of the times offered work for them. **Default taken, Byron to confirm** | We say a recruiter will message them, and flag it. No second list, but they can still pick one from the first | `agent/booking.py`, `agent/call_reply.py` |
+| Someone's "not sure" about their right to work | No permit photo is asked for, so they can book. A recruiter gets a flag | `agent/rules.py` |
+| Settings come only from config, but the public address differs per deployment | The `PUBLIC_BASE_URL` environment variable wins over the setting. The only exception | [settings as YAML](decisions/settings-yaml-pydantic.md) |
+| Carrying on after the last photo keeps failing | Three tries, a minute apart, then a recruiter gets a flag | `scheduler.py`, `config/uploads.yaml` |
+| Someone says STOP after booking | The call stays booked. No reminder goes | `scheduler.py` |
+| Which contract size does the hours line name? | None: the rule isn't written down | `agent/summary.py` |
+| Which field brings a tapped list row? Twilio doesn't document it | No tappable list. Call times are numbered text, and the candidate types one. Test a tap once the Twilio account works | `agent/booking.py`, [buttons and lists](decisions/interactive-messages-with-text-fallback.md) |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.
@@ -122,7 +140,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 |---|---|---|
 | The after-window template goes 1 hour after the window closes (`outside_window_nudges`) | The decision gives no time; the scenario only checks it lands between 24 h and 30 h | `config/nudges.yaml` |
 | Nudge and template wording is pre-written, not model-written | Can't invent anything, costs nothing; templates need fixed wording for Meta approval anyway | `config/messages/fallbacks.yaml` (`nudge.*`, `template.*`) |
-| Only the required-questions stage is chased for now; candidates with an outcome or who opted out get no nudges | Upload, booking and optional stages don't exist yet; `reprompt_enabled_by_stage` gains them with their steps | `agent/nudges.py` (`stage`) |
+| Which stages are chased? | **Done 29 Dec:** required questions, uploads, booking and, once, the optional questions. Nobody is chased after not now, not eligible or STOP | `agent/nudges.py` (`stage`) |
 | A candidate back after `recap_after_silence_minutes` (60) gets a one-line recap before the next question | Gate 4 says "resumes where they stopped"; the scenario expects a recap | `agent/turn.py`, `llm/prompts.py` |
 | The reply goes out just before the save, not inside it. If the save then fails, the message went but isn't stored | Keeps a slow send from holding the SQLite write lock. The scheduler does the opposite: it sends inside its transaction | `conversation.py` |
 | A stalled turn gets no nudges, only its retries on `stalled_turn_retry_minutes` (1, 5, 15); nudges are planned again once a retry works. A newer message from the candidate supersedes a waiting retry. After the last failed try the candidate is flagged `system_stalled`, which a later working turn clears, and is told once that a recruiter will message them | The candidate is waiting on us, so "are you still there?" would be wrong. Built 29 Dec | `conversation.py`, `stall_retry.py` |
@@ -143,14 +161,14 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | Pico 2.1.1 and htmx 2.0.4 load from jsdelivr with integrity hashes, pinned in code like any dependency | A changed file on the CDN is refused by the browser; no build step | `web/assets.py` |
 | The session secret must be 32+ characters, and the search waits 300 ms after typing. Fixed in code, not settings | Security floors, not tuning | `web/app.py`, templates |
 | CSRF is checked in a middleware for every POST, the login form included, with a hook to exempt the Twilio webhook later | Covers anything mounted later, like the admin panel | `web/csrf.py` |
-| No body size cap before the CSRF check reads a form | **Done 29 Dec:** every request over `max_request_body_bytes` (64 KB) gets a 413 before it's read in full, the webhook included. The upload page will need its own, bigger limit | `web/security.py` |
+| No body size cap before the CSRF check reads a form | **Done 29 Dec:** every request over `max_request_body_bytes` (64 KB) gets a 413 before it's read in full, the webhook included. Only a working upload link gets a bigger one (`upload_max_mb`) | `web/security.py` |
 | Anyone can keep the demo login locked (added 29 Dec) | Default taken: accepted for the demo and written down. The username is public and it's the only account, so five wrong passwords every 15 minutes lock reviewers out | [portal login](decisions/portal-login-password-session.md#known-cost-anyone-can-keep-the-demo-account-locked) |
 | Cookie sessions couldn't be revoked on the server: a copied cookie worked until it expired (`session_cookie_days`) | **Built 28 Dec (Byron's call):** a `portal_session` table holds a hash of each session id; logout and "Log out everywhere" revoke rows, sessions end 7 days after login, on real time. Removing a recruiter from config still cuts them off | [portal login](decisions/portal-login-password-session.md), `store/portal_sessions.py` |
 | Usernames allow 64 characters, the event log's actor 32, so long names are cut in the log. The lengths should match (a migration) | **Done 28 Dec:** widened to 64 with a migration | `models.py`, `migrations/` |
 | A failed login logs `anonymous` and whether the username exists, never what was typed | People sometimes type a password into the username box | `web/auth.py` |
 | No HSTS header and no rate limit or lockout on login yet | **Done 28 Dec:** HSTS on every response, a username locks for 15 minutes after 5 wrong passwords | [portal login](decisions/portal-login-password-session.md) |
 | Times show in the candidate's country timezone; the test clock banner shows app time in UTC | Recruiters think in local time | `web/context.py` |
-| No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
+| No single test yet that walks every route and checks it needs a login; each page has its own | Comes with the admin panel. The photo route has its own login test | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
 
 ### Recruiter sign-off (29 Dec)

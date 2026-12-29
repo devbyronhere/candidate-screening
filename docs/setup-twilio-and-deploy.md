@@ -29,7 +29,11 @@ your phone ──WhatsApp──► Twilio sandbox ──POST──► https://<h
 | `TWILIO_AUTH_TOKEN` | Console home, Account Info |
 | `ANTHROPIC_API_KEY` | platform.claude.com, API keys. Every message costs a little |
 | `SESSION_SECRET` | Make one: `openssl rand -hex 32` |
-| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32`. Keep the same one for a database: a new key gives the same phone a different hash |
+| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32`. Keep the same one for a database: a new key gives the same phone a different hash, and stops upload links already sent |
+| `PUBLIC_BASE_URL` | Optional: the app's public address, `https://<host>`, from step 4a or 4b. It turns on the upload link |
+
+**`PUBLIC_BASE_URL` has to be exactly the address Twilio calls,** with `https://` and no path. It's also used to check Twilio's signature, so a wrong or old one gets every message a 403. Leave it out and the chat says a recruiter will send a secure link.
+
 
 The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or if only one of the two Twilio ones is set. With neither Twilio one it starts with the webhook off and logs a warning, so check both are there.
 
@@ -43,9 +47,10 @@ The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or 
    - `brew install cloudflared`, then `cloudflared tunnel --url http://localhost:8000`, and copy the `https://...trycloudflare.com` address it prints
    - or `ngrok http 8000`, and copy the `https://...ngrok...` forwarding address
 3. Check it: open `https://<tunnel address>/healthz` in a browser. It should say `ok`.
-4. Go to step 5 with `https://<tunnel address>/twilio/whatsapp`.
-- The quick tunnel address changes every time you start it: paste the new one into the sandbox each time.
-- If every message gets a 403 in the app's log, the tunnel is rewriting the host. Set `public_base_url` in [config/twilio.yaml](../config/twilio.yaml) to `https://<tunnel address>` and restart.
+4. For the upload page, stop the app, `export PUBLIC_BASE_URL=https://<tunnel address>`, and start it again. The tunnel can stay up.
+5. Go to step 5 with `https://<tunnel address>/twilio/whatsapp`.
+- The quick tunnel address changes every time you start it: paste the new one into the sandbox and `PUBLIC_BASE_URL` each time.
+- If every message gets a 403 in the app's log, the tunnel is rewriting the host. Set `PUBLIC_BASE_URL` to `https://<tunnel address>` and restart.
 
 ## 4b. Option B: Railway (for the hand-in)
 1. railway.com > **New Project** > **Deploy from GitHub repo** > pick `candidate-screening` and the branch to deploy. It finds the `Dockerfile` and builds from it. The first deploy fails until the variables below are in, that's fine.
@@ -55,9 +60,9 @@ The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or 
    - **Replicas:** 1
    - **Healthcheck path:** `/healthz`, timeout 60 seconds
    - **Restart policy:** On Failure, 5 retries
-3. **Volume:** right-click the service > **Attach volume**, mount path `/app/data`. The SQLite file lives there, so without it every redeploy wipes the data.
-4. **Variables:** add the five from step 3, plus `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` = `30`. Railway's default is 0, which kills a running turn on every redeploy, and its reply could be sent twice.
-5. **Networking** > **Generate Domain**. Copy the `https://<name>.up.railway.app` address.
+3. **Volume:** right-click the service > **Attach volume**, mount path `/app/data`. The SQLite file and the uploaded photos live there, so without it every redeploy wipes the data.
+4. **Variables:** add the first five from step 3, plus `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` = `30`. Railway's default is 0, which kills a running turn on every redeploy, and its reply could be sent twice.
+5. **Networking** > **Generate Domain**. Copy the `https://<name>.up.railway.app` address, and add it as the `PUBLIC_BASE_URL` variable. That redeploys once more.
 6. Wait for the deploy to go green (the health check is `/healthz`), then go to step 5 with `https://<name>.up.railway.app/twilio/whatsapp`.
 - Stop the local copy first. Two copies on one Twilio account would both answer missed messages.
 
@@ -76,7 +81,8 @@ The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or 
 ## If it doesn't work
 | You see | Likely cause |
 |---|---|
-| No reply, app log shows `403` | Signature failed: wrong `TWILIO_AUTH_TOKEN`, or the URL in the sandbox isn't exactly the one the app sees (see `public_base_url` above) |
+| No reply, app log shows `403` | Signature failed: wrong `TWILIO_AUTH_TOKEN`, or the URL in the sandbox isn't exactly the one the app sees (see `PUBLIC_BASE_URL` in step 3) |
+| "A recruiter will send you a secure link" instead of the link | `PUBLIC_BASE_URL` isn't set |
 | No reply, app log shows nothing | The sandbox URL is wrong, or the tunnel stopped. Check `/healthz` through the same address |
 | Log warns `inbound To ... is not twilio_whatsapp_from` | Fix the number in [config/twilio.yaml](../config/twilio.yaml), step 1.5 |
 | Log shows `twilio_63015` | Your phone hasn't joined the sandbox, or the session expired. Rejoin (step 2) |

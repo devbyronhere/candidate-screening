@@ -192,7 +192,9 @@ def test_every_pre_written_question_asks_for_its_own_step_and_no_junk_does(langu
     asked = [s for s in STEPS_WITH_WORDS if s in data]
     assert len(asked) > len(STEPS_WITH_WORDS) / 2
     for step in asked:
-        text = data[step].get(f"{language}-{country}") or data[step][language]
+        # The plain booking message is for when there's no time to offer, so it asks nothing.
+        entry = data["booking.again" if step == "booking" else step]
+        text = entry.get(f"{language}-{country}") or entry[language]
         text = text.replace("{min_age}", "18")
         assert doesnt_ask(step, text) is None, text
     for step in STEPS_WITH_WORDS:

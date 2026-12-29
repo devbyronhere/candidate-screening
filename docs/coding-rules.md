@@ -1,6 +1,6 @@
 # Coding rules
 
-**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check, or wait for the upload page. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
+**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
 
 ## Checked today
 | Rule | Check |
@@ -41,7 +41,7 @@
 ## Other agreed rules
 From other decisions, still to be sorted into the tables above with their check:
 - Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
-- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
+- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. The one exception is `PUBLIC_BASE_URL`, the address of this deployment. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
 - One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
 - Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key comes from a Railway variable, and no password is in the repo, only argon2 hashes in `config/portal.yaml`. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
 - No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).

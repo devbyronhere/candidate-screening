@@ -15,10 +15,9 @@ import secrets
 from collections.abc import Sequence
 
 from starlette.requests import HTTPConnection, Request
-from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from screening.web.security import replay_body
+from screening.web.security import RefusalPage, refusal_page, replay_body
 
 SESSION_KEY = "csrf_token"
 FORM_FIELD = "csrf_token"
@@ -45,9 +44,15 @@ def new_csrf_token(conn: HTTPConnection) -> str:
 class CSRFMiddleware:
     """Must sit inside the session middleware, so ``scope["session"]`` is set."""
 
-    def __init__(self, app: ASGIApp, exempt_prefixes: Sequence[str] = ()) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        exempt_prefixes: Sequence[str] = (),
+        refusal: RefusalPage | None = None,
+    ) -> None:
         self.app = app
         self.exempt_prefixes = tuple(exempt_prefixes)
+        self.refusal = refusal
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
@@ -74,7 +79,8 @@ class CSRFMiddleware:
             and sent is not None
             and secrets.compare_digest(sent.encode(), expected.encode())
         ):
-            response = PlainTextResponse("CSRF check failed. Reload the page and try again.", 403)
+            plain = "CSRF check failed. Reload the page and try again."
+            response = await refusal_page(self.refusal, scope, 403, plain)
             await response(scope, receive, send)
             return
 

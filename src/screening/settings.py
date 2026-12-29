@@ -6,13 +6,15 @@ frozen ``Settings`` object at start-up, so a typo stops the app at once instead 
 misbehaving later. Defaults live only in the YAML: nothing here has a default value.
 
 Settings change only by editing the YAML and pushing. There are no database overrides and
-environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md). Tests and
-evals may layer overrides on top, which exist only in that process.
+environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md), with one
+exception: ``PUBLIC_BASE_URL``, the address of this deployment. Tests and evals may layer
+overrides on top, which exist only in that process.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import time
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
@@ -20,17 +22,22 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from screening.vocab import (
+    UTILITY,
     CheckMode,
     Country,
     Language,
     LicenceClass,
     VehicleType,
+    Weekday,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
 
 MonthPart = Literal["start", "middle", "end"]
+
+# HTTPS only, except on this machine, where a browser treats localhost as secure.
+PUBLIC_URL_PATTERN = r"^(https://[^/\s]+|http://(localhost|127\.0\.0\.1)(:\d+)?)$"
 
 
 class SettingsError(Exception):
@@ -104,6 +111,21 @@ class OutsideWindowNudge(_Frozen):
 class StageReprompt(_Frozen):
     in_window: bool
     outside_window: bool
+
+
+class CallSlots(_Frozen):
+    """When a call can start: every ``minutes`` from ``start``, the last one over by ``end``."""
+
+    minutes: int = Field(gt=0)
+    start: time
+    end: time
+    days: tuple[Weekday, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> CallSlots:
+        if self.start >= self.end:
+            raise ValueError("call_slots: start must be before end")
+        return self
 
 
 class RecruiterConfig(_Frozen):
@@ -223,10 +245,39 @@ class Settings(_Frozen):
     login_max_parallel_checks: int = Field(gt=0)
     hsts_max_age_days: float = Field(ge=0)
 
+    # Document uploads
+    require_licence_upload: bool
+    require_insurance_upload: bool
+    require_registration_upload: bool
+    require_dgt_proof_upload: bool
+    uploads_dir: str = Field(min_length=1)
+    upload_max_mb: float = Field(gt=0)
+    upload_allowed_types: tuple[Literal["JPEG", "PNG"], ...] = Field(min_length=1)
+    upload_max_megapixels: float = Field(gt=0)
+    upload_max_megapixels_whole: float = Field(gt=0)
+    upload_photo_max_side_px: int = Field(gt=0)
+    upload_jpeg_quality: int = Field(ge=1, le=95)
+    upload_max_parallel: int = Field(gt=0)
+    upload_link_valid_days: float = Field(gt=0)
+    upload_link_single_use: bool
+    uploads_done_max_attempts: int = Field(gt=0)
+    upload_reminder_hours: tuple[Annotated[float, Field(gt=0)], ...]
+
+    # Booking the recruiter call, and the optional questions
+    call_slots: CallSlots
+    call_slots_offered: int = Field(gt=0, le=10)
+    call_slots_offered_per_day: int = Field(gt=0)
+    call_slots_days_ahead: int = Field(ge=0)
+    call_min_notice_minutes: float = Field(ge=0)
+    call_reminder_enabled: bool
+    call_reminder_minutes_before: float = Field(gt=0)
+    optional_questions: tuple[Literal["vehicle_in_own_name", "hours_per_week"], ...]
+    shift_length_hours: float = Field(gt=0)
+
     # Twilio, the webhook and serving
     text_sender: Literal["twilio", "recorded"]
     twilio_whatsapp_from: str = Field(pattern=r"^whatsapp:\+\d+$")
-    public_base_url: str | None = Field(pattern=r"^https://[^/]+$")
+    public_base_url: str | None = Field(pattern=PUBLIC_URL_PATTERN)
     send_min_interval_seconds: float = Field(ge=0)
     twilio_http_timeout_seconds: float = Field(gt=0)
     quick_reply_keep_seconds: float = Field(ge=0)
@@ -265,6 +316,11 @@ class Settings(_Frozen):
                     raise ValueError(f"{name} has no entry for {country}")
         if set(self.month_part_days) != set(get_args(MonthPart)):
             raise ValueError("month_part_days needs exactly start, middle and end")
+        if any(h < self.whatsapp_window_hours for h in self.upload_reminder_hours):
+            raise ValueError("upload_reminder_hours are after the window; in_window_nudges covers "
+                             "the time inside it")  # fmt: skip
+        if UTILITY not in self.template_cost_usd:
+            raise ValueError("template_cost_usd has no price for utility templates")
         for nudge in self.outside_window_nudges:
             if nudge.category not in self.template_cost_usd:
                 raise ValueError(f"template_cost_usd has no price for {nudge.category!r}")
@@ -332,6 +388,19 @@ def load_settings(
         if key not in values:
             raise SettingsError(f"override for unknown setting {key!r}")
         values[key] = value
+    return _validated(values)
+
+
+def with_public_base_url(settings: Settings, url: str | None) -> Settings:
+    """The settings with this deployment's own address (``PUBLIC_BASE_URL``), which differs per
+    host, so it can't live in the repo. Nothing given keeps the one in config/."""
+    if not url:
+        return settings
+    values = settings.model_dump(by_alias=True) | {"public_base_url": url.rstrip("/")}
+    return _validated(values)
+
+
+def _validated(values: Mapping[str, Any]) -> Settings:
     try:
         return Settings.model_validate(values)
     except ValidationError as exc:

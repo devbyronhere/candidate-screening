@@ -8,6 +8,8 @@ settings: [upload_reminder_hours]
 ---
 # Documents arrive through one secure upload page
 
+**Built (29 Dec),** with required slots only: optional documents aren't asked for yet. The page shows no name and no photo, so a link that ends up with someone else gives nothing away. It needs `PUBLIC_BASE_URL`; without it the chat says a recruiter will send a link. How files and links are kept safe is in [upload storage](document-upload-storage.md).
+
 ## At a glance
 - **Decision:** One secure link opens one mobile upload page with a slot per document. Progress is saved and there's no login. WhatsApp only sends the link and reminders.
 - **Why:** The WhatsApp policy forbids asking for ID in chat, and one page with everything is less work than several.

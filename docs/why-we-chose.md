@@ -113,6 +113,8 @@
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
 - **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
+- **How booking reads an answer (built 29 Dec, Byron reviewing):** I chose Claude to read what they mean and code to decide, because people answer in too many ways for word patterns, and a call booked at the wrong time costs a recruiter and a candidate their afternoon. Code books only a row that agrees with every day and time in their words, and asks again otherwise. A database constraint decides who gets a time, so it's never booked twice.
+- **When no time fits, or they can't make the call (29 Dec, default taken, Byron to confirm):** I chose to hand it to a recruiter with a flag and tell the candidate so, because rebooking in the chat isn't built, and offering much the same list again, or saving "I can't at that time" as an answer to another question, is worse. The booked call stays, marked as needing a change.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -413,6 +415,7 @@
 
 ### Buttons and lists with a text fallback · Agreed
 - **I chose:** quick replies (up to 3 buttons) and list pickers (up to 10 rows), with a setting that switches to numbered text.
+- **As built (29 Dec, Byron reviewing):** buttons, but no list pickers. Call times are numbered text, because Twilio doesn't document what a list tap sends back and we couldn't test one.
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
   - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.
@@ -441,6 +444,8 @@
   - Type and size checked on the server (max 10 MB), EXIF stripped, random file names.
   - The link lasts 7 days, which covers the 24 h and 72 h reminders.
 - **Not:** Supabase Storage now. On the free plan the project can pause, with no backups, and we're not using Supabase for the hand-in database.
+- **Every photo is redrawn (built 29 Dec, Byron reviewing):** I chose to open each photo and save a fresh JPEG, because that drops the location data and anything hidden in the file, and proves it's a real picture. The cost is no HEIC or PDF yet.
+- **One photo at a time, with a size limit (29 Dec, Byron reviewing):** I chose this because a 190 KB file could unpack to 674 MB and take the whole server down. Now the worst one takes 215 MB, and a normal phone photo about 95 MB.
 - **Would change if:** the pilot. Then a private EU bucket with signed links: Supabase Storage if Supabase is the pilot database (one vendor), otherwise S3 or R2.
 - **Blocks the pilot worker:** a Railway volume attaches to one service only, so a worker (a second service) can't reach the photos, and the retention purge would break. So the photos move to the bucket before any worker is added. All file access goes through one storage module, so the move is one module swap.
 - **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)
@@ -471,6 +476,7 @@
   - Lists and tables like `stores` and `max_distance_km_by_vehicle` fit YAML naturally.
   - It fits the planned Django move. Live tuning waits for Django admin, which has the change history, permissions and Spanish UI to do it well. The YAML is imported into the database once and then deleted, so the Django admin becomes the single source of truth: still one layer, still no drift. Nothing built now is thrown away. The trade then is that git review gives way to Django's change history.
 - **Not:** database overrides, which let the live value differ from the repo. Not a Python defaults file, where reasons sit in comments. Not env vars for settings, which would be a hidden second layer (env holds secrets only).
+- **One exception (29 Dec, default taken, Byron to review):** I chose to let the `PUBLIC_BASE_URL` environment variable win over the setting because it's the address of one deployment, so it differs between a laptop, a tunnel and Railway.
 - **What to say:** "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on. Live tuning comes with the planned Django admin, which has the history and permissions to do it properly, and the YAML becomes its starting defaults."
 - **Would change if:** a client needs non-developers to tune settings themselves. That's the Django move.
 - **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)

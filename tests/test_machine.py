@@ -115,7 +115,7 @@ def test_happy_path_spain_moped_one_field_at_a_time(settings):
     [
         ({"right_to_work": "yes", "right_to_work_basis": "citizen"}, False),
         ({"right_to_work": "yes", "right_to_work_basis": "permit"}, True),
-        ({"right_to_work": "not_sure"}, True),
+        ({"right_to_work": "not_sure"}, False),  # nothing to photograph: a recruiter checks
         ({"right_to_work": "yes"}, None),  # not known yet: the recruiter checks
     ],
 )

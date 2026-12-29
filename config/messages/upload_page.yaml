@@ -1,0 +1,100 @@
+# Wording of the document upload page (docs/decisions/documents-via-upload-page.md). Same rules as
+# fallbacks.yaml: `es` and `en` for every key, `es-MX` where Mexican wording differs, tú form.
+
+title:
+  es: "Sube tus documentos"
+  en: "Upload your documents"
+intro:
+  es: "Último paso antes de tu llamada con un reclutador."
+  en: "The last step before your call with a recruiter."
+progress:
+  es: "{done} de {total} listos"
+  en: "{done} of {total} done"
+tips:
+  es: "Haz la foto con buena luz, sin reflejos, y que se lea todo."
+  es-MX: "Toma la foto con buena luz, sin reflejos, y que se lea todo."
+  en: "Use good light, avoid glare, and make sure everything is readable."
+privacy:
+  es: "Solo la verá el equipo de selección de Grupo Sazón. No envíes documentos por WhatsApp."
+  en: "Only Grupo Sazón's recruiting team will see it. Please don't send documents on WhatsApp."
+take_photo:
+  es: "Hacer foto"
+  es-MX: "Tomar foto"
+  en: "Take a photo"
+choose_photo:
+  es: "Elegir del móvil"
+  es-MX: "Elegir del celular"
+  en: "Choose a photo"
+send:
+  es: "Subir foto"
+  en: "Upload photo"
+sending:
+  es: "Subiendo tu foto…"
+  en: "Uploading your photo…"
+received:
+  es: "Recibido"
+  en: "Received"
+replace_photo:
+  es: "Cambiar la foto"
+  en: "Change the photo"
+
+problem.too_big:
+  es: "Esa foto pesa demasiado. El máximo son {max_mb} MB. Prueba a hacer una nueva."
+  es-MX: "Esa foto pesa demasiado. El máximo son {max_mb} MB. Intenta tomar una nueva."
+  en: "That photo is too big. The limit is {max_mb} MB. Try taking a new one."
+problem.too_many_pixels:
+  # A new photo from the same camera would be just as big. A screenshot of it never is.
+  es: "Esa foto tiene demasiada resolución. Ábrela en el móvil, haz una captura de pantalla y sube la captura."
+  es-MX: "Esa foto tiene demasiada resolución. Ábrela en el celular, toma una captura de pantalla y sube la captura."
+  en: "That photo's resolution is too high. Open it on your phone, take a screenshot and upload that instead."
+# The form came from an old session, so nothing was saved.
+problem.not_sent:
+  es: "Esa foto no se ha guardado. Vuelve a la página y prueba otra vez."
+  es-MX: "Esa foto no se guardó. Regresa a la página e intenta otra vez."
+  en: "That photo wasn't saved. Go back to the page and try again."
+back:
+  es: "Volver a la página"
+  es-MX: "Regresar a la página"
+  en: "Back to the page"
+problem.not_a_photo:
+  es: "No hemos podido abrir ese archivo. Tiene que ser una foto (JPG o PNG)."
+  es-MX: "No pudimos abrir ese archivo. Tiene que ser una foto (JPG o PNG)."
+  en: "We couldn't open that file. It has to be a photo (JPG or PNG)."
+problem.empty:
+  es: "No ha llegado ninguna foto. Prueba otra vez."
+  es-MX: "No llegó ninguna foto. Intenta otra vez."
+  en: "No photo arrived. Please try again."
+
+done.title:
+  es: "¡Listo!"
+  en: "All done!"
+done.text:
+  es: "Ya tenemos todo. Vuelve a WhatsApp: seguimos por ahí."
+  en: "We have everything. Go back to WhatsApp: we'll carry on there."
+# For someone who said STOP: nothing here may say we'll write.
+done.text_stopped:
+  es: "Ya tenemos todo, gracias. Nos pediste que no te escribamos, así que no te enviaremos más mensajes."
+  en: "We have everything, thank you. You asked us not to message you, so we won't."
+done.back:
+  es: "Volver a WhatsApp"
+  en: "Back to WhatsApp"
+
+not_valid.title:
+  es: "Este enlace ya no funciona"
+  en: "This link no longer works"
+not_valid.text:
+  es: "Si aún te falta enviar una foto, escríbenos por WhatsApp y te mandamos uno nuevo."
+  en: "If you still have a photo to send, message us on WhatsApp and we'll give you a new one."
+
+documents:
+  licence: {es: "Carnet de conducir", es-MX: "Licencia de manejo", en: "Driving licence"}
+  work_permit: {es: "Tarjeta de residencia o permiso de trabajo", en: "Residence card or work permit"}
+  insurance: {es: "Seguro del vehículo", en: "Vehicle insurance"}
+  registration: {es: "Permiso de circulación", es-MX: "Tarjeta de circulación", en: "Vehicle registration"}
+  dgt_proof: {es: "Justificante de la DGT", en: "DGT certificate"}
+hints:
+  licence: {es: "La cara con tu foto.", es-MX: "El lado con tu foto.", en: "The side with your photo."}
+  work_permit: {es: "La cara con tu foto.", es-MX: "El lado con tu foto.", en: "The side with your photo."}
+  insurance: {es: "La hoja con tu nombre y las fechas.", en: "The page with your name and the dates."}
+  registration: {es: "La hoja con los datos del vehículo.", en: "The page with the vehicle's details."}
+  dgt_proof: {es: "El informe de que tu permiso está en vigor.", en: "The report that says your licence is valid."}

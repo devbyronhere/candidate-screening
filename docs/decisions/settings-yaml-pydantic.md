@@ -10,6 +10,8 @@ settings: none
 
 Status: agreed by Byron on 28 Dec 2026. Option A without the database overrides: no live tuning.
 
+**One exception (29 Dec, default taken, Byron to review):** the environment variable `PUBLIC_BASE_URL` wins over the `public_base_url` setting. It's the address of one deployment, so it differs between a laptop, a tunnel and Railway, and a tunnel's changes every time.
+
 ## At a glance
 - **Decision:** defaults and their one-line reasons live in YAML files in `config/`. They load into typed Pydantic models at start-up. **There are no database overrides and no live tuning.** To change a setting, edit the YAML and push; Railway redeploys in a few minutes.
 - **Why:** the repo is always the truth. What git says is what the app runs, so there is no drift between the two.
@@ -43,7 +45,7 @@ This replaces `config/defaults.py` in the [settings in config](settings-in-confi
 **A, changed only by a push.**
 - Each entry holds the value, the reason and a link to its decision, which is exactly what the [working rules](../../CLAUDE.md) ask for.
 - Lists and tables (`in_window_nudges`, `stores`, `max_distance_km_by_vehicle`) fit YAML naturally.
-- **No drift from env either:** environment variables hold secrets only (see [logging and privacy](logging-security-privacy.md)), never settings. Otherwise Railway variables would become a hidden second layer.
+- **No drift from env either:** environment variables hold secrets only (see [logging and privacy](logging-security-privacy.md)), never settings, with one exception, `PUBLIC_BASE_URL` (explained at the top). Otherwise Railway variables would become a hidden second layer.
 - **Anything in `config/` is read-only in the app.** The admin can show settings, stores and recruiters with their reasons, but not edit them ([web framework](web-framework-fastapi.md)).
 - Every turn trace records the config version (the git commit the app runs), so any conversation can be matched to the exact settings it ran on ([turn traces](turn-traces-and-event-log.md)).
 - Evals load a test YAML on top of the defaults to switch settings per scenario. That layer exists only in tests.

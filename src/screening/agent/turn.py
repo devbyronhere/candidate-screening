@@ -15,11 +15,13 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
+from screening.agent import booking
+from screening.agent.call_reply import call_context
 from screening.agent.checks import (
     FIX_HINTS,
     PLACEHOLDERS,
@@ -27,6 +29,7 @@ from screening.agent.checks import (
     check_reply,
     placeholders_for,
 )
+from screening.agent.documents import missing_documents
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
 from screening.agent.machine import (
@@ -41,7 +44,7 @@ from screening.agent.machine import (
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
-from screening.agent.steps import Step
+from screening.agent.steps import Step, is_pre_written
 from screening.agent.wording import (
     Wording,
     button_labels,
@@ -94,17 +97,22 @@ async def run_turn(
     clock: Clock,
     *,
     upload_link: str | None = None,
+    uploaded: Collection[str] = (),
+    desk: booking.CallDesk | None = None,
     returning: bool = False,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
-    ``returning`` means the candidate is back after a pause, so the reply opens with a recap."""
+    ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
+    ``uploaded`` is which documents are in. ``desk`` books the recruiter call; without one, a
+    recruiter arranges it."""
     stopwatch = Stopwatch()
     holding = _start_holding(state, settings, on_slow)
     try:
         return await _run(
-            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, returning
-        )
+            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, uploaded,
+            desk, returning,
+        )  # fmt: skip
     finally:
         if holding is not None:
             holding.cancel()
@@ -119,6 +127,8 @@ async def _run(
     clock: Clock,
     stopwatch: Stopwatch,
     upload_link: str | None,
+    uploaded: Collection[str],
+    desk: booking.CallDesk | None,
     returning: bool,
 ) -> TurnResult:
     trace: list[TraceStep] = []
@@ -140,7 +150,8 @@ async def _run(
     # question: its label is no answer to this one.
     started = stopwatch.elapsed()
     extraction: Extraction
-    old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
+    answers = step_answered(state, inbound)
+    old_tap = inbound.button_id is not None and answers is None
     if inbound.text.strip() and not (old_tap and state.last_step):
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
@@ -174,22 +185,32 @@ async def _run(
     )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
+    unbooked = booking.settle(new_state, state, inbound, extraction, applied.call, desk, settings,
+                              returning=returning)  # fmt: skip
+    if new_state.status is Status.QUALIFIED and not missing_documents(
+        new_state, uploaded, settings
+    ):  # what they changed was the last thing missing, so go straight on to the call
+        new_state.status = Status.VERIFIED
     step = next_step(new_state, settings, today)
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
+    step = booking.offer(step, new_state, desk, settings, unbooked)
+    step = booking.tell_call(step, new_state, desk, clock.now(), change=applied.call_change)
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
         step = step.model_copy(update={"upload_link": False})
     mark("decide", started, step.id)
-    # "Let's pick up where we left off" only when there's something left to pick up.
-    returning = returning and step.kind not in ("outcome", "waiting")
+    # "Let's pick up where we left off" only when there's something left to pick up, and never in
+    # front of news of our own, such as the call they just booked.
+    news = "openings" in step.facts
+    returning = returning and step.kind not in ("outcome", "waiting") and not news
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
     parts = reply_parts(step, new_state, settings)
-    opening = _opening_line(new_state, step, inbound, upload_link)
+    opening = _opening_line(new_state, step, inbound)
     # Consent to keep their details is always the agreed wording, so code puts it after the reply.
     consent = f"\n{parts['keep_me']}" if "keep_me" in parts else ""
     # The limit is for the message as they get it, so what code adds counts and the model gets
@@ -200,11 +221,16 @@ async def _run(
     # Nothing left to ask, so there's nothing for the model to word, and left to itself it
     # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
     they_asked = [q.strip() for q in extraction.questions if q.strip()]
-    goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
+    if applied.call_change:  # "can I change it?" is answered by what we say about it
+        they_asked = []
+    just_booked = state.progress.call_slot is None and new_state.progress.call_slot is not None
+    goodbye = step.id == "done" and (
+        new_state.progress.opted_out or not they_asked or just_booked  # which says the time
+    )
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
-    pre_written = goodbye or draft or max_chars <= 0
+    pre_written = goodbye or draft or max_chars <= 0 or is_pre_written(step)
     request = _reply_request(
         new_state,
         step,
@@ -318,28 +344,26 @@ def on_its_own(key: str, state: CandidateState) -> str:
     return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
 
 
-def _opening_line(
-    state: CandidateState, step: Step, inbound: Inbound, upload_link: str | None
-) -> str:
+def _opening_line(state: CandidateState, step: Step, inbound: Inbound) -> str:
     """What code says before the reply when part of the message was taken out or can't be read, so
     it's said every time, whatever the model writes. Empty for an ordinary message."""
     if was_redacted(inbound.text):
-        return _id_boundary_text(state, step, upload_link)
+        # Pre-written, so it's said every time and never asks for the number. Only someone who
+        # qualified gets the link itself, which follows in the reply: until then we have no reason
+        # to hold their documents. After that no link is coming, so none is mentioned.
+        if step.upload_link:
+            key = "id_boundary.link"
+        elif not state.progress.outcome_told or state.status is Status.QUALIFIED:
+            key = "id_boundary.no_link"
+        else:
+            key = "id_boundary.after"
+        return Wording.default().text(key, state.language, state.country)
     if inbound.media_count:
-        return Wording.default().text(f"media.{inbound.attachment}", state.language, state.country)
+        w, key = Wording.default(), f"media.{inbound.attachment}"
+        if state.progress.outcome_told and w.has(f"{key}.after"):
+            key = f"{key}.after"  # "if you go through to the next step" is behind them
+        return w.text(key, state.language, state.country)
     return ""
-
-
-def _id_boundary_text(state: CandidateState, step: Step, upload_link: str | None) -> str:
-    """The line that opens the reply when they typed an ID number: not here, documents go through
-    the secure link. Pre-written, so it's said every time and never asks for the number. With no
-    link to give yet it says one comes later, rather than sending an empty one."""
-    wording = Wording.default()
-    if upload_link and not step.upload_link:
-        return wording.text(
-            "id_boundary.link", state.language, state.country, upload_link=upload_link
-        )
-    return wording.text("id_boundary.no_link", state.language, state.country)
 
 
 def _start_holding(
@@ -362,7 +386,8 @@ def _extract_request(
     state: CandidateState, inbound: Inbound, chat: list[dict[str, str]], today: Any
 ) -> ExtractRequest:
     asked = None
-    if step_id := step_answered(state, inbound):
+    step_id = step_answered(state, inbound)
+    if step_id:
         p = state.progress
         options = p.clarify_availability if step_id == "availability" else p.clarify_options
         asked = {"id": step_id, "options": options or []}
@@ -380,6 +405,7 @@ def _extract_request(
             for i in state.memory.items
             if i.status == "open"
         ],
+        call=call_context(state, step_id),
     )
 
 

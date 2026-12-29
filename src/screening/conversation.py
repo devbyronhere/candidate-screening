@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import cast
@@ -35,16 +36,17 @@ from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
-from screening.agent.steps import CONFIRM_STEPS
+from screening.agent.steps import CONFIRM_STEPS, Step
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.agent.wording import safe_text
+from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock
 from screening.db import session_scope
 from screening.llm.prompts import PROMPT_VERSION
 from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
-from screening.store import due
+from screening.store import due, uploads
 from screening.vocab import MediaKind
 
 log = logging.getLogger(__name__)
@@ -216,6 +218,10 @@ async def _run_locked(
             await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, text, senders,
                                    clock)  # fmt: skip
 
+        with session_scope(engine) as session:
+            link = uploads.link_for(session, loaded.candidate_id, settings, clock)
+            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id)
+        link_url = uploads.link_url(link, settings) if link else None
         result = await run_turn(
             loaded.state,
             loaded.inbound,
@@ -223,6 +229,9 @@ async def _run_locked(
             gateway,
             settings,
             clock,
+            upload_link=link_url,
+            uploaded=uploaded,
+            desk=DatabaseCallDesk(engine, loaded.candidate_id, settings, clock),
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             on_slow=None if retry_item_id is not None else on_slow,
         )
@@ -232,10 +241,15 @@ async def _run_locked(
         text = result.text
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
+        if link and link_url and link_url in text:
+            # Before the send, so the link works the moment they read it.
+            with session_scope(engine) as session:
+                uploads.keep_link(session, link, settings, clock)
         sent: Delivery | None = None
         if retry_item_id is None or not result.stalled:
             # The window is open: they just wrote, or the retry checked it.
-            outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
+            outbound = Outbound(to=phone, text=text,
+                                buttons=step_buttons(result.step, result.buttons))  # fmt: skip
             sender = senders.pick(outbound, window_open=True)
             assert sender is not None, "a free-text reply inside the window always has a sender"
             sent = await send_safely(sender, outbound, is_sample=loaded.is_sample,
@@ -251,9 +265,11 @@ async def _run_locked(
             if not result.stalled:
                 if not _same_question(loaded.state, result):
                     # Anything stored by now was written before they could read this question.
-                    stored = store.transcript(session, loaded.candidate_id)
-                    result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
+                    newest = store.newest_message_id(session, loaded.candidate_id)
+                    result.state.progress.asked_after_message = newest
                 store.save_state(session, row, result.state, settings, clock)
+                uploads.close_if_complete(session, loaded.candidate_id, result.state, settings,
+                                          clock)  # fmt: skip
                 store.forget_pins(session, message)
             if sent is not None:
                 store.record_delivery(session, row, sent, clock)
@@ -339,6 +355,7 @@ def _same_question(before: CandidateState, result: TurnResult) -> bool:
         and applied is not None
         and step.id == before.last_step
         and step.id not in CONFIRM_STEPS
+        and step.id != "booking"  # the list can hold other times now
         and step.kind != "clarify"
         and step.reask_reason is None
         and not applied.learned
@@ -346,17 +363,14 @@ def _same_question(before: CandidateState, result: TurnResult) -> bool:
     )
 
 
-def _buttons(result: TurnResult) -> tuple[Button, ...]:
+def step_buttons(step: Step | None, labels: Sequence[str]) -> tuple[Button, ...]:
     """Pair each label with its step and option id ("confirm:yes"), which comes back as the tap's
     ButtonPayload. The step is there because old buttons stay on screen: a late tap on one mustn't
     answer whatever we asked since."""
-    if not result.buttons or result.step is None:
+    if step is None or len(step.options) != len(labels):
         return ()
-    options = result.step.options
-    if len(options) != len(result.buttons):
-        return ()
-    pairs = zip(options, result.buttons, strict=True)
-    return tuple(Button(id=f"{result.step.id}:{option}", label=label) for option, label in pairs)
+    pairs = zip(step.options, labels, strict=True)
+    return tuple(Button(id=f"{step.id}:{option}", label=label) for option, label in pairs)
 
 
 async def _send_and_record(

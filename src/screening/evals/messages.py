@@ -109,6 +109,7 @@ def wrong_language(message: AgentMessage, settings: Settings) -> str | None:
 # --- Length, questions, emoji ----------------------------------------------------------------
 
 _STORE_LINE = re.compile(r"^\s*(\d+)\.\s*(.+?)\s*\((\d+(?:[.,]\d+)?)\s*km\)", re.MULTILINE)
+_TIME_LINE = re.compile(r"^\s*\d+\.\s*(.*\b\d{1,2}:\d{2})\s*$", re.MULTILINE)
 _EMOJI_BASE = r"[\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u2B55]"
 _EMOJI = re.compile(rf"{_EMOJI_BASE}(?:\uFE0F|[\U0001F3FB-\U0001F3FF]|\u200D{_EMOJI_BASE})*")
 
@@ -118,8 +119,14 @@ def store_lines(text: str) -> list[tuple[str, float]]:
     return [(m.group(2), float(m.group(3).replace(",", "."))) for m in _STORE_LINE.finditer(text)]
 
 
+def time_lines(text: str) -> list[str]:
+    """The numbered call times in a message, in order."""
+    return _TIME_LINE.findall(text)
+
+
 def too_long(message: AgentMessage, settings: Settings) -> str | None:
-    is_list = message.step_id == "confirm" or len(store_lines(message.text)) > 1
+    is_list = (message.step_id == "confirm" or len(store_lines(message.text)) > 1
+               or len(time_lines(message.text)) > 1)  # fmt: skip
     limit = settings.eval_max_list_message_chars if is_list else settings.eval_max_message_chars
     size = len(message.text)
     return f"{size} characters, limit {limit}" if size > limit else None
@@ -215,6 +222,9 @@ _ASKS_ABOUT = {
         # In the question itself: the outcome before it can say "we could pick this up in March".
         "keep_me": r"(?:guard|conserv|escrib|contact|avis|retom|en cuenta|lista\b|hablar|"
                    r"\bkeep\b)[^.?]*\?",
+        "booking": r"(?:\bhora\b|\btime\b)[^.?]*\?",
+        "optional.vehicle_in_own_name": r"a tu nombre\b[^.?]*\?|in your name\b[^.?]*\?",
+        "optional.hours_per_week": r"horas a la semana\b[^.?]*\?|hours a week\b[^.?]*\?",
     }.items()
 }  # fmt: skip
 STEPS_WITH_WORDS = tuple(_ASKS_ABOUT)

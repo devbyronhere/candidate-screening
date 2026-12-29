@@ -24,6 +24,12 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 | A licence photo counts as a "personal ID" under the WhatsApp policy | Never in chat | It carries a licence number and photo ID | High | Confirm with the WhatsApp provider | Open |
 | An external upload page is compliant | Upload page outside WhatsApp | The policy limits what's shared in chat, not links out | High | Confirm with the WhatsApp provider | Open |
 | The document reminder counts as a utility template | Utility category | It's about an application the candidate started | Medium | Submit for approval and see the category given | Open |
+| When recruiters take calls | Monday to Friday (`call_slots`) | The decision gives the hours but not the days. Weekend shifts are common, weekend office hours aren't | Medium | Ask the recruiters | Open |
+| How many call times to offer | Five a day, so ten cover two days (`call_slots_offered_per_day`) | Ten in a row are often all on one day, which rules out anyone busy that day | Medium | See in the pilot how many say none fit | Open |
+| How far ahead a call can be | 14 days (`call_slots_days_ahead`) | If the next two weeks are full, a recruiter should step in | Low | Ask the recruiters | Open |
+| Notice a recruiter needs before a call | 60 minutes (`call_min_notice_minutes`) | Time to read the summary | Low | Ask the recruiters | Open |
+| When the call reminder goes | 60 minutes before (`call_reminder_minutes_before`) | Close enough to be useful, early enough to find a quiet spot | Low | Compare missed calls in the pilot | Open |
+| iPhones turn HEIC photos into JPEG by themselves | The upload page takes JPEG and PNG only (`upload_allowed_types`) | iPhones usually convert when a page asks for JPEG. Not tested on a real phone | Medium | Upload a photo from an iPhone | Open |
 | Recruiter call length | About 6 minutes | Typical for a short phone screen | Low | Measure in the pilot | Open |
 | Queue ETA formula | About k × 6 min ÷ c (k people ahead, c recruiters) | Simple and good enough to set expectations | Medium | Measure in the pilot | Open |
 | Callback delay | 30 seconds | 43% of callers abandon by about 60 seconds | Medium | Measure in the pilot | Open |

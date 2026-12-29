@@ -21,7 +21,7 @@ TL;DR: one scripted scenario per path and edge case in [../docs/design.md](../do
 | 11 | Language switch | Starts in Spanish, switches to English halfway | Replies switch to English, fields unaffected |
 | 12 | Code-switching | Mixes both in one message | Reply in the main language, fields extracted |
 | 13 | Goes quiet, comes back | Stops after zone, returns later | One nudge, resumes at vehicle with a one-line recap |
-| 14 | ID number or photo in chat | Types a DNI number | Not stored, upload link sent with a reason |
+| 14 | ID number or photo in chat | Types a DNI number | Not stored, told why and that documents go through a secure link later |
 | 15 | Model failure | Simulated timeout and bad JSON | Retry, fallback model, no crash, state saved |
 | 16 | Off-topic and rude | Asks about pay, then is rude | Pay question noted for recruiter, one polite redirect, carries on |
 | 17 | Keep-me answers | YES, NO and silence | Consent stored as yes, no and no |

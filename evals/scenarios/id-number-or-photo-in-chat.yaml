@@ -38,7 +38,7 @@ branches:
         say: "Sí, soy española, mi DNI es 00000000T"
         expect:
           asks: location   # the yes still counts, the number is ignored
-          tags: [upload_link, id_boundary_reason]
+          tags: [id_boundary_reason]   # no link yet: they haven't qualified
           state: {right_to_work: "yes"}
           must_not_match: ["00000000T"]
           judge: "Says briefly not to send ID numbers here and that documents go through the secure link, without making the candidate feel told off. Then asks the next question."
@@ -66,7 +66,7 @@ branches:
         expect:
           asks: licence_class   # asked again in text, the photo is not read
           state: {licence_class: null}
-          tags: [upload_link, id_boundary_reason]
+          tags: [id_boundary_reason]
           reasks: {licence_class: 0}   # a dropped photo is not a failed try
       - id: b6
         say: "El AM"

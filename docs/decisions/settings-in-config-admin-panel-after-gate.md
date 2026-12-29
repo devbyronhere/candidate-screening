@@ -40,9 +40,12 @@ Every setting named so far:
 | `in_window_nudges` | After 60 min of silence; 2 h before the window closes | Judgment | List of free nudges inside the 24 h window, each "after X of silence" or "X before close" ([journey](journey-order-booking-and-reprompts.md)) |
 | `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
 | `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
-| `call_slots` | 30 min, 10:00 to 18:00, per team | Assumption | Recruiter call slots offered for booking |
-| `call_reminder_enabled` | On | Judgment | One reminder before the booked call |
-| `shift_length_hours` | 3.5 | Assumption | Used to check preferred hours against the availability grid |
+| `call_slots` | 30 min, 10:00 to 18:00, Monday to Friday, per country | Assumption | Recruiter call slots offered for booking |
+| `call_slots_offered`, `call_slots_offered_per_day` | 10, 5 | Evidence + Judgment | Times in one message (a tappable WhatsApp list, if we add one, allows 10), and how many from one day ([journey](journey-order-booking-and-reprompts.md)) |
+| `call_slots_days_ahead`, `call_min_notice_minutes` | 14, 60 | Judgment | How far ahead a call can be, and how soon |
+| `call_reminder_enabled`, `call_reminder_minutes_before` | On, 60 | Judgment | One reminder before the booked call |
+| `optional_questions` | Vehicle in own name, hours a week | Judgment | Asked once each after booking |
+| `shift_length_hours` | 3.5 | Assumption | Turns the shifts they picked into hours a week for the summary |
 | `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
@@ -115,7 +118,14 @@ Every setting named so far:
 | `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails ([buttons and lists](interactive-messages-with-text-fallback.md)) |
 | `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders ([scheduler](scheduler-in-app-due-items.md)) |
 | `upload_max_mb` | 10 | Judgment | Largest upload accepted per file ([upload storage](document-upload-storage.md)) |
-| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
+| `upload_allowed_types` | JPEG, PNG (HEIC and PDF later) | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
+| `uploads_dir` | `data/uploads` | Judgment | Where the photos are kept: on the data volume, outside the static folder (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_megapixels` | 50 | Evidence | Largest picture accepted; the biggest iPhone photo is 48 megapixels (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_megapixels_whole` | 16 | Evidence (measured 29 Dec) | The lower limit for a PNG or progressive JPEG, which can't be shrunk while it's opened and so fills the memory (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_photo_max_side_px` | 2,400 | Judgment | Longest side of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_jpeg_quality` | 85 | Judgment | Quality of the saved copy (added in the build, [upload storage](document-upload-storage.md)) |
+| `upload_max_parallel` | 1 | Evidence (measured 29 Dec) | Photos opened at once, the rest wait; the worst one takes 215 MB (added in the build, [upload storage](document-upload-storage.md)) |
+| `uploads_done_max_attempts` | 3 | Judgment | Tries at carrying the chat on after the last photo, about a minute apart and the upload page's own included, before a recruiter gets a flag (added in the build, [scheduler](scheduler-in-app-due-items.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders ([upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then ([upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |
@@ -134,7 +144,7 @@ Every setting named so far:
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
-| `eval_min_replayed_runs` | 121 | Judgment | The suite fails if fewer runs have a cassette. 121 is every run that passed in the final live round on 29 Dec. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 128 | Judgment | The suite fails if fewer runs have a cassette. 128 is every run recorded in the live rounds on 29 Dec that passes, upload and booking included. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |

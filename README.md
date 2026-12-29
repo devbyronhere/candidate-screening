@@ -15,11 +15,11 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | Part | Works today | Designed, not built |
 |---|---|---|
 | **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches | Matching against each store's real shifts |
-| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms) | Licence upload page, "verified", call booking |
+| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms). Qualified people upload their documents on a secure page, become "verified" and book a recruiter call | Changing or cancelling a call in the chat |
 | **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
-| **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
-| **Recruiter portal** | Login, list, filters, name search, summary, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily nudge to recruiters |
-| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
+| **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off. Upload and booking are chased too, with one reminder before the call | |
+| **Recruiter portal** | Login, list with call times, filters, name search, summary, uploaded photos, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily WhatsApp nudge to recruiters |
+| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 26 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
 
 **Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
@@ -49,6 +49,7 @@ SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv
 | `PHONE_HASH_KEY` | Hashes phone numbers in logs and traces. Required |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | WhatsApp. Set both, or neither for the portal only |
 | `ANTHROPIC_API_KEY` | Claude, for live chats and live evals |
+| `PUBLIC_BASE_URL` | This app's public address, like `https://name.up.railway.app`. Turns on the upload link. Without it, the chat says a recruiter will send one |
 
 Live evals make real calls and cost money, so keep them narrow: `uv run pytest evals --live -k <scenario>`. More in the [scenario README](evals/scenarios/README.md).
 
@@ -107,12 +108,12 @@ More in the [technical design](docs/technical-design.md).
 - **Voice:** a second channel doubles the testing before chat is proven.
 - **RAG:** no FAQ was provided, and inventing job facts is what the guardrails block.
 - **Analytics:** every turn is traced already, but a report needs real traffic to mean anything.
-- **Interview scheduling:** designed, but it sits behind the upload page.
+- **Recruiters' own calendars:** calls book into a fixed list of times per country, with no calendar sync.
 - **Sentiment analysis:** rude messages get one polite redirect. Spotting frustration is on the roadmap.
 
 ## Top 5 improvements
 From the [roadmap](docs/roadmap.md), in the order I'd do them:
-1. **Upload page, then call booking,** which completes the journey for qualified people.
+1. **Real recruiter calendars,** with changing and cancelling a call in the chat.
 2. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
 3. **A real WhatsApp number** with approved templates, plus retries for failed sends.
 4. **Postgres, a worker and monitoring,** in that order.
@@ -126,9 +127,10 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 - **People are the real limit.** 13 recruiters need the ranked queue, self-booked calls and quick sign-offs more than they need faster servers.
 
 ## Known limitations
-- **"Qualified" is where the journey stops today.** The agent says a recruiter will send a secure upload link, and nothing in the portal sends one yet.
 - **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer or writes back. A notice that fails or is cut off waits in To review for a recruiter to send it again: nothing retries it automatically.
 - **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one, and have a lawyer check the wording, before real candidates.
+- **The upload link needs `PUBLIC_BASE_URL`.** Without it the journey stops at "qualified": the agent says a recruiter will send a link, and nothing in the portal sends one.
+- **Nobody checks that a photo is genuine.** "Verified" means the documents are in. A recruiter looks at them.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
 - **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".

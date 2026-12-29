@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-27
 basis: Judgment + Evidence
 backed_by: [../investigations/channels-whatsapp-vs-sms.md, ../investigations/right-to-work-and-age.md]
-settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, call_slots, call_reminder_enabled]
+settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, call_slots, call_slots_offered, call_slots_offered_per_day, call_slots_days_ahead, call_min_notice_minutes, call_reminder_enabled, call_reminder_minutes_before, optional_questions, shift_length_hours]
 ---
 # Journey order, call booking and re-prompts
 
@@ -35,6 +35,26 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - One reminder before the call (`call_reminder_enabled`), a paid utility template if outside the window.
 - This covers the brief's "interview scheduling" bonus.
 - **v2:** "a recruiter is free now, call?" is the live queue on the [roadmap](../roadmap.md#2-next-features).
+
+**Built (29 Dec).** Defaults taken, Byron to review:
+- **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
+- **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
+- **The times go as numbered text, not a tappable list,** because Twilio doesn't document what a tap sends back ([buttons and lists](interactive-messages-with-text-fallback.md)).
+- **Claude reads the answer, code decides.** Claude says what they mean (picks a time, any is fine, none fit, can't make it, a question, unclear) and which row. Code books only if that row is on the list, still free, and agrees with every date, day, time or part of the day in their words. If not, the list goes again. So "el 5 de enero" never books row 5.
+- **A few answers don't need Claude:** a bare number, "la 3", or a row copied back. They win over what Claude read.
+- **"Any is fine"** books the first free time and says which. **A pick with a question** books it, and the question is answered too.
+- **They can change their mind** after "none of those", up to the end of the chat, and pick one after all.
+- **How we got here:** the first build read the answer with word patterns, with no model. A review kept finding ordinary sentences they got wrong, such as "la primera de mañana" booking today and "any of them works" read as none. Each new pattern broke another phrase.
+- **After two answers it can't match,** a recruiter arranges the call and the candidate is flagged.
+- **"None of those work"** is a clear answer, so nobody hears "I didn't understand". They're told a recruiter will message them, and a recruiter gets a flag (`no_offered_time_fits`). **Default taken, Byron to confirm.**
+- **"I can't make it" after booking:** they're told a recruiter will message them to find another time, and a recruiter gets a flag (`call_change_wanted`). The call stays booked, marked as needing a change in the summary, and no reminder goes. Nothing in that message is saved as an answer to the optional questions. **Default taken, Byron to confirm.**
+- **No free time at all:** they hear a recruiter will arrange the call, and a recruiter gets a flag (`no_free_call_time`). It clears once times can be offered again.
+- **The call time shown always comes from the booking,** in the country it was booked for, even if they move country later. Once the call has started, we stop saying "your call is on…".
+- **If someone else just took the time,** they hear so and get a fresh list. That doesn't count as a failed try. The database's unique constraint decides, so it holds in a race.
+- **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked.
+- **The optional questions** are whether the vehicle is in their name and the hours they'd like (`optional_questions`). Each is asked once.
+- **The hours line** in the summary sets what they want against what their shifts come to. It names no contract size, because the rule for picking one isn't written down.
+- **Not built:** changing or cancelling a call in the chat, and recruiters' own calendars.
 
 ## Re-prompts
 **Default pattern:**

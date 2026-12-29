@@ -222,6 +222,47 @@ class DueItem(SQLModel, table=True):
     done_at: datetime | None = _time(nullable=True)
 
 
+class UploadLink(SQLModel, table=True):
+    """A candidate's link to the upload page (docs/decisions/document-upload-storage.md).
+
+    The token in the link is made from ``nonce`` and a key that isn't in the database, so it can
+    be sent again in a reminder, but a copy of the database opens nothing."""
+
+    __tablename__ = "upload_link"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id", index=True)
+    nonce: str = Field(max_length=64)
+    token_hash: str = Field(max_length=64, unique=True)
+    created_at: datetime = _time()
+    expires_at: datetime = _time()
+    completed_at: datetime | None = _time(nullable=True)  # every required photo is in
+
+
+class Document(SQLModel, table=True):
+    """One uploaded photo. The file itself is in ``screening.storage``, under a random name."""
+
+    __table_args__ = (sa.UniqueConstraint("candidate_id", "kind"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id", index=True)
+    kind: str = Field(max_length=16)
+    stored_name: str = Field(max_length=48, unique=True)
+    uploaded_at: datetime = _time()
+
+
+class Booking(SQLModel, table=True):
+    """A booked recruiter call (docs/decisions/journey-order-booking-and-reprompts.md). One per
+    candidate, and the second constraint is what stops two people getting the same time."""
+
+    __table_args__ = (sa.UniqueConstraint("country", "starts_at"),)
+
+    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
+    country: str = Field(max_length=2)  # each country's recruiters have their own calendar
+    starts_at: datetime = _time()
+    created_at: datetime = _time()
+
+
 class JobCheckpoint(SQLModel, table=True):
     """When a background job last ran, by job name, such as the inbound catch-up
     (docs/decisions/twilio-webhook-ack-then-reply.md). Real time, never the test clock, since it

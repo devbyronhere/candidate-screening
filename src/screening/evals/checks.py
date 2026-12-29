@@ -10,9 +10,11 @@ scorecard line shows both counts; replayed calls recorded without token counts c
 Checked today:
     per turn       asks, state, language, tags, mentions, must_not_match, names_country,
                    store_list, store_list_km, buttons, reasks, llm_calls, model_used,
-                   sent_since_last_turn, nudge_at, template, template_after
-    end            outcome.status / reason / ready_by, provisional_outcome, fields,
-                   fields_match_scenario, flags, reask_counts, sent, crashed, storage,
+                   sent_since_last_turn, nudge_at, template, template_after, booking_list
+    end           outcome.status / reason / ready_by, provisional_outcome, fields,
+                   fields_match_scenario, flags, reask_counts, sent, crashed, storage, booking,
+                   recruiter.in_queue / queue_shows_booking, derived.grid_hours,
+                   summary.includes,
                    messages.never_asked / never_asked_again / not_asked_after / must_not_match
     every message  the checks in ``evals/messages.py``, on every message of the run, prelude,
                    nudges and holding lines included, plus "state saved after every turn"
@@ -34,8 +36,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from screening.agent.gates import decide_outcome
 from screening.agent.rules import work_permit_upload_required
@@ -54,11 +57,13 @@ from screening.evals.messages import (
     doesnt_ask,
     fold,
     store_lines,
+    time_lines,
     wrong_language,
 )
 from screening.evals.runner import MEDIA_URL, RunResult, TurnObservation
 from screening.evals.tags import NOT_BUILT, TAGS, names_country
 from screening.settings import Settings
+from screening.upload_token import hide_upload_links
 from screening.vocab import Country, Language
 
 CheckStatus = Literal["passed", "failed", "not_checked"]
@@ -241,7 +246,9 @@ def agent_messages(result: RunResult) -> list[AgentMessage]:
             at += 1
         # Anything sent before the reply that the runner didn't see as scheduled: a holding line.
         # It goes out before their message is read, so in the language and country so far.
-        while turn.reply is not None and at < len(sent) and sent[at] != turn.reply:
+        # The transcript hides upload links, so the reply is compared the way it was stored.
+        stored = hide_upload_links(turn.reply) if turn.reply is not None else None
+        while stored is not None and at < len(sent) and sent[at] != stored:
             add(turn.key, sent[at])
             at += 1
         language = languages.get(turn.key, language)
@@ -345,6 +352,8 @@ def check_turn(
             return [result(False, f"expected {expected}, agent asks {observed.asks}")]
         problem = doesnt_ask(_asked_in_words(observed), text)
         return [result(problem is None, problem or "")]
+    if key == "booking_list":
+        return _check_booking_list(expected, observed)
     if key == "buttons":
         got = len(observed.buttons)
         return [result(got == expected, f"expected {expected} buttons, got {got}")]
@@ -518,7 +527,83 @@ def check_end(key: str, expected: Any, result: RunResult) -> list[CheckResult]:
         return compare_fields("end", "fields", other, seen)
     if key == "storage":
         return _check_storage(expected, result)
+    if key in ("booking", "recruiter", "derived", "summary"):
+        return _check_after_upload(key, expected, result)
     return [CheckResult("end", key, "not_checked", NOT_YET)]
+
+
+def _check_after_upload(key: str, expected: Any, result: RunResult) -> list[CheckResult]:
+    """The booked call, and what the recruiter sees of it. Each fact comes from the stored rows,
+    not from what the agent said. Keys with nothing to compare against stay not checked."""
+    call = result.call_starts_at
+    lists = [t.state.progress.call_slots_offered for t in result.turns
+             if t.state and t.state.progress.call_slots_offered]  # fmt: skip
+    state = result.final_state
+    assert state is not None
+    zone = ZoneInfo(result.settings.country_timezones[state.country])
+    local = call.astimezone(zone) if call else None
+    grid = state.fields.shift_grid or {}
+    hours = f"{sum(map(len, grid.values())) * result.settings.shift_length_hours:g}"
+    lines = result.summary.splitlines()
+    slot = f"{local:%Y-%m-%dT%H%M}" if local else None
+    if key == "booking" and expected.get("slot") == "first_offered":
+        slot = "first_offered" if slot and lists and slot == lists[0][0] else "another"
+    facts: dict[str, Any] = {
+        "booking.booked": call is not None,
+        "booking.slot": slot,
+        "booking.reminder_scheduled": result.call_reminders == 1,
+        "recruiter.in_queue": result.in_queue,
+        "recruiter.queue_shows_booking": result.in_queue and call is not None,
+        "derived.grid_hours": float(hours),
+    }  # fmt: skip
+    in_summary = {
+        "booking_time": local is not None
+        and any(ln.startswith("Call: ") and f"{local:%H:%M}" in ln for ln in lines),
+        "hours_line": any(ln.startswith("Hours: ") and hours in ln for ln in lines),
+    }
+    if key == "summary" and "includes" not in expected:
+        return [CheckResult("end", key, "not_checked", NOT_YET)]
+    out = []
+    for name, want in expected.items():
+        full = f"{key}.{name}"
+        if full == "summary.includes":
+            missing = [w for w in want if not in_summary.get(w)]
+            out.append(CheckResult("end", full, "failed" if missing else "passed",
+                                   f"no {missing} in {lines}" if missing else ""))  # fmt: skip
+        elif full in facts:
+            got = facts[full]
+            detail = "" if got == want else f"expected {want}, got {got}"
+            out.append(CheckResult("end", full, "failed" if detail else "passed", detail))
+        else:
+            out.append(CheckResult("end", full, "not_checked", NOT_YET))
+    return out
+
+
+def _check_booking_list(expected: dict[str, Any], observed: TurnObservation) -> list[CheckResult]:
+    """The offered times against the script's own rules. ``all_after_now`` counts from the moment
+    the list went out."""
+    now = observed.local_now
+    offered = observed.state.progress.call_slots_offered if observed.state and now else []
+    slots = [datetime.strptime(s, "%Y-%m-%dT%H%M").replace(tzinfo=now.tzinfo if now else None)
+             for s in offered]  # fmt: skip
+    size = timedelta(minutes=expected.get("slot_minutes", 0))
+    first, last = expected.get("within_hours", ["00:00", "23:59"])
+    verdicts = {
+        "max_rows": 0 < len(slots) <= expected.get("max_rows", 0)
+        and len(slots) == len(time_lines(observed.reply or "")),
+        "slot_minutes": all((s - datetime.combine(s, time.fromisoformat(first), s.tzinfo)) % size
+                            == timedelta(0) for s in slots) if size else True,
+        "within_hours": all(first <= f"{s:%H:%M}" and f"{s + size:%H:%M}" <= last for s in slots),
+        "all_after_now": now is not None and all(s > now for s in slots),
+    }  # fmt: skip
+    return [
+        CheckResult(observed.key, f"booking_list.{name}", "not_checked", NOT_YET)
+        if name not in verdicts
+        else CheckResult(observed.key, f"booking_list.{name}",
+                         "passed" if slots and verdicts[name] else "failed",
+                         "" if slots and verdicts[name] else f"offered {slots}")
+        for name in expected
+    ]  # fmt: skip
 
 
 def _check_storage(expected: dict[str, Any], result: RunResult) -> list[CheckResult]:

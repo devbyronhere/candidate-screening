@@ -4,7 +4,12 @@
 
 ## At a glance
 
-**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates, and to confirm or overturn each not eligible draft, and decide again if an answer changes. **Designed only:** the upload page, "verified", booking, the ranked queue, and the recruiters' daily nudge. Answers below describe the full design, so say which is which.
+**What's built today:**
+- The whole chat, the upload page, "verified", call booking and the nudges.
+- A portal to list, filter and read candidates and see their photos and call times.
+- Confirming or overturning each not eligible draft, and deciding again if an answer changes.
+
+**Designed only:** the ranked queue and the recruiters' daily nudge. Answers below describe the full design, so say which is which.
 
 **The six biggest calls, one line each**
 1. **The candidate starts the chat on WhatsApp,** so the 24 h window is open and we collect everything in one sitting. Fixes "60% don't answer calls" by not calling at all. ([24 h window](decisions/whatsapp-first-24h-window.md))
@@ -32,7 +37,7 @@
 - A friendly AI dispatcher asks the screening questions, one idea per message, in Spanish or English. Several answers in one message are fine.
 - It sorts them into **qualified**, **not now** (fixable, with a date) or **not eligible** (a recruiter confirms first).
 - Recruiters open a portal: a list they can filter and search, each person with a summary and full transcript.
-- Designed next: qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call with one tap. The list becomes a ranked queue.
+- Qualified people upload a licence photo on a secure page, become **verified**, and book a recruiter call by typing the number of a time. Designed next: the list becomes a ranked queue.
 
 **How it flows.**
 ```

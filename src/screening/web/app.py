@@ -5,7 +5,9 @@ Requests pass through, outside in::
     security headers ─► body size cap ─► signed session cookie ─► login required ─► CSRF check
     ─► route
 
-The webhook path skips the login and the CSRF check; its route checks Twilio's signature.
+The webhook path skips the login and the CSRF check; its route checks Twilio's signature. The
+candidates' upload page (web/uploads.py) skips the login only: the token in its address stands in
+for one. A photo sent to a working link is the one body allowed over the usual size cap.
 
 Run it with ``uv run screening-serve`` (screening/run.py), which applies migrations first.
 
@@ -25,6 +27,7 @@ import os
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from datetime import timedelta
+from functools import partial
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -40,11 +43,11 @@ from screening.inbound import InboundProcessor, catch_up_lifespan
 from screening.llm.gateway import ClaudeGateway
 from screening.scheduler import make_senders, scheduler_lifespan
 from screening.sending import Senders
-from screening.settings import Settings, load_settings
+from screening.settings import Settings, load_settings, with_public_base_url
 from screening.store.candidates import phone_hash_key
 from screening.store.clock_offset import database_clock
 from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
-from screening.web import clock_routes, pages, review, webhook
+from screening.web import clock_routes, pages, review, uploads, webhook
 from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
@@ -55,6 +58,7 @@ from screening.web.webhook import WEBHOOK_PATH, Webhook
 log = logging.getLogger(__name__)
 
 SESSION_SECRET_ENV = "SESSION_SECRET"  # noqa: S105  (the variable's name, not a secret)
+PUBLIC_BASE_URL_ENV = "PUBLIC_BASE_URL"
 SESSION_COOKIE = "portal_session"
 # A signing key shorter than this is too easy to guess; 32 characters is what
 # ``openssl rand -hex 16`` gives, and the README suggests twice that.
@@ -81,8 +85,9 @@ def create_app(
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
     login sessions and lockouts (default ``clock``); the app passes real time, so a test clock
     jump doesn't log everyone out or end a lockout. ``whatsapp`` turns the Twilio webhook on
-    (None answers it with 503). ``senders`` take what a recruiter sends from the portal (None
-    only records it)."""
+    (None answers it with 503). ``senders`` take what a recruiter sends from the portal (None only
+    records it), and let the upload page write to a candidate as soon as their photos are in (None
+    leaves it to the scheduler)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -125,6 +130,10 @@ def create_app(
     app.include_router(review.router)
     app.include_router(clock_routes.router)
     app.include_router(webhook.router)
+    app.state.uploads = uploads.UploadDesk(
+        photo_slots=asyncio.Semaphore(settings.upload_max_parallel), senders=senders
+    )
+    app.include_router(uploads.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.exception_handler(StarletteHTTPException)
@@ -136,7 +145,8 @@ def create_app(
         return render(request, portal, "error.html", context, status_code=exc.status_code)
 
     # add_middleware wraps what is already there, so the last one added runs first.
-    app.add_middleware(CSRFMiddleware, exempt_prefixes=(WEBHOOK_PATH,))
+    refusal = partial(uploads.refusal, app.state.portal)
+    app.add_middleware(CSRFMiddleware, exempt_prefixes=(WEBHOOK_PATH,), refusal=refusal)
     app.add_middleware(LoginRequiredMiddleware, authenticator=authenticator, sessions=sessions)
     app.add_middleware(
         SessionMiddleware,
@@ -146,7 +156,12 @@ def create_app(
         same_site="lax",
         https_only=True,
     )
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_bytes=settings.max_request_body_bytes,
+        larger=partial(uploads.body_limit, app.state.portal),
+        refusal=refusal,
+    )
     app.add_middleware(
         SecurityHeadersMiddleware,
         hsts_max_age_seconds=int(timedelta(days=settings.hsts_max_age_days).total_seconds()),
@@ -177,7 +192,9 @@ def twilio_credentials_from_env() -> TwilioCredentials | None:
 def main() -> FastAPI:
     """The uvicorn factory: ``uvicorn screening.web.app:main --factory``."""
     phone_hash_key()  # fails here, at start-up, rather than on the first message
-    settings = load_settings()
+    settings = with_public_base_url(load_settings(), os.environ.get(PUBLIC_BASE_URL_ENV))
+    if settings.public_base_url is None:
+        log.warning("no %s set: candidates get no upload link", PUBLIC_BASE_URL_ENV)
     engine = make_engine(settings)
     clock = database_clock(engine) if settings.test_clock_enabled else SystemClock()
     session_secret = session_secret_from_env()
