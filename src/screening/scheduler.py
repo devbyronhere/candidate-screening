@@ -184,7 +184,8 @@ async def _send_nudge(
         if sender is None:
             return skip("window_closed")
 
-        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
+                                     safe_text=safe_text(state))  # fmt: skip
         store.record_delivery(session, row, delivery, clock, outbound.template)
         sent = delivery.result
         detail = {"rule_id": rule_id, "phase": phase, "status": sent.status}
@@ -261,7 +262,7 @@ def make_senders(
         return Senders(text=RecordingSender(), template=template)
     if client is None:
         raise RuntimeError("text_sender is twilio but no Twilio account is set")
-    return Senders(text=TwilioSender(client, settings), template=template)
+    return Senders(text=TwilioSender(client, settings), template=template, log=client)
 
 
 def start_scheduler(

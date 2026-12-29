@@ -23,6 +23,28 @@ portal_list_limit:
   reason: Most candidates the list shows at once, newest activity first; filters narrow it further.
   decision: docs/decisions/recruiter-portal-and-whatsapp.md
 
+# Signing off not eligible drafts.
+
+send_rejection_notices:
+  value: true
+  reason: A confirmed candidate gets one polite notice, so nobody is left waiting for an answer. Off saves the decision and sends nothing.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
+rejection_confirm_target_hours:
+  value: 24
+  reason: A draft waiting longer than this is marked overdue in the portal; about as long as the free 24 hour WhatsApp window.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
+rejection_contact_email:
+  value: seleccion@gruposazon.example
+  reason: The way to reach a person, named in every notice. A made-up address, so set the client's real one before real candidates.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
+acknowledgement_words:
+  value: [ok, okay, oki, vale, si, "no", ya, bien, bueno, perfecto, entendido, de, acuerdo, gracias, muchas, mil, igualmente, saludos, adios, thanks, thank, you, "yes", fine, great, good, understood, got, it, bye, cheers]
+  reason: After a rejection notice, a message made only of these words (no accents, any case, emoji ignored) doesn't send the candidate back to a recruiter. Anything else does.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
 login_max_failures:
   value: 5
   reason: Wrong passwords in a row before a username is locked; enough for typos, far too few to guess a password.

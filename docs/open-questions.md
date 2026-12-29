@@ -153,14 +153,45 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
 
+### Recruiter sign-off (29 Dec)
+**TL;DR:** confirming and overturning a draft follows the [human sign-off](decisions/human-sign-off-on-outcomes.md) decision. These are the defaults it took where the decision was silent. Byron agrees or changes each.
+
+| Default taken | Why | Where it lives |
+|---|---|---|
+| The way to reach a person is an email address, `rejection_contact_email`, made up for now | The bot answers the WhatsApp number, so "reply here" wouldn't reach a person | `config/portal.yaml` |
+| The notice also leaves the reason out when a later answer made it untrue | Never tell someone they need a licence they've just said they have | `sign_off.py` |
+| Each reason is its own template name, such as `rejection_notice_licence` | Meta approves each text separately | `sign_off.py` |
+| No undo: a decision can only be made again once the candidate changes an answer or writes back | The candidate may have been told already | `sign_off.py` |
+| Deciding again, "not eligible" is only offered when a current answer fails a requirement | With nothing failing there are no grounds. Overturning and keeping are still there | `sign_off.py` (`open_review`) |
+| Keeping a decision needs a short reason too | The history has to say why the new answer didn't matter | `sign_off.py` |
+| If the candidate wrote, or their answers were updated, after the page was opened, the recruiter has to look first. The same if the notice would now read differently or go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
+| An "ok" to the notice isn't taken as a yes to the keep-me question before it. If they never answered it, their next message gets it asked again | Consent has to be clear | `sign_off.py` |
+| Overturning to qualified clears the reason; to not now keeps it. Flags stay | The flags are what to ask on the call | `sign_off.py` |
+| A failed notice is never tried again on its own. A recruiter can press **Try again**, or **I've told them**, and until then the candidate stays in To review (Byron asked for the button, 29 Dec) | Nobody is left untold, and a person decides on every send | `sign_off.py` (`retry_notice`, `mark_contacted`) |
+| A notice cut off mid-send ("Not known") stays in To review, marked "May not have been told". One still being sent isn't listed: the app remembers it in memory, so a restart lists it. **Send again** first asks Twilio's log and makes the recruiter confirm (Byron asked for this, 29 Dec) | It may have arrived, and nobody should be rejected twice | `sign_off.py` (`find_arrival`, `mark_arrived`) |
+| Sending again isn't offered when Twilio's log shows the message as delivered or on its way | A recruiter can't know better than the log. If it fails later, the page says so next time | `sign_off.py`, `send_again.html` |
+| A timeout, a dropped connection or a Twilio server error counts as "Not known", not "Not sent". Only a refusal, or never connecting, is "Not sent" | Twilio may have accepted it before the line dropped | `sending.py` (`may_have_gone`) |
+| After a restart mid-send, **It arrived** doesn't add the message to the transcript. The sign-off box shows who said so | We only keep a hash of what was being sent | `sign_off.py` |
+| **Byron to confirm:** someone who writes after the notice goes back to To review and hears once "a recruiter will look at your application again". A question gets the contact address every time. Not for STOP, or only "ok", "no" or "thanks" | The notice promises a second look, and the chat can't explain a decision | `after_outcome.py`, `after_notice.*` in `config/messages/fallbacks.yaml` |
+| **Byron to confirm:** if the notice failed or was cut off, writing back gets the usual reply instead. They're already in To review | They may not have heard the decision yet, so we don't talk about it | `after_outcome.py` |
+| **Byron to confirm:** a first draft whose answers changed shows the current reason, and has no Confirm when nothing fails any more | No grounds left to reject | `sign_off.py` (`open_review`) |
+| **Byron to confirm:** the motorbike reason in Spain also names a B held for 3 years. The notices end with a shorter line, "For questions or a second look, a person will answer at {contact}", to stay under 300 characters | Someone 6 months short only has to wait | `agent/wording.py`, `rejection_notice` in `config/messages/fallbacks.yaml` |
+| **Default taken 29 Dec, Byron to confirm:** once told, the same rejection can't be sent again unless their answers or the reasons change. The page says "They already got this message" and offers Keep the decision or moving them on | Asking "why?" shouldn't get someone rejected twice | `sign_off.py` (`_told_the_same`) |
+| **Default taken 29 Dec, Byron to confirm:** notices use the first name only, and no name when the text would pass 300 characters | A 60 character name took the licence notice to 344 | `agent/wording.py` (`rejection_notice`) |
+| **Byron to confirm:** a name with a curly brace in it is left out of messages, and a notice with a gap in its text is held back, never swapped for other words | The recruiter approved exact words | `agent/wording.py`, `sign_off.py` |
+| **Known gap:** a notice Twilio accepted reads "Sent on WhatsApp" and leaves To review, even if WhatsApp fails to deliver it later | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
+| **Byron to confirm:** the sign-off migration can't be undone once there are decisions | Undoing it would make everyone rejected look like a draft nobody has told | `migrations/` |
+| Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
+
 ### Sample candidates (29 Dec)
-**TL;DR:** `uv run screening-seed` adds six made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
+**TL;DR:** `uv run screening-seed` adds seven made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
 
 | Default taken | Why | Where it lives |
 |---|---|---|
 | Scripted chats go through the real turn code. Only Claude's reading of each message is scripted | The portal can't show a status, flag or summary the app wouldn't produce | `seed.py`, `data/seed_candidates.yaml` |
-| Replies are the pre-written wording, marked "Sample" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
-| No nudges are planned for them, and nothing is sent | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
+| Replies are the pre-written wording, marked "Sample, not sent" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
+| They're marked `is_sample` in the database, and nothing is ever sent to them, even with Twilio connected and whatever a recruiter clicks. No nudges are planned for them either | A made-up number could belong to someone | `send_safely` in `sending.py`, `tests/test_samples.py` |
+| Their numbers start with 0 after the country code, which no number in Spain or Mexico does | We found no range set aside for fiction in either country, so these are ones nobody can have | `data/seed_candidates.yaml` |
 | It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
 
 **Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).

@@ -32,6 +32,7 @@ settings: [upload_reminder_hours]
 **An answer that changes after the outcome.** Build default 29 Dec 2026, Byron to decide.
 - If it would change the outcome, the status stays as the candidate was told, and the recruiter sees the flag `answers_changed_after_outcome`. Correcting it back clears the flag.
 - Why: a person signs off outcomes, so code shouldn't quietly undo one.
+- **Once a recruiter has decided (agreed 29 Dec 2026):** they go back to **To review** with the old and new values, and the recruiter keeps the decision or makes a new one, which clears the flag ([human sign-off](human-sign-off-on-outcomes.md)).
 
 Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
 

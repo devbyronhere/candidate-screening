@@ -34,6 +34,7 @@ from screening.models import (
 )
 from screening.sending import Delivery
 from screening.settings import Settings
+from screening.store import sign_offs
 from screening.text import fold
 from screening.vocab import Attachment
 
@@ -57,8 +58,9 @@ def hash_phone(phone: str) -> str:
 
 
 def get_or_create(
-    session: Session, phone: str, settings: Settings, clock: Clock
+    session: Session, phone: str, settings: Settings, clock: Clock, *, is_sample: bool = False
 ) -> tuple[Candidate, CandidateState]:
+    """``is_sample`` marks a new candidate as made up, so nothing is ever sent to them."""
     row = session.exec(select(Candidate).where(Candidate.phone == phone)).first()
     if row is not None:
         return row, CandidateState.model_validate(row.state)
@@ -68,11 +70,13 @@ def get_or_create(
     row = Candidate(
         phone=phone,
         phone_hash=hash_phone(phone),
+        is_sample=is_sample,
         country=state.country,
         language=state.language,
         status=state.status.value,
         flags=[],
         state=state.model_dump(mode="json"),
+        waiting_since=now,
         created_at=now,
         updated_at=now,
     )
@@ -94,10 +98,18 @@ def load_state(session: Session, candidate_id: int) -> CandidateState:
 
 
 def save_state(
-    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+    session: Session,
+    row: Candidate,
+    state: CandidateState,
+    settings: Settings,
+    clock: Clock,
+    actor: str = "agent",
 ) -> None:
-    """Store the state and refresh the filter columns, the store links and the summary."""
+    """Store the state and refresh the filter columns, the store links and the summary. ``actor``
+    is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
+    flagged = set(sign_offs.REVIEW_FLAGS)
+    newly_changed = bool(flagged & set(state.flags)) and not flagged & set(row.flags)
     f = state.fields
     row.state = state.model_dump(mode="json")
     row.country = state.country
@@ -113,12 +125,16 @@ def save_state(
     row.last_step = state.last_step
     row.flags = list(state.flags)
     row.updated_at = clock.now()
+    # A draft nobody has decided on yet keeps its place in the queue when an answer changes.
+    assert row.id is not None
+    if before != row.status or (newly_changed and sign_offs.has_decided(session, row.id)):
+        row.waiting_since = row.updated_at
     session.add(row)
     _save_stores(session, row, state)
     _save_summary(session, row, state, settings, clock)
     if before != row.status:
         detail = {"from": before, "to": row.status, "reason": row.reason}
-        log_event(session, clock, "agent", "status_changed", row.id, detail)
+        log_event(session, clock, actor, "status_changed", row.id, detail)
 
 
 def _save_stores(session: Session, row: Candidate, state: CandidateState) -> None:

@@ -25,6 +25,7 @@ EXPECTED = {
     "Inés Ejemplo Gil": "qualified",
     "Andrés Muestra Soto": "qualified",
     "Bruno": "not_eligible",
+    "Nuria Modelo Rey": "not_eligible",
     "Sam Sample Price": "not_now",
     "Valeria Prueba Luna": "not_now",
 }

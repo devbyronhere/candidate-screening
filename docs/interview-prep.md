@@ -4,7 +4,7 @@
 
 ## At a glance
 
-**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates. **Designed only:** the upload page, "verified", booking, the ranked queue and the recruiter's sign-off button. Answers below describe the full design, so say which is which.
+**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates, and to confirm or overturn each not eligible draft, and decide again if an answer changes. **Designed only:** the upload page, "verified", booking, the ranked queue, and the recruiters' daily nudge. Answers below describe the full design, so say which is which.
 
 **The six biggest calls, one line each**
 1. **The candidate starts the chat on WhatsApp,** so the 24 h window is open and we collect everything in one sitting. Fixes "60% don't answer calls" by not calling at all. ([24 h window](decisions/whatsapp-first-24h-window.md))
@@ -188,10 +188,12 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"Why does a person have to confirm rejections? That's recruiter time again."**
 - GDPR art. 22 limits decisions made only by a machine that affect people a lot, and a hard-gate reject with no human check looks like one. Hiring tools are high-risk under the EU AI Act, applying from 2 Dec 2027.
-- It's cheap: a daily batch, confirm several at once, about 200 a week by our estimate. A daily 09:00 nudge aims to confirm inside the 24 h window, so the notice is free.
+- It's cheap: one list, a page each with the reason and the exact message, about 200 a week by our estimate across 13 recruiters. A daily 09:00 nudge (designed, not built) aims to confirm inside the 24 h window, so the notice is free.
+- No bulk confirm, on purpose: a click on a list isn't a person looking at the case.
+- The notice says why only when they can fix it: licence, vehicle or insurance. If they write back with a new answer, a recruiter decides again.
 - The candidate hears "a recruiter will review your answers and get back to you as soon as possible". No promised days, so no promise to break.
 - **Alternative:** auto-reject. **Why not:** legal exposure on the client's core hiring flow.
-- Honest bit: whether batch confirmation is "meaningful" review is a question for a Spanish lawyer.
+- Honest bit: a lawyer in each country should check the notice's wording before real use.
 - Links: [human sign-off](decisions/human-sign-off-on-outcomes.md), research: [legal note](investigations/legal-ai-act-gdpr-mexico-incentives.md).
 
 **"Why ask everyone the keep-me question? Why at the end?"**

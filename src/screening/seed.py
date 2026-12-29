@@ -3,8 +3,8 @@
 For a reviewer with no Twilio or Claude account, so the portal has something to show. Each chat
 in ``data/seed_candidates.yaml`` goes through the real turn code. The file only stands in for
 Claude's reading of each message, so every status, flag and summary is one the app would produce.
-Replies are the pre-written wording, the same as when Claude is down. Nothing is sent, and no
-nudge is ever planned.
+Replies are the pre-written wording, the same as when Claude is down. No nudge is planned for them,
+and each is marked ``is_sample``, so ``send_safely`` never messages them, now or later.
 """
 
 from __future__ import annotations
@@ -63,15 +63,18 @@ async def seed(engine: Engine, settings: Settings, now: datetime) -> int:
             raise SystemExit("This database already has candidates, so nothing was added.")
     # With no nudge rules, a turn plans none, so there's never a row for the scheduler to pick up.
     quiet = settings.model_copy(update={"in_window_nudges": [], "outside_window_nudges": []})
-    sender = RecordingSender(name="sample")
+    sender = RecordingSender()  # never called: they're samples
     gateway = ScriptedGateway()
     people = yaml.safe_load(SEED_FILE.read_text(encoding="utf-8"))
     for person in people:
         clock = FixedClock(now - timedelta(hours=person["hours_ago"]))
+        phone = f"whatsapp:{person['phone']}"
+        with session_scope(engine) as session:
+            store.get_or_create(session, phone, settings, clock, is_sample=True)
         for turn in person["chat"]:
             gateway.reading = _reading(turn.get("reads", {}))
             await handle_inbound(
-                engine, phone=f"whatsapp:{person['phone']}",
+                engine, phone=phone,
                 inbound=Inbound(text=turn["say"], button_id=turn.get("tap")), twilio_sid=None,
                 gateway=gateway, senders=Senders(text=sender, template=sender),
                 settings=quiet, clock=clock,

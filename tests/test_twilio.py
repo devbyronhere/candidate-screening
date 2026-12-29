@@ -31,7 +31,14 @@ from screening.db import session_scope
 from screening.inbound import CATCH_UP_JOB, InboundProcessor, catch_up, parse_webhook
 from screening.models import Candidate, DueItem, Message, TurnTrace
 from screening.scheduler import make_senders, run_tick
-from screening.sending import Button, Outbound, RecordingSender, Senders, SimulatedTemplateSender
+from screening.sending import (
+    Button,
+    LoggedMessage,
+    Outbound,
+    RecordingSender,
+    Senders,
+    SimulatedTemplateSender,
+)
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import checkpoints
@@ -706,6 +713,24 @@ async def test_a_typed_id_number_is_never_stored_or_sent_to_the_model(world: Wor
         assert number not in seen
         assert number not in caplog.text
     assert all("enlace seguro" in m.body for m in world.messages("out"))
+
+
+async def test_what_twilio_took_for_one_person_comes_with_its_delivery_status(world: World):
+    page = {
+        "messages": [
+            # Still queued, so Twilio hasn't dated its sending yet.
+            {"direction": "outbound-api", "body": "aviso", "status": "queued", "date_sent": None,
+             "date_created": "Wed, 13 Jan 2027 10:02:00 +0000"},
+            {"direction": "inbound", "body": "hola", "status": "received",
+             "date_created": "Wed, 13 Jan 2027 10:01:00 +0000"},
+        ],
+    }  # fmt: skip
+    world.twilio.routes[("GET", MESSAGES_PATH)] = lambda _r: httpx.Response(200, json=page)
+    client = world.twilio.client(world.settings)
+    [found] = await client.sent_to("whatsapp:+34600000001")
+    assert found == LoggedMessage("aviso", "queued", datetime(2027, 1, 13, 10, 2, tzinfo=UTC))
+    [request] = world.twilio.requests
+    assert request.url.params["To"] == "whatsapp:+34600000001"
 
 
 async def test_catch_up_follows_every_page(world: World):

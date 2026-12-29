@@ -1,0 +1,4 @@
+<nav class="tabs" aria-label="Candidate lists">
+  <a href="/"{% if tab == "all" %} aria-current="page"{% endif %}>All candidates</a>
+  <a href="/review"{% if tab == "review" %} aria-current="page"{% endif %}>To review <span class="badge count-badge">{{ to_review }}</span></a>
+</nav>

@@ -29,7 +29,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 from screening.clock import Stopwatch
-from screening.sending import Button, Outbound, SendResult
+from screening.sending import Button, LoggedMessage, Outbound, SendResult
 from screening.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -41,6 +41,7 @@ SIGNATURE_HEADER = "X-Twilio-Signature"
 API_BASE = "https://api.twilio.com"
 CONTENT_URL = "https://content.twilio.com/v1/Content"
 NOT_FOUND = 404
+SERVER_ERROR = 500
 
 # WhatsApp's own limits for a quick reply, from Twilio's docs (twilio-sandbox-limits.md):
 # three buttons, each title at most 20 characters, a body of at most 1,024.
@@ -175,24 +176,39 @@ class TwilioClient:
 
     async def list_inbound(self, to: str, since: datetime) -> AsyncIterator[TwilioMessage]:
         """Inbound messages to our number sent at or after ``since``, following every page."""
-        params: dict[str, str | int] | None = {
-            "To": to,
-            "DateSent>": since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "PageSize": self._page_size,
-        }
+        after = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        async for item in self._list_messages({"To": to, "DateSent>": after}):
+            if item.get("direction") != "inbound":
+                continue
+            message = _listed_message(item)
+            if message.sent_at is None or message.sent_at >= since:
+                yield message
+
+    async def _list_messages(self, filters: dict[str, str]) -> AsyncIterator[dict[str, Any]]:
+        """Every message in Twilio's log that matches, page after page."""
+        params: dict[str, str | int] | None = {**filters, "PageSize": self._page_size}
         url: str | None = f"{self._account}/Messages.json"
         while url is not None:
-            response = await self._request("GET", url, params=params)
-            data = response.json()
-            for item in data.get("messages", []):
-                if item.get("direction") != "inbound":
-                    continue
-                message = _listed_message(item)
-                if message.sent_at is None or message.sent_at >= since:
-                    yield message
+            data = (await self._request("GET", url, params=params)).json()
+            for item in data["messages"]:
+                yield item
             next_uri = data.get("next_page_uri")
             url = f"{API_BASE}{next_uri}" if next_uri else None
             params = None  # the next page's URI carries its own query
+
+    async def sent_to(self, to: str) -> list[LoggedMessage]:
+        """The messages we sent to one number, with Twilio's delivery status. Not filtered by
+        date, and read to the last page: a message still queued has no ``date_sent`` yet, which is
+        what Twilio filters and sorts by."""
+        return [
+            LoggedMessage(
+                body=str(item.get("body") or ""),
+                status=str(item["status"]),
+                created_at=parsedate_to_datetime(item["date_created"]).astimezone(UTC),
+            )
+            async for item in self._list_messages({"To": to})
+            if item.get("direction") != "inbound"
+        ]
 
     async def delete_media(self, message_sid: str) -> int:
         """Delete every photo or voice note attached to an inbound message, unread. Returns
@@ -333,7 +349,10 @@ class TwilioSender:
         try:
             sid = await self._client.send_message(fields)
         except TwilioError as error:
-            code = error.code if error.code is not None else error.http_status
+            # A server error keeps its status, since Twilio may have taken the message anyway
+            # (``may_have_gone``). Its own code (20500) would read as a refusal.
+            refused = error.code is not None and error.http_status < SERVER_ERROR
+            code = error.code if refused else error.http_status
             log.warning("twilio send failed: twilio_%s", code)
             return SendResult(status="failed", sent_via=self.name, error=f"twilio_{code}")
         return SendResult(status="sent", sent_via=self.name, provider_id=sid)

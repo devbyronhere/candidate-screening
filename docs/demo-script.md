@@ -16,7 +16,7 @@
 - [ ] App running and connected to WhatsApp ([setup checklist](setup-twilio-and-deploy.md)). Rejoin the sandbox if it's been 3 days.
 - [ ] **One phone is one candidate.** Best is three numbers joined to the sandbox, so the portal shows three people.
 - [ ] **Only one phone?** Run locally. After each chat, film that candidate's portal page. Then stop the app, delete `data/screening.db` and its `-wal` and `-shm` files, and start again. The portal section will only show the last person.
-- [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds six made-up candidates, and never messages them. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno as well as Marco.
+- [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds seven made-up candidates, and never messages them, even with Twilio connected, so both sample drafts are safe to click. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno and Nuria as well as Marco.
 - [ ] **Which number you use matters.** Numbers starting +52, +1 or another +5 start as Mexico. Most others start as Spain, including +34 and +62. Use a Spain-start number for sections 2 and 4. Any number works for section 3.
 - [ ] Hide the real phone number. It shows on the candidate page in the portal.
 - [ ] Phone mirrored on screen, notifications off. Portal logged in as `demo` in a second window.
@@ -116,12 +116,16 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 2. Tick **Not eligible**. Only Marco is left. Untick it.
 3. Search `lucia`, without the accent. Lucía still shows up.
 4. Open Lucía. Point at the summary, then the details, stores and transcript.
+5. Go back, open the **To review** tab, then Marco. Point at the reason and the exact message.
+6. Press **Confirm and send**. The notice arrives on WhatsApp, and the page shows who decided and when.
 
 **Say:**
 > "This is what the recruiter gets. Everyone in one list, with their status. I can filter it, or search by name, with or without the accent.
 > Here's Lucía. The summary has everything she told us, so there's no need to read the chat. But the whole chat is here if I want it.
 > The summary is built by code from her answers, so it can't make anything up.
-> And here's Marco's draft. Being able to confirm it here, with one click, is the first thing I'd add."
+> And here's Marco's draft, waiting for a person. I see why, and exactly what he'll get, with what he'd need to fix. I confirm, and only now is he told, with a way to reach someone. If the AI got it wrong, I overturn it and say why. And if he gets his licence and writes back, he returns to this list for a new decision."
+
+**With the sample data:** Bruno's 24 hour window has closed, so the page shows his notice as a simulated template before you confirm. Either notice is then saved in the transcript as "Sample, not sent". Nuria only missed her start date, so she's the one to overturn.
 
 **Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "carry on whenever you like" nudge arrives on the phone for real.
 
@@ -143,5 +147,5 @@ Read the real numbers off the scorecard on the day. Don't say one that isn't on 
 **On screen:** the "Top 5 improvements" list in the [README](../README.md#top-5-improvements).
 
 **Say:**
-> "Next I'd build the recruiter sign-off, then the upload page and call booking. Before real candidates, automatic data deletion and a proper WhatsApp number.
+> "Next I'd build the upload page and call booking. Before real candidates, automatic data deletion and a proper WhatsApp number.
 > The core is small on purpose, and the rest plugs into it. Thanks for watching."

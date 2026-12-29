@@ -44,7 +44,46 @@ table.candidates .flag { white-space: normal; }
 .key-data dd { margin: 0; overflow-wrap: anywhere; }
 .stores { margin: 0; }
 
-/* Transcript: candidate on the left, agent on the right, like the chat itself */
+/* All candidates and To review */
+.tabs { justify-content: flex-start; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--pico-muted-border-color); }
+.tabs a { padding: 0.5rem 0; text-decoration: none; color: var(--pico-muted-color); border-bottom: 3px solid transparent; }
+.tabs a[aria-current] { color: var(--pico-color); font-weight: 600; border-bottom-color: var(--pico-primary); }
+.badge.overdue { background: #a3333d; color: #fff; }
+[role="button"].small { padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Signing off a not eligible draft */
+.sign-off { border-left: 4px solid #a3333d; }
+.sign-off header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.sign-off .problem { padding: 0.6rem 0.9rem; border-radius: 0.4rem; background: #fff3cd; color: #5c4400; }
+.sign-off.overturned { border-left-color: #2f6fb5; }
+.sign-off .choices { display: grid; grid-template-columns: 1fr; gap: 1.5rem; font-size: 0.9rem; }
+.sign-off .key-data + .choices, .sign-off .problem + .choices { margin-top: 1.25rem; }
+.sign-off .choices textarea { font-size: 0.9rem; margin-bottom: 0.5rem; }
+.sign-off .choices fieldset { margin-bottom: 0.5rem; }
+.sign-off .choices a[role="button"] { margin-top: auto; }
+.sign-off .where-to-look { padding: 0.6rem 0.9rem; border-left: 3px solid #2f6fb5; background: #eef4fb; color: #1d3f63; }
+.badge.unknown { background: #fff3cd; color: #5c4400; }
+.sign-off .choices form, .sign-off .choices .choice { display: flex; flex-direction: column; margin: 0; }
+.sign-off .choices h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.sign-off .choices p { margin-bottom: 0.75rem; }
+.sign-off .choices label { margin-bottom: 0.25rem; }
+.sign-off .choices button { margin: auto 0 0; }
+.sign-off .choices p.muted { font-size: 0.8rem; }
+.sign-off .preview { margin: 0 0 0.75rem; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.75rem; background: var(--pico-primary-background); color: var(--pico-primary-inverse); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sign-off .no-reason { font-size: 0.8rem; padding: 0.4rem 0.75rem; border-left: 3px solid #b98900; background: #fff8e1; color: #5c4400; }
+.sign-off .changes { margin-bottom: 1.25rem; font-weight: 600; }
+.sign-off .earlier { margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px solid var(--pico-muted-border-color); font-size: 0.875rem; }
+.sign-off .earlier h2 { font-size: 1rem; margin-bottom: 0.5rem; }
+.sign-off .earlier p { margin: 0.75rem 0 0.25rem; }
+.badge.changed { background: #fff3cd; color: #5c4400; }
+.sign-off button.confirm { background: #a3333d; border-color: #a3333d; color: #fff; }
+.sign-off .next { margin: 1rem 0 0; }
+@media (min-width: 768px) {
+  .sign-off .choices { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2rem; }
+}
+
+/* Transcript:candidate on the left, agent on the right, like the chat itself */
 .transcript { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .transcript li.msg { list-style: none; max-width: 85%; padding: 0.5rem 0.8rem; border-radius: 0.75rem; }
 .msg-in { align-self: flex-start; background: var(--pico-card-sectioning-background-color); }

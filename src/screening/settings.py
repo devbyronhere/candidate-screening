@@ -214,6 +214,10 @@ class Settings(_Frozen):
     recruiters: tuple[RecruiterConfig, ...]
     session_cookie_days: float = Field(gt=0)
     portal_list_limit: int = Field(gt=0)
+    send_rejection_notices: bool
+    rejection_confirm_target_hours: float = Field(gt=0)
+    rejection_contact_email: str = Field(pattern=r"^[^@\s]+@[^@\s]+$")
+    acknowledgement_words: tuple[str, ...]
     login_max_failures: int = Field(gt=0)
     login_lockout_minutes: float = Field(gt=0)
     login_max_parallel_checks: int = Field(gt=0)
@@ -231,6 +235,7 @@ class Settings(_Frozen):
     inbound_reconcile_minutes: float = Field(gt=0)
     inbound_reconcile_overlap_minutes: float = Field(ge=0)
     inbound_reconcile_page_size: int = Field(gt=0, le=1000)
+    notice_lookup_slack_seconds: float = Field(ge=0)
     server_host: str
     server_port: int = Field(gt=0, lt=65536)
     max_request_body_bytes: int = Field(gt=0)

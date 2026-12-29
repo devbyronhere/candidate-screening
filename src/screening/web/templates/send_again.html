@@ -1,0 +1,56 @@
+{# The check before a notice that was cut off goes again. It may have arrived, so opening this page
+   sends nothing: it asks Twilio's log and shows the answer. #}
+{% extends "base.html" %}
+{% from "_sign_off_macros.html" import form_attributes, hidden_fields, notice_preview with context %}
+{% block title %}Send again?{% endblock %}
+{% block content %}
+{% set found = arrival in ("arrived", "on_its_way") %}
+{% set can_send = review.untold.notice.sends and not found %}
+<div id="candidate">
+<p><a href="/candidates/{{ candidate.id }}">&larr; {{ candidate.full_name or "Name not given" }}</a></p>
+<h1>{{ "Don't send it again" if found else "Send it again?" }}</h1>
+<article class="sign-off">
+  {% if arrival == "unknown" %}
+  <p><strong>We don't know if the first message arrived,</strong> because the send was cut off halfway. If it did, they'd be rejected twice.</p>
+  {% elif arrival in ("did_not_arrive", "not_there") %}
+  <p><strong>The send was cut off halfway, and Twilio's log shows the message didn't arrive.</strong> You can send it again.</p>
+  {% endif %}
+  <p class="where-to-look">{% if arrival != "sample" %}<strong>{{ "Where to look:" if arrival == "unknown" else "What Twilio says:" }}</strong>{% endif %}
+    {% if arrival == "unknown" %}
+    Twilio's message log is the only place that shows it, and we couldn't get a clear answer from it. Ask whoever has your company's Twilio login to look under Monitor, Logs, Messaging, for {{ phone }}{% if sent_at %} around {{ sent_at }}{% endif %}. If the candidate has replied to the message, it arrived.
+    {% else %}
+    {{ answer }}
+    {% endif %}
+  </p>
+  {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript first.</p>{% endif %}
+  <div class="choices">
+    {% if can_send %}
+    <form {{ form_attributes("retry-notice") }}>
+      <h2>It didn't arrive</h2>
+      {{ notice_preview(review.untold.notice) }}
+      {{ hidden_fields() }}
+      <input type="hidden" name="shown_try" value="{{ review.untold.token }}">
+      <input type="hidden" name="shown_notice" value="{{ review.untold.notice.fingerprint }}">
+      <input type="hidden" name="checked" value="yes">
+      <button type="submit" class="confirm">Yes, I checked and it didn't arrive. Send it</button>
+    </form>
+    {% elif not found %}
+    <div class="choice">
+      <h2>It can't be sent again</h2>
+      {{ notice_preview(review.untold.notice) }}
+    </div>
+    {% endif %}
+    {% if arrival != "sample" %}
+    <form {{ form_attributes("arrived") }}>
+      <h2>It arrived</h2>
+      <p>Nothing is sent. It counts as sent, and {{ "they stay in To review, since they wrote back" if review.untold.replied else "they leave To review" }}.</p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="shown_try" value="{{ review.untold.token }}">
+      <button type="submit"{% if not found %} class="secondary"{% endif %}>It arrived</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="next"><a href="/candidates/{{ candidate.id }}" role="button" class="secondary outline">Cancel</a></p>
+</article>
+</div>
+{% endblock %}

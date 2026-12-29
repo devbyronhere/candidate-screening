@@ -20,6 +20,8 @@
 | Lists, labels and links built by code; candidate text wrapped as data in prompts | `agent/wording.py`, `llm/prompts.py`, reply checks in `tests/test_checks.py` |
 | Lint and format | `ruff check` and `ruff format --check` in CI |
 | Types add up, in src, tests, evals and migrations. An ignore names its rule and says why | `pyright` in standard mode, in CI ([tooling](decisions/python-tooling-uv-ruff.md)) |
+| A made-up sample candidate is never messaged, and only `send_safely` calls a sender | `tests/test_samples.py` ([sender interface](decisions/sender-interface-and-simulated-templates.md)) |
+| Each round of a sign-off gets one decision and at most one notice, however often or by whoever it's clicked, and the notice is the text the page showed. Only the portal's Confirm can send it, or a recruiter sending it again when that failed or was cut off: no bulk or automatic path | `tests/test_sign_off.py` ([human sign-off](decisions/human-sign-off-on-outcomes.md)) |
 | Portal login locks a username after repeated wrong passwords; every response sends HSTS | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 | Portal sessions live on the server: the cookie holds only a random id, the database only its sha256, and logout, "log out everywhere" and expiry end a session even for a copied cookie | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 

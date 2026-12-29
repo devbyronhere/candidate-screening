@@ -24,8 +24,22 @@ SENT_VIA_LABELS: dict[str, str] = {
     "twilio": "WhatsApp",
     "recorded": "Recorded",
     "simulated_template": "Simulated template",
+    "sample": "Sample, not sent",
 }
 
+
+# What the candidate heard after a sign-off, by ``SignOff.notice``. A notice that failed or was cut
+# off has its own wording in _sign_off.html.
+NOTICE_LABELS: dict[str, str] = {
+    "sent": "Sent on WhatsApp",
+    "recorded": "Message recorded, not sent: no WhatsApp account is connected",
+    "simulated": "Simulated template, logged and not delivered",
+    "sample": "Sample, not sent: this candidate is made up",
+    "off": "Not told: rejection notices are switched off",
+    "opted_out": "Not told: they said STOP",
+    "none": "Nothing was sent",
+    "contacted": "Told by a recruiter, outside this app",
+}
 
 LANGUAGE_LABELS: dict[str, str] = {"es": "Spanish", "en": "English"}
 
@@ -72,6 +86,9 @@ FLAG_LABELS: dict[str, str] = {
     "message_blocked": "Message blocked, follow up",
     "system_stalled": "Reply got stuck, follow up",
     "cost_limit_reached": "Cost limit reached",
+    "answers_changed_after_outcome": "Changed their answers",
+    "wrote_after_notice": "Wrote after the message",
+    "asked_after_notice": "Asked about the decision",
 }
 
 # Flags about one field, stored as ``reasked:start_date``.
@@ -148,6 +165,38 @@ def detail_rows(fields: dict[str, Any], store_names: dict[str, str]) -> list[tup
     return rows
 
 
+def answer_changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
+    """What changed between two sets of answers, as "Licence: none, now B"."""
+    old, new = _spoken_answers(before), _spoken_answers(now)
+    return [f"{label}: {old[label]}, now {new[label]}" for label in new if old[label] != new[label]]
+
+
+def _spoken_answers(answers: dict[str, Any]) -> dict[str, str]:
+    """The answers an outcome rests on, a line each: whether they have a vehicle and which one
+    read as a single answer, and so does a licence."""
+
+    def plain(value: object) -> str:
+        return value_label(value).lower() if value not in (None, "") else "not given"
+
+    def owned(has: bool | None, which: str | None) -> str:
+        if which:
+            return which
+        return "not given" if has is None else "yes, type not given" if has else "none"
+
+    vehicle = answers.get("vehicle_type")
+    licence, years = answers.get("licence_class"), answers.get("licence_years_held")
+    held = f"{licence} for {years:g} years" if licence and years else licence
+    return {
+        "18 or over": plain(answers.get("age_18_plus")),
+        "Right to work": plain(answers.get("right_to_work")),
+        "Postcode": str(answers.get("postcode") or "not given"),
+        "Vehicle": owned(answers.get("own_vehicle"), vehicle and plain(vehicle)),
+        "Licence": owned(answers.get("licence_held"), held),
+        "Insurance covers deliveries": plain(answers.get("insured_for_rider")),
+        "Start date": date_label(answers.get("start_date")) or "not given",
+    }
+
+
 def humanise(value: object) -> str:
     """``outside_area`` reads as "Outside area"; lists are joined with commas."""
     if value is None or value == "":
@@ -166,6 +215,10 @@ def status_label(status: str) -> str:
     return STATUS_LABELS.get(status, humanise(status))
 
 
+def notice_label(notice: str) -> str:
+    return NOTICE_LABELS.get(notice, humanise(notice))
+
+
 def sent_via_label(sent_via: str | None) -> str:
     return SENT_VIA_LABELS.get(sent_via or "", humanise(sent_via))
 
@@ -177,6 +230,17 @@ def local_time(moment: datetime | None, country: str, settings: Settings) -> str
     tz = settings.country_timezones.get(country)  # type: ignore[call-overload]
     local = moment.astimezone(ZoneInfo(tz)) if tz else moment
     return local.strftime("%d %b %Y, %H:%M %Z")
+
+
+def waiting_label(waited: timedelta) -> str:
+    """How long a draft has waited, such as "3 h" or "2 days 4 h"."""
+    hours = max(0, int(waited.total_seconds() // 3600))
+    if hours == 0:
+        return "under 1 h"
+    days, rest = divmod(hours, 24)
+    if days == 0:
+        return f"{hours} h"
+    return f"{days} day{'' if days == 1 else 's'}" + (f" {rest} h" if rest else "")
 
 
 def offset_label(offset: timedelta) -> str:

@@ -22,8 +22,8 @@ NOT_BUILT: dict[str, str] = {
     "booking_confirmed": "call booking isn't built",
     "optional_intro": "the optional questions aren't built",
     "keep_me_separately_prefix": "it comes after booking, which isn't built",
-    "rejection_notice": "recruiter sign-off isn't built",
-    "human_contact": "recruiter sign-off isn't built",
+    "rejection_notice": "the runner can't sign off a draft; tests/test_sign_off.py covers it",
+    "human_contact": "the runner can't sign off a draft; tests/test_sign_off.py covers it",
     "location_request_button": "Twilio has no location request button",
 }
 

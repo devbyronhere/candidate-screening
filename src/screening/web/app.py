@@ -39,11 +39,12 @@ from screening.db import make_engine
 from screening.inbound import InboundProcessor, catch_up_lifespan
 from screening.llm.gateway import ClaudeGateway
 from screening.scheduler import make_senders, scheduler_lifespan
+from screening.sending import Senders
 from screening.settings import Settings, load_settings
 from screening.store.candidates import phone_hash_key
 from screening.store.clock_offset import database_clock
 from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
-from screening.web import clock_routes, pages, webhook
+from screening.web import clock_routes, pages, review, webhook
 from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
@@ -74,12 +75,14 @@ def create_app(
     lifespan_hooks: Sequence[LifespanHook] = (),
     session_clock: Clock | None = None,
     whatsapp: Webhook | None = None,
+    senders: Senders | None = None,
 ) -> FastAPI:
     """Build the portal. ``clock_panel`` drives the admin Test clock panel (None hides it);
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
     login sessions and lockouts (default ``clock``); the app passes real time, so a test clock
     jump doesn't log everyone out or end a lockout. ``whatsapp`` turns the Twilio webhook on
-    (None answers it with 503)."""
+    (None answers it with 503). ``senders`` take what a recruiter sends from the portal (None
+    only records it)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -115,9 +118,11 @@ def create_app(
         sessions=sessions,
         templates=make_templates(),
         clock_panel=clock_panel,
+        senders=senders or make_senders(settings, allow_recording=True),
     )
     app.state.webhook = whatsapp
     app.include_router(pages.router)
+    app.include_router(review.router)
     app.include_router(clock_routes.router)
     app.include_router(webhook.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -200,4 +205,5 @@ def main() -> FastAPI:
         lifespan_hooks=hooks,
         session_clock=SystemClock(),
         whatsapp=whatsapp,
+        senders=senders,
     )
