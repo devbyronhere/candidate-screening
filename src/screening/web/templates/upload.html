@@ -1,0 +1,36 @@
+{% extends "upload_base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block head %}<script src="/static/upload.js" defer></script>{% endblock %}
+{% block content %}
+<h1>{{ t.title }}</h1>
+<p class="intro">{{ t.intro }}</p>
+{% if slots | length > 1 %}<p class="progress">{{ progress }}</p>{% endif %}
+
+{% for slot in slots %}
+<section class="slot{% if slot.received %} received{% endif %}">
+  <h2>{{ slot.label }}{% if slot.received %} <span class="tick">✓ {{ t.received }}</span>{% endif %}</h2>
+  {% if not slot.received %}<p class="hint">{{ slot.hint }} {{ t.tips }}</p>{% endif %}
+  <p class="problem" role="alert"{% if not slot.problem %} hidden{% endif %}>{{ slot.problem or "" }}</p>
+  <form method="post" action="{{ action }}/{{ slot.kind }}" enctype="multipart/form-data"
+        data-max-bytes="{{ max_bytes }}" data-too-big="{{ too_big }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if slot.received %}
+    <label class="button quiet">{{ t.replace_photo }}
+      <input type="file" name="photo" accept="{{ accept }}">
+    </label>
+    {% else %}
+    <label class="button">{{ t.take_photo }}
+      <input type="file" name="photo" accept="{{ accept }}" capture="environment">
+    </label>
+    <label class="button second">{{ t.choose_photo }}
+      <input type="file" name="photo" accept="{{ accept }}">
+    </label>
+    {% endif %}
+    <noscript><button type="submit" class="button">{{ t.send }}</button></noscript>
+  </form>
+  <p class="sending" role="status" hidden>{{ t.sending }}</p>
+</section>
+{% endfor %}
+
+<p class="privacy">{{ t.privacy }}</p>
+{% endblock %}

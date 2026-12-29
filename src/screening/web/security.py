@@ -10,6 +10,9 @@ arrows with ``data:`` SVGs, so images also allow ``data:``.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -69,16 +72,25 @@ class SecurityHeadersMiddleware:
 class BodyLimitMiddleware:
     """Answers 413 to a body over ``max_bytes``. It counts the bytes that arrive, so a missing or
     false ``Content-Length`` doesn't get round it, and stops reading at the limit. A body within
-    the limit is small enough to read in full first and hand on."""
+    the limit is small enough to read in full first and hand on.
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    ``larger`` gives the limit for a path that takes more, or None for the usual one. It's asked
+    before anything is read, so it can say no to someone who isn't allowed to send that much."""
+
+    def __init__(
+        self, app: ASGIApp, *, max_bytes: int, larger: Callable[[str], int | None] | None = None
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.larger = larger
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = self.max_bytes
+        if self.larger is not None and scope["method"] == "POST":
+            limit = await run_in_threadpool(self.larger, scope["path"]) or limit
         body = bytearray()
         more = True
         while more:
@@ -87,7 +99,7 @@ class BodyLimitMiddleware:
                 return
             body += message.get("body", b"")
             more = message.get("more_body", False)
-            if len(body) > self.max_bytes:
+            if len(body) > limit:
                 await PlainTextResponse("Request too large.", 413)(scope, receive, send)
                 return
         await self.app(scope, replay_body(bytes(body), receive), send)

@@ -58,6 +58,21 @@
   {% endif %}
 </article>
 
+{% if photos %}
+<article>
+  <header><strong>Documents</strong></header>
+  <div class="photos">
+    {% for p in photos %}
+    <figure>
+      <a href="{{ p.url }}" target="_blank" rel="noopener"><img src="{{ p.url }}" alt="{{ p.label }}" loading="lazy"></a>
+      <figcaption>{{ p.label }} · {{ p.time }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  <p class="muted">Uploaded by the candidate. The app doesn't check that they're genuine.</p>
+</article>
+{% endif %}
+
 <section>
   <h2>Transcript</h2>
   {% if messages %}

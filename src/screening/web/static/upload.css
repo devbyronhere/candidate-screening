@@ -1,0 +1,59 @@
+/* The candidate's upload page: one hand, one phone, often outdoors. Big targets, strong contrast. */
+
+:root { --ink: #1f2328; --soft: #57606a; --line: #d8dee4; --brand: #a33b12; --good: #1f7a3d; --bad: #a3333d; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: #faf7f5;
+}
+header { background: var(--brand); color: #fff; padding: 0.9rem 1.25rem; }
+.brand { font-weight: 700; letter-spacing: 0.01em; }
+main { max-width: 30rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 0.4rem; }
+h2 { font-size: 1.15rem; margin: 0 0 0.3rem; }
+p { margin: 0 0 1rem; }
+.intro, .hint, .privacy { color: var(--soft); }
+.progress { font-weight: 600; }
+
+.slot { background: #fff; border: 1px solid var(--line); border-radius: 0.9rem; padding: 1.1rem; margin-bottom: 1rem; }
+.slot.received { border-color: var(--good); }
+.tick { color: var(--good); font-size: 0.95rem; white-space: nowrap; }
+.problem { color: var(--bad); font-weight: 600; }
+.sending { margin: 0; font-weight: 600; text-align: center; padding: 0.8rem 0; }
+
+.button {
+  display: block;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  margin-top: 0.6rem;
+  border: 2px solid var(--brand);
+  border-radius: 0.7rem;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button.second { background: #fff; color: var(--brand); }
+.button.quiet { background: #fff; color: var(--soft); border-color: var(--line); }
+.button:focus-within, .button:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+/* Hidden from the eye only: the label is the button, and a keyboard still reaches the input. */
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.privacy { font-size: 0.9rem; }
+
+.finished { text-align: center; padding-top: 1.5rem; }
+.finished > div { margin-bottom: 1.5rem; }
+.big-tick {
+  width: 4.5rem; height: 4.5rem; margin: 0 auto 1rem;
+  border-radius: 50%; background: var(--good); color: #fff;
+  font-size: 2.5rem; line-height: 4.5rem;
+}

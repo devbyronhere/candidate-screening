@@ -43,6 +43,9 @@ table.candidates .flag { white-space: normal; }
 .key-data dt { color: var(--pico-muted-color); }
 .key-data dd { margin: 0; overflow-wrap: anywhere; }
 .stores { margin: 0; }
+.photos { display: flex; flex-wrap: wrap; gap: 1rem; }
+.photos figure { margin: 0; }
+.photos img { display: block; max-width: min(100%, 18rem); max-height: 14rem; border-radius: 0.5rem; border: 1px solid var(--pico-muted-border-color); }
 
 /* Transcript: candidate on the left, agent on the right, like the chat itself */
 .transcript { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }

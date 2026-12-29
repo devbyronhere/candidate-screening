@@ -92,6 +92,16 @@ VALUE_LABELS: dict[str, str] = {
 }
 
 
+# The photos from the upload page.
+DOCUMENT_LABELS: dict[str, str] = {
+    "licence": "Driving licence",
+    "work_permit": "Work permit",
+    "insurance": "Insurance",
+    "registration": "Vehicle registration",
+    "dgt_proof": "DGT certificate",
+}
+
+
 def field_label(name: str) -> str:
     return FIELD_LABELS.get(name, name.replace("_", " ").replace(".", " "))
 

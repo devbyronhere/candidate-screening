@@ -28,6 +28,7 @@ from screening.clock import Clock
 from screening.db import session_scope
 from screening.settings import RecruiterConfig
 from screening.store import portal_sessions
+from screening.upload_token import UPLOAD_PATH
 from screening.web.csrf import new_csrf_token
 from screening.web.webhook import WEBHOOK_PATH
 
@@ -35,7 +36,8 @@ SESSION_ID = "session_id"
 LOGIN_PATH = "/login"
 # The webhook has no login: Twilio's signature, checked in the route, proves the call is real.
 PUBLIC_PATHS = frozenset({LOGIN_PATH, "/healthz", WEBHOOK_PATH})
-PUBLIC_PREFIXES = ("/static/",)
+# Candidates have no login: the token in the address of the upload page is what lets them in.
+PUBLIC_PREFIXES = ("/static/", UPLOAD_PATH)
 
 
 class Authenticator:
