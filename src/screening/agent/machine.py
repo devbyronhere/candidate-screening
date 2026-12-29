@@ -1165,6 +1165,7 @@ def _answered(state: CandidateState, asked: str, applied: Applied) -> bool:
             or bool(applied.learned)
         )
     if asked.startswith("plan_to_fix."):
+        # Ignored: what's left of the step id is always a gate, but its type is a plain str.
         plan = p.plans.get(asked.removeprefix("plan_to_fix."))  # type: ignore[call-overload]
         return plan is not None and plan.has_plan is not None
     if asked == "commute_offer":
@@ -1497,7 +1498,7 @@ def _ask(
         kind = "reask"
     return Step(
         id=step_id,
-        kind=kind,  # type: ignore[arg-type]
+        kind=kind,  # type: ignore[arg-type]  # a plain str here, and Step checks it's a real kind
         field=name,
         options=options or [],
         facts=facts or {},

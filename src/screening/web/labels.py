@@ -259,6 +259,7 @@ def local_time(moment: datetime | None, country: str, settings: Settings) -> str
     """A time in the candidate's country, since that is the day they were talking about."""
     if moment is None:
         return ""
+    # Ignored: the column is a plain str, and one that's no country just finds nothing.
     tz = settings.country_timezones.get(country)  # type: ignore[call-overload]
     local = moment.astimezone(ZoneInfo(tz)) if tz else moment
     return local.strftime("%d %b %Y, %H:%M %Z")

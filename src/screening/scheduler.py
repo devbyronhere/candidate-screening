@@ -352,7 +352,7 @@ def make_senders(
 ) -> Senders:
     """The senders the app runs with, picked by ``text_sender``. Free text goes through Twilio,
     or is only recorded (tests, evals, and a local run with ``allow_recording`` and no Twilio
-    account). Templates are simulated, since the sandbox can't send ours."""
+    account). Templates are simulated, since no real template sender is built."""
     if not settings.simulated_templates:
         raise RuntimeError(
             "simulated_templates is off but no real template sender exists yet; turn it on "

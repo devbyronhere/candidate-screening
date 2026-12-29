@@ -119,8 +119,8 @@ class RecordingSender:
 
 @dataclass
 class SimulatedTemplateSender:
-    """Logs a template with its category and price instead of sending it. The sandbox only
-    allows Twilio's own templates, so ours can't really go out."""
+    """Logs a template with its category and price instead of sending it, since no
+    real template sender is built."""
 
     settings: Settings
     name: str = "simulated_template"
