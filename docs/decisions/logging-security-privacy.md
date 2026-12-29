@@ -38,12 +38,12 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?
-- **Answer:** no need. Everything worth debugging is already in the database: the transcript, each turn's trace and every event, all readable in the portal. Logs only add timing and errors.
+- **Answer:** no need. Everything worth debugging is already in the database: the transcript, each turn's trace and every event. The portal shows the transcript; traces and events are read in the database. Logs only add errors.
 - **Agreed:** A from the start, so there's never a moment where personal data sits in logs.
 - **No switch for message text (29 Dec, Byron to review):** the plan had a `log_message_bodies` setting for local debugging. No code ever read it, so it's removed: the transcript already answers those questions, and a switch like that can end up on in a deploy.
 
 ## At a glance
-- **Decision:** structured JSON logs with hashed phone numbers and no message bodies at info level. Twilio's `RequestValidator` on every webhook. Secrets in Railway variables and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.
+- **Decision:** plain text logs with no message text and no candidate's name or number. Twilio's signature checked on every webhook. Secrets in Railway variables and an ignored `.env`. Candidate text wrapped as untrusted data in prompts.
 - **Why:** GDPR, the AEPD's record on fines and our [WhatsApp boundary](whatsapp-boundary.md) rule. Reviewers will ask, and these controls are cheap.
 - **Basis:** Evidence for the signature check and prompt-injection advice ([Twilio sandbox](../investigations/twilio-sandbox-limits.md), [Claude API note](../investigations/claude-api-for-extraction.md)), Judgment for the logging rules.
 - **What would change it:** a client data agreement allowing an observability service.
@@ -51,21 +51,21 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 ## Options
 | Option | Pros | Cons | Best for |
 |---|---|---|---|
-| **A. Redacted structured logs, signature check, secrets in env** | Covers the common review questions; no extra service | Debugging needs the database, not logs | Ours |
+| **A. Redacted logs, signature check, secrets in env** | Covers the common review questions; no extra service | Debugging needs the database, not logs | Ours |
 | B. Plain logs | Easy debugging | Personal data in logs | Never with real data |
 | C. Add a hosted tool | Great visibility | Another processor of personal data | The pilot, with a data agreement: Sentry plus Langfuse, chosen 28 Dec ([observability tools](../investigations/observability-tools.md)) |
 
 ## Chosen and why
 **A.**
 - Message text is never logged, and no setting turns it on. The transcript lives in the database, behind login, not in logs.
-- Phone numbers are hashed in logs, with the secret `PHONE_HASH_KEY`. The app won't start without it (29 Dec): the old fallback key was in the repo, so anyone could have reversed a hash. No document file names or ID numbers in logs, ever.
+- Candidates' phone numbers are never logged. The database keeps a hash beside each one, made with the secret `PHONE_HASH_KEY`, which upload links use too. The app won't start without it (29 Dec): the old fallback key was in the repo, so anyone could have reversed a hash. No document file names or ID numbers in logs, ever.
 - The signature is checked against the exact public URL (Evidence). A failed check returns 403 and stores nothing.
 - Prompt injection: candidate text goes inside a clearly marked data block, the model has no tools, and every field is validated in code (Evidence). Angle brackets in the message, the history and the memory are escaped, so nobody can type a closing tag and write outside the block (29 Dec).
 - No real candidate data anywhere in the repo, per the working rules.
 
 **For production:** suggest an observability service only if the client signs a data agreement with it and it processes in the EU. We assumed no agreement, so we chose logs only.
 
-**Analysis lives in the database, not logs:** per-turn reasoning and every event are recorded in `turn_trace` and `event`, under the transcript's login and retention. See [turn traces and event log](turn-traces-and-event-log.md) (agreed 28 Dec).
+**Analysis lives in the database, not logs:** per-turn reasoning and every event are recorded in `turn_trace` and `event`, to be deleted with the transcript (deletion isn't built yet). See [turn traces and event log](turn-traces-and-event-log.md) (agreed 28 Dec).
 
 ## Risks
-- Low. A missed redaction is caught by a unit test that scans log output for phone-number patterns. See [risks](../risks.md).
+- Low. Webhook tests check that the test number and message never show up in the logs. Nothing scans every log line for phone numbers. See [risks](../risks.md).

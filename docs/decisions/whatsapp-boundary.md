@@ -32,7 +32,7 @@ settings: [delete_inbound_media]
 
 Rules:
 - The bot never asks for an ID number or document in chat.
-- If a candidate sends an ID photo or number in chat anyway, delete it and reply with the upload link.
+- If a candidate sends an ID photo or number in chat anyway, delete it and say documents only go through the secure link. People who qualified get the link in that reply, everyone else hears it comes later.
 - WhatsApp Flows don't get around the rule. They still run inside WhatsApp.
 
 ## A typed ID number
@@ -62,7 +62,7 @@ Rules:
 | What came | How we know | What the reply opens with |
 |---|---|---|
 | Voice note | Twilio's type starts with `audio/` | "I can only read text", please type it |
-| Photo or PDF | `image/` or `application/` | Please don't send documents here, we'll send a secure link later on |
+| Photo or PDF | `image/` or `application/` | Please don't send documents here, we'll send a secure link if you go through to the next step. Someone who qualified gets the link right after it |
 | Sticker, video, or no type given | Everything else. WhatsApp stickers are WebP. The catch-up job gets no type from Twilio | "I can only read text", and a secure link if it was a document |
 
 - **Only the type is read.** The message keeps how many files came and which kind (`attachment`), never a link or the file.

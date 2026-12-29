@@ -26,7 +26,7 @@ Status: agreed by Byron on 28 Dec 2026, option A, in the technical decisions rev
 
 ## Chosen and why
 **A**, with the Haiku 5.5 rules from the [Claude API note](../investigations/claude-api-for-extraction.md) (Evidence):
-- Every schema field required and nullable. Enum casing normalised in code.
+- Every schema field required and nullable. A value outside the allowed list counts as bad output and is tried again.
 - Parse only when `stop_reason` is `end_turn`. Anything else counts as a failure.
 - Thinking is on by default and counts toward `max_tokens`, so `llm_max_tokens` defaults to 2,048 (raised from 1,024 on 29 Dec: 5.6% of recorded extraction tries were cut off).
 - Don't change `temperature` (400 on Haiku), no prefill, read content blocks by type.

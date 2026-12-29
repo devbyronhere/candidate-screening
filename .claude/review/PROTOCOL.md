@@ -69,10 +69,10 @@ If you're reaching for `blocker` to say "this matters", you want `bug`. "This lo
 
 When you can state the corrected lines exactly, add a `suggestion` block under the finding, indented two spaces.
 
-**An example of the format, not a real finding.** It imagines a PR that changed the start date check in `src/screening/agent/gates.py:132` from `>` to `>=`. The real line uses `>` and is correct.
+**An example of the format, not a real finding.** It imagines a PR that changed the start date check in `src/screening/agent/gates.py:141` from `>` to `>=`. The real line uses `>` and is correct.
 
 ````text
-- **bug** `src/screening/agent/gates.py:132` - start-date-and-ready-soon.md: a start date exactly `start_date_max_days` away now fails the start date gate. With `start_date = today + 30 days` the gate returns `Reason.START_DATE_TOO_FAR`; the decision says a start within 30 days passes.
+- **bug** `src/screening/agent/gates.py:141` - start-date-and-ready-soon.md: a start date exactly `start_date_max_days` away now fails the start date gate. With `start_date = today + 30 days` the gate returns `Reason.START_DATE_TOO_FAR`; the decision says a start within 30 days passes.
   ```suggestion
       elif f.start_date > today + timedelta(days=settings.start_date_max_days):
   ```

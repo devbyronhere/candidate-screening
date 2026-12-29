@@ -20,5 +20,5 @@ licence_rules:
 
 supplied_vehicle_type:
   value: moped
-  reason: A store-supplied vehicle is treated as a moped for the licence check (AM, A1 or B in Spain; A1 or A2 in Mexico City).
+  reason: A store-supplied vehicle is treated as a moped for the licence check (AM, A1, A2, A or B in Spain; A1 or A2 in Mexico City).
   decision: docs/decisions/vehicle-supply-per-store.md

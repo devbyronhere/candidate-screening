@@ -4,21 +4,21 @@ status: agreed
 date: 2026-12-29
 basis: Evidence
 backed_by: [../investigations/legal-ai-act-gdpr-mexico-incentives.md]
-settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_contact_email, acknowledgement_words, notice_lookup_slack_seconds, recruiter_nudges, recruiter_nudge_recipients]
+settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_contact_email, acknowledgement_words, notice_lookup_slack_seconds]
 ---
 # A person signs off on every negative outcome
 
 ## At a glance
-- **Decision:** A recruiter confirms every "not eligible" before the candidate is told. "Not now" outcomes go to a batch review. The first message says the chat is with an AI.
+- **Decision:** A recruiter confirms every "not eligible" before the candidate is told. "Not now" outcomes go to a batch review ([not built yet](../roadmap.md)). The first message says the chat is with an AI.
 - **Why:** GDPR art. 22 limits decisions made only by a machine that affect people a lot, and hiring tools are high-risk under the EU AI Act.
 - **Basis:** Evidence, from GDPR, the AI Act and Mexico's data law.
 - **What would change it:** Legal advice for the client's exact setup.
 
 ## Decision
-- **First message.** Says plainly that the candidate is chatting with an AI assistant for Grupo Sazón, and that a person reviews decisions.
+- **First message.** Says plainly that the candidate is chatting with an AI assistant for Grupo Sazón. Anyone who isn't eligible is told a recruiter will review their application.
 - **Not eligible.** The AI drafts the outcome. A recruiter confirms. Only then is the candidate told: "not eligible at this time", plus a human contact for questions. Until then they get one fixed message, "a recruiter will review your application", which the model never rewords (29 Dec, build default, Byron to review). No other message may say "we can't go ahead" either, except a not now.
 - **A tip in that message** (agreed 29 Dec 2026 by Byron). When the only thing missing is one they can fix (licence, vehicle or insurance), it also says what the job needs and what to do next. See [the tip](#the-tip-in-the-not-eligible-message).
-- **Not now.** Recruiters review these in a batch. The candidate is told what's missing and asked the plan-to-fix question.
+- **Not now.** The candidate gets the plan-to-fix question, then hears what's missing. **Not built yet:** recruiters reviewing these in a batch ([roadmap](../roadmap.md)). Today they're in the candidate list like anyone else.
 - **Qualified and verified.** No sign-off needed to move forward, a person meets them at interview.
 - The AI never rejects on its own.
 
@@ -35,13 +35,13 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 - **The vehicle tip isn't reached today.** With no vehicle, or only a bicycle, the outcome is always not now, and that message already says what's needed. The wording is there in case that changes.
 
 ## How rejection notices reach the candidate
-- **End of chat:** "Thanks! A recruiter will review your answers and get back to you as soon as possible." No promised number of days and no setting, so there's no promise to break and nothing extra to build.
+- **End of chat:** "Thanks for your answers, Bruno. A recruiter will review your application and get back to you." No promised number of days and no setting, so there's no promise to break and nothing extra to build.
 - **One at a time:** recruiters work through not-eligible drafts from one list, opening each candidate before confirming.
-- **Daily WhatsApp nudge to recruiters** (default 09:00 local): "12 candidates to review, 3 waiting over 24 h. Open queue ›" The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
-  - Sent as a paid template to every recruiter in `recruiter_nudge_recipients` (all by default), since recruiters work in the portal and rarely message the company number. Nudge types and times are the `recruiter_nudges` list ([recruiter portal and WhatsApp](recruiter-portal-and-whatsapp.md)).
+- **Daily WhatsApp nudge to recruiters** ([not built yet](../roadmap.md), planned for 09:00 local): "12 candidates to review, 3 waiting over 24 h. Open queue ›" The aim is to confirm while each candidate's 24 h window is still open, so the notice is free.
+  - A paid template to every recruiter by default, since they work in the portal and rarely message the company number. Who gets it, which nudges and when would be settings ([recruiter portal and WhatsApp](recruiter-portal-and-whatsapp.md)).
   - Replaces an earlier draft that nudged only recruiters active in the last 24 h, with a fallback group.
-- **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).
-- **Setting:** `send_rejection_notices`, on by default. Drafts older than `rejection_confirm_target_hours` (24) are flagged in the nudge.
+- **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template, simulated for now (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).
+- **Setting:** `send_rejection_notices`, on by default. Drafts older than `rejection_confirm_target_hours` (24) are marked overdue in the portal.
 
 ## Added on 29 Dec 2026, agreed by Byron
 **TL;DR:** the notice only goes after a recruiter opened the candidate and confirmed. It says why when it's something they can fix. A changed answer brings a decided candidate back for a new decision.

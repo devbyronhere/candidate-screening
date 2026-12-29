@@ -10,7 +10,7 @@ The database: SQLModel models, Alembic migrations, and what we store about a can
 
 ## Mandate
 
-- **Only `store/` touches the database.** `models.py`, `db.py` and `store/` are the only modules that use SQLModel or a session. CI checks `agent/` and `llm/`; you check everything else (`web/`, `scheduler.py`, `conversation.py`, `evals/`) for a direct query or session.
+- **Only `store/` touches the database.** `models.py`, `db.py` and `store/` are the only modules that use SQLModel or a session. CI fails on an import or a direct session call anywhere else (`tests/test_architecture.py`), except the eval runner. You look for a way around it, or an exception added to that test.
 - **Portable to Postgres.** Every column typed, with a length on strings. SQLAlchemy types, not raw SQLite SQL. Times are timezone-aware UTC through `UTCDateTime`. JSON through SQLAlchemy's JSON type, never SQLite JSON functions. A real primary key on every table. A raw `text("...")` query, a `func.json_extract`, or a `String` with no length is a finding.
 - **Migrations use batch mode for SQLite.** An `alter_column` or `drop_column` outside `op.batch_alter_table` fails on SQLite. Check new files in `migrations/versions/`.
 - **No data loss in a migration.** A dropped or renamed column needs its data copied first. A new non-null column on a table with rows needs a server default or a backfill. A `downgrade()` that silently drops data is a `risk` at least.

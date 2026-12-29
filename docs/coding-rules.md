@@ -1,6 +1,6 @@
 # Coding rules
 
-**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
+**TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so the first two tables name each rule's check. The last list still needs sorting into them.
 
 ## Checked today
 | Rule | Check |
@@ -25,28 +25,25 @@
 | Portal login locks a username after repeated wrong passwords; every response sends HSTS | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 | Portal sessions live on the server: the cookie holds only a random id, the database only its sha256, and logout, "log out everywhere" and expiry end a session even for a copied cookie | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 
-**TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
-
 ## Portability: database and framework
 | Rule | How it's enforced | Source |
 |---|---|---|
 | Migrations from day one with Alembic. No `create_all()` outside tests | CI fails if models and migrations differ (`alembic check`) | [database](decisions/database-sqlite-sqlmodel.md) |
 | No SQLite-only habits: every column typed with a length, SQLAlchemy types not raw SQLite SQL, timezone-aware UTC times, SQLAlchemy's JSON type, a real primary key on every table | Code review; the Postgres test run below | [database](decisions/database-sqlite-sqlmodel.md) |
 | Tests take the database URL from a setting, so the suite can run on Postgres. One CI job on Postgres before the pilot at the latest | CI job | [database](decisions/database-sqlite-sqlmodel.md) |
-| `agent/` and `llm/` never import FastAPI, SQLModel or `models.py`; they work on Pydantic objects | ruff banned-imports rule, or a test that fails on the import | [agent logic](decisions/agent-logic-independent-of-framework.md) |
+| `agent/` and `llm/` never import FastAPI, SQLModel or `models.py`; they work on Pydantic objects | `tests/test_architecture.py` fails on the import | [agent logic](decisions/agent-logic-independent-of-framework.md) |
 | Only `store/` touches SQLModel: the scheduler, the turns and the portal ask it for rows. The eval runner is the one exception, since it checks what was really saved | `tests/test_architecture.py` fails on the import or a direct session call | [agent logic](decisions/agent-logic-independent-of-framework.md) |
 | Scheduled jobs are plain functions that take a row id, keep no in-memory state, and mark the row done in the same transaction as the send, so a rerun sends nothing. Due items live in the database, never only in APScheduler | A test that runs each job twice and checks one send (the stalled-turn retry: `tests/test_stall_retry.py`) | [scheduler](decisions/scheduler-in-app-due-items.md) |
-| Every upload read, write and delete goes through one storage module, never direct file paths, so moving photos from the volume to a bucket is swapping one module. This move blocks the pilot worker | Code review; a test that the module is the only code touching the uploads folder | [uploads](decisions/document-upload-storage.md) |
+| Every upload read, write and delete goes through one storage module, never direct file paths, so moving photos from the volume to a bucket is swapping one module. This move blocks the pilot worker | `tests/test_uploads.py` checks only `storage.py` knows where photos are | [uploads](decisions/document-upload-storage.md) |
 
 ## Other agreed rules
 From other decisions, still to be sorted into the tables above with their check:
 - Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
-- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. The one exception is `PUBLIC_BASE_URL`, the address of this deployment. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
-- One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
-- Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key comes from a Railway variable, and no password is in the repo, only argon2 hashes in `config/portal.yaml`. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
+- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. The two exceptions are `PUBLIC_BASE_URL`, the address of this deployment, and `PORT`, which the host sets. Nothing in the app writes to config-owned data ([settings as YAML](decisions/settings-yaml-pydantic.md)).
+- One CSRF layer on every form: portal, login and upload page ([portal login](decisions/portal-login-password-session.md)).
+- Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key comes from a Railway variable, and no password is in the repo, only argon2 hashes in `config/portal.yaml`. Every portal page and uploaded photo needs a session: `tests/test_web.py` checks a list of pages and `tests/test_uploads.py` the photos, so add a new page to the list ([portal login](decisions/portal-login-password-session.md)).
 - No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).
 - Buttons, lists and links built by code, never by the model ([reply checks](decisions/reply-checks-and-allowed-facts.md)).
 - No ID numbers or document photos in WhatsApp ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
-- Pin SQLAdmin, since it's still 0.x ([web framework](decisions/web-framework-fastapi.md)).
 - Synthetic data only.
 - Time comes from the `Clock`, never `datetime.now()` or `time.time()` outside the clock module; in-turn timers use a monotonic stopwatch. Enforce with ruff's banned-API rule ([test clock](decisions/sender-interface-and-simulated-templates.md)).

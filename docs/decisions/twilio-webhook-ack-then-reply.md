@@ -8,7 +8,7 @@ settings: [send_min_interval_seconds, twilio_whatsapp_from, twilio_http_timeout_
 ---
 # Answer Twilio's webhook at once, reply through the REST API
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline; the live sandbox test is still to do ([setup checklist](../setup-twilio-and-deploy.md)).
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline; the live test on a real phone is still to do ([setup checklist](../setup-twilio-and-deploy.md)).
 
 ## What was built (29 Dec)
 **TL;DR:** option A as written, plus the catch-up job and restart recovery. Send retries and the status callback are not built yet.
@@ -18,7 +18,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 | Route | `POST /twilio/whatsapp` (`web/webhook.py`): signature check, store by `MessageSid`, 200 with empty TwiML, turn in a background task. Outside the portal login and the CSRF check |
 | Turn on a stored id | `run_stored_turn` in `conversation.py`, a plain function on a message id. Skips a message that already has a trace, so a rerun sends nothing |
 | Taps, pins, media | `ButtonPayload` becomes the tap's id; `Latitude` and `Longitude` stay on the message only until its turn is saved; media is counted and its type noted, nothing more (see [WhatsApp boundary](whatsapp-boundary.md)) |
-| Our number (29 Dec) | Replies go from our own registered WhatsApp sender, `twilio_whatsapp_from` (+1 606 755 8767), not the shared sandbox. It has to be the number candidates write to, or replies fail |
+| Our number (29 Dec) | Replies go from our own registered WhatsApp sender, `twilio_whatsapp_from`, not the shared sandbox. It has to be the number candidates write to, or replies fail |
 | Spacing between sends | The Twilio sender waits `send_min_interval_seconds` (3) between any two sends. Set for the sandbox limit and kept as a safe default, since our own sender allows far more |
 | Catch-up job | `inbound.py`: at start-up and every `inbound_reconcile_minutes` (5), lists inbound messages to our number since the last run, minus `inbound_reconcile_overlap_minutes` (10), and stores and answers any `MessageSid` we don't have. The checkpoint is a database row in real time. The very first run only sets it, so a fresh database never replays an account's history. Runs as its own loop in the app, not a scheduler due item, since it needs no rows and no test clock |
 | Run command | `uv run screening-serve` runs migrations, then uvicorn with the scheduler and the catch-up inside |
@@ -47,36 +47,36 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## Chosen and why
 **A.** Details:
-- One lock per candidate. A second message that lands mid-turn waits, then joins the next turn, so several quick messages are read together.
+- One lock per candidate. A second message that lands mid-turn waits, then gets its own turn. Reading several quick messages together is not built yet.
 - Messages are stored first. On start-up, any stored message with no reply is picked up again.
-- The sandbox sends at most one message every 3 seconds (Evidence), so a turn sends one message. `send_min_interval_seconds` (3) spaces any extra sends.
-- A Twilio fallback URL is set as well ([hosting](../investigations/hosting.md)).
+- A turn sends one message, because the sandbox allows one every 3 seconds (Evidence). `send_min_interval_seconds` (3) spaces any extra sends.
+- No Twilio fallback URL is set. It's for production ([hosting](../investigations/hosting.md)).
 - Signature check details are in [logging and privacy](logging-security-privacy.md).
 
 **Updated after the timeouts, traces and agent architecture decisions (28 Dec):**
 - **A turn can now last up to `turn_budget_seconds` (60).** The lock per candidate is held for the whole turn, so it matters more: each turn also updates the candidate memory, and two turns at once could edit the same item.
-- **A slow turn sends two messages:** "Un segundo…" at `holding_message_after_seconds` (10), then the reply. Both are far more than 3 seconds apart, so the sandbox limit isn't hit.
+- **A slow turn sends two messages:** "Un segundo…" at `holding_message_after_seconds` (10), then the reply. The gap between sends is kept there too.
 - **Restart recovery uses the traces.** On start-up, any stored message whose turn has no finished trace is run again. Turns that failed extraction are retried by the scheduler on `stalled_turn_retry_minutes`, not by the webhook.
-- **Twilio send failures: staggered retries (agreed by Byron, 28 Dec).** One retry would lose the reply in any Twilio outage longer than a few seconds. So a 429 or 5xx on send is retried on `twilio_send_retry_schedule` (10 s, 1 min, 5 min, 30 min, 2 h): the early tries catch blips, the later ones ride out an outage.
-  - **Flag early, keep trying.** After the 5 minute retry fails, the candidate is flagged `system_stalled` and shows in "Needs help", but retries carry on. If one works, the flag clears itself.
+- **Twilio send failures: staggered retries (agreed by Byron, 28 Dec). Not built yet** ([roadmap](../roadmap.md)): today a failed send is stored as failed and not retried. The points below are the design. One retry would lose the reply in any Twilio outage longer than a few seconds. So a 429 or 5xx on send would be retried on `twilio_send_retry_schedule` (10 s, 1 min, 5 min, 30 min, 2 h): the early tries catch blips, the later ones ride out an outage.
+  - **Flag early, keep trying.** After the 5 minute retry fails, the candidate is flagged `system_stalled` in the portal, but retries carry on. If one works, the flag clears itself.
   - **No retry on a 4xx** (for example a bad number): Twilio has said it will never work, so it's flagged at once.
   - **The holding message isn't retried.** Sent late, "Un segundo…" would only confuse.
   - **Stale reply rule:** if the candidate has written since the failed send, the old reply is dropped and a fresh turn runs with everything they've said.
-  - **Closing window rule:** a retry never lands after the 24 hour window closes, because free-form messages aren't allowed then. Retries stop and the candidate moves to the template nudge (simulated in the sandbox) and the recruiter.
+  - **Closing window rule:** a retry never lands after the 24 hour window closes, because free-form messages aren't allowed then. Retries stop and the candidate moves to the template nudge (simulated for now) and the recruiter.
   - Every attempt is an event row and timed in the trace.
   - **Where the retries run (proposed, found while checking knock-on effects):** the scheduler ticks every 60 s, too coarse for a 10 s retry. So the first two retries (10 s, 1 min) run inside the background turn, and the later ones (5 min, 30 min, 2 h) are due items for the [scheduler](scheduler-in-app-due-items.md).
   - **Why we don't worry about inbound messages during a Twilio outage (Byron, 28 Dec):** if Twilio is down, we stop receiving candidates' messages too. They arrive once Twilio is back, and a new message supersedes the failed reply under the stale reply rule: the old reply is dropped and a fresh turn answers everything. Checked on 28 Dec ([inbound delivery](../investigations/twilio-inbound-delivery.md)): Meta retries delivery to the provider for up to 7 days and Twilio describes such outages as delays, so this holds, though no Twilio doc promises it (Evidence for Meta, Assumption for Twilio).
-- **New, proposed: catching up on messages missed while our server is down.** The same check found Twilio does not redeliver to us later: its retries fit inside 15 seconds, and by default only a connect failure gets one retry. But Twilio stores every inbound message, listable for 400 days.
+- **Built: catching up on messages missed while our server is down.** The same check found Twilio does not redeliver to us later: its retries fit inside 15 seconds, and by default only a connect failure gets one retry. But Twilio stores every inbound message, listable for 400 days.
   - **Catch-up job:** on start-up and every `inbound_reconcile_minutes` (5), list inbound messages to our WhatsApp number since the last checkpoint and process any `MessageSid` we haven't stored. This is the real safety net.
   - **No duplicates:** handling is keyed on `MessageSid` (already unique in the data model), because Twilio retries, a fallback URL, Meta's redelivery and the catch-up job can all deliver the same message twice.
-  - **Webhook retries tuned** with Twilio's URL settings, as a setting (`twilio_webhook_overrides`, for example retry up to 3 times on connect failure, timeout or 5xx, within 15 s). Which combinations Twilio accepts is checked on day one.
-  - **Production only:** a fallback URL on separate hosting that just stores the payload. The sandbox doesn't offer one.
-- **New, proposed: delivery status.** Twilio's status callback (sent, delivered, read, failed) goes to a second small webhook and into the event log. A failed delivery is treated like a failed send.
-- **Every send is timed** in the [turn trace](turn-traces-and-event-log.md). In a pilot, the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
+  - **Not built yet: webhook retries tuned** with Twilio's URL settings, as a setting (`twilio_webhook_overrides`, for example retry up to 3 times on connect failure, timeout or 5xx, within 15 s). Which combinations Twilio accepts still needs checking.
+  - **Production only, not built yet:** a fallback URL on separate hosting that just stores the payload. The sandbox doesn't offer one.
+- **Proposed, not built yet: delivery status** ([roadmap](../roadmap.md)). Twilio's status callback (sent, delivered, read, failed) would go to a second small webhook and into the event log. A failed delivery would be treated like a failed send.
+- **In a pilot,** the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
 
 **Since the scheduler decision (28 Dec):** option C here and the scheduler's worker are one move, done together for the pilot, after Postgres and the private bucket. Same reasoning as the [scheduler](scheduler-in-app-due-items.md): not now, because a worker would force Postgres, a queue and a second service on hand-in day. The turn runs as a plain function on a stored message id, so it can become a queue task without rewriting.
 
-**Since the hosting decision (28 Dec):** Railway has a short downtime on every redeploy (one replica with a volume), and had an 8 hour outage in May 2026 ([Railway vs Fly](../investigations/hosting-railway-vs-fly.md)). A message arriving then gets no answer within Twilio's 15 s, so the proposed catch-up job is what recovers it. That makes the catch-up job more important, not optional.
+**Since the hosting decision (28 Dec):** Railway has a short downtime on every redeploy (one replica with a volume), and had an 8 hour outage in May 2026 ([Railway vs Fly](../investigations/hosting-railway-vs-fly.md)). A message arriving then gets no answer within Twilio's 15 s, so the catch-up job is what recovers it.
 
 ## Risks
 - Model call slower than 15 s: removed by this design. Restart mid-turn: recovered from stored messages. See [risks](../risks.md).

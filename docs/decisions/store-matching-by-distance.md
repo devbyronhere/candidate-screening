@@ -15,20 +15,20 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
 - **What would change it:** Grupo Sazón having fixed delivery zones, or hiring per city rather than per store.
 
 ## Decision
-1. **Ask in text:** "Where do you want to work from? Send a neighbourhood, a postcode, or share your location (tap the clip icon, then Location)." The agent reads the pin when it arrives. Twilio has no location request button, but inbound pins work ([Twilio sandbox](../investigations/twilio-sandbox-limits.md)).
+1. **Ask in text:** "Where do you live? Your postcode or neighbourhood is fine." The question doesn't mention a location pin, but the agent reads one if it arrives. Twilio has no location request button, but inbound pins work ([Twilio sandbox](../investigations/twilio-sandbox-limits.md)).
 2. **Turn it into a point:** neighbourhood or postcode from a lookup table, pin as sent. Then convert the pin to the nearest postcode and **drop the coordinates**. Only the postcode and the matched stores are stored.
 3. **Match:** straight-line (haversine) distance to every store. No travel time estimate.
 4. **Show every store within `max_distance_km_by_vehicle`,** nearest first, with the distance. `max_stores_shown` defaults to no limit.
 5. **Default is all of them.** The stores go in a numbered text message with two reply buttons, "All of them" and "Let me choose". "Let me choose" asks for the numbers in a typed reply ("1, 3 and 5"), which the agent reads back to confirm. WhatsApp lists only allow one choice, so a list can't do this.
    ```
-   There are 6 Sazón stores near you:
+   These stores are near you:
    1. Sazón Centro, 1.2 km
    2. Sazón Chamberí, 2.4 km
    ...
-   Happy to work at any of them?
+   Are all of them OK, or would you like to choose?
    [All of them]  [Let me choose]
    ```
-6. **None within reach** (`offer_commute_when_none_nearby`, on): "There's no store within 8 km of you. The nearest is Sazón Coyoacán, 14 km away. Would you be willing to work from there?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area". **A city with no store counts too** (29 Dec, build default, Byron to review): Barcelona, Seville or 08500 is a clear answer, so they get this question instead of being asked again. `cities_without_stores.tsv` holds the bigger cities of both countries, and the first two digits of a Spanish postcode give its province. **No distance limit on this question** (agreed 29 Dec 2026 by Byron): we ask however far the nearest store is. They might relocate for the job, or have family near the store to stay with, and we can't know.
+6. **None within reach** (`offer_commute_when_none_nearby`, on): "We don't have stores very close to you. The nearest is Sazón Coyoacán, 14 km away. Would getting there work for you?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area". **A city with no store counts too** (29 Dec, build default, Byron to review): Barcelona, Seville or 08500 is a clear answer, so they get this question instead of being asked again. `cities_without_stores.tsv` holds the bigger cities of both countries, and the first two digits of a Spanish postcode give its province. **No distance limit on this question** (agreed 29 Dec 2026 by Byron): we ask however far the nearest store is. They might relocate for the job, or have family near the store to stay with, and we can't know.
 7. **Stores are synthetic** for the demo: Grupo Sazón is fictional, so 16 stores sit at real neighbourhoods with real postcodes (8 Madrid area, 8 Mexico City area), clearly labelled as made up. Table in [location data and stores](../investigations/location-data-and-stores.md).
 8. **Lookup data:** GeoNames postcode centroids (CC BY 4.0), trimmed to the two metro areas and shipped in the repo. Mexico colonia names come from the same file; Madrid barrio names need a small hand table, and so do the Mexico City areas people name that aren't one colonia, like "Roma Norte" or "Coyoacán" (added 29 Dec). No online geocoder, so nothing the candidate types goes to a third party.
 9. **Always work from the postcode centroid,** even after a pin, so every path is the same and testable.

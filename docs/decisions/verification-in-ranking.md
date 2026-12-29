@@ -4,9 +4,11 @@ status: agreed
 date: 2026-12-26
 basis: Judgment
 backed_by: [../investigations/lead-scoring-and-city-supply.md]
-settings: [verification_score_weight, verified_first_default]
+settings: none
 ---
 # Verified candidates rank higher
+
+**Not built yet** ([roadmap](../roadmap.md)). There's no lead score today: the portal lists the latest activity first, with a status filter. The design below is kept for when it's built.
 
 ## At a glance
 - **Decision:** Verification raises the lead score, and the recruiter queue has a "verified first" toggle.
@@ -15,9 +17,9 @@ settings: [verification_score_weight, verified_first_default]
 - **What would change it:** Pilot data showing verified status doesn't predict who shows up.
 
 ## Decision
-- **Score boost.** Uploads add to the lead score. The weight is `verification_score_weight`, an admin setting labelled Judgment.
+- **Score boost.** Uploads add to the lead score. The weight would be a setting, `verification_score_weight`, labelled Judgment.
 - Skipping an optional upload is a deliberate soft penalty: you don't get the boost.
-- **Toggle.** The queue has a "verified first" toggle, `verified_first_default` sets whether it starts on.
+- **Toggle.** The queue has a "verified first" toggle. A setting, `verified_first_default`, would say whether it starts on.
 - **Told up front.** Candidates are told that uploading documents helps them get seen sooner.
 
 ## Why

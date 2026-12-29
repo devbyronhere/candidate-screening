@@ -1,4 +1,6 @@
-# Pre-written wording, used when the reply call fails or a reply fails an enforced check twice.
+# Pre-written wording. The steps the model words use it when the reply call fails or a reply fails an
+# enforced check twice. Everything else is always sent as it is here: consent, booking, STOP, nudges,
+# templates, rejection notices and the lines code adds to a reply.
 # Decision: docs/decisions/reply-checks-and-allowed-facts.md (step 4) and
 # docs/decisions/model-timeouts-and-fallback.md (the last rung of the ladder).
 #

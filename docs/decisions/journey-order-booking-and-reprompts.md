@@ -17,9 +17,9 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 ## Order
 ```
 1 Required questions ──► outcome (qualified, not now, not eligible)
-2 Required uploads: licence, plus proof of work authorisation for non-citizens
+2 Required uploads: licence, plus the residence card for people who work on a permit
      upload page finishes ──► WhatsApp: "Thanks! Now let's book your call."
-3 Book a recruiter call: next free slots in a WhatsApp list, one tap
+3 Book a recruiter call: next free slots as a numbered list, they type one
 4 Optional questions: "two quick optional questions, skip if you like"
 5 Keep-me question
 ```
@@ -29,16 +29,16 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **Ideally all of it fits in one 24 h window.** If the candidate stops after step 3, the recruiter has what they need and asks the rest on the call.
 
 ## Booking (MVP)
-- Recruiter call slots are a setting (`call_slots`, for example 30 minutes, 10:00 to 18:00, per team).
-- The agent offers the next free slots in a WhatsApp list (up to 10 rows, one choice) and the candidate taps one.
+- Recruiter call slots are a setting (`call_slots`, 30 minutes, 10:00 to 18:00, in the candidate's country's time).
+- The agent offers the next free slots as a numbered list (up to 10) and the candidate types one.
 - The booking shows in the recruiter tool with the candidate's summary.
 - One reminder before the call (`call_reminder_enabled`), a paid utility template if outside the window.
 - This covers the brief's "interview scheduling" bonus.
-- **v2:** "a recruiter is free now, call?" is the live queue on the [roadmap](../roadmap.md#2-next-features).
+- **v2:** "a recruiter is free now, call?" is the live queue on the [roadmap](../roadmap.md). Not built yet.
 
 **Built (29 Dec).** Defaults taken, Byron to review:
 - **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
-- **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
+- **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots, so several at once is on the [roadmap](../roadmap.md).
 - **The times go as numbered text, not a tappable list,** because Twilio doesn't document what a tap sends back ([buttons and lists](interactive-messages-with-text-fallback.md)).
 - **Claude reads the answer, code decides.** Claude says what they mean (picks a time, any is fine, none fit, can't make it, a question, unclear) and which row. Code books only if that row is on the list, still free, and agrees with every date, day, time or part of the day in their words. If not, the list goes again. So "el 5 de enero" never books row 5.
 - **A few answers don't need Claude:** a bare number, "la 3", or a row copied back. They win over what Claude read.
@@ -54,12 +54,12 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked. Nor while a message of theirs is unread, since [it may ask us to stop](logging-security-privacy.md#stop-works-without-claude-29-dec).
 - **The optional questions** are whether the vehicle is in their name and the hours they'd like (`optional_questions`). Each is asked once.
 - **The hours line** in the summary sets what they want against what their shifts come to. It names no contract size, because the rule for picking one isn't written down.
-- **Not built:** changing or cancelling a call in the chat, and recruiters' own calendars.
+- **Not built yet** ([roadmap](../roadmap.md)): changing or cancelling a call in the chat, and recruiters' own calendars.
 
 ## Re-prompts
 **Default pattern:**
 - **Inside the window:** a free nudge after 60 minutes of silence, and a last free nudge 2 hours before the window closes.
-- **Outside the window:** one paid utility template (about USD 0.02) inviting them to carry on. Their reply opens a new 24 h window, so everything after that is cheap again (no Meta fee up to 1,000 service messages a month per number, see the [24 h window](whatsapp-first-24h-window.md) pricing note).
+- **Outside the window:** one paid utility template (about USD 0.02, simulated for now), or two for an unfinished upload, inviting them to carry on. Their reply opens a new 24 h window, so everything after that is cheap again (no Meta fee up to 1,000 service messages a month per number, see the [24 h window](whatsapp-first-24h-window.md) pricing note).
 
 **The silence nudge asks the pending question again.** Agreed 29 Dec 2026 by Byron.
 - "¡Sigamos, Lucía! ¿Tienes 18 años o más?", in English "Let's carry on, Lucía! Are you 18 or older?". It opens with a statement, not "¿Seguimos?", so the message keeps to one question and a "sí" can only answer that one.

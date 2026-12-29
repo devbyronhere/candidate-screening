@@ -1,6 +1,6 @@
 # candidate-screening
 
-**TL;DR:** candidates message Grupo Sazón on WhatsApp. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Recruiters get a portal with each person's summary and transcript. Code makes every decision. Claude only reads messages and words replies.
+**TL;DR:** candidates message Grupo Sazón on WhatsApp. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Qualified people send a licence photo on a secure page and book a call. Recruiters get a portal with each person's summary and transcript, and confirm every rejection. Code makes every decision. Claude only reads messages and words replies.
 
 **The problem** ([brief](docs/brief.md), fictional client): about 1,000 applications a week, 60% of candidates don't answer calls, and 80% of recruiter time goes to people who don't qualify. So the candidate starts the chat, and the screening happens before a recruiter spends a minute.
 
@@ -14,14 +14,15 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 ## What's built
 | Part | Works today | Designed, not built |
 |---|---|---|
-| **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches | Matching against each store's real shifts |
-| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms). Qualified people upload their documents on a secure page, become "verified" and book a recruiter call | Changing or cancelling a call in the chat |
-| **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
-| **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off. Upload and booking are chased too, with one reminder before the call | |
+| **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches. STOP works even when Claude is down | Matching against each store's real shifts |
+| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms). Worked out again if an answer changes later | Moving "not now" people back by themselves near their date |
+| **After qualifying** | A secure upload page for the licence photo, "verified" once it's in, then a recruiter call booked in the chat, with a reminder | Changing or cancelling a call in the chat, several calls at once |
+| **WhatsApp** | Our own number through Twilio, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
+| **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off. Upload and booking are chased too. Silence never counts as an answer | Check-ins with "not now" people |
 | **Recruiter portal** | Login, list with call times, filters, name search, summary, uploaded photos, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily WhatsApp nudge to recruiters |
-| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 26 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
+| **Evals** | 33 scripted scenarios in several wordings, exact checks, replay with no key. 29 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
 
-**Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
+**Eval result: 121 of 125 live runs passed** (29 Dec) FINAL-RUN. The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
 ## Run it locally
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
@@ -41,20 +42,22 @@ SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv
 - **Log in as `demo`.** The password comes with the hand-in notes, never in the repo. Use Chrome or Firefox: Safari may refuse the secure cookie on plain `http://localhost`.
 - **Try the sign-off:** open **To review**, confirm Bruno and overturn Nuria.
 - **The seven candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
-- **To chat with it yourself** you need Twilio and Claude: follow the [setup checklist](docs/setup-twilio-and-deploy.md) (about 15 minutes).
+- **To chat with it yourself** you need a Claude key and a Twilio account. Twilio's free sandbox is the quickest way: see the [setup checklist](docs/setup-twilio-and-deploy.md#short-alternative-the-twilio-sandbox).
 
 | Variable | What it's for |
 |---|---|
 | `SESSION_SECRET` | Signs the login cookie. Required, 32 characters or more |
-| `PHONE_HASH_KEY` | Hashes phone numbers in logs and traces. Required |
+| `PHONE_HASH_KEY` | Hashes each candidate's phone number, so the same phone finds its chat, and signs the upload links. Required. Keep the same one for a database |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | WhatsApp. Set both, or neither for the portal only |
 | `ANTHROPIC_API_KEY` | Claude, for live chats and live evals |
 | `PUBLIC_BASE_URL` | This app's public address, like `https://name.up.railway.app`. Turns on the upload link. Without it, the chat says a recruiter will send one |
 
 Live evals make real calls and cost money, so keep them narrow: `uv run pytest evals --live -k <scenario>`. More in the [scenario README](evals/scenarios/README.md).
 
+**How changes get reviewed:** seven focused reviewers, one per concern (correctness, security, data, model calls, conversation, tests, conventions). In a Claude Code session here, run `/review-lenses <PR number>`. It writes up findings and posts nothing unless you say so ([how it works](.claude/review/README.md)).
+
 ## Architecture
-One FastAPI service: webhook, agent, scheduler and portal in one process, with SQLite.
+One FastAPI service: webhook, agent, scheduler, upload page and portal in one process, with SQLite.
 
 ```mermaid
 flowchart LR
@@ -69,6 +72,7 @@ flowchart LR
   N[Scheduler<br>nudges, retries] --> T
   N <--> DB
   P[Recruiter portal] <--> DB
+  U[Upload page] --> DB
 ```
 
 - **Store first, answer later.** Twilio gets its 200 at once. The turn runs in the background, so a slow model never loses a message.
@@ -80,7 +84,7 @@ flowchart LR
 More in the [technical design](docs/technical-design.md).
 
 ## The 6 decisions that matter most
-1. [A state machine, not a free-running agent](docs/decisions/agent-architecture-state-machine.md): a bad model answer can cause a re-ask, never a rejection.
+1. [A state machine, not a free-running agent](docs/decisions/agent-architecture-state-machine.md): the model never picks the next step or an outcome, so every rule can be tested.
 2. [The candidate messages first](docs/decisions/whatsapp-first-24h-window.md): that opens WhatsApp's 24 hour window, so there are no cold calls and no templates to start.
 3. [A person signs off every "not eligible"](docs/decisions/human-sign-off-on-outcomes.md): the agent only drafts it, because of GDPR and basic fairness.
 4. [No ID numbers or document photos in the chat](docs/decisions/whatsapp-boundary.md): typed ID numbers are removed before they're stored or sent to Claude.
@@ -89,7 +93,7 @@ More in the [technical design](docs/technical-design.md).
 
 ## Why Haiku 5.5, with Sonnet 5.6 behind it
 - **The job is small:** read a short message into fields, word a short reply. Code does the reasoning, so a fast, cheap model is enough.
-- **Cost:** about 1.5 cents a screening, measured on live eval runs. Reading every message with Sonnet would be about 23 times that.
+- **Cost:** about 1.5 cents a screening, measured on live eval runs. Reading every message with Sonnet would make it about 32 cents, some 21 times more.
 - **Sonnet is the safety net.** It steps in when Haiku times out, is overloaded, refuses or returns bad JSON.
 - **The catch:** our extraction schema is too big for Haiku to enforce, so it goes in the prompt and code validates the answer. Sonnet gets it enforced ([how we call Claude](docs/decisions/claude-calls-json-outputs-two-step.md)).
 - The model is one config line. Production depends on the client's cloud and data terms ([which LLM](docs/decisions/llm-choice.md)).
@@ -100,6 +104,7 @@ More in the [technical design](docs/technical-design.md).
 | Multi-language and code-switching | [design](docs/design.md#4-edge-cases) |
 | Guardrails and data privacy | [reply checks](docs/decisions/reply-checks-and-allowed-facts.md), [WhatsApp boundary](docs/decisions/whatsapp-boundary.md) |
 | Re-engagement | [nudges](docs/decisions/journey-order-booking-and-reprompts.md) |
+| Booking a recruiter call | [journey](docs/decisions/journey-order-booking-and-reprompts.md) |
 | Tests and evals | [tests/](tests/), [scenarios](evals/scenarios/README.md) |
 | ATS integration, design only | [Fountain through an outbox](docs/decisions/ats-integration.md) |
 | Deployment design | [hosting](docs/decisions/hosting-railway-always-on.md), [path to a pilot](docs/technical-design.md#pilot-upgrade-path) |
@@ -113,9 +118,9 @@ More in the [technical design](docs/technical-design.md).
 
 ## Top 5 improvements
 From the [roadmap](docs/roadmap.md), in the order I'd do them:
-1. **Real recruiter calendars,** with changing and cancelling a call in the chat.
-2. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
-3. **A real WhatsApp number** with approved templates, plus retries for failed sends.
+1. **Data protection, before any real candidate:** delete data when its keep period ends, sign model and hosting agreements, and have a lawyer check the rejection wording.
+2. **Approved WhatsApp templates** and the code to send them, plus retries for failed sends.
+3. **Real recruiter calendars:** several calls at once, and changing or cancelling one in the chat.
 4. **Postgres, a worker and monitoring,** in that order.
 5. **Faster reviews:** a daily WhatsApp nudge to recruiters, so they confirm while the notice is still free.
 
@@ -124,16 +129,19 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 - **Claude is the small bill:** about $150 a week. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
 - **What breaks first is the single process.** SQLite, the in-app scheduler and the in-memory lock per candidate all assume one server.
 - **The fix, in order:** Postgres, photos in a bucket, then a queue with workers that keeps each candidate's messages in order. The agent code doesn't change.
-- **People are the real limit.** 13 recruiters need the ranked queue, self-booked calls and quick sign-offs more than they need faster servers.
+- **People are the real limit.** 13 recruiters need several calls bookable at once, a ranked queue and quick sign-offs more than they need faster servers.
 
 ## Known limitations
+- **One call at a time per country.** Each half hour can be booked once in Spain and once in Mexico, however many recruiters are free. Candidates can't cancel a booked call in the chat: a recruiter is flagged.
+- **Moving someone to qualified doesn't message them.** A recruiter who does it in the portal has to phone.
+- **STOP is final.** There's no way back in by chat, and a "message not read" flag can't be cleared in the portal.
 - **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer or writes back. A notice that fails or is cut off waits in To review for a recruiter to send it again: nothing retries it automatically.
 - **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one, and have a lawyer check the wording, before real candidates.
 - **The upload link needs `PUBLIC_BASE_URL`.** Without it the journey stops at "qualified": the agent says a recruiter will send a link, and nothing in the portal sends one.
 - **Nobody checks that a photo is genuine.** "Verified" means the documents are in. A recruiter looks at them.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
-- **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
+- **Templates are simulated,** because Meta hasn't approved any of ours and the code to send them isn't built. The transcript labels them. Turning `simulated_templates` off stops the app at start-up.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".
 - **Data isn't deleted automatically yet,** so use synthetic data only.
-- **Neighbourhoods and stores cover the Madrid and Mexico City areas only,** where the made-up stores are. Someone in Barcelona is told how far the nearest store is and asked if they'd travel. If not, the result is not now, outside the area. From a number we read as Mexican, "Barcelona" gets asked again instead, until they say they're in Spain.
+- **Neighbourhoods and stores cover the Madrid and Mexico City areas only,** where the made-up stores are. Someone in Barcelona is told how far the nearest store is and asked if they'd travel. If not, the result is not now, outside the area. From a number we read as Mexican, "Barcelona" first gets "Spain or Mexico?".
 - **Login is demo-grade.** Single sign-on is the upgrade for a real client.

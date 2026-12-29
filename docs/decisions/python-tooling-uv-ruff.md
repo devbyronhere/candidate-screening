@@ -31,7 +31,7 @@ Status: agreed by Byron on 28 Dec 2026. First agreed as Python 3.13 so the build
 | None | No setup | Type hints go unchecked, like TypeScript without `tsc` | Never for code others review |
 
 - Covers src, tests, evals and migrations. Configured in `pyproject.toml`, run by `uv run pyright` and in CI.
-- An ignore must name its rule and give a reason. The only ones are SQLModel's table names, which it types as `declared_attr`.
+- An ignore must name its rule and give a reason. Most are SQLModel's table names, which it types as `declared_attr`. A few others still lack their reason.
 - **What would change it:** the Django move, if pyright with the Django type packages proves weaker than mypy's plugin (Judgment).
 
 ## Options
@@ -49,9 +49,9 @@ Status: agreed by Byron on 28 Dec 2026. First agreed as Python 3.13 so the build
 - uv reads `.python-version` and installs Python 3.14 itself, so a reviewer needs only uv.
 
 **Added by later decisions (28 Dec), all enforced through the [coding rules](../coding-rules.md):**
-- Libraries: Alembic for migrations ([database](database-sqlite-sqlmodel.md)), SQLAdmin pinned ([web framework](web-framework-fastapi.md)), a CSRF middleware ([portal login](portal-login-password-session.md)), lingua and dateparser ([reply checks](reply-checks-and-allowed-facts.md)).
-- ruff's banned-imports rule keeps FastAPI and the models out of the agent ([agent logic](agent-logic-independent-of-framework.md)).
-- CI: tests, `alembic check`, and one job that runs the suite on Postgres (before the pilot at the latest).
+- Libraries: Alembic for migrations ([database](database-sqlite-sqlmodel.md)), and dateparser for dates. The CSRF check is our own code ([portal login](portal-login-password-session.md)). SQLAdmin comes with the admin panel, not built yet ([roadmap](../roadmap.md)).
+- A test (`tests/test_architecture.py`) keeps web and database code out of the agent ([agent logic](agent-logic-independent-of-framework.md)).
+- CI: lint, format, types, tests and `alembic check`. A job that runs the suite on Postgres is not built yet, and is due before the pilot at the latest.
 - Deploys ([hosting](hosting-railway-always-on.md)): Railway builds our Dockerfile on every push to `main` only, and waits for CI to pass first (Railway's "wait for CI" option). No deploy job in GitHub Actions. Feature branches never deploy, since a deploy restarts the single server.
 
 ## Risks

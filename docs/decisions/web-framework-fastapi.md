@@ -8,7 +8,7 @@ settings: none
 ---
 # One FastAPI service for the webhook, upload page, booking and portal
 
-Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin panel (see below).
+Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin panel (see below). FastAPI is built. The admin panel is **not built yet** ([roadmap](../roadmap.md)), and SQLAdmin isn't in the app.
 
 ## At a glance
 - **Decision:** one FastAPI app serves the Twilio webhook, the upload page, booking and the recruiter portal.
@@ -33,14 +33,14 @@ Status: agreed by Byron on 28 Dec 2026, as FastAPI plus SQLAdmin for the admin p
 - **Byron's challenge:** Django's built-in admin and login would help later, above all for tuning settings in a browser. Is FastAPI's simplicity worth giving that up?
 - **What Django would buy:** a mature admin (filters, search, inline editing of child rows, per-group permissions, change history), built-in users, sessions, CSRF and password reset, and a Spanish admin UI. It would turn the v2 "full admin panel" idea (sized L) into a small job.
 - **What it would cost:** the riskiest part of our build, the background turn (two Claude calls, up to 60 s, holding message, lock per candidate), is a plain asyncio task in FastAPI but needs a worker or thread in Django, whose ORM is only partly async. It would also mean reworking three proposed decisions (SQLModel, the hand-built login, admin timing) a day before hand-in.
-- **Chosen: FastAPI plus [SQLAdmin](https://github.com/smithyhq/sqladmin)** (Judgment, checked against its docs in [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). It keeps the async core simple and adds an admin panel over our own tables behind our login.
-- **Updated 28 Dec:** Byron chose no live tuning ([settings as YAML](settings-yaml-pydantic.md)), so the admin never edits anything that lives in `config/` (settings, stores, recruiters). It shows those read-only, and is used to browse and act on data: candidates, messages, traces, events and the admin audit log.
+- **Chosen: FastAPI plus [SQLAdmin](https://github.com/smithyhq/sqladmin)** (Judgment, checked against its docs in [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). It keeps the async core simple and would add an admin panel over our own tables behind our login (not built yet).
+- **Updated 28 Dec:** Byron chose no live tuning ([settings as YAML](settings-yaml-pydantic.md)), so the admin will never edit anything that lives in `config/` (settings, stores, recruiters). It would show those read-only, and be used to browse and act on data: candidates, messages, traces, events and the admin audit log.
 - **What we give up against Django admin** (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)):
   - no inline editing of a store's zones and vehicle rules on one page, and no editing straight from the list
   - no Spanish admin UI
-  - no CSRF token, so one CSRF middleware covers the admin and the portal (agreed 28 Dec, [portal login](portal-login-password-session.md))
+  - no CSRF token, so our one CSRF layer would cover the admin too (agreed 28 Dec, [portal login](portal-login-password-session.md))
   - no user model or password reset, which our plan hand-built anyway
-  - no history page; we turn on its audit backend into our own table and add a read-only view
+  - no history page; we would turn on its audit backend into our own table and add a read-only view
 - **Not lost, which surprised us:** roles and groups, audit hooks, form errors from our Pydantic checks, search, filters, export, bulk actions, SQLModel and async. Pin the version, since it's still 0.x.
 - **Would switch to Django if:** the client wants many admin users with fine-grained roles, or a self-serve Spanish back office run by their own staff.
 

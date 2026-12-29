@@ -9,7 +9,7 @@ settings: [min_age, require_work_permit_upload]
 # Ask about right to work and age, with proof where it matters
 
 ## At a glance
-- **Decision:** both countries ask "Are you 18 or over?" and a right-to-work yes or no. One rule in both countries: anyone who isn't a citizen (non-EU in Spain, non-Mexican in Mexico) uploads proof of work authorisation on the upload page before a recruiter calls. Citizens never see the step.
+- **Decision:** both countries ask "Are you 18 or over?" and a right-to-work yes or no. One rule in both countries: anyone who says they work on a permit or residence card uploads a photo of it on the upload page before a recruiter calls. Citizens never see the step. Nor does a bare "yes" or a "not sure": the recruiter checks those.
 - **Why:** the client's problem is recruiters calling people who can't be hired. In Spain a missing permit is likely common and carries fines of EUR 10,001 to 100,000 per worker. In Mexico it's rarer, but under 18s legally can't drive for work.
 - **Basis:** Evidence for the law, Judgment for where proof is required, Assumption that 18+ in Spain is client policy.
 - **What would change it:** a lawyer's view, or pilot data on how often each question disqualifies.
@@ -19,13 +19,13 @@ settings: [min_age, require_work_permit_upload]
 |---|---|---|
 | Age | "Are you 18 or over?" Knockout (client policy: night shifts, insurance) | Same. Knockout (law: under 18s can't drive for work) |
 | Right to work | "Are you an EU, EEA or Swiss citizen, or do you have a card that lets you work in Spain?" Yes, No, Not sure | "Are you Mexican, or do you have a residence card that lets you work in Mexico?" Yes, No, Not sure |
-| Proof before recruiter contact | On for non-EU applicants (`require_work_permit_upload`), photo of the residence card on the upload page | On for non-Mexican applicants, photo of the residence card on the upload page. Mexicans' CURP and INE are checked at onboarding |
+| Proof before recruiter contact | On for people who say they work on a permit (`require_work_permit_upload`), photo of the residence card on the upload page | The same. Mexicans' CURP and INE are checked at onboarding |
 
 **Why one rule for both:** the first draft required proof only in Spain, because a missing permit looked more common there and the fines are clear (EUR 10,001 to 100,000 per worker). But about 3 in 10 platform riders in Mexico are migrants, and the idea that an own fleet sees fewer had no evidence. Since the step only reaches non-citizens, applying it in both countries costs citizens nothing, is simpler to explain, and still stops calls to people who can't legally be hired. It stays a per-country setting.
 
 - **Ask about authorisation, never nationality alone.**
 - **"Not sure"** goes to the recruiter with a flag, no knockout.
-- **Plan-to-fix applies:** "No" to right to work gets "Is a work permit on the way? Roughly when?" (for example an asylum card renewal after 6 months). "No" to age gets "When do you turn 18?". A date means not now with that ready-by date; no date means not eligible.
+- **Plan-to-fix applies:** "No" to right to work gets "Is a work permit on the way? Roughly when?" (for example an asylum card renewal after 6 months). "No" to age gets "When do you turn 18?". A date means not now with that ready-by date, a clear "no" means a not eligible draft for a recruiter. A plan with no date is not now without one.
 - **Several blockers, each asked (agreed 28 Dec):** an under 18 with no licence gets the age question and then its own licence plan question ("Roughly when will you have your licence?"). Turning 18 isn't having a licence, and in Spain lessons and the test can take months after that (Judgment, wait times not checked). The ready-by date is the latest of all the plan dates, so a recruiter never calls back too early.
 
 ## How we got here (28 Dec)
@@ -38,7 +38,7 @@ settings: [min_age, require_work_permit_upload]
 | Setting | Default | Basis |
 |---|---|---|
 | `min_age` | 18, per country | Spain Judgment (client policy), Mexico Evidence (law) |
-| `require_work_permit_upload` | On in both countries, non-citizens only. Per-country setting | Judgment |
+| `require_work_permit_upload` | On in both countries, only for people who say they work on a permit. Per-country setting | Judgment |
 
 ## What would change it
 - A lawyer saying the Spain question needs other wording.

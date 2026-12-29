@@ -16,9 +16,9 @@ settings: none
 
 ## Decision
 - The chat collects answers: vehicle, licence class, insurance, zone, availability and so on.
-- Answers are stored as "claimed". The recruiter view shows that clearly.
+- Every answer is only what they told us. The status says how far proof has got: "qualified" means answers only, "verified" means the required documents are in. Neither means they're genuine, and the recruiter page says so next to the photos.
 - Proof comes through the upload page (see [documents via upload page](documents-via-upload-page.md)).
-- The licence photo is the one upload required before recruiter contact, by default (see [licence upload before recruiter](licence-upload-before-recruiter.md)).
+- By default the licence photo is required before a recruiter call, plus the residence card for people who work on a permit (see [licence upload before recruiter](licence-upload-before-recruiter.md)).
 - A person checks every document before the first shift (see [onboarding document checks](onboarding-document-checks.md)).
 
 ## Why
@@ -35,4 +35,4 @@ settings: none
 | Never ask for proof before the first meeting | Lowest friction | Recruiters waste time on unlicensed people |
 
 ## What would change it
-- If false claims turn out common in pilot data, move more proof before recruiter contact using the admin settings.
+- If false claims turn out common in pilot data, move more proof before recruiter contact in the settings.

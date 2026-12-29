@@ -27,11 +27,11 @@ Can we keep your details for up to {retention_months} months and contact you if 
 - **Built 29 Dec:** code adds this wording after the outcome, and the model never writes it. Until then the model reworded it ("shall we keep you in mind?"), so a yes wasn't the consent agreed here. The Yes and No buttons stand in for "Reply YES or NO", which keeps the whole message under 300 characters.
 - In Spanish (our translation, for the DPO to check): "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
 - **STOP gets its own reply:** "Done. We won't message you again or keep your details for other openings." Once, and nothing after it. Code reads a clear STOP itself, so it works when Claude is down ([how](logging-security-privacy.md#stop-works-without-claude-29-dec)).
-- Everyone gets it: qualified, verified, not now and not eligible.
-- Qualified candidates get a prefix: "Separately: if this role doesn't work out..." so it doesn't sound like a rejection.
+- **When they get it:** not now and not eligible with the outcome, verified after the call and the optional questions. Someone who qualifies and never uploads isn't asked.
+- Verified candidates get a prefix, "Thanks! Separately, in case this role doesn't work out:", so it doesn't sound like a rejection.
 - Asked at the end, separate from the application, so the answer can't affect the outcome.
 - Silence counts as no.
-- Only people who said yes are ever contacted again. STOP removes them.
+- Only people who said yes may be contacted about other roles. STOP turns a yes into a no. Contacting them isn't built yet ([roadmap](../roadmap.md)).
 - No A/B testing of the wording for opt-in rate. Testing for clarity only is a future idea, after DPO sign-off.
 
 ## Why

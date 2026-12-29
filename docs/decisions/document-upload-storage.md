@@ -17,7 +17,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **No stray files:** if a photo can't be written or recorded in full, the file is deleted.
 - **The link** holds a 256-bit token. We store a random nonce and the token's hash, so a stolen database alone opens nothing, yet a reminder can send the same link again. It's hidden from the transcript, the logs and the model.
 - **The 7 days start again** each time the link is sent.
-- **A guessed, expired or closed link** looks the same to whoever tries it, and only a working link may send more than 64 KB.
+- **A guessed or expired link** shows the same "not valid" page, so nobody learns whether it was ever real. A closed one shows "all done" and takes no more photos. Only a working link may send more than 64 KB.
 - **Not built:** the purge at `retention_months`, for photos as for everything else.
 
 ## At a glance
@@ -41,7 +41,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - `upload_link_single_use` (on) closes the link once every required slot is in. Until then it reopens with progress saved, as the [upload page decision](documents-via-upload-page.md) needs.
 - Files are deleted with the candidate record after `retention_months`. **Not built yet.** It must be done before any real candidate uses this (Byron, 29 Dec 2026, [roadmap](../roadmap.md#compliance-must-be-done-before-launch)).
 
-**Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo) and are in the volume backups. Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
+**Since the hosting decision (28 Dec):** files go on the [Railway](hosting-railway-always-on.md) volume (5 GB on Hobby, plenty for a demo). Whether volume backups come with Hobby is [still to check](../open-questions.md). Railway publishes no request size cap, only that an upload must finish within 5 minutes, so 10 MB should pass (Assumption, checked on day one). Vercel's 4.5 MB cap was one reason it was ruled out.
 
 ## Blocker: the bucket move must happen before any worker (agreed with Byron, 28 Dec)
 ```
@@ -63,4 +63,4 @@ So: move photos to a bucket  ──unblocks──▶  add the worker
 **For production:** suggest the client's own EU bucket if they have a cloud, Cloudflare R2 if not ([hosting](../investigations/hosting.md)). We assumed no stated cloud, so we chose the volume for the demo.
 
 ## Risks
-- Volume lost: low impact. Byron, 28 Dec: "not too much of a worry for now", because only synthetic test data lives on the volume, and production moves off Railway's volume to managed storage (Postgres such as Supabase, and a bucket). Railway's volume backups are on anyway, and reseeding restores the demo. See [risks](../risks.md).
+- Volume lost: low impact. Byron, 28 Dec: "not too much of a worry for now", because only synthetic test data lives on the volume, and production moves off Railway's volume to managed storage (Postgres such as Supabase, and a bucket). Reseeding restores the demo. See [risks](../risks.md).

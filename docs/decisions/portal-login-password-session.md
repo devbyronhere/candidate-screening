@@ -15,7 +15,7 @@ Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SS
   - **argon2 hashes:** we store a slow, scrambled fingerprint of each password, never the password. A leaked database gives no readable passwords.
   - **The cookie flags:** Secure (HTTPS only, can't be sniffed), HttpOnly (JavaScript can't read it, so injected code can't steal it), SameSite (not sent when another site triggers the request).
   - **CSRF tokens:** a hidden code on every form, so another site can't make a logged-in recruiter's browser submit one.
-- **How it ties in:** the CSRF tokens are the one CSRF layer agreed for the portal, admin and upload form; the cookie is the one session the portal and SQLAdmin share; the admin and recruiter roles ride on that session, which is how the Test clock panel stays admin-only.
+- **How it ties in:** the CSRF tokens are one layer for the portal and the upload form, and the admin panel too once it's built; the admin panel would share the portal's session cookie; the admin and recruiter roles ride on that session, which is how the Test clock panel stays admin-only.
 - **Agreed:** A. Standard and well tested, and secure enough for synthetic data.
 - **Turning point on sessions (reason agreed 29 Dec 2026, Byron is reviewing it on the decisions review page and may change it):** revoking was first left for the pilot, then built the same day, because a copied cookie working for 7 days isn't acceptable, even on a demo.
 
@@ -52,12 +52,14 @@ Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may c
 - We assumed no identity provider is known, so we chose passwords for the demo with SSO as the stated upgrade.
 
 ## Update: one CSRF layer covers the portal and the admin (agreed by Byron, 28 Dec)
-- **Why it came up:** the admin panel is SQLAdmin ([web framework](web-framework-fastapi.md)), and SQLAdmin adds no CSRF token. It relies on SameSite=Lax cookies only (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). The admin changes how the bot behaves, so it needs the same protection as the portal.
-- **Chosen:** one CSRF middleware for the whole FastAPI app, so the portal and the admin are covered the same way. The admin uses the same login and session cookie as the portal. Library picked when the code starts (Judgment).
-- **Left out on purpose:** the Twilio webhooks. They're checked by Twilio's signature instead ([logging and privacy](logging-security-privacy.md)), and CSRF doesn't apply to server-to-server calls.
-- **Tests:** a form post without the token is refused, on a portal page and on an admin page.
+**The admin panel is not built yet** ([roadmap](../roadmap.md)). The CSRF layer is, and covers the portal and the upload form.
 
-**Added by the test clock design (28 Dec):** the Test clock panel is admin-only, and its buttons are form posts, so they carry the CSRF token like any other form. Each jump is written to the admin audit table ([sender interface](sender-interface-and-simulated-templates.md)).
+- **Why it came up:** the plan for the admin panel is SQLAdmin ([web framework](web-framework-fastapi.md)), and SQLAdmin adds no CSRF token. It relies on SameSite=Lax cookies only (Evidence, [SQLAdmin vs Django admin](../investigations/sqladmin-vs-django-admin.md)). An admin page acts on candidate data, so it needs the same protection as the portal.
+- **Chosen:** one CSRF check for the whole FastAPI app, written by us (`web/csrf.py`), so the admin will be covered the same way. The admin will use the same login and session cookie as the portal (Judgment).
+- **Left out on purpose:** the Twilio webhooks. They're checked by Twilio's signature instead ([logging and privacy](logging-security-privacy.md)), and CSRF doesn't apply to server-to-server calls.
+- **Tests:** a form post without the token is refused.
+
+**Added by the test clock design (28 Dec):** the Test clock panel is admin-only, and its buttons are form posts, so they carry the CSRF token like any other form. Each jump is written to the event log ([sender interface](sender-interface-and-simulated-templates.md)).
 
 ## Update: login lockout and HSTS (agreed by Byron, 28 Dec)
 **TL;DR:** the portal build left two gaps. Byron asked for both to be closed. Session revoking was first left for the pilot, then built the same day (next section).

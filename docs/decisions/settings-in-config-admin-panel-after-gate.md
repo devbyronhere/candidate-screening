@@ -9,18 +9,18 @@ settings: all, listed below
 # Settings live in config, admin panel comes after the gate
 
 ## At a glance
-- **Decision:** The core reads every setting from `config/*.yaml`, validated with Pydantic ([settings as YAML](settings-yaml-pydantic.md)). There's no settings UI until the gate passes.
+- **Decision:** The core reads every setting from `config/*.yaml`, validated with Pydantic ([settings as YAML](settings-yaml-pydantic.md)). There's no settings screen: the admin panel isn't built yet ([roadmap](../roadmap.md)).
 - **Why:** A real admin panel is needed in the end, but it isn't on the gate. Config keeps the behaviour switchable now without the UI cost.
 - **Basis:** Judgment.
 - **What would change it:** The gate passing early.
 
-**Updated 28 Dec (Byron):** `config/defaults.py` became `config/*.yaml`. Settings are **never edited in the app**: no database overrides, no live tuning. A change is an edit to the YAML and a push, so the repo is always the truth. After the gate, the admin panel may *show* settings with their reasons, read-only. Detail and reasons: [settings as YAML](settings-yaml-pydantic.md).
+**Updated 28 Dec (Byron):** `config/defaults.py` became `config/*.yaml`. Settings are **never edited in the app**: no database overrides, no live tuning. A change is an edit to the YAML and a push, so the repo is always the truth. When the admin panel gets built, it may *show* settings with their reasons, read-only. Detail and reasons: [settings as YAML](settings-yaml-pydantic.md).
 
 ## Decision
 
 **Rule:** where a choice rests on an assumption, or on how recruiters and candidates will really behave, it's a setting with a sensible default, not hard-coded. That way the client can tune it, and A/B tests or real use can inform it later.
 
-Every setting named so far:
+Every setting in `config/` today. The ones we designed but didn't build are in [the second table](#designed-not-built-yet).
 
 | Setting | Default | Basis | What it does |
 |---|---|---|---|
@@ -32,8 +32,6 @@ Every setting named so far:
 | `require_dgt_proof_upload` | Off | Judgment | Spain DGT proof needed before recruiter contact |
 | `upload_reminder_hours` | 24, 72 | Judgment | When upload reminders go |
 | `retention_months` | 12 | Assumption | How long we say we keep their details, confirmed by the client's DPO. Nothing deletes by it yet: that must be built before any real candidate uses this (Byron, 29 Dec 2026, [roadmap](../roadmap.md#compliance-must-be-done-before-launch)) |
-| `verification_score_weight` | To be set | Judgment | Score boost for uploads |
-| `verified_first_default` | On | Judgment | Queue toggle starts on |
 | `whatsapp_window_hours` | 24 | Evidence | Meta's customer service window, after the candidate's last message ([24 h window](whatsapp-first-24h-window.md)) |
 | `recap_after_silence_minutes` | 60 | Judgment | A candidate back after this long gets a one-line recap first ([journey](journey-order-booking-and-reprompts.md)) |
 | `template_cost_usd` | utility: 0.02 | Evidence | Rough price per template, shown beside each simulated send ([24 h window](whatsapp-first-24h-window.md)) |
@@ -46,13 +44,12 @@ Every setting named so far:
 | `call_reminder_enabled`, `call_reminder_minutes_before` | On, 60 | Judgment | One reminder before the booked call |
 | `optional_questions` | Vehicle in own name, hours a week | Judgment | Asked once each after booking |
 | `shift_length_hours` | 3.5 | Assumption | Turns the shifts they picked into hours a week for the summary |
-| `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
-| `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
-| `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
+| `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Gets one try when the main model has failed, straight away on a 5xx or a refusal ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
-| `stores` | 16 synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)). Each store has name, city, postcode, coordinates, open or closed, and `vehicle_supplied`. Editable in the admin panel: add, close or move a store without code |
-| `vehicle_supplied` (per store) | Not supplied | Assumption | Supplied or not supplied in v1. "Mixed" is in the data model for v2 but not built ([vehicle supply](vehicle-supply-per-store.md)) |
+| `stores` | 16 synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)). Each store has name, city, postcode, coordinates, open or closed, and whether it supplies the vehicle (yes or no, all no today, [vehicle supply](vehicle-supply-per-store.md)) |
+| `supplied_vehicle_type` | Moped | Assumption | What a store's own vehicle counts as in the licence check ([vehicle supply](vehicle-supply-per-store.md)) |
+| `licence_rules` | Spain: moped AM, A1, A2, A or B; motorbike A1, A2 or A, or B held 3 years; car B. Mexico: moped or motorbike A1 or A2; car A or A2. Bicycles and e-bikes need none | Evidence | Which licence covers which vehicle ([licence gate](licence-gate-by-vehicle.md)) |
 | `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there. Default from [comparable chains](../investigations/comparable-chains-rider-ops.md) |
 | `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on. Defaults from [comparable chains](../investigations/comparable-chains-rider-ops.md) | Assumption | Straight-line distance limit from candidate to store |
 | `max_stores_shown` | No limit | Judgment | How many matching stores to list |
@@ -62,42 +59,35 @@ Every setting named so far:
 | `country_from_phone_prefix` | On | Judgment | Starting country from the number's country code |
 | `prefix_country_map` | +34 Spain, +52 Mexico, other Europe Spain, Latin America and +1 Mexico | Assumption | How country codes map to a country |
 | `default_country` | Spain | Judgment | Used when the code doesn't map |
-| `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date |
 | `shift_slots` | Lunch, dinner | Evidence | Slots in the availability grid ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `min_age` | 18, per country | Judgment (Spain), Evidence (Mexico) | Age knockout ([right to work and age](right-to-work-and-age.md)) |
-| `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
+| `require_work_permit_upload` | On in both countries, only for people who say they work on a permit | Judgment | Proof of work authorisation before recruiter contact |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
-| `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this are marked overdue in the portal, and later in the recruiter reminder |
+| `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this are marked overdue in the portal |
 | `rejection_contact_email` | A made-up address | Assumption | The way to reach a person, named in every rejection notice |
 | `acknowledgement_words` | ok, no, vale, gracias, thanks and similar | Judgment | A message of only these after a rejection notice doesn't bring the candidate back to a recruiter |
 | `notice_lookup_slack_seconds` | 60 | Judgment | How much before a cut-off send a message in Twilio's log still counts as that one, to cover clock skew |
-| `recruiter_nudges` | Daily review 09:00 local; call reminder 15 min before; overdue alert past `rejection_confirm_target_hours` | Judgment | List of recruiter WhatsApp nudges, each with type, time and on or off. Counts and links only ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
-| `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
 | `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
-| `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
 | `llm_connect_timeout_seconds` | 5 | Judgment | Connection problems fail fast and retry ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_timeout_seconds` | 30 | Judgment | Time per try; conservative so a slow healthy answer isn't cut off ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `turn_budget_seconds` | 60 | Judgment | Cap on the whole fallback ladder for one turn ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `holding_message_after_seconds` | 10 | Judgment | Send "Un segundo…" once if a reply is slow ([timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors ([timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_retries` | 1 | Judgment | Our own retries after a network error, a timeout or a 429. A 5xx goes straight to the fallback model ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `missed_message_max_tries` | 3 | Judgment | Later turns that try again to read a message nobody could, before a recruiter does (added 29 Dec, [STOP](logging-security-privacy.md#stop-works-without-claude-29-dec)) |
-| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall ([timeouts and fallback](model-timeouts-and-fallback.md)) |
-| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
 | `memory_note_max_chars` | 300 | Judgment | Where one stored note, question or memory item is cut (moved out of the code 29 Dec, [agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
 | `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
-| `reply_max_chars_by_step` | Read-back 500, store lists 500, a not eligible message with a tip 420, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts the whole message, lists included, links not ([reply checks](reply-checks-and-allowed-facts.md)) |
-| `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs, language. Shadow: step words, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `reply_max_chars_by_step` | Read-back 500, store lists 500, call times 500, a not eligible message with a tip 420, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts the whole message, lists included, links not ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs, upload link, names the country, other country, language. Shadow: step words, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `language_check_min_chars`, `language_check_min_words`, `language_check_min_ratio` | 40, 3, 2 | Judgment | When a reply counts as being in the wrong language: long enough to tell, with at least 3 common words of the other language and more than twice as many as the right one (moved out of the code 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `language_check_sentence_min_words` | 2 | Judgment | The same count for one sentence, with the same ratio, so a short one in the wrong language is caught inside a longer message (added 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `llm_max_tokens` | 2,048 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it. Raised from 1,024 on 29 Dec, which cut off 5.6% of recorded extraction tries ([Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_effort` | Medium | Evidence + Judgment | Effort sent on every call. Medium is Haiku 5.5's own default, sent explicitly so it's visible; the latency test decides whether low is enough (added in the build, [Claude calls](claude-calls-json-outputs-two-step.md)) |
-| `llm_bad_output_retries` | 1 | Judgment | Retries on the same model after bad JSON or a schema miss, told what was wrong. With `llm_retry_max_tokens`, this is how `llm_retries_by_failure` is built; the other rows of that table are fixed in code (added in the build, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_bad_output_retries` | 1 | Judgment | Retries on the same model after bad JSON or a schema miss, told what was wrong. The retry counts for other failures are fixed in code (added in the build, [timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_schema_in_prompt_calls` | `[extract]` | Evidence | Calls whose schema goes to the main model in the prompt, checked by code, because Haiku 5.5 can't enforce it (a live 400); the fallback always gets it enforced ([Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_retry_max_tokens` | 4,096 | Judgment | Output budget for the one retry after a call runs out of tokens, and for the fallback model's single try ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_fallback_budget_share` | 0.5 | Judgment | Part of the time left that each main-model try keeps back for the fallback model (added 29 Dec, [timeouts and fallback](model-timeouts-and-fallback.md)) |
@@ -109,16 +99,24 @@ Every setting named so far:
 | `example_date_days_ahead` | 14 | Judgment | How far off the date in an example is, never past `start_date_max_days` (added 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `month_part_days` | Start 1, middle 15, end 25 | Assumption | The day a month with no day stands for, like "early March" (added 29 Dec, [start date](start-date-and-ready-soon.md)) |
 | `experience_platforms` | Each platform with the names people use for it: Glovo, Uber Eats, Just Eat, Rappi, DiDi Food, Deliveroo | Evidence | Delivery apps recognised in the experience answer; anything else is stored as "other" (added in the build, [screening questions](screening-questions.md)) |
+| `database_url` | `sqlite:///data/screening.db` | Judgment | Where the data lives: one SQLite file on the volume ([database](database-sqlite-sqlmodel.md)) |
 | `sqlite_busy_timeout_ms` | 5,000 | Judgment | How long a second writer waits for SQLite's single write lock before failing (added in the build, [database](database-sqlite-sqlmodel.md)) |
-| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `text_sender` | `twilio` | Judgment | Who sends free text: Twilio for real, or `recorded`, which tests and evals use ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `twilio_whatsapp_from` | Our own WhatsApp number | Evidence | The number we send from. It has to be the one candidates write to ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `public_base_url` | Not set | Judgment | This deployment's own https address, for upload links. The `PUBLIC_BASE_URL` environment variable wins over it. Without either, no upload link goes out ([upload storage](document-upload-storage.md)) |
+| `twilio_http_timeout_seconds` | 10 | Judgment | A Twilio call slower than this counts as failed ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `delete_inbound_media` | On | Judgment | Photos and voice notes sent in the chat are deleted from Twilio unread ([WhatsApp boundary](whatsapp-boundary.md)) |
+| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages. Set for the sandbox limit, kept as a safe default ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `inbound_reconcile_enabled` | On | Judgment | Runs the catch-up job below ([webhook](twilio-webhook-ack-then-reply.md)) |
 | `inbound_reconcile_minutes` | 5 | Judgment | How often the catch-up job lists inbound messages from Twilio to find any missed while our server was down; also runs on start-up ([webhook](twilio-webhook-ack-then-reply.md)) |
-| `twilio_webhook_overrides` | Retry up to 3 times on connect failure, timeout or 5xx, within 15 s | Evidence + Judgment | Twilio's webhook retry settings, set on the URL; defaults retry only a connect failure, once ([inbound delivery](../investigations/twilio-inbound-delivery.md)) |
-| `twilio_send_retry_schedule` | 10 s, 1 min, 5 min, 30 min, 2 h | Judgment | Staggered retries for a Twilio 429 or 5xx on send, to ride out an outage; never past the 24 hour window; flagged for a recruiter after the 5 min retry fails (agreed, [webhook](twilio-webhook-ack-then-reply.md)) |
-| `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `inbound_reconcile_overlap_minutes` | 10 | Judgment | How far behind its last run each catch-up looks, to cover clock skew ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `inbound_reconcile_page_size` | 100 | Judgment | Messages per page when listing from Twilio; every page is read ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `server_host`, `server_port` | 0.0.0.0, 8000 | Judgment | Where the app listens. Railway's `PORT` variable wins over the port ([hosting](hosting-railway-always-on.md)) |
+| `simulated_templates` | On | Evidence | Templates after the window are logged and labelled simulated, not delivered. Off stops the app at start-up, since no real template sender exists yet ([sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_enabled` | On (evals and the hand-in demo). Production sets it to off in config | Judgment | Lets the 24 h window and nudges be fast-forwarded; shows the admin Test clock panel in the portal (agreed, [sender interface](sender-interface-and-simulated-templates.md)) |
 | `test_clock_presets` | +1 h, +24 h, +25 h | Judgment | Preset jump buttons on the Test clock panel, beside Next event and a custom amount ([sender interface](sender-interface-and-simulated-templates.md)) |
-| `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump months and trigger the retention purge on demo data ([sender interface](sender-interface-and-simulated-templates.md)) |
-| `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails ([buttons and lists](interactive-messages-with-text-fallback.md)) |
+| `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump the demo months ahead ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `interactive_messages_enabled` | On | Assumption | Buttons for up to 3 fixed choices; off puts the choices in the text instead ([buttons and lists](interactive-messages-with-text-fallback.md)) |
 | `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders ([scheduler](scheduler-in-app-due-items.md)) |
 | `upload_max_mb` | 10 | Judgment | Largest upload accepted per file ([upload storage](document-upload-storage.md)) |
 | `upload_allowed_types` | JPEG, PNG (HEIC and PDF later) | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
@@ -141,22 +139,41 @@ Every setting named so far:
 | `hsts_max_age_days` | 365 | Evidence (common recommendation) | How long browsers keep to HTTPS only (agreed, [portal login](portal-login-password-session.md)) |
 | `recruiters` | One synthetic admin, `demo` | Judgment | Portal logins: username, name, argon2id hash and admin flag. Hashes made with `uv run python -m screening.web.hash_password`; passwords never in the repo (added in the build, [portal login](portal-login-password-session.md)) |
 | `portal_list_limit` | 200 | Judgment | Most candidates the list shows at once, latest activity first; the page says when the cap is hit (added in the build, [recruiter portal](recruiter-portal-and-whatsapp.md)) |
-| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (agreed, [eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_turn_gap_seconds` | 30 | Judgment | How far the eval clock moves before a scenario turn that sets no gap ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_message_chars` | 300 | Judgment | Longest agent message an eval accepts ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_tip_message_chars` | 420 | Judgment | The same for a not eligible message that says what the job needs (added 29 Dec, [sign-off](human-sign-off-on-outcomes.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
-| `eval_min_replayed_runs` | 136 | Judgment | The suite fails if fewer runs have a cassette. 121 passed in the final live round on 29 Dec, 12 were added from three newer scenarios and 4 from the upload and booking ones, and one needs recording again. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 136 FINAL-RUN | Judgment | The suite fails if fewer runs have a cassette. 121 passed in the final live round on 29 Dec, 12 were added from three newer scenarios and 7 from the upload and booking one, and one needs recording again, so 139 have one today. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `trace_store_allowed_facts` | On | Judgment | Save the allowed facts with each trace, to see why a reply was blocked ([turn traces](turn-traces-and-event-log.md)) |
+
+## Designed, not built yet
+None of these are in `config/`, and no code reads them. They come with their features ([roadmap](../roadmap.md)).
+
+| Setting | Planned default | Basis | What it would do |
+|---|---|---|---|
+| `verification_score_weight` | To be set | Judgment | Score boost for uploads ([ranking](verification-in-ranking.md)) |
+| `verified_first_default` | On | Judgment | "Verified first" in the queue starts on ([ranking](verification-in-ranking.md)) |
+| `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date ([start date](start-date-and-ready-soon.md)) |
+| `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
+| `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads ([document checks](onboarding-document-checks.md)) |
+| `recruiter_nudges` | Daily review 09:00 local; call reminder 15 min before; overdue alert past `rejection_confirm_target_hours` | Judgment | Recruiter WhatsApp nudges, counts and links only ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
+| `recruiter_nudge_recipients` | All recruiters, each can mute | Judgment | Who gets them ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
+| `llm_retries_by_failure` | See the table in the decision | Judgment | One setting for the retry count per kind of failure. Today two counts are settings and the rest is code ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger an outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `twilio_webhook_overrides` | Retry up to 3 times on connect failure, timeout or 5xx, within 15 s | Evidence + Judgment | Twilio's webhook retry settings, set on the URL ([inbound delivery](../investigations/twilio-inbound-delivery.md)) |
+| `twilio_send_retry_schedule` | 10 s, 1 min, 5 min, 30 min, 2 h | Judgment | Retries for a Twilio 429 or 5xx on send, never past the 24 hour window ([webhook](twilio-webhook-ack-then-reply.md)) |
+| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `sim_model` | Claude Haiku 5.5, then a non-Claude model | Judgment | Model that plays the candidate ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
-| `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
-| `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |
-| `report_default_days` | 7 | Judgment | Date range for the report command when none is given ([turn traces](turn-traces-and-event-log.md)) |
-| `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion; personal rows don't ([turn traces](turn-traces-and-event-log.md)) |
+| `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
+| `report_default_days` | 7 | Judgment | Date range for the report command ([turn traces](turn-traces-and-event-log.md)) |
+| `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion ([turn traces](turn-traces-and-event-log.md)) |
 
 ## Why
-- Settings in one file are easy to test and easy to show in the video.
+- Settings in one folder are easy to test and easy to show in the video.
 - The admin panel, with an AI-readable change log, is on [the roadmap](../roadmap.md), under production ready, read-only.
 
 ## What would change it

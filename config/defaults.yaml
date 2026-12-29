@@ -324,21 +324,21 @@ public_job_facts:
 
 interactive_messages_enabled:
   value: true
-  reason: Buttons and lists for fixed choices; off switches to numbered text.
+  reason: Buttons for up to 3 fixed choices; off puts the choices in the text instead.
   decision: docs/decisions/interactive-messages-with-text-fallback.md
 
 # --- Traces and logs ----------------------------------------------------------------------------
 
 trace_store_allowed_facts:
   value: true
-  reason: Save the allowed facts with each trace, for exact replay of a blocked reply.
+  reason: Save the allowed facts with each trace, to see what a blocked reply was checked against.
   decision: docs/decisions/turn-traces-and-event-log.md
 
 # --- Storage --------------------------------------------------------------------------------------
 
 database_url:
   value: sqlite:///data/screening.db
-  reason: One SQLite file on the volume; tests and the Postgres CI job pass their own URL.
+  reason: One SQLite file on the volume; tests pass their own URL.
   decision: docs/decisions/database-sqlite-sqlmodel.md
 
 sqlite_busy_timeout_ms:

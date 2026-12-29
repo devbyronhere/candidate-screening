@@ -12,7 +12,7 @@
 
 **Results vary.** The model words things differently each time, and each run was played once. Three of the 4 failures passed in the round before, and two that failed then passed now. The fourth, `under-18` in English, failed the same way both times.
 
-**Added after that round (29 Dec):** `upload-completes-then-booking` was played live in its 4 wordings, from the first "hola" to the keep-me question, and is recorded. All 4 passed, so 125 recordings replay now. An earlier version, before call times became numbered text, passed 3 of 4: the English one failed on a bug in our own language check, since fixed. These 4 aren't in the numbers here.
+**Added after that round (29 Dec):** `upload-completes-then-booking` was played live in its 4 wordings, from the first "hola" to the keep-me question, and is recorded. All 4 passed, so 125 FINAL-RUN recordings replay now. An earlier version, before call times became numbered text, passed 3 of 4: the English one failed on a bug in our own language check, since fixed. These 4 aren't in the numbers here.
 
 **How people answer about the call (29 Dec):** [70 phrases](../evals/booking_phrases.yaml) in Spain Spanish, Mexican Spanish and English, each read live three times.
 
@@ -77,7 +77,7 @@ We made the checks stricter along the way, so the rounds aren't a like for like 
 A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or typos and slang. What each one proves is in the [scenario README](../evals/scenarios/README.md#gate-coverage).
 
 ## What can't run yet
-29 of the 158 written runs, all waiting on something that isn't built.
+29 of the 158 FINAL-RUN written runs, waiting on a feature or on the test runner.
 
 | Scenario | Runs | Waiting for |
 |---|---|---|
@@ -95,11 +95,11 @@ A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or
 
 **What reading the chats showed, that the checks missed:**
 - Too many messages open with "Gracias" and the name.
-- One English chat that passed had a Spanish sentence in it: "Thanks, Lucía. Son puestos en España. Are you 18 or older?" The language check judges the whole message, so one stray sentence gets through.
+- One English chat that passed had a Spanish sentence in it: "Thanks, Lucía. Son puestos en España. Are you 18 or older?" The language check only judged the whole message, so one stray sentence got through. It now reads each sentence too.
 - A few Spanish questions are missing the opening "¿".
 
 ## What replays offline
-All 121 passing runs are saved in [evals/cassettes/](../evals/cassettes/) and replay in CI, with no key. The 4 failures aren't saved. We never edit a recording to make it pass.
+The 121 FINAL-RUN passing runs were saved in [evals/cassettes/](../evals/cassettes/) and replay in CI, with no key. The one exception is `happy-path-spain-moped` in English, dropped because of the stray Spanish sentence above. The 4 failures aren't saved. We never edit a recording to make it pass.
 
 ## Run it again
 ```bash

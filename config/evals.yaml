@@ -32,5 +32,5 @@ eval_max_fallback_replies:
 
 eval_min_replayed_runs:
   value: 136
-  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. 121 runs passed in the final live round on 29 Dec, and 12 from three newer scenarios and 4 from the upload and booking ones were added. One has no valid recording, happy-path-spain-moped in English, because the old one has a Spanish sentence and the new one asked two questions in one message. Raise it with every recording round.
+  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. 121 runs passed in the final live round on 29 Dec, and 12 from three newer scenarios and 7 from the upload and booking one were added, so 139 have one today. One run from that round has no valid recording, happy-path-spain-moped in English, because the old one has a Spanish sentence and the new one asked two questions in one message. Raise it with every recording round.
   decision: docs/decisions/evals-pytest-yaml-scenarios.md

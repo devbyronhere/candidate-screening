@@ -1,10 +1,10 @@
-# Live eval findings (28 Dec)
+# Live eval findings (28 and 29 Dec)
 
-**This is the history of the early rounds.** The final result, 121 of 125, is on the [eval scorecard](eval-scorecard.md).
+**This is the history of the early rounds.** All three findings below are fixed. The current result is on the [eval scorecard](eval-scorecard.md).
 
-**TL;DR:** the first live run stopped at turn one. The Claude API refuses the extraction schema: it has 28 nullable fields at the top level and the limit is 16. So every real extract call fails with a 400, the agent falls back to its holding message, and no scenario can pass live. Reply calls work. Total spent: under $0.01. No cassettes were kept, so the replay suite is unchanged. The fix is small and sits in `agent/extraction.py` or `llm/`; it's below with how we'd know it worked.
+**TL;DR:** the first live run, on 28 Dec, stopped at turn one. The Claude API refused the extraction schema: it had 28 nullable fields at the top level and the limit is 16. So every real extract call failed with a 400, the agent fell back to its holding message, and no scenario could pass live. Reply calls worked. Total spent: under $0.01.
 
-**What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
+**What we built (28 Dec, Byron's call):** not option A below. Haiku gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
 
 ## Trying the stricter checks: every message checked (29 Dec)
 **TL;DR:** 17 of 19 live runs passed with the stricter checks, across 14 scenario files. The two failures were the same thing: the model asked the same question twice in one message. Nothing was recorded in this round.
@@ -17,13 +17,14 @@
 | No "where we left off" line after a pause | Prompt fixed |
 | "hi" answered in English | Prompt now follows the design: "hi" shows no language, so Spanish |
 | "Sí, me cubre a mí" on insurance read as unclear, which ended in not eligible | Extraction rule fixed: a yes to the question is a yes |
-| **Two question marks in one message** | **Still happens** in some runs (2 of 19). The prompt asks for one. Whether code should block it is in [open questions](open-questions.md) |
+| **Two question marks in one message** | **Still happens** in some runs (2 of 19). The prompt asks for one, and code doesn't block it |
 
 One pass per run isn't proof: the model varies, and earlier rounds the same night failed on different runs.
+
 ## At a glance (first round, 28 Dec)
 | | |
 |---|---|
-| Runs tried live | 1 of 158 runnable (`happy-path-spain-moped/main/base`) |
+| Runs tried live | 1 of the 158 written then (`happy-path-spain-moped/main/base`) |
 | Passed / failed | 0 / 1 (failed at `t6`; every extract call before it was a 400) |
 | Other scenarios | Not run. Each one would hit the same 400 on its first extract call, so spending on them buys nothing |
 | Spend | Under $0.01 (see [cost](#cost)) |
@@ -75,44 +76,39 @@ Six small probe calls on Haiku 5.5, each with the user message "Hola, soy Ana".
 - `ShiftGrid` (7 nullable) and `MemoryOp` (6 nullable) are nested, and the error counted 28, not 41, which fits either reading.
 - Either way, grouping fields into nested objects of 16 or fewer each passes.
 
-### Improvement plan
-**Basis: Judgment.** Smallest fix first.
+### The options we had
+**Basis: Judgment.** We built none of these: the schema goes in Haiku's prompt instead ([Claude calls](decisions/claude-calls-json-outputs-two-step.md)).
 
 | Option | Change | Trade-off |
 |---|---|---|
-| **A. Group the fields (suggested)** | In `agent/extraction.py`, move fields into a few nested objects, each with 16 or fewer nullable fields, for example `screening` (name to experience) and `followups` (confirmation, plan, keep-me, opt-out, preferred name, contact time). Keep a flat view for the state machine, so `agent/machine.py` doesn't change | Keeps "required and nullable", which the investigation found most reliable. Hand-written cassettes give flat fields today, so `evals/cassette.py` or the cassettes change too |
+| A. Group the fields (suggested then) | In `agent/extraction.py`, move fields into a few nested objects, each with 16 or fewer nullable fields, for example `screening` (name to experience) and `followups` (confirmation, plan, keep-me, opt-out, preferred name, contact time). Keep a flat view for the state machine, so `agent/machine.py` doesn't change | Keeps "required and nullable", which the investigation found most reliable. Hand-written cassettes give flat fields today, so `evals/cassette.py` or the cassettes change too |
 | B. A wire schema in `llm/` | `llm/gateway.py` sends a grouped `ExtractionWire` and maps it back to today's `Extraction`. `agent/` and cassettes untouched | Two models to keep in step |
 | C. No nulls | Empty string, empty list or an `"unknown"` enum value instead of null | Changes what the model sees; "unknown" vs a real value is easier to get wrong |
 
-**How we'd know it worked:**
-1. A unit test builds the JSON schema the SDK sends for `Extraction` and `Reply` and fails if any object has more than 16 `anyOf` or type-array properties. That catches it offline next time.
-2. `uv run pytest evals --live --record-cassettes -k "test_scenario_live and happy-path-spain-moped/main/base"` gets past `t1` with `asks: full_name`.
-3. Then the full live round below, inside the cost cap.
+**How we know it worked:** full live rounds have run since ([scorecard](eval-scorecard.md)).
 
-## Finding 2: replaying a client error loses the alert
+## Finding 2: replaying a client error lost the alert (fixed)
 **Basis: Evidence** (code reading, [`evals/cassette.py`](../src/screening/evals/cassette.py)).
 
-- **What happens.** Live, a 400 comes back as `CallResult(..., alert=True)`. A cassette stores only the failure kind, and `ReplayGateway` always returns `alert=False`. So a replayed `client_error` isn't the turn the agent saw live.
-- **Why it matters.** Small today, since no one keeps a client-error cassette. It matters once a fault test wants to prove the alert path.
-- **Smallest fix.** In `cassette.py`, set `alert` from the failure kind on replay (`client_error` means an alert, as `llm/caller.py` decides), or store `alert` on `Call`.
-- **How we'd know.** A unit test that replays a `client_error` call and checks `alert` is true.
+- **What happened.** Live, a 400 raises an alert. A cassette stored only the failure kind, so its replay never did.
+- **The fix.** Each recorded call now stores `alert`, and replay raises the same one.
 
-## Finding 3: token usage isn't recorded anywhere
+## Finding 3: token usage wasn't recorded anywhere (fixed)
 **Basis: Evidence** (code reading).
 
-- `Attempt` keeps call, model, attempt number, ms and result. Cassettes and traces copy that. No token counts.
-- Tonight a throwaway pytest plugin outside the repo wrapped the SDK's `messages.parse` and logged each call's usage. It logged nothing, since no call succeeded.
-- **Smallest fix.** Add input and output tokens to `Attempt`, filled in `llm/caller.py` from `message.usage`. Then a live round prices itself from its cassettes.
-- **How we'd know.** A caller unit test with a fake usage block checks the numbers land on the attempt.
+- **What happened.** An `Attempt` held the call, model, time and result, but no token counts, so a round couldn't be priced.
+- **The fix.** [`llm/caller.py`](../src/screening/llm/caller.py) puts the token counts, cache included, on every attempt. Each run is priced from them.
 
 ## Cost of a full live round
-**Basis: Evidence** for the cost per run (measured 29 Dec, once the extraction fix was in), **Judgment** for the round.
+**Basis: Evidence** (measured 29 Dec, once the extraction fix was in).
 
 - **Per run.** About $0.015, priced from the tokens each call reports (Haiku 5.5 at $0.10 in and $0.50 out per million).
-- **Full round.** 158 runs at that price comes to about $2.40. Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
+- **Full round.** The last one, 125 runs, cost $1.36 ([scorecard](eval-scorecard.md)). Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
 - **Before it was measured** we guessed $0.022 a run and $3.50 a round, on purpose a bit high.
 
 ## Cost
+What the first run and its probes cost, on 28 Dec.
+
 **Basis: Evidence** for the token counts, **Assumption** that 400s aren't billed.
 
 | Calls | Input tokens | Output tokens |
@@ -125,9 +121,3 @@ Six small probe calls on Haiku 5.5, each with the user message "Hola, soy Ana".
 | **Total** | **about 5,000** | **about 520** |
 
 That's about $0.0008 at Haiku prices. Reported as under $0.01.
-
-## Next live round, once finding 1 is fixed
-1. One run with usage logged, then project the rest.
-2. One base run per file, then the variants, in batches, tracking spend.
-3. Failing runs keep their cassette and go in `KNOWN_FINDINGS` in `evals/test_scenarios.py` as strict xfails, each with a row in [open questions](open-questions.md).
-4. `uv run pytest evals --export-samples` to write `samples/`.

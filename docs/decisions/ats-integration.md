@@ -8,7 +8,7 @@ settings: []
 ---
 # ATS integration (design only)
 
-**TL;DR:** connect to **Fountain**, the ATS built for high-volume hourly and gig hiring. Fountain's create call needs an **email**, which our chat never asks for, so we ask for it on the document upload page after screening and hold the push until it's there. We push verified candidates with the 7 fields, the summary as a note and the transcript as a file. Fountain sends stage changes back by signed webhook, and a nightly reconcile catches anything a webhook missed. Our tool owns status until handoff, Fountain owns it after. Every push goes through an outbox table that our scheduler already ticks over. Document photos, ID numbers and special-category data never leave our system. Fountain wins on fit but loses on easy access (no self-serve account, no confirmed sandbox). If Byron wants to connect and test this week, **Workable** is the pick. Runner-up on fit: **SmartRecruiters**. Nothing gets built today: the brief asks for design only.
+**TL;DR:** connect to **Fountain**, the ATS built for high-volume hourly and gig hiring. Fountain's create call needs an **email**, which our chat never asks for, so we ask for it on the document upload page after screening and hold the push until it's there. We push verified candidates with the 7 fields, the summary as a note and the transcript as a file. Fountain sends stage changes back by signed webhook, and a nightly reconcile catches anything a webhook missed. Our tool owns status until handoff, Fountain owns it after. Every push goes through an outbox table that our scheduler checks every minute. Document photos, ID numbers and special-category data never leave our system. Fountain wins on fit but loses on easy access (no self-serve account, no confirmed sandbox). If Byron wants to connect and test this week, **Workable** is the pick. Runner-up on fit: **SmartRecruiters**. Nothing gets built today: the brief asks for design only.
 
 Status: Proposed 29 Dec 2026 (chosen by Claude, Byron is reviewing it).
 
@@ -35,9 +35,9 @@ The evidence is vendor docs, listed under [Sources](#sources), not a note in inv
 
 ## Assumed J, so chose K
 - **Assumed the client has no ATS today** (the brief says screening is manual phone calls by 13 recruiters), **so chose** the ATS that fits the hire best rather than the one they already use.
-- **Assumed a US-hosted ATS is acceptable under a DPA with standard contractual clauses** (legal under GDPR, but a client may still insist on EU hosting), **so chose** Fountain and made EU hosting a "what would change it". Marked in assumptions.
+- **Assumed a US-hosted ATS is acceptable under a DPA with standard contractual clauses** (legal under GDPR, but a client may still insist on EU hosting), **so chose** Fountain and made EU hosting a "what would change it".
 - **Assumed recruiters keep using our portal for screening and sign-off,** and use the ATS for everything after (interview, offer, onboarding), **so chose** a split source of truth: ours until handoff, the ATS's after.
-- **Assumed most riders have an email address and will type it on the upload page,** **so chose** to ask for it there rather than add an eighth chat question. Riders with no email are held and flagged for a recruiter. Marked in assumptions.
+- **Assumed most riders have an email address and will type it on the upload page,** **so chose** to ask for it there rather than add an eighth chat question. Riders with no email are held and flagged for a recruiter.
 - **Assumed about 5 API calls per handed-off candidate** (create, then update custom data if create won't take it, note, file, stage), **so chose** a simple client-side rate limit (100 a minute) rather than batching.
 - **Assumed the client only wants people who can move forward in their ATS,** **so chose** not to push not-eligible or not-now candidates. Data minimisation agrees.
 
@@ -135,7 +135,7 @@ TL;DR: our tool decides screening outcomes, the ATS decides everything after han
 
 | Phase | Owner | Where recruiters act |
 |---|---|---|
-| In progress to verified, not now, not eligible | **Our tool** | Our portal: batch confirm of not-eligible drafts, not-now review |
+| In progress to verified, not now, not eligible | **Our tool** | Our portal: a recruiter confirms each not-eligible draft |
 | After handoff (interview, offer, hire, reject) | **Fountain** | Fountain |
 
 - **Conflict rule:** once `ats_id` is set, the ATS stage wins. Our portal shows it read-only and stops changing that candidate's status. Our agent stops nudging them.
@@ -185,7 +185,7 @@ Back from Fountain: any stage name is stored as `ats_stage`. No mapping needed i
 An **allowlist**: only the keys in `ats_field_map` leave our system. Anything else is dropped by the payload builder, and a unit test fails if a payload has a key outside it.
 - Document photos (licence, work permit). Fountain gets "licence verified on date, by recruiter", never the image.
 - ID numbers (DNI, NIE, INE, CURP, passport). These are already redacted before storage.
-- Special-category data: health, religion, ethnicity. Memory items and the transcript are redacted copies.
+- Special-category data: health, religion, ethnicity. Memory items and the transcript go as redacted copies. Today's redaction only takes out ID numbers, so the push needs this added first.
 - Birth date, nationality, permit numbers, full address, insurance policy numbers.
 - Internal traces, prompts, model output, scores.
 
@@ -213,12 +213,12 @@ candidate + ats_id, ats_stage, ats_synced_at, email
 - **Fast answer:** store, return 200, process in the background, the same pattern as the Twilio webhook.
 - **Never fail a good webhook:** any request with a valid signature gets a 200, even if we can't match it or our processing fails later (logged and retried on our side). Each failure counts towards Fountain disabling the webhook.
 - **Matching:** find our candidate by `ats_id`, then by `data.screening_id`. Unknown applicants (added in Fountain by hand) are logged and ignored.
-- **Candidate dedupe on push:** before create, look up by `phone_hash` on our side (already unique) and by phone in Fountain. An existing applicant is updated, not duplicated, and the recruiter sees a "returning applicant" flag.
+- **Candidate dedupe on push:** before create, look up by `phone` on our side (already unique) and by phone in Fountain. An existing applicant is updated, not duplicated, and the recruiter sees a "returning applicant" flag.
 
 ### 10. Consent, deletion and retention
 - **Lawful basis to push:** taking steps before a contract, for verified candidates only.
 - **Erasure through us:** delete ours, queue a Fountain anonymise (it removes the person but keeps funnel counts); full delete is the fallback. **Erasure through Fountain:** its delete webhook, or the nightly reconcile finding the applicant gone, triggers ours.
-- **Retention:** before handoff, our `retention_months` applies. After handoff, the client's ATS policy applies to their copy; our copy follows our retention as today.
+- **Retention:** before handoff, our `retention_months` applies. After handoff, the client's ATS policy applies to their copy; our copy follows our retention. The deletion itself is [not built yet](../roadmap.md#compliance-must-be-done-before-launch).
 
 ### 11. Auth and secrets
 - Env vars only: `FOUNTAIN_API_KEY`, `FOUNTAIN_API_SECRET` (OAuth client credentials, token cached for its 60 minute life), `FOUNTAIN_WEBHOOK_KEY` (the private token used to sign).
@@ -230,7 +230,7 @@ candidate + ats_id, ats_stage, ats_synced_at, email
 | **Fountain disables our webhook** (only 2 retries, off after more than 10 failures in 24 h) | Always 200 on a valid signature; nightly reconcile fills the gap; alert if no webhook for `ats_webhook_silence_alert_hours` (24) while pushes are going out; re-enabling is a manual step in Fountain's settings |
 | Riders don't give an email | Push held, flagged after 48 h, recruiter can add one |
 | Custom data rejected on create | Create, then update (section 5) |
-| Push keeps failing | `dead` row shows a "not in Fountain yet" badge, an event row, and a count in the recruiters' daily nudge |
+| Push keeps failing | `dead` row shows a "not in Fountain yet" badge, an event row, and a count in the recruiters' daily nudge, once that's built |
 | Duplicate applicants | Phone lookup before create, screening id in custom data |
 
 Logs: op, status code, duration and candidate id only. No names, phones, emails or bodies, as today. Later: Sentry alert when dead rows pass a threshold.

@@ -40,7 +40,7 @@ scheduler_tick_seconds:
 
 simulated_templates:
   value: true
-  reason: The sandbox can't send our own templates, so after-window templates are logged with their text, category and cost instead of sent.
+  reason: Meta has to approve templates before they can be sent, so after-window ones are logged with their text, category and cost instead. There's no real template sender yet, so turning this off stops the app at start-up.
   decision: docs/decisions/sender-interface-and-simulated-templates.md
 
 template_cost_usd:
@@ -60,5 +60,5 @@ test_clock_presets:
 
 test_clock_max_jump_hours:
   value: 168
-  reason: Caps a custom jump at a week, so a typo can't jump months and set off clean-up jobs on demo data.
+  reason: Caps a custom jump at a week, so a typo can't jump months, past every nudge, call and upload link.
   decision: docs/decisions/sender-interface-and-simulated-templates.md

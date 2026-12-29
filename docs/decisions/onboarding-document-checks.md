@@ -4,12 +4,12 @@ status: agreed
 date: 2026-12-26
 basis: Evidence + Judgment
 backed_by: [../investigations/document-check-confidence.md, ../investigations/spain-background-checks.md, ../investigations/mexico-background-checks.md, ../investigations/legal-ai-act-gdpr-mexico-incentives.md]
-settings: [ai_document_checks_enabled]
+settings: none
 ---
 # Document and background checks
 
 ## At a glance
-- **Decision:** A recruiter signs off every document before the first shift. Licence verification is roadmap for the core. After the gate, cheap AI checks help the recruiter, labelled "assistive, not proof".
+- **Decision:** A recruiter signs off every document before the first shift. Today the app shows them the photos and checks nothing itself. **[Not built yet](../roadmap.md):** cheap AI checks to help the recruiter, labelled "assistive, not proof".
 - **Why:** AI reading a photo can't prove a licence is real, and there's no public employer lookup in Spain.
 - **Basis:** Evidence for what lookups exist and what the law allows, Judgment for where AI helps.
 - **What would change it:** An official verification API opening up for employers.
@@ -18,8 +18,8 @@ settings: [ai_document_checks_enabled]
 
 | Ref | Check | Decision |
 |---|---|---|
-| B | Licence verification | Roadmap for the core. After the gate: AI vision checks on photo quality, readable fields, expiry, class against vehicle, and name match. Labelled "assistive, not proof". Recruiter signs off every time. |
-| C | Official lookup | Mexico City and Mexico State: SEMOVI public lookup by folio or QR code. Spain: candidate uploads their own DGT proof, since no employer lookup exists. |
+| B | Licence verification | Recruiter signs off every time. **Not built yet:** AI vision checks on photo quality, readable fields, expiry, class against vehicle, and name match, labelled "assistive, not proof". |
+| C | Official lookup | Done by hand, nothing in the app does it. Mexico City and Mexico State: SEMOVI public lookup by folio or QR code. Spain: candidate uploads their own DGT proof, since no employer lookup exists. |
 | D | Fines | Dropped |
 | E | Spain licence points | Optional upload, never scored |
 | F | Criminal records | Never |
@@ -37,7 +37,7 @@ Recruiter checklist before the first shift: licence seen and matches the vehicle
 
 | If | Then |
 |---|---|
-| The client already pays a verification vendor | Plug it in where the AI check sits |
+| The client already pays a verification vendor | Plug it in where the AI check would go |
 | Mexico expansion is a priority | Build the SEMOVI lookup first |
 
 ## What would change it
