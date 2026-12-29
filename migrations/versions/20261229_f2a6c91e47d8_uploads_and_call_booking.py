@@ -1,7 +1,7 @@
 """upload links, uploaded documents and booked recruiter calls
 
 Revision ID: f2a6c91e47d8
-Revises: e58b3c7d9a04
+Revises: f2a6d4c81e97
 Create Date: 2026-12-29 23:30:00.000000
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f2a6c91e47d8"
-down_revision: str | None = "e58b3c7d9a04"
+down_revision: str | None = "f2a6d4c81e97"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -84,6 +84,8 @@ class TurnResult:
     trace: list[TraceStep] = field(default_factory=list)
     allowed_facts: dict[str, list[str]] | None = None
     applied: Applied | None = None
+    opening: str = ""  # what code put first in ``text``, such as "don't send your ID number"
+    questions: list[str] = field(default_factory=list)  # what they asked us
 
 
 async def run_turn(
@@ -298,6 +300,8 @@ async def _run(
         trace=trace,
         allowed_facts=facts.snapshot() if settings.trace_store_allowed_facts else None,
         applied=applied,
+        opening=opening,
+        questions=they_asked,
     )
 
 

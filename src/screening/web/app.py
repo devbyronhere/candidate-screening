@@ -47,7 +47,7 @@ from screening.settings import Settings, load_settings, with_public_base_url
 from screening.store.candidates import phone_hash_key
 from screening.store.clock_offset import database_clock
 from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
-from screening.web import clock_routes, pages, uploads, webhook
+from screening.web import clock_routes, pages, review, uploads, webhook
 from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
@@ -85,8 +85,9 @@ def create_app(
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
     login sessions and lockouts (default ``clock``); the app passes real time, so a test clock
     jump doesn't log everyone out or end a lockout. ``whatsapp`` turns the Twilio webhook on
-    (None answers it with 503). ``senders`` lets the upload page write to a candidate as soon as
-    their photos are in (None leaves it to the scheduler)."""
+    (None answers it with 503). ``senders`` take what a recruiter sends from the portal (None only
+    records it), and let the upload page write to a candidate as soon as their photos are in (None
+    leaves it to the scheduler)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -122,9 +123,11 @@ def create_app(
         sessions=sessions,
         templates=make_templates(),
         clock_panel=clock_panel,
+        senders=senders or make_senders(settings, allow_recording=True),
     )
     app.state.webhook = whatsapp
     app.include_router(pages.router)
+    app.include_router(review.router)
     app.include_router(clock_routes.router)
     app.include_router(webhook.router)
     app.state.uploads = uploads.UploadDesk(

@@ -111,7 +111,8 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 **TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
 
 - **`judge` and tone:** there's no LLM judge yet, so tone needs a human read.
-- **Tags and keys with no check:** the tags `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `scheduled`, and `recruiter` apart from `in_queue` and `queue_shows_booking`.
+- **The recruiter's sign-off:** it's built, but the runner can't press Confirm, so the tags `rejection_notice` and `human_contact` aren't checked here. `tests/test_sign_off.py` covers them.
+- **Other tags and keys with no check:** the tag `location_request_button`, and the keys `next`, `uploads_required`, `scheduled`, and `recruiter` apart from `in_queue` and `queue_shows_booking`.
 - **`upload_link`:** only runs with an `upload_completed` event have a public address, so in the others a recruiter sends the link and the tag isn't checked. In the runs that have one, the event opens the link from the agent's own message, so a missing link stops the run.
 - **`summary`:** only `includes` is checked. The rest of the recruiter summary is tested on its own.
 - **Whole runs that can't be driven** (`select` turns, events other than `upload_completed`, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.

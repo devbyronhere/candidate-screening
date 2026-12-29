@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -103,6 +103,8 @@ class Progress(_Model):
     plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
     insurance_reasked: bool = False
     commute_answer: bool | None = None
+    # What a draft was based on, while an answer that changed since is waiting for a recruiter.
+    answers_before_change: dict[str, Any] | None = None
     store_choice_mode: Literal["all", "choose"] | None = None
     start_date_relative: bool = False
     clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean

@@ -57,6 +57,11 @@ inbound_reconcile_page_size:
   reason: Messages asked for per page when listing from Twilio; more pages are followed until none are left.
   decision: docs/decisions/twilio-webhook-ack-then-reply.md
 
+notice_lookup_slack_seconds:
+  value: 60
+  reason: When a rejection notice was cut off, we look in Twilio's log for a message created since the send started. This much earlier still counts, to cover clock skew.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
 server_host:
   value: 0.0.0.0
   reason: Listen on every interface, so the container's port is reachable from Railway's proxy or a tunnel.

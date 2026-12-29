@@ -60,7 +60,7 @@ from screening.settings import Settings
 from screening.store import bookings, due, uploads
 from screening.store import candidates as store
 from screening.twilio_api import TwilioClient, TwilioSender
-from screening.vocab import UTILITY
+from screening.vocab import UTILITY, Status
 
 log = logging.getLogger(__name__)
 
@@ -219,7 +219,8 @@ async def _send_nudge(
         if link is not None:
             uploads.keep_link(session, link, settings, clock)
 
-        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
+                                     safe_text=safe_text(state))  # fmt: skip
         if pending is not None and pending.id == booking.BOOKING and pending.options:
             newest = store.newest_message_id(session, item.candidate_id)
             state.progress.asked_after_message = newest
@@ -266,6 +267,8 @@ async def _send_call_reminder(
             return finish("stale")
         if state.progress.opted_out:
             return finish("not_wanted")
+        if state.status not in (Status.QUALIFIED, Status.VERIFIED):  # a recruiter moved them on
+            return finish("not_wanted")
         if booked.starts_at <= now:  # the app was down, and "remember your call" is no use now
             return finish("too_late")
         if CHANGE_FLAG in state.flags:  # they can't make it, so a recruiter is finding a new time
@@ -279,7 +282,8 @@ async def _send_call_reminder(
             outbound = replace(outbound, template="call_reminder", category=UTILITY)
         sender = senders.pick(outbound, still_open)
         assert sender is not None, "a template always has a sender"
-        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
+                                     safe_text=safe_text(state))  # fmt: skip
         store.record_delivery(session, row, delivery, clock, outbound.template)
         sent = delivery.result
         return finish("failed" if sent.status == "failed" else "sent", sent)
@@ -351,7 +355,7 @@ def make_senders(
         return Senders(text=RecordingSender(), template=template)
     if client is None:
         raise RuntimeError("text_sender is twilio but no Twilio account is set")
-    return Senders(text=TwilioSender(client, settings), template=template)
+    return Senders(text=TwilioSender(client, settings), template=template, log=client)
 
 
 def start_scheduler(

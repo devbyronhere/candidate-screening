@@ -37,7 +37,7 @@ async def test_an_unfilled_placeholder_is_never_sent(text, caplog):
     sender = RecordingSender()
     message = Outbound(to="whatsapp:+34600000031", text=text, buttons=(Button("yes", "Sí"),))
     with caplog.at_level(logging.ERROR):
-        delivery = await send_safely(sender, message, safe_text=SAFE)
+        delivery = await send_safely(sender, message, is_sample=False, safe_text=SAFE)
     assert delivery.blocked
     assert (delivery.text, sender.sent[0].text) == (SAFE, SAFE)
     assert sender.sent[0].buttons == ()
@@ -48,7 +48,7 @@ async def test_an_unfilled_placeholder_is_never_sent(text, caplog):
 async def test_an_ordinary_message_goes_out_as_it_is():
     sender = RecordingSender()
     message = Outbound(to="whatsapp:+34600000031", text="¿Todo bien? {} {2} :{")
-    delivery = await send_safely(sender, message, safe_text=SAFE)
+    delivery = await send_safely(sender, message, is_sample=False, safe_text=SAFE)
     assert (delivery.text, delivery.blocked) == (message.text, False)
     assert sender.sent == [message]
 

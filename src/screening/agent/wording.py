@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from screening.agent.gates import effective_vehicle
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.settings import CONFIG_DIR, Settings
@@ -160,7 +161,10 @@ def format_readback(facts: dict[str, Any], state: CandidateState, today: date | 
 
 
 def first_name(state: CandidateState) -> str:
-    return state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
+    """What to call them, or "" when we don't know. A name with a curly brace in it is a pasted
+    template ("{nombre}"), and would read as a placeholder of ours, so it counts as unknown."""
+    name = state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
+    return "" if "{" in name or "}" in name else name
 
 
 def _name_part(state: CandidateState) -> str:
@@ -185,6 +189,33 @@ def nudge_text(
     elif w.has(f"{key}.open"):
         key = f"{key}.open"
     return w.text(key, state.language, state.country, **values)
+
+
+def rejection_notice(state: CandidateState, settings: Settings, fix: str | None = None) -> str:
+    """What the candidate hears once a recruiter has confirmed they're not eligible. ``fix`` is
+    what they could put right, "licence", "vehicle" or "insurance"; without it, no reason goes.
+    Greets them by first name only, and by none when that takes it over ``reply_max_chars``."""
+    w = Wording.default()
+    lang, country = state.language, state.country
+    first = first_name(state).split()[:1]
+    values = {"name": f", {first[0]}" if first else "",
+              "contact": settings.rejection_contact_email}  # fmt: skip
+    if fix == "licence":
+        vehicle = effective_vehicle(state, settings)
+        assert vehicle is not None, "a licence only fails for a vehicle we know"
+        rule = settings.licence_rules[country][vehicle]
+        covers: list[str] = [*rule.classes]
+        if rule.b_with_years is not None:
+            covers.append(w.text("licence_b_with_years", lang, country, years=rule.b_with_years))
+        *most, last = covers
+        joiner = f" {w.label('joiners', 'or', lang, country)} "
+        values["classes"] = joiner.join([", ".join(most), last] if most else [last])
+        values["vehicle"] = w.label("licence_for", vehicle, lang, country)
+    key = f"rejection_notice.{fix}" if fix else "rejection_notice"
+    text = w.text(key, lang, country, **values)
+    if len(text) > settings.reply_max_chars:
+        text = w.text(key, lang, country, **values | {"name": ""})
+    return text
 
 
 def safe_text(state: CandidateState) -> str:

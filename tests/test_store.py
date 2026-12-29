@@ -300,6 +300,58 @@ def test_the_name_search_migration_fills_in_existing_candidates(tmp_path: Path, 
     engine.dispose()
 
 
+def test_the_sign_off_migration_marks_samples_and_dates_the_last_status_change(
+    tmp_path: Path, settings
+):
+    url = f"sqlite:///{tmp_path / 'seeded.db'}"
+    _alembic(url, "upgrade", "e58b3c7d9a04")  # the schema before sign-off
+    engine = make_engine(settings, url)
+    inserts = [
+        "INSERT INTO candidate (id, phone, phone_hash, country, language, status, flags, state,"
+        " created_at, updated_at) VALUES"
+        " (1, 'a', 'h', 'ES', 'es', 'not_eligible', '[]', '{}', '2027-01-13', '2027-01-13'),"
+        " (2, 'b', 'h', 'ES', 'es', 'in_progress', '[]', '{}', '2027-01-14', '2027-01-14')",
+        "INSERT INTO message (candidate_id, direction, body, status, sent_via, media_count,"
+        " created_at) VALUES (1, 'out', 'hola', 'recorded', 'sample', 0, '2027-01-13'),"
+        " (2, 'out', 'hola', 'sent', 'twilio', 0, '2027-01-14')",
+        "INSERT INTO event (candidate_id, actor, kind, detail, created_at)"
+        " VALUES (1, 'agent', 'status_changed', '{}', '2027-01-15')",
+    ]
+    with engine.begin() as connection:
+        for sql in inserts:
+            connection.execute(text(sql))
+    _alembic(url, "upgrade", "head")
+    with engine.connect() as connection:
+        sql = "SELECT is_sample, waiting_since FROM candidate ORDER BY id"
+        rows = connection.execute(text(sql)).all()
+    assert [tuple(r) for r in rows] == [(1, "2027-01-15"), (0, "2027-01-14")]
+    engine.dispose()
+
+
+def test_the_sign_off_migration_is_not_undone_once_there_are_decisions(tmp_path: Path, settings):
+    """Without them every rejected candidate would look like a draft nobody has told."""
+    url = f"sqlite:///{tmp_path / 'decided.db'}"
+    _alembic(url, "upgrade", "head")
+    engine = make_engine(settings, url)
+    inserts = [
+        "INSERT INTO candidate (id, phone, phone_hash, country, language, status, flags, state,"
+        " created_at, updated_at, waiting_since, is_sample) VALUES (1, 'a', 'h', 'ES', 'es',"
+        " 'not_eligible', '[]', '{}', '2027-01-13', '2027-01-13', '2027-01-13', 0)",
+        "INSERT INTO sign_off (candidate_id, round, decision, decided_by, decided_at, old_status,"
+        " new_status, answers, notice) VALUES (1, 1, 'confirmed', 'ana', '2027-01-13',"
+        " 'not_eligible', 'not_eligible', '{}', 'sent')",
+    ]
+    with engine.begin() as connection:
+        for sql in inserts:
+            connection.execute(text(sql))
+    with pytest.raises(AssertionError, match="holds recruiter decisions"):
+        _alembic(url, "downgrade", "e58b3c7d9a04")
+    with engine.connect() as connection:
+        sql = "SELECT count(*) FROM sign_off JOIN candidate ON is_sample = 0"
+        assert connection.execute(text(sql)).scalar() == 1
+    engine.dispose()
+
+
 def test_migrations_run_on_a_database_with_a_conversation_in_it(tmp_path: Path, settings):
     """Rebuilding a table drops the old one, which SQLite refuses while a trace points at a
     message and foreign keys are on."""

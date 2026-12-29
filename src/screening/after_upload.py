@@ -90,6 +90,7 @@ class _Ready:
     outbound: Outbound
     in_window: bool
     safe_text: str
+    is_sample: bool
 
 
 def _prepare(
@@ -125,7 +126,7 @@ def _prepare(
         else:  # the times would be old by the time they answer, so they get them then
             outbound = Outbound(to=phone, text=nudge_text(f"template.{TEMPLATE}", state),
                                 template=TEMPLATE, category=UTILITY)  # fmt: skip
-        ready = _Ready(outbound, in_window, safe_text(state))
+        ready = _Ready(outbound, in_window, safe_text(state), row.is_sample)
         state.progress.asked_after_message = store.newest_message_id(session, candidate_id)
         mark_asked(state, step)
         store.save_state(session, row, state, settings, clock)
@@ -141,7 +142,8 @@ async def _send(
 ) -> str:
     sender = senders.pick(ready.outbound, ready.in_window)
     assert sender is not None, "a template always has a sender"
-    delivery = await send_safely(sender, ready.outbound, safe_text=ready.safe_text)
+    delivery = await send_safely(sender, ready.outbound, is_sample=ready.is_sample,
+                                 safe_text=ready.safe_text)  # fmt: skip
     outcome = "failed" if delivery.result.status == "failed" else "sent"
     try:
         with session_scope(engine) as session:

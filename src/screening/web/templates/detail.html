@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ candidate.full_name or "Candidate" }}{% endblock %}
 {% block content %}
-<p><a href="/">&larr; All candidates</a></p>
+<div id="candidate">
+<p><a href="/">&larr; All candidates</a> · <a href="/review">To review</a></p>
 <hgroup>
   <h1>{{ candidate.full_name or "Name not given" }}</h1>
   <p>
@@ -10,6 +11,8 @@
     {%- if candidate.ready_by %}, ready by {{ candidate.ready_by | date_label }}{% endif %}
   </p>
 </hgroup>
+
+{% if review or problem %}{% include "_sign_off.html" %}{% endif %}
 
 <div class="grid">
   <article>
@@ -85,6 +88,7 @@
         {% if m.direction == "out" %}
           · {{ m.sent_via | sent_via_label }}
           {% if m.status == "failed" %}· <span class="badge failed">Not sent</span>{% endif %}
+          {% if m.status == "unknown" %}· <span class="badge unknown">Not known if it arrived</span>{% endif %}
           {% if m.template %}
           · <span class="badge simulated">{{ "Simulated" if m.status == "simulated" else "Template" }}: {{ m.template | humanise }}</span>
           {% if m.cost_usd is not none %}· ${{ "%.2f" % m.cost_usd }}{% endif %}
@@ -99,4 +103,5 @@
   <p class="muted">No messages yet.</p>
   {% endif %}
 </section>
+</div>
 {% endblock %}

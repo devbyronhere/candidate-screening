@@ -327,6 +327,47 @@ template.resume_application:
 template.resume_application.open:
   es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
   en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
+# Sent only after a recruiter confirms someone isn't eligible (docs/decisions/human-sign-off-on-outcomes.md).
+# The same words inside the 24 hour window and as the template after it, so the recruiter reads
+# exactly what goes out. No question in it, so an "ok" back can't answer one. Every version says how
+# to reach a person and ask for a second look. A lawyer should check these before real use.
+#
+# This one gives no reason: age, right to work, incomplete answers, or several reasons at once.
+rejection_notice:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  en: "Hi{name}. A recruiter has reviewed your application, and you're not eligible to be a delivery rider at Grupo Sazón at this time. Thank you for your time. For questions or a second look, a person will answer at {contact}."
+# These say what to fix. {classes} comes from licence_rules in config/, for their vehicle and country.
+rejection_notice.licence:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas un carnet de {vehicle} ({classes}). Si lo consigues, escríbenos y la miraremos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas una licencia para {vehicle} ({classes}). Si la consigues, escríbenos y la revisamos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: you need a {vehicle} licence ({classes}). If you get one, message us and we'll look again. For questions or a second look, a person will answer at {contact}."
+rejection_notice.vehicle:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas ciclomotor, moto o coche. Si consigues uno, escríbenos y la miraremos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas moto, motoneta o carro. Si consigues uno, escríbenos y la revisamos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: you need a motorbike, moped or car. If you get one, message us and we'll look again. For questions or a second look, a person will answer at {contact}."
+rejection_notice.insurance:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas un seguro que cubra los repartos. Si lo consigues, escríbenos y la miraremos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas un seguro que cubra las entregas. Si lo consigues, escríbenos y la revisamos otra vez. Para dudas o una segunda revisión, una persona te atiende en {contact}."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: you need insurance that covers deliveries. If you get it, message us and we'll look again. For questions or a second look, a person will answer at {contact}."
+# The vehicle inside "un carnet de ... (A1, A2 o A)".
+licence_for:
+  moped: {es: "ciclomotor", es-MX: "motoneta", en: "moped"}
+  motorbike: {es: "moto", en: "motorbike"}
+  car: {es: "coche", es-MX: "carro", en: "car"}
+# The last of the classes where a B only counts once held for long enough (a motorbike in Spain).
+licence_b_with_years:
+  es: "B con {years} años"
+  en: "B held for {years} years"
+# When they write back after that notice. It said we'd look again, so the first line goes once and a
+# recruiter really is told. The second answers a question, such as "why?", which the chat can't.
+after_notice.look_again:
+  es: "Gracias por escribirnos. Un reclutador volverá a mirar tu solicitud."
+  es-MX: "Gracias por escribirnos. Un reclutador va a revisar tu solicitud otra vez."
+  en: "Thanks for writing. A recruiter will look at your application again."
+after_notice.contact:
+  es: "Si tienes dudas sobre la decisión, escribe a {contact} y te responderá una persona."
+  en: "If you have questions about the decision, write to {contact} and a person will reply."
 template.upload_reminder:
   es: "Hola{name}, ya casi está: solo falta que subas tus documentos para hablar con un reclutador de Grupo Sazón. Es un minuto: {upload_link}"
   en: "Hi{name}, you're almost there: just upload your documents to speak to a Grupo Sazón recruiter. It takes a minute: {upload_link}"

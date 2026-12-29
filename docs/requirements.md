@@ -33,7 +33,7 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 | Save conversations and data | [models.py](../src/screening/models.py), [store/](../src/screening/store/) | [test_store](../tests/test_store.py) | Built |
 | Post-conversation summary | [agent/summary.py](../src/screening/agent/summary.py), written by code after every turn | [test_store](../tests/test_store.py), [test_web](../tests/test_web.py). The evals don't check it | Built |
 | Graceful failures, no crashes | [llm/caller.py](../src/screening/llm/caller.py), [stall_retry.py](../src/screening/stall_retry.py) | [test_caller](../tests/test_caller.py), [test_stall_retry](../tests/test_stall_retry.py), [junk input](../evals/scenarios/junk-emoji-voice-note.yaml), [model failure](../evals/scenarios/model-failure-and-fallback.yaml) | Built |
-| Recruiter tool | [web/pages.py](../src/screening/web/pages.py) | [test_web](../tests/test_web.py): login, list, filters, summary, transcript. Its scenario file can't run yet | Built, with no sign-off button yet |
+| Recruiter tool | [web/pages.py](../src/screening/web/pages.py), [sign_off.py](../src/screening/sign_off.py) | [test_web](../tests/test_web.py): login, list, filters, summary, transcript. [test_sign_off](../tests/test_sign_off.py): confirm and overturn a draft. Its scenario file can't run yet | Built |
 
 ## Bonus features
 | Bonus | Built in | Proved by | Status |

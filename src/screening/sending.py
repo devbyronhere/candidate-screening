@@ -5,6 +5,8 @@
                                              RecordingSender in tests and evals
     after it, a template   ──► SimulatedTemplateSender while ``simulated_templates`` is on
 
+    a made-up sample candidate ──► nobody, whichever was picked. ``send_safely`` stops there
+
 Which one is used is decided from our own clock, not Twilio's, so a test clock jump routes a
 nudge to the simulated sender exactly as a real day would.
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Literal, Protocol
 
 from screening.settings import Settings
@@ -23,7 +26,18 @@ log = logging.getLogger(__name__)
 # How our templates write a placeholder. Nothing we send has a reason to look like this.
 _UNFILLED_RE = re.compile(r"\{[a-z_]{1,40}\}")
 
-SendStatus = Literal["sent", "simulated", "recorded", "failed"]
+
+def has_gap(text: str) -> bool:
+    """Whether a message still has a placeholder nothing filled in."""
+    return _UNFILLED_RE.search(text) is not None
+
+
+# "unknown": the connection dropped halfway, so it may have gone. Only a sign-off tells it apart
+# from "failed", since only a rejection is worth a person checking.
+SendStatus = Literal["sent", "simulated", "recorded", "sample", "failed", "unknown"]
+
+# The status and ``sent_via`` of a message to a made-up candidate: stored, never sent.
+SAMPLE: Literal["sample"] = "sample"
 
 
 @dataclass(frozen=True)
@@ -52,6 +66,36 @@ class SendResult:
     cost_usd: float | None = None
     provider_id: str | None = None
     error: str | None = None
+
+
+# Errors from before a request left us, by type name.
+_NEVER_LEFT = frozenset({"ConnectError", "ConnectTimeout", "PoolTimeout"})
+_SERVER_ERROR_RE = re.compile(r"twilio_5\d\d")  # its own error codes have five digits
+
+
+def may_have_gone(result: SendResult) -> bool:
+    """Whether a failed send could still have reached the candidate. Twilio refusing it is a clear
+    no, and so is never connecting. A connection that dropped while we waited for the answer, or a
+    server error, isn't: Twilio may have taken the message."""
+    error = result.error or ""
+    if result.status != "failed" or error in _NEVER_LEFT:
+        return False
+    return not error.startswith("twilio_") or _SERVER_ERROR_RE.fullmatch(error) is not None
+
+
+@dataclass(frozen=True)
+class LoggedMessage:
+    """A message we sent, as the provider's own log has it."""
+
+    body: str
+    status: str
+    created_at: datetime
+
+
+class MessageLog(Protocol):
+    """The provider's record of what it took from us, which outlives a send that was cut off."""
+
+    async def sent_to(self, to: str) -> list[LoggedMessage]: ...
 
 
 class Sender(Protocol):
@@ -99,8 +143,13 @@ class Delivery:
     blocked: bool = False  # the message had an unfilled placeholder, so ``safe_text`` went
 
 
-async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> Delivery:
+async def send_safely(
+    sender: Sender, message: Outbound, *, is_sample: bool, safe_text: str
+) -> Delivery:
     """The one way out to a candidate.
+
+    ``is_sample`` is the candidate's own mark: a made-up number could belong to someone, so for
+    them no sender is called at all.
 
     A message that still has an unfilled placeholder is a bug, and must never be seen: the
     pre-written ``safe_text`` goes instead, without its buttons. A send error becomes a failed
@@ -110,6 +159,9 @@ async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> D
     if blocked:
         log.error("a message had an unfilled placeholder, safe wording sent: %s", blocked.group())
         message = replace(message, text=safe_text, buttons=())
+    if is_sample:
+        result = SendResult(status=SAMPLE, sent_via=SAMPLE)
+        return Delivery(message.text, result, blocked=blocked is not None)
     try:
         result = await sender.send(message)
     except Exception as exc:
@@ -123,6 +175,7 @@ class Senders:
 
     text: Sender
     template: Sender
+    log: MessageLog | None = None  # None when no WhatsApp account is connected
 
     def pick(self, message: Outbound, window_open: bool) -> Sender | None:
         """None means the message can't go: free text after the window has closed."""

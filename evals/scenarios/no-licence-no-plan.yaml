@@ -124,7 +124,7 @@ branches:
         expect:
           sent_as: session_message
           tags: [rejection_notice, human_contact]
-          judge: "Says 'not eligible at this time' kindly, gives a human contact, one or two sentences. No reasons that sound final for life."
+          judge: "Says 'not eligible at this time' kindly, says a motorbike licence is what's missing and that we'll look again once they have it, gives a human contact, under 300 characters. No reasons that sound final for life."
     expect:
       outcome: {confirmed_by_recruiter: true, candidate_told: true}
       sent:
@@ -136,11 +136,11 @@ branches:
         event: {type: recruiter_confirms_rejection}
         expect:
           sent_as: template
-          template: rejection_notice
+          template: rejection_notice_licence
     expect:
       outcome: {confirmed_by_recruiter: true, candidate_told: true}
       sent:
-        templates: [rejection_notice]
+        templates: [rejection_notice_licence]
   - id: never-confirmed
     turns:
       - id: r1

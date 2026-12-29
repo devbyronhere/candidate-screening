@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 
 NOT_BUILT: dict[str, str] = {
     "upload_link": "runs have no public address, so a recruiter sends the link",
-    "rejection_notice": "recruiter sign-off isn't built",
-    "human_contact": "recruiter sign-off isn't built",
+    "rejection_notice": "the runner can't sign off a draft; tests/test_sign_off.py covers it",
+    "human_contact": "the runner can't sign off a draft; tests/test_sign_off.py covers it",
     "location_request_button": "Twilio has no location request button",
 }
 

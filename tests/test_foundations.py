@@ -74,7 +74,8 @@ def test_country_from_phone(settings, phone, country):
     [("ES", "moped", "AM", None, True), ("ES", "motorbike", "B", None, None),
      ("ES", "motorbike", "B", 3, True), ("ES", "motorbike", "B", 2, False),
      ("ES", "car", "A2", None, False), ("MX", "car", "A", None, True),
-     ("MX", "moped", "A1", None, True)],
+     ("MX", "car", "A2", None, True), ("MX", "car", "A1", None, False),
+     ("MX", "motorbike", "A", None, False), ("MX", "moped", "A1", None, True)],
 )  # fmt: skip
 def test_licence_rules(settings, country, vehicle, licence, years, covers):
     assert licence_covers(country, vehicle, licence, years, settings) is covers

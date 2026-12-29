@@ -50,7 +50,7 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 - Migrations: `uv run alembic upgrade head`, `uv run alembic check`; new one with `uv run alembic revision --autogenerate -m "<what>"`
 - Evals (replay, offline): `uv run pytest evals`; one file with `-k <scenario>`
 - Evals live (real Claude calls, costs money, never in CI): `uv run pytest evals --live -k <scenario>`; add `--record-cassettes` to save them for replay, `--export-samples` to write samples/
-- Sample data: `uv run screening-seed` (six made-up candidates, empty database only, needs `PHONE_HASH_KEY`)
+- Sample data: `uv run screening-seed` (seven made-up candidates, empty database only, needs `PHONE_HASH_KEY`)
 - Run: `uv run screening-serve` (migrations, then the portal, webhook, scheduler and catch-up on port 8000). Needs `SESSION_SECRET` and `PHONE_HASH_KEY` (any long random values locally); with no Twilio account it's a portal-only run. Sandbox and Railway setup: [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md)
 
 Coding rules and how each is checked: [docs/coding-rules.md](docs/coding-rules.md).

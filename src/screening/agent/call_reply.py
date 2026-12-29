@@ -24,7 +24,7 @@ from screening.agent.state import CandidateState
 from screening.agent.wording import Wording, format_date, format_slot
 from screening.settings import Settings
 from screening.text import fold
-from screening.vocab import WEEKDAYS, Language
+from screening.vocab import WEEKDAYS, Language, Status
 
 BOOKING = "booking"
 _LANGUAGES: tuple[Language, ...] = ("es", "en")  # they may have switched since the list went
@@ -41,14 +41,20 @@ class CallReply:
 
 def list_is_open(state: CandidateState, asked: str | None) -> bool:
     """Whether this message can pick a time: it answers the list, or they turned the list down
-    earlier and may have changed their mind."""
+    earlier and may have changed their mind. A recruiter may have turned them down since the list
+    went, and then a "2" books nothing."""
     p = state.progress
     return (
-        bool(p.call_slots_offered)
+        not _turned_down(state)
+        and bool(p.call_slots_offered)
         and p.call_slot is None
         and not p.opted_out
         and (asked == BOOKING or BOOKING in p.gave_up)
     )
+
+
+def _turned_down(state: CandidateState) -> bool:
+    return state.status in (Status.NOT_NOW, Status.NOT_ELIGIBLE)
 
 
 def call_context(state: CandidateState, asked: str | None) -> dict[str, Any] | None:
@@ -83,6 +89,8 @@ def read_call_reply(
     """None when the message isn't about the call."""
     model = ex.booking
     if state.progress.call_slot is not None:
+        if _turned_down(state):  # nobody arranges another time for them
+            return None
         return _about_the_booked_call(state, text, model, asked, today, settings)
     if not list_is_open(state, asked):
         return None

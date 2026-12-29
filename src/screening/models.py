@@ -55,6 +55,7 @@ class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
     phone_hash: str = Field(max_length=64, index=True)  # what logs and traces carry
+    is_sample: bool = Field(default=False)  # made up by screening-seed, so never messaged
     country: str = Field(max_length=2, index=True)
     language: str = Field(max_length=2)
     status: str = Field(max_length=16, index=True)
@@ -71,8 +72,41 @@ class Candidate(SQLModel, table=True):
     flags: list[str] = _json()
     state: dict[str, Any] = _json()
     last_inbound_at: datetime | None = _time(nullable=True)
+    # When the status last changed, or a changed answer sent them back to a recruiter: how long a
+    # review has been waiting counts from here.
+    waiting_since: datetime = _time()
     created_at: datetime = _time()
     updated_at: datetime = _time(index=True)
+
+
+SIGN_OFF_NOTE_MAX_LENGTH = 300
+
+
+class SignOff(SQLModel, table=True):
+    """One decision a recruiter made about a candidate
+    (docs/decisions/human-sign-off-on-outcomes.md). Round 1 is the not eligible draft; each later
+    round is a changed answer that sent them back. One row per round is what stops two recruiters,
+    or a double click, from deciding twice."""
+
+    __tablename__ = "sign_off"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+    __table_args__ = (sa.UniqueConstraint("candidate_id", "round"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id")
+    round: int
+    decision: str = Field(max_length=16)  # "confirmed" (not eligible), "overturned" or "kept"
+    decided_by: str = Field(max_length=64)  # a recruiter username, which allows 64
+    decided_at: datetime = _time()
+    old_status: str = Field(max_length=16)
+    new_status: str = Field(max_length=16)
+    reason: str | None = Field(default=None, max_length=32)  # why they were, or are, not eligible
+    answers: dict[str, Any] = _json()  # what the outcome rested on, to show what changes later
+    note: str | None = Field(default=None, max_length=SIGN_OFF_NOTE_MAX_LENGTH)
+    # What happened to the candidate's notice: "none" (not confirmed), "off", "opted_out", or how
+    # the send went. "sending" is saved before the send, and stays if it was cut off, so we don't
+    # know whether it arrived. That one and a "failed" one can be sent again, or become "contacted"
+    # when a recruiter told them. Who did what, and when, is in the event log.
+    notice: str = Field(max_length=16)
 
 
 BUTTON_ID_MAX_LENGTH = 48  # a tapped button's id, as Twilio's ButtonPayload sends it back

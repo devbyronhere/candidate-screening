@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+{% with tab = "all" %}{% include "_tabs.html" %}{% endwith %}
 <h1>Candidates</h1>
 {# Works without JavaScript as a plain GET form; with HTMX only the table is swapped. #}
 <form class="filters" method="get" action="/"
