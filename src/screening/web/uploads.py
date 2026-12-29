@@ -190,6 +190,7 @@ def _page(
     texts = _texts(upload.state)
     if (chat := chat_url(upload.candidate)) is not None:  # it stands in for WhatsApp
         context["whatsapp_url"] = chat
+        texts["privacy"] = w.text("privacy_chat", language, country)
         texts["done_back"] = w.text("done.back_chat", language, country)
         if not upload.state.progress.opted_out:
             texts["done_text"] = w.text("done.text_chat", language, country)
