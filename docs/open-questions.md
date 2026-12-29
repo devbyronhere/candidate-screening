@@ -13,7 +13,7 @@
 - [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
 - [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
 
-**Gate item 9 is met (29 Dec):** 121 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md).
+**Gate item 9 is met (29 Dec):** 121 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md). **To record again:** `happy-path-spain-moped` in English. Its old recording had a Spanish sentence in an English reply, and its new one asked two questions in one message, so neither was kept and 120 runs replay.
 
 **Two calls to make** (two questions in one message, an answer that changes after the outcome, and how the silence nudge opens were decided on 29 Dec):
 

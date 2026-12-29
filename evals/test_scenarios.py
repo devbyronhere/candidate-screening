@@ -32,22 +32,6 @@ from screening.settings import load_settings
 # entry can't outlive the fix. Never add a run here to hide a harness bug.
 KNOWN_FINDINGS: dict[str, str] = {}
 
-# Recordings made before Byron's decisions of 29 Dec changed who writes a message: code now sends
-# wording the model used to, so the recording holds a call that's never made. Skipped by name until
-# they're recorded again, then the entry goes. Never add a run here because it fails.
-_NOT_UNDERSTOOD = "code now writes the re-ask after an answer we can't use"
-NEEDS_RECORDING_AGAIN: dict[str, str] = {
-    f"{scenario}/main/{variant}": reason
-    for scenario, variants, reason in [
-        ("foreign-number-lives-in-madrid", ("base", "es-MX", "en", "typos"),
-         "code now writes the first question after a country switch"),
-        ("invalid-answer-twice", ("base", "es-MX", "en", "typos"), _NOT_UNDERSTOOD),
-        ("unknown-place-then-pin", ("base", "es-MX", "en", "typos"), _NOT_UNDERSTOOD),
-        ("junk-emoji-voice-note", ("base",), _NOT_UNDERSTOOD),
-    ]
-    for variant in variants
-}  # fmt: skip
-
 
 def _params() -> list[object]:
     return [
@@ -84,8 +68,6 @@ async def test_scenario(run: Run, tmp_path: Path, request: pytest.FixtureRequest
     path = cassette_path(run)
     if not path.exists():
         pytest.skip("no cassette recorded yet (record with --live --record-cassettes)")
-    if run.id in NEEDS_RECORDING_AGAIN:
-        pytest.skip("needs recording again: " + NEEDS_RECORDING_AGAIN[run.id])
     cassette = load_cassette(path, run)
     await _play_and_check(run, ReplayGateway(cassette), cassette.source, tmp_path, request)
 
@@ -93,10 +75,7 @@ async def test_scenario(run: Run, tmp_path: Path, request: pytest.FixtureRequest
 def test_enough_runs_have_a_cassette() -> None:
     """A run with no cassette is skipped, so without a floor the suite could go green on nothing.
     Raise ``eval_min_replayed_runs`` with every recording round."""
-    replayed = [
-        r.id for r in all_runs()
-        if not r.blockers and cassette_path(r).exists() and r.id not in NEEDS_RECORDING_AGAIN
-    ]  # fmt: skip
+    replayed = [r.id for r in all_runs() if not r.blockers and cassette_path(r).exists()]
     floor = load_settings().eval_min_replayed_runs
     assert len(replayed) >= floor, f"{len(replayed)} runs can replay, the floor is {floor}"
 
