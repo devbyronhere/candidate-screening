@@ -979,10 +979,12 @@ def pending_step(state: CandidateState, settings: Settings, today: date) -> Step
 
 
 def _after_outcome(state: CandidateState, settings: Settings) -> Step:
-    if state.status in (Status.QUALIFIED, Status.VERIFIED):
-        # Booking, optional questions and the keep-me question follow the upload (journey order);
-        # until the upload page exists we wait here, resending the link if they write.
+    if state.status is Status.QUALIFIED:
+        # Everything else follows the upload (journey order), so we wait here and send the link
+        # again if they write.
         return Step(id="upload", kind="waiting", upload_link=True)
+    if state.status is Status.VERIFIED:
+        return Step(id="booking", kind="waiting")
     p = state.progress
     if (state.fields.keep_me is None or p.keep_me_pending) and "keep_me" not in p.gave_up:
         facts = {"retention_months": settings.retention_months}

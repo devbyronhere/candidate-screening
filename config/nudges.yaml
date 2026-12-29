@@ -22,7 +22,8 @@ outside_window_nudges:
 reprompt_enabled_by_stage:
   value:
     required_questions: {in_window: true, outside_window: true}
-  reason: Chase a candidate who stopped halfway through the required questions, inside and after the window. Upload and booking stages join when those steps are built.
+    uploads: {in_window: true, outside_window: true}  # after the window at upload_reminder_hours
+  reason: Chase whoever stopped somewhere that keeps them from a call. A stage left out is never chased, like the keep-me question, where silence means no.
   decision: docs/decisions/journey-order-booking-and-reprompts.md
 
 recap_after_silence_minutes:

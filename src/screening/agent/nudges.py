@@ -19,7 +19,7 @@ from typing import Literal
 
 from screening.agent.state import CandidateState
 from screening.settings import Settings
-from screening.vocab import Status
+from screening.vocab import UTILITY, Status
 
 Phase = Literal["in_window", "outside_window"]
 
@@ -43,14 +43,13 @@ def window_open(last_inbound_at: datetime | None, now: datetime, settings: Setti
 
 def stage(state: CandidateState) -> str | None:
     """Which stage of the journey the candidate stopped at, for ``reprompt_enabled_by_stage``.
-
-    Only the required questions exist so far. Uploads, booking and optional questions come with
-    their steps; until then a candidate with an outcome is never chased.
-    """
+    None is never chased: they're done, or it isn't their turn."""
     if state.progress.opted_out:
         return None
     if state.status is Status.IN_PROGRESS:
         return "required_questions"
+    if state.status is Status.QUALIFIED and state.progress.upload_link_sent:
+        return "uploads"  # with no link to use, there's nothing to chase them for
     return None
 
 
@@ -83,7 +82,14 @@ def plan_nudges(
                 due = closes - timedelta(minutes=rule.before_close_minutes)
             if max(last_inbound_at, replied_at or last_inbound_at) < due < closes:
                 planned.append(PlannedNudge(rule.id, "in_window", due))
-    if rules.outside_window:
+    if rules.outside_window and current == "uploads":
+        for hours in settings.upload_reminder_hours:
+            due = last_inbound_at + timedelta(hours=hours)
+            planned.append(
+                PlannedNudge(f"upload_{hours:g}h", "outside_window", due, "upload_reminder",
+                             UTILITY)
+            )  # fmt: skip
+    elif rules.outside_window:
         for rule in settings.outside_window_nudges:
             due = closes + timedelta(minutes=rule.after_close_minutes)
             planned.append(

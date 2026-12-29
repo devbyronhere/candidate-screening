@@ -82,6 +82,10 @@ CONFIRM_STEPS: dict[str, str] = {
     "confirm": "readback",
 }
 
+# Never worded by the model: these messages carry call times, which have to be exactly the ones that
+# are free, so there's nothing to gain from a rewrite and a wrong time to lose.
+PRE_WRITTEN_STEPS = frozenset({"booking"})
+
 # Fixed choices per step, as option ids. Labels per language live in config/messages.yaml.
 YES_NO = ["yes", "no"]
 STORE_CHOICE = ["store_all", "store_choose"]

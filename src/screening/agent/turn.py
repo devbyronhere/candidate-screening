@@ -41,7 +41,7 @@ from screening.agent.machine import (
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
-from screening.agent.steps import Step
+from screening.agent.steps import PRE_WRITTEN_STEPS, Step
 from screening.agent.wording import (
     Wording,
     button_labels,
@@ -187,7 +187,7 @@ async def _run(
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
     parts = reply_parts(step, new_state, settings)
-    opening = _opening_line(new_state, step, inbound, upload_link)
+    opening = _opening_line(new_state, step, inbound)
     # Consent to keep their details is always the agreed wording, so code puts it after the reply.
     consent = f"\n{parts['keep_me']}" if "keep_me" in parts else ""
     # The limit is for the message as they get it, so what code adds counts and the model gets
@@ -202,7 +202,7 @@ async def _run(
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
-    pre_written = goodbye or draft or max_chars <= 0
+    pre_written = goodbye or draft or max_chars <= 0 or step.id in PRE_WRITTEN_STEPS
     request = _reply_request(
         new_state,
         step,
@@ -314,28 +314,18 @@ def on_its_own(key: str, state: CandidateState) -> str:
     return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
 
 
-def _opening_line(
-    state: CandidateState, step: Step, inbound: Inbound, upload_link: str | None
-) -> str:
+def _opening_line(state: CandidateState, step: Step, inbound: Inbound) -> str:
     """What code says before the reply when part of the message was taken out or can't be read, so
     it's said every time, whatever the model writes. Empty for an ordinary message."""
     if was_redacted(inbound.text):
-        return _id_boundary_text(state, step, upload_link)
+        # Pre-written, so it's said every time and never asks for the number. Only someone who
+        # qualified gets the link itself, which follows in the reply: until then we have no reason
+        # to hold their documents.
+        key = "id_boundary.link" if step.upload_link else "id_boundary.no_link"
+        return Wording.default().text(key, state.language, state.country)
     if inbound.media_count:
         return Wording.default().text(f"media.{inbound.attachment}", state.language, state.country)
     return ""
-
-
-def _id_boundary_text(state: CandidateState, step: Step, upload_link: str | None) -> str:
-    """The line that opens the reply when they typed an ID number: not here, documents go through
-    the secure link. Pre-written, so it's said every time and never asks for the number. With no
-    link to give yet it says one comes later, rather than sending an empty one."""
-    wording = Wording.default()
-    if upload_link and not step.upload_link:
-        return wording.text(
-            "id_boundary.link", state.language, state.country, upload_link=upload_link
-        )
-    return wording.text("id_boundary.no_link", state.language, state.country)
 
 
 def _start_holding(

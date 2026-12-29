@@ -43,7 +43,7 @@ from screening.llm.prompts import PROMPT_VERSION
 from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
-from screening.store import due
+from screening.store import due, uploads
 from screening.vocab import MediaKind
 
 log = logging.getLogger(__name__)
@@ -214,6 +214,9 @@ async def _run_locked(
             await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, text, senders,
                                    clock)  # fmt: skip
 
+        with session_scope(engine) as session:
+            link = uploads.link_for(session, loaded.candidate_id, settings, clock)
+        link_url = uploads.link_url(link, settings) if link else None
         result = await run_turn(
             loaded.state,
             loaded.inbound,
@@ -221,6 +224,7 @@ async def _run_locked(
             gateway,
             settings,
             clock,
+            upload_link=link_url,
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             on_slow=None if retry_item_id is not None else on_slow,
         )
@@ -228,6 +232,10 @@ async def _run_locked(
         text = result.text
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
+        if link and link_url and link_url in text:
+            # Before the send, so the link works the moment they read it.
+            with session_scope(engine) as session:
+                uploads.keep_link(session, link, settings, clock)
         sent: Delivery | None = None
         if retry_item_id is None or not result.stalled:
             # The window is open: they just wrote, or the retry checked it.

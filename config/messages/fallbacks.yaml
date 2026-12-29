@@ -16,11 +16,12 @@ holding:
   en: "One second…"
 
 # Opens the reply when the candidate typed an ID number, which was taken out before it was stored
-# (docs/decisions/whatsapp-boundary.md). The second one is for when there's no upload link to give.
+# (docs/decisions/whatsapp-boundary.md). The first one is for someone who qualified: the message
+# after it has the link. The second is for everyone else, who has no link yet.
 id_boundary.link:
-  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos van solo por este enlace seguro: {upload_link}"
-  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos van solo por esta liga segura: {upload_link}"
-  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents only go through this secure link: {upload_link}"
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos van solo por el enlace seguro."
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos van solo por la liga segura."
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents only go through the secure link."
 id_boundary.no_link:
   es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos irán por un enlace seguro, más adelante."
   es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos irán por una liga segura, más adelante."
@@ -206,6 +207,10 @@ upload.no_link:
   es: "Ya tenemos tus respuestas. Un reclutador te mandará un enlace seguro para subir tus documentos."
   es-MX: "Ya tenemos tus respuestas. Un reclutador te mandará una liga segura para subir tus documentos."
   en: "We have your answers. A recruiter will send you a secure link to upload your documents."
+# Sent once their photos are in and no call time can be offered.
+booking:
+  es: "¡Gracias! Ya tenemos tus documentos. Un reclutador te escribirá para acordar la llamada."
+  en: "Thanks! We have your documents. A recruiter will message you to arrange the call."
 # Consent, so the wording is the agreed one (docs/decisions/talent-pool-keep-me-question.md) and the
 # model never writes it: how long, what for, that STOP works, and that it changes nothing here.
 # The Yes and No buttons stand in for "Reply YES or NO".
@@ -244,6 +249,13 @@ template.resume_application:
 template.resume_application.open:
   es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
   en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
+template.upload_reminder:
+  es: "Hola{name}, ya casi está: solo falta que subas tus documentos para hablar con un reclutador de Grupo Sazón. Es un minuto: {upload_link}"
+  en: "Hi{name}, you're almost there: just upload your documents to speak to a Grupo Sazón recruiter. It takes a minute: {upload_link}"
+# They uploaded after the window closed, so the times can only be listed once they write back.
+template.book_call:
+  es: "Hola{name}, ya tenemos tus documentos. Escríbeme por aquí y buscamos hora para tu llamada con un reclutador de Grupo Sazón."
+  en: "Hi{name}, we have your documents. Message me here and we'll find a time for your call with a Grupo Sazón recruiter."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."

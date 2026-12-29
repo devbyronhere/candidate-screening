@@ -15,6 +15,8 @@ when it no longer applies:
     window_closed  a free nudge whose window has closed; free text can't go any more
     overtaken      a later free nudge is due too (the app was down), so only that one goes
 
+An uploads_done row carries the chat on after the last photo (``screening.after_upload``).
+
 A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
 model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
 next tick that has one.
@@ -26,13 +28,14 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.engine import Engine
 
 from screening import stall_retry
+from screening.after_upload import carry_on
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import pending_step
 from screening.agent.nudges import Phase, still_wanted, window_open
@@ -50,7 +53,7 @@ from screening.sending import (
 )
 from screening.settings import Settings
 from screening.store import candidates as store
-from screening.store import due
+from screening.store import due, uploads
 from screening.twilio_api import TwilioClient, TwilioSender
 
 log = logging.getLogger(__name__)
@@ -110,10 +113,13 @@ async def _run_item(
                 return None
             kind, candidate_id = item.kind, item.candidate_id
             phone = _phone(session, candidate_id)
-        if kind not in (due.NUDGE, due.STALL_RETRY):
+        if kind not in (due.NUDGE, due.STALL_RETRY, due.UPLOADS_DONE):
             return _finish(engine, item_id, clock, now, "unknown_kind")
         if phone is None:
             return _finish(engine, item_id, clock, now, "no_candidate")
+        if kind == due.UPLOADS_DONE:
+            done = await carry_on(engine, item_id, settings, clock, senders)
+            return TickOutcome(item_id, kind, candidate_id, done) if done else None
         if kind == due.STALL_RETRY:
             if gateway is None:
                 return None  # left for a tick that can call the model
@@ -173,16 +179,23 @@ async def _send_nudge(
 
         today = local_date(clock, settings.country_timezones[state.country])
         pending = pending_step(state, settings, today)
-        if phase == "in_window":
-            outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state, pending))
-        else:
-            template = payload["template"]
-            text = nudge_text(f"template.{template}", state, pending)
-            outbound = Outbound(to=row.phone, text=text, template=template,
-                                category=payload["category"])  # fmt: skip
+        key = f"nudge.{rule_id}" if phase == "in_window" else f"template.{payload['template']}"
+        text = nudge_text(key, state, pending)
+        link = None
+        if "{upload_link}" in text:
+            link = uploads.link_for(session, item.candidate_id, settings, clock)
+            if link is None:
+                return skip("no_upload_link")
+            text = text.replace("{upload_link}", uploads.link_url(link, settings))
+        outbound = Outbound(to=row.phone, text=text)
+        if phase == "outside_window":
+            outbound = replace(outbound, template=payload["template"],
+                               category=payload["category"])  # fmt: skip
         sender = senders.pick(outbound, still_open)
         if sender is None:
             return skip("window_closed")
+        if link is not None:
+            uploads.keep_link(session, link, settings, clock)
 
         delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
         store.record_delivery(session, row, delivery, clock, outbound.template)
