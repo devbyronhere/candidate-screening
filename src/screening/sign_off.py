@@ -1,15 +1,17 @@
 """A recruiter decides on a not eligible draft, or again when the candidate changed an answer since.
-No HTTP here: the portal calls ``confirm``, ``overturn`` and ``keep``
-(docs/decisions/human-sign-off-on-outcomes.md).
+No HTTP here: the portal calls these (docs/decisions/human-sign-off-on-outcomes.md).
 
-    confirm  ──► save the decision  commit ──► send the notice ──► save how it went  commit
-    overturn ──► save the decision and the new status  commit, nothing sent
-    keep     ──► save that it was looked at again      commit, nothing sent
+    confirm        ──► save the decision  commit ──► send the notice ──► save how it went  commit
+    overturn       ──► save the decision and the new status  commit, nothing sent
+    keep           ──► save that it was looked at again      commit, nothing sent
+    retry_notice   ──► save who tried again  commit ──► send ──► save how it went  commit
+    mark_contacted ──► save that a recruiter told them       commit, nothing sent
 
-``confirm`` is the only way a rejection notice goes out: one candidate, one recruiter's click, on a
-page that showed them the exact text. The decision is saved before the send, so a failed send never
-loses it and a second click finds it and sends nothing. The candidate's phone lock is held
-throughout, so a turn can't write its older copy of the state over a decision.
+``confirm``, and ``retry_notice`` when that send failed, are the only ways a rejection notice goes
+out: one candidate, one recruiter's click, on a page that showed them the exact text. The decision
+is saved before the send, so a failed send never loses it and a second click finds it and sends
+nothing. The candidate's phone lock is held throughout, so a turn can't write its older copy of the
+state over a decision.
 
 A decision made on an old page is refused: if the candidate wrote since, their answers were
 updated, or the notice would now differ from the one shown, the recruiter looks again first.
@@ -20,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -72,6 +74,8 @@ Result = Literal[
     "unread_message",  # their last message is waiting for a retry, and could be a STOP
     "notice_changed",  # it would go another way, or say something else, than the page said
     "reason_needed",
+    "already_retried",  # someone else tried the failed notice again, or told them
+    "decision_replaced",  # the failed notice belongs to a decision that no longer stands
 ]
 
 
@@ -112,28 +116,90 @@ def open_review(
 ) -> Review | None:
     """The review waiting on this candidate, or None."""
     assert row.id is not None
-    if not sign_offs.waiting_among(session, [row.id]):
+    if not sign_offs.needs_decision(session, row.id):
         return None
     state = CandidateState.model_validate(row.state)
-    today = local_date(clock, settings.country_timezones[state.country])
-    # The chat asks about insurance twice before it takes a no. After the outcome nobody asks again,
-    # so a no given then is their answer rather than a missing one.
-    state.progress.insurance_reasked = True
-    answers = gates.decide_outcome(state, settings, today)
+    answers = _outcome_now(state, settings, clock)
     again = sign_offs.has_decided(session, row.id)
     reasons = answers.reasons if again else state.reasons or [r for r in [state.reason] if r]
     notice = None
     if reasons or not again:
-        # A draft can hold a reason that a later answer has made untrue. Never tell them that one.
-        reason = reasons[0] if len(reasons) == 1 and reasons == answers.reasons else None
-        notice = _plan_notice(row, state, reason, settings, clock.now())
+        notice = _plan_notice(row, state, reasons, answers.reasons, settings, clock.now())
     moves = tuple(s for s in OVERTURN_TO if not again or s != row.status)
     return Review(again, reasons, answers.ready_by, notice, moves)
 
 
+def _outcome_now(state: CandidateState, settings: Settings, clock: Clock) -> gates.Outcome:
+    """What their answers come to today."""
+    today = local_date(clock, settings.country_timezones[state.country])
+    # The chat asks about insurance twice before it takes a no. After the outcome nobody asks again,
+    # so a no given then is their answer rather than a missing one.
+    asked = state.model_copy(deep=True)
+    asked.progress.insurance_reasked = True
+    return gates.decide_outcome(asked, settings, today)
+
+
+@dataclass(frozen=True)
+class Try:
+    """A recruiter's go at telling someone after the notice failed."""
+
+    by: str
+    at: datetime
+    status: str  # as in ``SignOff.notice``
+
+
+def tries(session: Session, candidate_id: int) -> dict[int, list[Try]]:
+    """Every try after a failed notice, by decision."""
+    found: dict[int, list[Try]] = {}
+    for event in sign_offs.notice_events(session, candidate_id):
+        made = found.setdefault(event.detail.get("decision", 0), [])
+        if event.kind == sign_offs.NOTICE_RETRIED:
+            made.append(Try(event.actor, event.created_at, "sending"))
+        elif event.kind == sign_offs.NOTICE_CONTACTED:
+            made.append(Try(event.actor, event.created_at, "contacted"))
+        elif made:  # how that try went; with none before it, it's the first send
+            made[-1] = replace(made[-1], status=event.detail["status"])
+    return found
+
+
+@dataclass(frozen=True)
+class Untold:
+    """A decision that stands, whose notice failed: what trying again would send now."""
+
+    decision_id: int
+    tries: int
+    notice: Notice
+
+    @property
+    def token(self) -> str:
+        """The page carries this, so a second click never repeats a try that failed too."""
+        return f"{self.decision_id}-{self.tries}"
+
+
+def open_retry(session: Session, row: Candidate, settings: Settings, clock: Clock) -> Untold | None:
+    """The failed notice waiting on this candidate, or None. A changed answer comes first: the
+    new decision settles what they're told."""
+    assert row.id is not None
+    decision = sign_offs.untold(session, row.id)
+    if decision is None or sign_offs.needs_decision(session, row.id):
+        return None
+    assert decision.id is not None
+    state = CandidateState.model_validate(row.state)
+    current = _outcome_now(state, settings, clock).reasons
+    notice = _plan_notice(row, state, state.reasons, current, settings, clock.now())
+    return Untold(decision.id, len(tries(session, row.id).get(decision.id, [])), notice)
+
+
 def _plan_notice(
-    row: Candidate, state: CandidateState, reason: Reason | None, settings: Settings, now: datetime
+    row: Candidate,
+    state: CandidateState,
+    reasons: list[Reason],
+    current: list[Reason],
+    settings: Settings,
+    now: datetime,
 ) -> Notice:
+    # A later answer can have made the reason untrue (``current``). Never tell them that one.
+    reason = reasons[0] if len(reasons) == 1 and reasons == current else None
     kind = FIXABLE.get(reason) if reason else None
     text = rejection_notice(state, settings, kind)
     # One template per wording, since Meta approves each text on its own.
@@ -204,16 +270,107 @@ async def confirm(
             assert decision.id is not None
             decision_id = decision.id
             _set_outcome(state, Status.NOT_ELIGIBLE, review.reasons, None)
-            if notice.sends and state.progress.keep_me_pending:
-                # The keep-me question was our last message, and now the notice is. An "ok" to
-                # the notice isn't consent, so a typed reply no longer answers that question.
-                state.last_step = "done"
+            if notice.sends:
+                _close_keep_me(state)
             store.save_state(session, row, state, settings, clock, actor=recruiter)
             store.log_event(session, clock, recruiter, "draft_confirmed", candidate_id,
                             {"reason": decision.reason, "notice": notice.route})  # fmt: skip
         if notice.sends:
             await _send(engine, candidate_id, decision_id, state, notice, senders, clock)
     return "done"
+
+
+async def retry_notice(
+    engine: Engine,
+    candidate_id: int,
+    *,
+    recruiter: str,
+    seen: Seen,
+    shown_try: str,
+    shown_notice: str,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+) -> Result:
+    """Send a failed notice again, as it would go now. The decision stays as it was. Only ever a
+    recruiter's click: nothing retries a notice on its own."""
+    async with phone_lock(_phone(engine, candidate_id)):
+        with session_scope(engine) as session:
+            row = store.get_candidate(session, candidate_id)
+            untold = _checked_retry(session, row, recruiter, shown_try, settings, clock)
+            if not isinstance(untold, Untold):
+                return untold
+            stale = _stale_page(session, row, seen)
+            if stale is not None:
+                return stale
+            notice = untold.notice
+            if not notice.sends or notice.fingerprint != shown_notice:
+                return "notice_changed"
+            if not sign_offs.claim_failed_notice(session, untold.decision_id, "sending"):
+                return "already_retried"
+            state = CandidateState.model_validate(row.state)
+            _close_keep_me(state)
+            store.save_state(session, row, state, settings, clock, actor=recruiter)
+            store.log_event(session, clock, recruiter, sign_offs.NOTICE_RETRIED, candidate_id,
+                            {"decision": untold.decision_id, "notice": notice.route})  # fmt: skip
+        await _send(engine, candidate_id, untold.decision_id, state, notice, senders, clock)
+    return "done"
+
+
+async def mark_contacted(
+    engine: Engine,
+    candidate_id: int,
+    *,
+    recruiter: str,
+    shown_try: str,
+    settings: Settings,
+    clock: Clock,
+) -> Result:
+    """The recruiter told them another way, so the failed notice is settled. Sends nothing."""
+    async with phone_lock(_phone(engine, candidate_id)):
+        with session_scope(engine) as session:
+            row = store.get_candidate(session, candidate_id)
+            untold = _checked_retry(session, row, recruiter, shown_try, settings, clock)
+            if not isinstance(untold, Untold):
+                return untold
+            if not sign_offs.claim_failed_notice(session, untold.decision_id, "contacted"):
+                return "already_retried"
+            store.log_event(session, clock, recruiter, sign_offs.NOTICE_CONTACTED, candidate_id,
+                            {"decision": untold.decision_id})  # fmt: skip
+    return "done"
+
+
+def _checked_retry(
+    session: Session,
+    row: Candidate,
+    recruiter: str,
+    shown_try: str,
+    settings: Settings,
+    clock: Clock,
+) -> Untold | Result:
+    """The failed notice the page showed, or why it can't be settled now. A repeat of the
+    recruiter's own click counts as done."""
+    assert row.id is not None
+    untold = open_retry(session, row, settings, clock)
+    if untold is not None and untold.token == shown_try:
+        return untold
+    standing = [d for d in sign_offs.history(session, row.id) if d.decision != "kept"]
+    if not standing:
+        return "not_a_draft"
+    decision_id = standing[-1].id
+    assert decision_id is not None
+    replaced = shown_try.partition("-")[0] != str(decision_id)
+    if replaced or sign_offs.needs_decision(session, row.id):
+        return "decision_replaced"
+    made = tries(session, row.id).get(decision_id, [])
+    return "done" if made and made[-1].by == recruiter else "already_retried"
+
+
+def _close_keep_me(state: CandidateState) -> None:
+    """The keep-me question was our last message, and now the notice is. An "ok" to the notice
+    isn't consent, so a typed reply no longer answers that question."""
+    if state.progress.keep_me_pending:
+        state.last_step = "done"
 
 
 async def _send(
@@ -241,8 +398,10 @@ async def _send(
         row = store.get_candidate(session, candidate_id)
         store.record_delivery(session, row, delivery, clock, outbound.template)
         sign_offs.set_notice(session, decision_id, status)
-        store.log_event(session, clock, "portal", "rejection_notice", candidate_id,
-                        {"status": status, "error": delivery.result.error})  # fmt: skip
+        store.log_event(
+            session, clock, "portal", sign_offs.NOTICE_SENT, candidate_id,
+            {"decision": decision_id, "status": status, "error": delivery.result.error},
+        )  # fmt: skip
 
 
 async def overturn(
@@ -376,6 +535,12 @@ def _checked(
             return "not_a_draft"
         same = (made.decision, made.decided_by) == (decision, recruiter)
         return "done" if same else "already_decided"
+    return _stale_page(session, row, seen) or review
+
+
+def _stale_page(session: Session, row: Candidate, seen: Seen) -> Result | None:
+    """Why the recruiter has to look at the candidate again before anything goes, if they do."""
+    assert row.id is not None
     now = seen_now(session, row)
     if now.message_id != seen.message_id:
         return "wrote_since"
@@ -383,4 +548,4 @@ def _checked(
         return "answers_updated"
     if due.pending_stall_retries(session, row.id):
         return "unread_message"
-    return review
+    return None

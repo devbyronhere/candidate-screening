@@ -1,8 +1,9 @@
 """Candidates waiting for a recruiter, and the decisions made on them
 (docs/decisions/human-sign-off-on-outcomes.md).
 
-Two kinds wait: a not eligible draft nobody has decided on, and someone a recruiter did decide on
-who changed an answer since. Each decision is one ``sign_off`` row, numbered by ``round``."""
+Three kinds wait: a not eligible draft nobody has decided on, someone a recruiter did decide on who
+changed an answer since, and someone whose notice failed, so they haven't been told. Each decision
+is one ``sign_off`` row, numbered by ``round``."""
 
 from __future__ import annotations
 
@@ -11,11 +12,18 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, func, select
 
 from screening.agent.machine import OUTCOME_CHANGED_FLAG
-from screening.models import Candidate, Message, SignOff
+from screening.models import Candidate, Event, Message, SignOff
 from screening.vocab import Status
+
+# Event kinds about a notice: a send's result, a recruiter pressing Try again, and a recruiter
+# saying they told the candidate themselves.
+NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED = (
+    "rejection_notice", "notice_retried", "notice_contacted")  # fmt: skip
+NOTICE_EVENTS = (NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED)
 
 
 def has_decided(session: Session, candidate_id: int) -> bool:
@@ -56,13 +64,68 @@ def set_notice(session: Session, decision_id: int, notice: str) -> None:
     session.exec(sa.update(SignOff).where(col(SignOff.id) == decision_id).values(notice=notice))
 
 
-def _is_waiting() -> Any:
+def claim_failed_notice(session: Session, decision_id: int, notice: str) -> bool:
+    """Move a failed notice on, or return False if someone else already has. The condition is in
+    the update itself, so it holds even without the phone lock."""
+    claimed = session.exec(
+        sa.update(SignOff)
+        .where(col(SignOff.id) == decision_id, col(SignOff.notice) == "failed")
+        .values(notice=notice)
+    )
+    return claimed.rowcount == 1
+
+
+def untold(session: Session, candidate_id: int) -> SignOff | None:
+    """The standing not eligible decision whose notice failed, so the candidate doesn't know.
+    Keeping a decision doesn't replace it, a new one does."""
+    replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
+    if replacing and replacing[-1].notice == "failed":
+        return replacing[-1]
+    return None
+
+
+def notice_events(session: Session, candidate_id: int) -> list[Event]:
+    """What was tried to tell this candidate, oldest first."""
+    query = select(Event).where(
+        Event.candidate_id == candidate_id, col(Event.kind).in_(NOTICE_EVENTS)
+    )
+    return list(session.exec(query.order_by(col(Event.id))).all())
+
+
+def _is_untold() -> Any:
+    later = aliased(SignOff)
+    replaced = (
+        select(later.id)
+        .where(
+            later.candidate_id == SignOff.candidate_id,
+            col(later.round) > col(SignOff.round),
+            later.decision != "kept",
+        )
+        .exists()
+    )
+    return (
+        select(SignOff.id)
+        .where(SignOff.candidate_id == Candidate.id, SignOff.notice == "failed", ~replaced)
+        .exists()
+    )
+
+
+def _needs_decision() -> Any:
     decided = select(SignOff.id).where(SignOff.candidate_id == Candidate.id).exists()
     changed = sa.cast(col(Candidate.flags), sa.String).contains(
         f'"{OUTCOME_CHANGED_FLAG}"', autoescape=True
     )
     draft = col(Candidate.status) == Status.NOT_ELIGIBLE.value
     return sa.or_(sa.and_(draft, ~decided), sa.and_(decided, changed))
+
+
+def _is_waiting() -> Any:
+    return sa.or_(_needs_decision(), _is_untold())
+
+
+def needs_decision(session: Session, candidate_id: int) -> bool:
+    query = select(Candidate.id).where(Candidate.id == candidate_id, _needs_decision())
+    return session.exec(query).first() is not None
 
 
 def waiting(session: Session, limit: int) -> list[Candidate]:

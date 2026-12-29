@@ -58,6 +58,7 @@ table.candidates .flag { white-space: normal; }
 .sign-off .problem { padding: 0.6rem 0.9rem; border-radius: 0.4rem; background: #fff3cd; color: #5c4400; }
 .sign-off.overturned { border-left-color: #2f6fb5; }
 .sign-off .choices { display: grid; grid-template-columns: 1fr; gap: 1.5rem; font-size: 0.9rem; }
+.sign-off .key-data + .choices, .sign-off .problem + .choices { margin-top: 1.25rem; }
 .sign-off .choices textarea { font-size: 0.9rem; margin-bottom: 0.5rem; }
 .sign-off .choices fieldset { margin-bottom: 0.5rem; }
 .sign-off .choices form { display: flex; flex-direction: column; margin: 0; }

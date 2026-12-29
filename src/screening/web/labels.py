@@ -38,6 +38,7 @@ NOTICE_LABELS: dict[str, str] = {
     "off": "Not told: rejection notices are switched off",
     "opted_out": "Not told: they said STOP",
     "none": "Nothing was sent",
+    "contacted": "Told by a recruiter, outside this app",
 }
 
 LANGUAGE_LABELS: dict[str, str] = {"es": "Spanish", "en": "English"}

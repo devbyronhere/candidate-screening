@@ -14,7 +14,38 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
 {%- elif made.round == 1 %}Draft overturned
 {%- else %}Decision changed{% endif %}
 {%- endmacro %}
-{% macro decision_details(made) -%}
+{# The exact text, the reason line, and how it will go. The same for a first send and a retry. #}
+{% macro notice_preview(notice) -%}
+{% if notice.sends %}
+      <p>They'll get exactly this:</p>
+      <blockquote class="preview" lang="{{ candidate.language }}">{{ notice.text }}</blockquote>
+      {% if not notice.gives_reason %}
+      <p class="no-reason"><strong>The reason isn't in this message.</strong> We only say it when it's one thing they can fix: licence, vehicle or insurance.</p>
+      {% endif %}
+      {% endif %}
+      <p class="muted">
+        {%- if notice.route == "message" %}
+        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
+        {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
+        {%- elif notice.route == "template" %}
+        <span class="badge simulated">Simulated template</span>
+        Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % notice.cost_usd }}. It's logged here, not delivered.
+        {%- elif notice.route == "opted_out" %}
+        They said STOP, so nothing will be sent.
+        {%- else %}
+        Rejection notices are switched off, so nothing will be sent.
+        {%- endif %}
+        {%- if candidate.is_sample and notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
+      </p>
+{%- endmacro %}
+{% macro notice_result(status) -%}
+{% if status == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told.
+      {%- elif status == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
+      {%- else %}{{ status | notice_label }}
+      {%- endif %}
+{%- endmacro %}
+{% macro decision_details(item) -%}
+{% set made = item.row %}
 <dl class="key-data">
     {% if made.round == 1 %}
     <dt>Drafted as</dt><dd>Not eligible, {{ made.reason | humanise | lower }}</dd>
@@ -29,12 +60,11 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
     {% endif %}
     {% if made.note %}<dt>Why</dt><dd>{{ made.note }}</dd>{% endif %}
     <dt>Candidate</dt>
-    <dd>
-      {%- if made.notice == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told. Contact them yourself.
-      {%- elif made.notice == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
-      {%- else %}{{ made.notice | notice_label }}
-      {%- endif %}
-    </dd>
+    <dd>{{ notice_result(made.notice) }}</dd>
+    {% for t in item.tries %}
+    <dt>{{ "Told them" if t.status == "contacted" else "Tried again" }}</dt>
+    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed again{% elif t.status == "sending" %}, result not known{% elif t.status != "contacted" %}. {{ t.status | notice_label }}{% endif %}</dd>
+    {% endfor %}
   </dl>
 {%- endmacro %}
 {% set moved = review and review.decision and review.decision.row.new_status != "not_eligible" %}
@@ -78,27 +108,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
     <form {{ form_attributes("confirm") }}>
       <h2>{{ "Not eligible" if review.open.again else "Confirm" }}</h2>
       {% if review.open.again %}<p><strong>Why:</strong> {{ review.reasons | map("humanise") | join(", ") }}.</p>{% endif %}
-      {% if review.notice.sends %}
-      <p>They'll get exactly this:</p>
-      <blockquote class="preview" lang="{{ candidate.language }}">{{ review.notice.text }}</blockquote>
-      {% if not review.notice.gives_reason %}
-      <p class="no-reason"><strong>The reason isn't in this message.</strong> We only say it when it's one thing they can fix: licence, vehicle or insurance.</p>
-      {% endif %}
-      {% endif %}
-      <p class="muted">
-        {%- if review.notice.route == "message" %}
-        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
-        {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
-        {%- elif review.notice.route == "template" %}
-        <span class="badge simulated">Simulated template</span>
-        Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % review.notice.cost_usd }}. It's logged here, not delivered.
-        {%- elif review.notice.route == "opted_out" %}
-        They said STOP, so nothing will be sent.
-        {%- else %}
-        Rejection notices are switched off, so nothing will be sent.
-        {%- endif %}
-        {%- if candidate.is_sample and review.notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
-      </p>
+      {{ notice_preview(review.notice) }}
       {{ hidden_fields() }}
       <input type="hidden" name="shown_notice" value="{{ review.notice.fingerprint }}">
       <button type="submit" class="confirm">{{ "Confirm and send" if review.notice.sends else "Confirm" }}</button>
@@ -125,8 +135,29 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
     <strong>{{ decision_title(made) }}</strong>
     <span class="muted">{{ review.decision.by }}, {{ review.decision.at }}</span>
   </header>
-  {{ decision_details(made) }}
+  {{ decision_details(review.decision) }}
   {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript.</p>{% endif %}
+  {% if review.untold %}
+  <div class="choices">
+    <form {{ form_attributes("retry-notice") }}>
+      <h2>{{ "Try again" if review.untold.notice.sends else "It can't be sent again" }}</h2>
+      {{ notice_preview(review.untold.notice) }}
+      {% if review.untold.notice.sends %}
+      {{ hidden_fields() }}
+      <input type="hidden" name="shown_try" value="{{ review.untold.token }}">
+      <input type="hidden" name="shown_notice" value="{{ review.untold.notice.fingerprint }}">
+      <button type="submit">Try again</button>
+      {% endif %}
+    </form>
+    <form {{ form_attributes("contacted") }}>
+      <h2>Or tell them yourself</h2>
+      <p>Call or write to them another way, then mark it here. Until then they stay in To review.</p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="shown_try" value="{{ review.untold.token }}">
+      <button type="submit" class="secondary">I've told them</button>
+    </form>
+  </div>
+  {% endif %}
   {% if next_draft %}<p class="next"><a href="/candidates/{{ next_draft.id }}">Next to review: {{ next_draft.full_name or "Name not given" }} &rarr;</a></p>{% endif %}
 {% endif %}
 {% if review and review.earlier %}
@@ -134,7 +165,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
     <h2>Earlier decisions</h2>
     {% for item in review.earlier | reverse %}
     <p><strong>{{ decision_title(item.row) }}</strong> <span class="muted">{{ item.by }}, {{ item.at }}</span></p>
-    {{ decision_details(item.row) }}
+    {{ decision_details(item) }}
     {% endfor %}
   </section>
 {% endif %}

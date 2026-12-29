@@ -104,6 +104,8 @@ class SignOff(SQLModel, table=True):
     note: str | None = Field(default=None, max_length=SIGN_OFF_NOTE_MAX_LENGTH)
     # What happened to the candidate's notice: "none" (not confirmed), "off", "opted_out", or how
     # the send went. "sending" is saved before the send, so one that never finished can be seen.
+    # A "failed" one can be sent again, or become "contacted" when a recruiter told them. Who tried
+    # and when is in the event log.
     notice: str = Field(max_length=16)
 
 

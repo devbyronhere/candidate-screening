@@ -1,5 +1,6 @@
-"""A recruiter's decisions in the portal: the To review list, and Confirm, Overturn and Keep on a
-candidate's page (docs/decisions/human-sign-off-on-outcomes.md).
+"""A recruiter's decisions in the portal: the To review list, and on a candidate's page Confirm,
+Overturn and Keep, plus Try again and I've told them for a notice that failed
+(docs/decisions/human-sign-off-on-outcomes.md).
 
 The buttons are plain form posts that answer with a redirect back to the candidate, so reloading
 the page never repeats a decision. HTMX follows the same redirect and swaps the page's content.
@@ -39,7 +40,9 @@ PROBLEMS: dict[str, str] = {
     "unread_message": "The agent hasn't been able to read their last message yet and will try "
     "again. Wait a few minutes, then decide.",
     "notice_changed": "The message, or how it goes out, changed after you opened this page. "
-    "Check it below, then confirm.",
+    "Check it below first.",
+    "already_retried": "Someone else already dealt with this message. What happened is below.",
+    "decision_replaced": "This candidate has changed since, so that message no longer applies.",
     "reason_needed": "Fill in the reason, up to "
     f"{SIGN_OFF_NOTE_MAX_LENGTH} characters, and pick a status if you're moving them.",
 }
@@ -53,38 +56,63 @@ def review_context(session: Session, portal: Portal, row: Candidate) -> dict[str
     review = sign_off.open_review(session, row, portal.settings, portal.clock)
     if review is None and not made:
         return None
-    past = [_shown_decision(portal, row, decision) for decision in made]
+    tries = sign_off.tries(session, row.id)
+    past = [_shown_decision(portal, row, d, tries.get(d.id or 0, [])) for d in made]
     # While a review is open every decision is in the past; otherwise the last one is on top.
-    context: dict[str, Any] = {"open": None, "decision": None, "earlier": past}
+    context: dict[str, Any] = {
+        "open": None,
+        "decision": None,
+        "earlier": past,
+        "untold": None,
+        "recorded_only": portal.senders.text.name == "recorded",
+        "seen": sign_off.seen_now(session, row),
+    }
     if review is None:
+        untold = sign_off.open_retry(session, row, portal.settings, portal.clock)
         return context | {
+            "untold": untold,
+            "window_closes": _window_closes(portal, row, untold.notice if untold else None),
             "decision": past[-1],
             "earlier": past[:-1],
             "wrote_since": row.last_inbound_at is not None
             and row.last_inbound_at > made[-1].decided_at,
         }
-    seen = sign_off.seen_now(session, row)
-    notice = review.notice
     return context | {
         "open": review,
         **_waiting(portal, row),
         "changes": _changes(row, made),
         "reasons": [r.value for r in review.reasons],
-        "notice": notice,
-        "window_closes": portal.local_time(notice.window_closes_at, row.country) if notice else "",
-        "recorded_only": portal.senders.text.name == "recorded",
-        "seen": seen,
+        "notice": review.notice,
+        "window_closes": _window_closes(portal, row, review.notice),
         "moves": {s.value: STATUS_LABELS[s] for s in review.moves},
         "note_max": SIGN_OFF_NOTE_MAX_LENGTH,
     }
 
 
-def _shown_decision(portal: Portal, row: Candidate, made: SignOff) -> dict[str, Any]:
-    by = portal.authenticator.recruiter(made.decided_by)
+def _window_closes(portal: Portal, row: Candidate, notice: sign_off.Notice | None) -> str:
+    return portal.local_time(notice.window_closes_at, row.country) if notice else ""
+
+
+def _name(portal: Portal, username: str) -> str:
+    recruiter = portal.authenticator.recruiter(username)
+    return recruiter.name if recruiter is not None else username
+
+
+def _shown_decision(
+    portal: Portal, row: Candidate, made: SignOff, tries: list[sign_off.Try]
+) -> dict[str, Any]:
     return {
         "row": made,
-        "by": by.name if by is not None else made.decided_by,
+        "by": _name(portal, made.decided_by),
         "at": portal.local_time(made.decided_at, row.country),
+        "tries": [
+            {
+                "by": _name(portal, t.by),
+                "at": portal.local_time(t.at, row.country),
+                "status": t.status,
+            }
+            for t in tries
+        ],
     }
 
 
@@ -110,9 +138,15 @@ def review_list(request: Request, portal: PortalDep) -> Response:
         for row in sign_offs.waiting(session, limit):
             assert row.id is not None
             made = sign_offs.history(session, row.id)
-            changes = _changes(row, made)
+            again = bool(made) and sign_offs.needs_decision(session, row.id)
             items.append(
-                {"row": row, "again": bool(made), "changes": changes, **_waiting(portal, row)}
+                {
+                    "row": row,
+                    "again": again,
+                    "changes": _changes(row, made) if again else [],
+                    "untold": sign_offs.untold(session, row.id) is not None,
+                    **_waiting(portal, row),
+                }
             )
         context = {
             "waiting": items,
@@ -162,6 +196,36 @@ async def confirm(
         portal.engine, candidate_id, recruiter=_username(request), seen=seen,
         shown_notice=shown_notice, senders=portal.senders, settings=portal.settings,
         clock=portal.clock,
+    )  # fmt: skip
+    return _back(candidate_id, result)
+
+
+@router.post("/candidates/{candidate_id:int}/retry-notice")
+async def retry_notice(
+    request: Request,
+    portal: PortalDep,
+    candidate_id: int,
+    seen: SeenDep,
+    shown_try: Annotated[str, Form()],
+    shown_notice: Annotated[str, Form()],
+) -> Response:
+    _require_candidate(portal, candidate_id)
+    result = await sign_off.retry_notice(
+        portal.engine, candidate_id, recruiter=_username(request), seen=seen, shown_try=shown_try,
+        shown_notice=shown_notice, senders=portal.senders, settings=portal.settings,
+        clock=portal.clock,
+    )  # fmt: skip
+    return _back(candidate_id, result)
+
+
+@router.post("/candidates/{candidate_id:int}/contacted")
+async def contacted(
+    request: Request, portal: PortalDep, candidate_id: int, shown_try: Annotated[str, Form()]
+) -> Response:
+    _require_candidate(portal, candidate_id)
+    result = await sign_off.mark_contacted(
+        portal.engine, candidate_id, recruiter=_username(request), shown_try=shown_try,
+        settings=portal.settings, clock=portal.clock,
     )  # fmt: skip
     return _back(candidate_id, result)
 

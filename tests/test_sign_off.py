@@ -63,6 +63,18 @@ class FailingSender:
         return SendResult(status="failed", sent_via=self.name, error="twilio_63016")
 
 
+class FlakySender(RecordingSender):
+    """Fails until told not to, and leaves time for a second click."""
+
+    failing = True
+
+    async def send(self, message: Outbound) -> SendResult:
+        await asyncio.sleep(0.05)
+        if self.failing:
+            return SendResult(status="failed", sent_via=self.name, error="twilio_63016")
+        return await super().send(message)
+
+
 class SlowSender(RecordingSender):
     """Leaves time for a second click while the first send is still going."""
 
@@ -81,7 +93,7 @@ class Desk:
             overrides={"text_sender": "recorded", "recruiters": recruiters, **overrides}
         )
         self.clock = FixedClock(T0)
-        self.text = text or SlowSender()
+        self.text: Any = text or SlowSender()
         self.templates = SimulatedTemplateSender(self.settings)
         self.senders = Senders(text=self.text, template=self.templates)
         self.app = create_app(self.settings, engine, self.clock, session_secret=SECRET,
@@ -132,7 +144,7 @@ class Desk:
     def form(self, **values: Any) -> dict[str, Any]:
         """The form as the page shows it now."""
         page = self.page()
-        names = "seen_message|seen_answers|shown_notice"
+        names = "seen_message|seen_answers|shown_notice|shown_try"
         hidden = dict(re.findall(rf'name="({names})" value="([^"]+)"', page))
         assert "seen_message" in hidden
         return {"csrf_token": token_from(page), **hidden, **values}
@@ -153,6 +165,13 @@ class Desk:
     def history(self) -> list[SignOff]:
         with Session(self.engine) as session:
             return sign_offs.history(session, self.id)
+
+    def set_notice(self, notice: str) -> None:
+        with session_scope(self.engine) as session:
+            made = sign_offs.latest(session, self.id)
+            assert made is not None
+            assert made.id is not None
+            sign_offs.set_notice(session, made.id, notice)
 
     def waiting(self) -> bool:
         with Session(self.engine) as session:
@@ -283,14 +302,231 @@ def test_a_failed_send_keeps_the_decision_and_shows(engine, recruiters):  # noqa
     assert len(desk.outbound()) == 1
 
 
-def test_a_send_cut_off_by_a_restart_says_it_is_not_known(desk):
+def test_a_send_cut_off_by_a_restart_says_it_is_not_known_and_offers_no_retry(desk):
+    """It may have arrived."""
     desk.post("confirm", desk.form())
-    with session_scope(desk.engine) as session:
-        made = sign_offs.latest(session, desk.id)
-        assert made is not None
-        assert made.id is not None
-        sign_offs.set_notice(session, made.id, "sending")
-    assert "The send was cut off" in desk.page()
+    desk.set_notice("failed")
+    form = desk.form()
+    desk.set_notice("sending")
+    page = desk.page()
+    assert "The send was cut off" in page
+    assert "/retry-notice" not in page
+    sent = len(desk.outbound())
+    desk.post("retry-notice", form)
+    desk.post("contacted", form)
+    assert len(desk.outbound()) == sent
+    assert desk.decision().notice == "sending"
+    assert not desk.waiting()
+
+
+# A notice that failed
+
+
+@pytest.fixture
+def failed(engine, recruiters) -> Iterator[Desk]:  # noqa: F811
+    """Confirmed, and the notice failed. The next send works."""
+    desk = Desk(engine, recruiters, text=FlakySender())
+    with desk.client:
+        log_in(desk.client)
+        desk.post("confirm", desk.form())
+        assert desk.decision().notice == "failed"
+        desk.text.failing = False
+        yield desk
+
+
+def test_try_again_shows_the_text_sends_it_and_records_who(failed):
+    failed.clock.advance(timedelta(hours=1))
+    page = failed.page()
+    shown = re.search(r'<blockquote class="preview"[^>]*>(.*?)</blockquote>', page, re.DOTALL)
+    assert shown
+    assert "Goes as a normal WhatsApp message" in page
+    before = failed.decision()
+    after = failed.post("retry-notice", failed.form())
+    assert [m.text for m in failed.text.sent] == [html.unescape(shown.group(1))]
+    made = failed.decision()
+    assert made.notice == "recorded"
+    assert (made.decision, made.decided_by, made.decided_at, made.round) == (
+        before.decision, before.decided_by, before.decided_at, 1)  # fmt: skip
+    assert "Ana Admin, 13 Jan 2027, 12:00 CET. Message recorded, not sent" in after
+    [event] = failed.events("notice_retried")
+    assert event.actor == ADMIN
+    assert "/retry-notice" not in after
+
+
+def test_a_retry_after_the_window_is_a_labelled_simulated_template(failed):
+    form = failed.form()
+    failed.clock.advance(timedelta(hours=25))
+    # The page still said a normal message, so they look again first.
+    assert "The message, or how it goes out, changed" in failed.post("retry-notice", form)
+    assert "Simulated template" in failed.page()
+    failed.post("retry-notice", failed.form())
+    assert failed.text.sent == []
+    assert len(failed.templates.sent) == 1
+    assert failed.decision().notice == "simulated"
+
+
+def test_a_retry_that_fails_too_can_be_tried_again_but_never_by_the_same_click(failed):
+    failed.text.failing = True
+    form = failed.form()
+    url = f"/candidates/{failed.id}/retry-notice"
+    assert _click_together([(failed.client, url, form)] * 4) == [200] * 4
+    assert len(failed.events("notice_retried")) == 1
+    assert "failed again" in failed.page()
+    assert failed.waiting()
+    failed.text.failing = False
+    failed.post("retry-notice", failed.form())
+    assert failed.decision().notice == "recorded"
+
+
+def test_a_double_click_on_try_again_sends_one_message(failed):
+    url = f"/candidates/{failed.id}/retry-notice"
+    assert _click_together([(failed.client, url, failed.form())] * 4) == [200] * 4
+    assert len(failed.text.sent) == 1
+
+
+def test_two_recruiters_trying_again_send_one_message(failed):
+    other = TestClient(failed.app, base_url="https://testserver")
+    other.portal = failed.client.portal
+    log_in(other, RECRUITER, RECRUITER_PW)
+    form = failed.form()
+    token = token_from(other.get(f"/candidates/{failed.id}").text)
+    url = f"/candidates/{failed.id}/retry-notice"
+    _click_together([(failed.client, url, form), (other, url, form | {"csrf_token": token})])
+    assert len(failed.text.sent) == 1
+    [event] = failed.events("notice_retried")
+    late, late_token = (other, token) if event.actor == ADMIN else (failed.client, None)
+    page = late.post(url, data=form | ({"csrf_token": late_token} if late_token else {})).text
+    assert "Someone else already dealt with this message" in page
+
+
+def test_the_database_lets_only_one_retry_through(failed):
+    """Should two copies of the app ever run, the lock is not shared but the row is."""
+    made = failed.decision()
+    with session_scope(failed.engine) as session:
+        assert sign_offs.claim_failed_notice(session, made.id, "sending")
+        assert not sign_offs.claim_failed_notice(session, made.id, "sending")
+
+
+def test_no_retry_once_they_wrote_after_the_page_was_opened(failed):
+    form = failed.form()
+    failed.candidate_writes("¿Por qué?")
+    assert "They wrote after you opened this page" in failed.post("retry-notice", form)
+    assert failed.text.sent == []
+    assert failed.decision().notice == "failed"
+
+
+def test_no_retry_to_someone_who_said_stop(failed):
+    form = failed.form()
+    failed.candidate_writes("STOP")
+    with session_scope(failed.engine) as session:
+        state = store.load_state(session, failed.id)
+        state.progress.opted_out = True
+        row = store.get_candidate(session, failed.id)
+        store.save_state(session, row, state, failed.settings, failed.clock)
+    before = len(failed.outbound())
+    page = failed.page()
+    assert "They said STOP, so nothing will be sent." in page
+    assert ">Try again</button>" not in page
+    failed.post("retry-notice", form)
+    # Even with everything else on the form up to date.
+    with Session(failed.engine) as session:
+        row = store.get_candidate(session, failed.id)
+        seen = sign_off.seen_now(session, row)
+        untold = sign_off.open_retry(session, row, failed.settings, failed.clock)
+    assert untold is not None
+    failed.post("retry-notice", form | {
+        "seen_message": seen.message_id, "seen_answers": seen.answers,
+        "shown_try": untold.token, "shown_notice": untold.notice.fingerprint})  # fmt: skip
+    assert len(failed.outbound()) == before
+    assert failed.decision().notice == "failed"
+    assert failed.waiting()  # until a recruiter tells them another way
+
+
+def test_no_retry_with_notices_switched_off(failed, recruiters):  # noqa: F811
+    form = failed.form()
+    off = load_settings(overrides={"text_sender": "recorded", "recruiters": recruiters,
+                                   "send_rejection_notices": False})  # fmt: skip
+    app = create_app(off, failed.engine, failed.clock, session_secret=SECRET,
+                     senders=failed.senders)  # fmt: skip
+    client = portal_client(app)
+    log_in(client)
+    page = client.get(f"/candidates/{failed.id}").text
+    assert "switched off" in page
+    assert ">Try again</button>" not in page
+    client.post(f"/candidates/{failed.id}/retry-notice",
+                data=form | {"csrf_token": token_from(page)})  # fmt: skip
+    assert failed.text.sent == []
+    assert failed.decision().notice == "failed"
+
+
+def test_no_retry_once_a_newer_decision_replaced_it(failed):
+    form = failed.form()
+    failed.candidate_changes(licence_held=True, licence_class="A2")
+    # Their answers come first: no retry while a new decision is due.
+    assert "/retry-notice" not in failed.page()
+    row = failed.client.get("/review").text
+    assert "Not told" in row
+    assert "Changed their answers" in row
+    assert "no longer applies" in failed.post("retry-notice", form)
+    failed.post("overturn", failed.form(new_status="qualified", note=NOTE))
+    assert not failed.waiting()
+    assert "no longer applies" in failed.post("retry-notice", form)
+    assert "no longer applies" in failed.post("contacted", form)
+    assert failed.text.sent == []
+
+
+def test_keeping_the_decision_still_leaves_them_untold(failed):
+    """Keeping it isn't a new decision, so the notice is still owed, without the old reason."""
+    failed.candidate_changes(licence_held=True, licence_class="A2")
+    failed.post("keep", failed.form(note="Not valid until March"))
+    assert failed.waiting()
+    assert "The reason isn't in this message" in html.unescape(failed.page())
+    failed.post("retry-notice", failed.form())
+    assert "carnet de moto" not in failed.text.sent[-1].text
+    assert [d.notice for d in failed.history()] == ["recorded", "none"]
+    assert not failed.waiting()
+
+
+def test_a_failed_notice_stays_in_to_review_until_it_is_sent(failed):
+    row = failed.client.get("/review").text
+    assert "Not told" in row
+    assert "Marco Villegas Cruz" in row
+    assert 'count-badge">1<' in row
+    failed.post("retry-notice", failed.form())
+    assert "Nothing to review" in failed.client.get("/review").text
+
+
+def test_or_until_a_recruiter_says_they_told_them(failed):
+    before = len(failed.outbound())
+    after = failed.post("contacted", failed.form())
+    assert "Told by a recruiter" in after
+    assert "Ana Admin, 13 Jan 2027, 11:00 CET" in after
+    assert len(failed.outbound()) == before
+    assert failed.text.sent == []
+    [event] = failed.events("notice_contacted")
+    assert event.actor == ADMIN
+    assert not failed.waiting()
+
+
+def test_nothing_retries_a_failed_notice_on_its_own(failed):
+    for _ in range(40):
+        failed.clock.advance(timedelta(hours=6))
+        asyncio.run(
+            run_tick(failed.engine, failed.settings, failed.clock, failed.senders, FakeGateway())
+        )
+    assert failed.decision().notice == "failed"
+    assert failed.events("notice_retried") == []
+
+
+@pytest.mark.parametrize("action", ["retry-notice", "contacted"])
+def test_settling_a_failed_notice_needs_a_login_and_the_csrf_token(failed, action):
+    form = failed.form()
+    url = f"/candidates/{failed.id}/{action}"
+    assert portal_client(failed.app).post(url, data=form).status_code == 401
+    del form["csrf_token"]
+    assert failed.client.post(url, data=form).status_code == 403
+    assert failed.client.post("/candidates/9999/contacted", data=failed.form()).status_code == 404
+    assert failed.decision().notice == "failed"
 
 
 def test_an_ok_to_the_notice_is_not_consent_to_keep_their_details(desk):
@@ -664,9 +900,11 @@ def test_has_decided_is_what_the_agent_asks(desk):
 
 
 def test_no_other_code_can_send_a_rejection_notice():
-    """The wording is only read by ``sign_off``, and only the portal's Confirm calls ``confirm``."""
+    """The wording is only read by ``sign_off``, and only the portal's Confirm and Try again
+    buttons call what sends it."""
     src = REPO_ROOT / "src" / "screening"
-    calls: dict[str, set[str]] = {"rejection_notice": set(), "confirm": set(), "_send": set()}
+    calls: dict[str, set[str]] = {"rejection_notice": set(), "portal": set()}
+    senders: list[str] = []
     for path in src.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.Call):
@@ -675,14 +913,15 @@ def test_no_other_code_can_send_a_rejection_notice():
             where = path.relative_to(src).as_posix()
             if name.endswith("rejection_notice"):
                 calls["rejection_notice"].add(where)
-            if name.endswith("sign_off.confirm"):
-                calls["confirm"].add(where)
-            if name == "_send" and where == "sign_off.py":
-                calls["_send"].add(where)
-    assert calls == {"rejection_notice": {"sign_off.py"}, "confirm": {"web/review.py"},
-                     "_send": {"sign_off.py"}}  # fmt: skip
-    text = (src / "sign_off.py").read_text(encoding="utf-8")
-    assert text.count("await _send(") == 1
+            if name.endswith(("sign_off.confirm", "retry_notice")):
+                calls["portal"].add(where)
+    assert calls == {"rejection_notice": {"sign_off.py"}, "portal": {"web/review.py"}}
+    for function in ast.parse((src / "sign_off.py").read_text(encoding="utf-8")).body:
+        for node in ast.walk(function):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "_send":
+                assert isinstance(function, ast.AsyncFunctionDef)
+                senders.append(function.name)
+    assert sorted(senders) == ["confirm", "retry_notice"]
 
 
 def test_a_draft_left_alone_is_never_told(desk):
@@ -802,6 +1041,7 @@ def test_every_notice_outcome_has_words():
         "off",
         "opted_out",
         "none",
+        "contacted",
     }
     assert outcomes - shown_by_the_template == set(NOTICE_LABELS)
 

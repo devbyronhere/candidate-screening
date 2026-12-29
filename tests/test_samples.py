@@ -149,6 +149,36 @@ async def test_the_rejection_notice(engine, is_sample, hours):
         assert made.notice == "sample"
 
 
+@both
+async def test_trying_a_failed_notice_again(engine, is_sample):
+    world = Connected(engine, is_sample)
+    await world.say("hola")
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, world.candidate_id)
+        state = store.load_state(session, world.candidate_id)
+        state.status = Status.NOT_ELIGIBLE
+        store.save_state(session, row, state, world.settings, world.clock)
+    await press_confirm(engine, world.candidate_id, world.senders, world.settings, world.clock)
+    world.twilio.requests.clear()
+    with session_scope(engine) as session:
+        made = sign_offs.latest(session, world.candidate_id)
+        assert made is not None
+        assert made.id is not None
+        sign_offs.set_notice(session, made.id, "failed")
+        row = store.get_candidate(session, world.candidate_id)
+        untold = sign_off.open_retry(session, row, world.settings, world.clock)
+        seen = sign_off.seen_now(session, row)
+    assert untold is not None
+    result = await sign_off.retry_notice(
+        engine, world.candidate_id, recruiter="ana", seen=seen, shown_try=untold.token,
+        shown_notice=untold.notice.fingerprint, senders=world.senders, settings=world.settings,
+        clock=world.clock,
+    )  # fmt: skip
+    assert result == "done"
+    world.check(world.outbound()[2:])
+    assert bool(world.twilio.requests) != is_sample
+
+
 async def test_a_blocked_message_to_a_sample_is_not_sent_either():
     class Never:
         name = "twilio"
