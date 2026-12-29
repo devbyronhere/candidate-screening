@@ -30,8 +30,7 @@
 ## Working notes
 These helped build it. You don't need them to understand it.
 
-- [Demo script](demo-script.md): what the video shows and says
-- [Interview prep](interview-prep.md): questions to expect, with answers
+- [Demo script](demo-script.md): the plan the video was recorded from
 - [Open questions](open-questions.md): to-dos, and defaults still to confirm
 - [On-site checks](on-site-checks.md): what to ask the client
 - [Live eval findings](live-eval-findings.md): what the first live runs broke

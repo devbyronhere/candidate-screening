@@ -54,6 +54,6 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 |---|---|---|
 | Git repository | This repo | Done |
 | Process design document | [design.md](design.md) | Done |
-| Demo video | [Script](demo-script.md) | To record |
+| Demo video | Sent with the hand-in email. [Script](demo-script.md) | Recorded |
 | README | [README.md](../README.md) | Done |
 | Sample conversations | [samples/](../samples/README.md) | Done: six chats from the final eval run |

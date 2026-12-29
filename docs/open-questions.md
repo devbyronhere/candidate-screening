@@ -1,17 +1,14 @@
 # Open questions and to-dos
 
-**TL;DR:** what's still undecided, and the work queued behind it. The hand-in steps are first, in [Now](#now-29-dec). After that: the defaults each build took for Byron to confirm, optional uploads, distance defaults per vehicle or country, and the gate's scenario count.
+**TL;DR:** what's still undecided, and the work queued behind it. What's waiting on Byron comes first, in [Now](#now-29-dec). After that: the defaults each build took for Byron to confirm, optional uploads, distance defaults per vehicle or country, and the gate's scenario count.
 
 ## Now (29 Dec)
 **To-dos for Byron, in order:**
 - [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
 - [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
 - [x] **Decide how to film the chats** (29 Dec): on a web chat page. WhatsApp stays the production channel, switched off for the demo, because our replies were blocked ([decision](decisions/web-chat-for-the-demo.md)).
-- [ ] **Finish the deploy** ([checklist](setup-twilio-and-deploy.md)). It's live on Railway since 29 Dec, on the free trial. Before review, move to the paid Hobby plan ([why](decisions/hosting-railway-always-on.md)) and point it at the final branch.
-- [ ] **Practise:** Lucía's whole chat first, then one timed run of the [demo script](demo-script.md).
-- [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
-- [ ] **Get the final branch (sign-off, uploads, booking and these docs) onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
-- [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
+- [x] **Finish the deploy** (29 Dec): live on Railway's paid Hobby plan ([why](decisions/hosting-railway-always-on.md)), with WhatsApp switched off.
+- [x] **Record the video** (29 Dec), from the [demo script](demo-script.md).
 
 **Gate item 9 is met (29 Dec):** 143 of 144 live runs passed across 29 scenario files, and six [sample conversations](../samples/README.md) are exported. All 144 replay offline. See the [scorecard](eval-scorecard.md).
 
