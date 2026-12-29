@@ -21,7 +21,7 @@ from typing import cast
 
 from pydantic import ValidationError
 
-from screening.agent import gates
+from screening.agent import asking, gates
 from screening.agent.call_reply import BOOKING, CallReply, read_call_reply
 from screening.agent.common_answers import FILLS, CommonAnswers, asks_to_stop
 from screening.agent.dates import ResolvedDate, resolve_date
@@ -196,6 +196,16 @@ def apply_extraction(
     before = state.model_copy(deep=True) if state.progress.outcome_told else None
     f, p = state.fields, state.progress
     asked = step_answered(state, inbound)
+    here = today(state.country) if callable(today) else today
+    call = read_call_reply(state, inbound.text, ex, asked, here, settings)
+    # Before anything else, whatever this message is: the opt-out can come from an earlier one
+    # nobody had read.
+    if ex.opt_out or asks_to_stop(inbound.text):
+        applied.call = call
+        if applied.call_change:  # even beside a STOP: a recruiter shouldn't ring for nothing
+            state.add_flag(CHANGE_FLAG)
+        record_opt_out(state)
+        return applied
     if inbound.button_id is not None:
         # The step in front of the option ("confirm:yes") has done its job. A tap on an older
         # question says nothing: its label is all the text there is.
@@ -203,13 +213,9 @@ def apply_extraction(
         if asked is None and state.last_step is not None:
             return applied
 
-    here = today(state.country) if callable(today) else today
-    applied.call = read_call_reply(state, inbound.text, ex, asked, here, settings)
-    if applied.call_change:  # even beside a STOP: a recruiter shouldn't ring for nothing
+    applied.call = call
+    if applied.call_change:
         state.add_flag(CHANGE_FLAG)
-    if ex.opt_out or asks_to_stop(inbound.text):
-        record_opt_out(state)
-        return applied
     if (
         ex.language is not None
         and ex.language != state.language
@@ -229,8 +235,8 @@ def apply_extraction(
             optional_answered(state, asked)
         ex = only_side_notes(ex) if read else without_lookalikes(ex)
 
-    if before is not None and _only_asks(inbound.text):
-        ex = empty_extraction().model_copy(update={n: getattr(ex, n) for n in _NOT_ANSWERS})
+    if before is not None:
+        ex = _only_what_they_tell_us(state, ex, inbound)
     ex = _with_common_answer(state, ex, inbound, asked, applied, settings)
     _apply_location(state, ex, inbound, asked, settings, applied)
     if callable(today):
@@ -578,43 +584,23 @@ def _names_another_country(
 # What an extraction holds besides answers to our questions.
 _NOT_ANSWERS = ("language", "opt_out", "preferred_name", "contact_time", "notes", "questions",
                 "memory_ops", "evidence")  # fmt: skip
-
-# Accents and the comma count here: "y si no tengo" is a what-if, "y sí, no tengo" isn't.
-_WHAT_IF = re.compile(
-    r"(?:y si\b(?!\s*,)|(?:y )?qu[eé] pasa(?:r[ií]a)? si|(?:and |but |so )?what if|"
-    r"what (?:happens|would happen) if|imagina que|imagine)\b"
-)
-# Opens a question: "si pierdo el carnet, ¿qué pasa?". Without one it can be a "sí" with no accent.
-_IF = re.compile(r"(?:si\b(?!\s*,)|if\b)")
-_SENTENCE = re.compile(r"[^.!?\n]+[.!?\n]*")
-# Before a question, these say nothing about their answers. "Sí" and "no" do.
-_SMALL_TALK = frozenset(
-    ["hola", "buenas", "oye", "oiga", "perdona", "perdón", "perdon", "disculpa", "una", "otra",
-     "pregunta", "duda", "vale", "ok", "okay", "va", "bueno", "pues", "gracias", "y", "pero",
-     "entonces", "hi", "hey", "hello", "sorry", "so", "and", "but", "well", "thanks", "question",
-     "one", "quick", "just", "a"]
-)  # fmt: skip
+# Said after the outcome, and it may or may not change an answer. A recruiter reads it.
+TO_CHECK_FLAG = "may_have_changed_an_answer"
 
 
-def _only_asks(text: str) -> bool:
-    """Whether the message is only questions and what-ifs ("what if I had no licence?"). What comes
-    before a question in the same sentence is a statement: "al final no tengo carnet, ¿pasa
-    algo?" tells us and asks us."""
-    asked = False
-    for sentence in _SENTENCE.findall(unicodedata.normalize("NFC", text).casefold()):
-        rest = sentence.strip(" ¿¡")
-        question = "?" in sentence
-        if question:
-            # It starts at the "¿", or after the last comma for those who don't type one.
-            start = sentence.find("¿") if "¿" in sentence else sentence.rfind(",")
-            rest = sentence[: max(start, 0)].strip(" ,;:¡")
-        if _WHAT_IF.match(rest) or (question and _IF.match(rest)):
-            asked = True
-            continue
-        asked = asked or question
-        if set(re.findall(r"\w+", rest)) - _SMALL_TALK:
-            return False
-    return asked
+def _only_what_they_tell_us(state: CandidateState, ex: Extraction, inbound: Inbound) -> Extraction:
+    """After the outcome, a question or a what-if changes nothing, even when the model reads an
+    answer into it. When the message could be either, nothing changes and a recruiter reads it."""
+    reading = asking.read(inbound.text)
+    if reading == "tells" or not inbound.text.strip():
+        return ex
+    if reading == "unclear" and any(
+        value not in (None, []) and value != getattr(state.fields, name, None)
+        for name, value in ex
+        if name not in (*_NOT_ANSWERS, "off_topic", "booking")  # the call is read on its own
+    ):
+        state.add_flag(TO_CHECK_FLAG)
+    return empty_extraction().model_copy(update={n: getattr(ex, n) for n in _NOT_ANSWERS})
 
 
 def _platform_id(name: str, settings: Settings) -> str:

@@ -82,6 +82,7 @@ Every setting named so far:
 | `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `missed_message_max_tries` | 3 | Judgment | Later turns that try again to read a message nobody could, before a recruiter does (added 29 Dec, [STOP](logging-security-privacy.md#stop-works-without-claude-29-dec)) |
 | `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |

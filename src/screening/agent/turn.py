@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
@@ -44,7 +44,7 @@ from screening.agent.machine import (
 )
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
-from screening.agent.state import CandidateState, Gate, MemoryItem
+from screening.agent.state import UNREAD_FLAG, CandidateState, Gate, MemoryItem
 from screening.agent.steps import Step, is_pre_written
 from screening.agent.wording import (
     OpeningLine,
@@ -90,7 +90,6 @@ class TurnResult:
     opening: str = ""  # what code put first in ``text``, such as "don't send your ID number"
     questions: list[str] = field(default_factory=list)  # what they asked us
     silent: bool = False  # nothing goes to the candidate
-    unread: bool = False  # an earlier message still couldn't be read, and may be an opt-out
 
 
 async def run_turn(
@@ -106,7 +105,7 @@ async def run_turn(
     desk: booking.CallDesk | None = None,
     returning: bool = False,
     held: frozenset[Gate] = frozenset(),
-    missed: Sequence[str] = (),
+    missed: Mapping[int, str] | None = None,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
@@ -114,7 +113,8 @@ async def run_turn(
     ``uploaded`` is which documents are in. ``desk`` books the recruiter call; without one, a
     recruiter arranges it.
     ``held`` is for ``apply_extraction``: the gates a changed answer can't undo.
-    ``missed`` is their earlier messages nobody could read, which are read for an opt-out only."""
+    ``missed`` is their earlier messages nobody could read, by stored id. They're read for an
+    opt-out only."""
     stopwatch = Stopwatch()
     holding = None if state.progress.opted_out else _start_holding(state, settings, on_slow)
     try:
@@ -140,7 +140,7 @@ async def _run(
     desk: booking.CallDesk | None,
     returning: bool,
     held: frozenset[Gate],
-    missed: Sequence[str],
+    missed: Mapping[int, str] | None,
 ) -> TurnResult:
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
@@ -188,8 +188,9 @@ async def _run(
 
     # An opt-out in an earlier message we couldn't read still counts. Nothing else in those is
     # taken: they answered a question we may since have asked again.
-    unread = False
-    for text in () if state.progress.opted_out or asks_to_stop(inbound.text) else missed:
+    unread: list[int] = []
+    stop = state.progress.opted_out or asks_to_stop(inbound.text)
+    for id_, text in () if stop else (missed or {}).items():
         if extraction.opt_out:
             break
         started = stopwatch.elapsed()
@@ -200,13 +201,15 @@ async def _run(
         attempts += earlier.attempts
         mark("extract_missed", started, "ok" if earlier.value else earlier.failure or "failed")
         if earlier.value is None:
-            unread = True
+            unread.append(id_)
         elif earlier.value.opt_out:
-            extraction, unread = extraction.model_copy(update={"opt_out": True}), False
+            extraction = extraction.model_copy(update={"opt_out": True})
 
     # 2. Update the state and decide, all in code.
     started = stopwatch.elapsed()
     new_state = state.model_copy(deep=True)
+    says_something = bool(inbound.text.strip() or inbound.button_id or inbound.pin)
+    _note_unread(new_state, unread, settings, readable=says_something and not old_tap)
     applied = apply_extraction(
         new_state,
         extraction,
@@ -215,6 +218,8 @@ async def _run(
         lambda country: local_date(clock, settings.country_timezones[country]),
         held,
     )
+    if new_state.progress.opted_out:  # whatever the unread ones say, it can't ask for more
+        _forget_unread(new_state)
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
     unbooked = booking.settle(new_state, state, inbound, extraction, applied, desk, settings,
@@ -361,7 +366,6 @@ async def _run(
         applied=applied,
         opening=opening,
         questions=they_asked,
-        unread=unread,
     )
 
 
@@ -404,6 +408,29 @@ def _without_stray_emoji(text: str, state: CandidateState, step: Step) -> str:
 def on_its_own(key: str, state: CandidateState) -> str:
     """A pre-written line sent as a whole message, which can be the first one they ever get."""
     return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
+
+
+def _note_unread(
+    state: CandidateState, unread: Sequence[int], settings: Settings, *, readable: bool
+) -> None:
+    """Count this turn's failed tries at earlier messages. One that has run out is left to a
+    recruiter, so it can't cost a call every turn or hold up the chat for good. ``readable`` is
+    whether what they've just sent says something: that ends the quiet after giving up."""
+    p = state.progress
+    if readable:
+        p.wait_for_them = False
+    tries = {id_: p.unread_tries.get(id_, 0) + 1 for id_ in unread}
+    p.unread_tries = {i: n for i, n in tries.items() if n < settings.missed_message_max_tries}
+    if given_up := [i for i in tries if i not in p.unread_tries]:
+        p.never_read += given_up
+        p.wait_for_them = True
+    state.set_flag(UNREAD_FLAG, bool(p.unread_tries or p.never_read))
+
+
+def _forget_unread(state: CandidateState) -> None:
+    p = state.progress
+    p.unread_tries, p.never_read, p.wait_for_them = {}, [], False
+    state.set_flag(UNREAD_FLAG, False)
 
 
 def _opening_line(state: CandidateState, step: Step, inbound: Inbound) -> str:

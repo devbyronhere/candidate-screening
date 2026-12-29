@@ -59,6 +59,11 @@ def stage(state: CandidateState) -> str | None:
     return None
 
 
+def may_have_said_stop(state: CandidateState) -> bool:
+    """A message of theirs is unread, or we've just given up on one, so nothing goes unprompted."""
+    return bool(state.progress.unread_tries) or state.progress.wait_for_them
+
+
 def plan_nudges(
     state: CandidateState,
     last_inbound_at: datetime,
@@ -69,7 +74,12 @@ def plan_nudges(
 
     A message can reach us hours late (the catch-up job). A silence nudge that would already be
     due when we reply is counted from ``replied_at`` instead, or it would land right behind the
-    reply."""
+    reply.
+
+    None while a message of theirs is unread, or right after giving up on one: it may have asked us
+    to stop (docs/decisions/logging-security-privacy.md)."""
+    if may_have_said_stop(state):
+        return []
     current = stage(state)
     rules = settings.reprompt_enabled_by_stage.get(current) if current else None
     if rules is None:

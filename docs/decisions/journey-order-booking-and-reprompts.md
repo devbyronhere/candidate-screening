@@ -51,7 +51,7 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **No free time at all:** they hear a recruiter will arrange the call, and a recruiter gets a flag (`no_free_call_time`). It clears once times can be offered again.
 - **The call time shown always comes from the booking,** in the country it was booked for, even if they move country later. Once the call has started, we stop saying "your call is on…".
 - **If someone else just took the time,** they hear so and get a fresh list. That doesn't count as a failed try. The database's unique constraint decides, so it holds in a race.
-- **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked.
+- **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked. Nor while a message of theirs is unread, since [it may ask us to stop](logging-security-privacy.md#stop-works-without-claude-29-dec).
 - **The optional questions** are whether the vehicle is in their name and the hours they'd like (`optional_questions`). Each is asked once.
 - **The hours line** in the summary sets what they want against what their shifts come to. It names no contract size, because the rule for picking one isn't written down.
 - **Not built:** changing or cancelling a call in the chat, and recruiters' own calendars.

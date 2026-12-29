@@ -149,6 +149,10 @@ _ACT_ON = {
     "another. The booking stays until you do.",
     "uploads_done_failed": "Their photos are in, but we couldn't send the next message. "
     "Write to them to arrange the call.",
+    "may_have_changed_an_answer": "Something they wrote after their outcome may change an answer. "
+    "Read the chat.",
+    "message_not_read": "We couldn't read one of their messages, and it may ask us to stop. Read "
+    "the chat before you write to them.",
     "message_blocked": "One of our messages was held back. Write to them.",
     "system_stalled": "We couldn't answer their last message. Write to them.",
 }  # fmt: skip

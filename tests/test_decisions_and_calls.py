@@ -23,13 +23,14 @@ from screening.agent.state import CandidateState
 from screening.conversation import handle_inbound, store_inbound
 from screening.db import session_scope
 from screening.models import Booking
-from screening.scheduler import run_tick
+from screening.scheduler import make_senders, run_tick
 from screening.sending import Outbound, RecordingSender, SendResult
 from screening.store import bookings, due, uploads
 from screening.store import candidates as store
 from screening.upload_token import UPLOAD_PATH
 from screening.vocab import Status
 from screening.web.labels import local_time
+from test_samples import Phone
 from test_sign_off import NOTE, PHONE, T0, Desk, log_in
 from test_uploads import BASE, LINK_RE, photo, refused, send
 from test_web import portal_client, recruiters  # noqa: F401
@@ -42,17 +43,20 @@ class Journey(Desk):
 
     def says(self, text: str, **extracted: Any) -> str:
         """The candidate writes. Returns what WhatsApp was handed, link included."""
+        return self.writes(text, FakeGateway(extractions=[ex(**extracted)], replies=[None]))
+
+    def writes(self, text: str, gateway: FakeGateway) -> str:
         self.clock.advance(timedelta(minutes=5))
         result = asyncio.run(
             handle_inbound(self.engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=None,
-                           gateway=FakeGateway(extractions=[ex(**extracted)], replies=[None]),
-                           senders=self.senders, settings=self.settings, clock=self.clock)
+                           gateway=gateway, senders=self.senders, settings=self.settings,
+                           clock=self.clock)
         )  # fmt: skip
         assert result is not None
         return result.reply
 
-    def tick(self) -> list[tuple[str, str]]:
-        ran = asyncio.run(run_tick(self.engine, self.settings, self.clock, self.senders))
+    def tick(self, gateway: FakeGateway | None = None) -> list[tuple[str, str]]:
+        ran = asyncio.run(run_tick(self.engine, self.settings, self.clock, self.senders, gateway))
         return [(o.kind, o.outcome) for o in ran]
 
     def move_to_qualified(self) -> None:
@@ -202,8 +206,12 @@ def test_the_last_photo_keeps_their_place_in_to_review(journey):
 
 
 def test_a_made_up_candidate_is_never_sent_a_link_times_or_a_reminder(journey):
+    """With a Twilio account connected, which fails the test if anything calls it."""
     with session_scope(journey.engine) as session:
         store.get_candidate(session, journey.id).is_sample = True
+    twilio = Phone(is_sample=True)
+    live = journey.settings.model_copy(update={"text_sender": "twilio"})
+    journey.senders.text = make_senders(live, twilio.client(live)).text
     journey.move_to_qualified()
     journey.get_link()
     journey.clock.advance(timedelta(hours=1, minutes=30))
@@ -217,7 +225,7 @@ def test_a_made_up_candidate_is_never_sent_a_link_times_or_a_reminder(journey):
     assert booked is not None
     journey.clock.advance(booked.starts_at - journey.clock.now() - timedelta(minutes=30))
     assert ("call_reminder", "sent") in journey.tick()
-    assert journey.everything_sent() == 0
+    assert (twilio.requests, journey.templates.sent) == ([], [])
     assert {m.status for m in journey.outbound()} == {"sample"}
 
 
@@ -257,6 +265,38 @@ def test_a_stop_nobody_answered_yet_silences_the_reminder(journey):
     journey.clock.advance(booked.starts_at - journey.clock.now() - timedelta(minutes=30))
     assert ("call_reminder", "not_wanted") in journey.tick()
     assert journey.everything_sent() == before
+
+
+@pytest.mark.parametrize("wrote_again", [True, False])
+def test_no_reminder_while_one_of_their_messages_is_unread(journey, wrote_again):
+    """Claude couldn't read it, and it may ask us to stop."""
+    journey.up_to_the_times()
+    journey.says("10")  # the last one, so the retries are over long before it
+    booked = journey.booking()
+    assert booked is not None
+    journey.writes("Mira, ya tengo trabajo, no me escribáis más", FakeGateway(extractions=[None]))
+    for _ in range(4):  # until the retries run out
+        journey.clock.advance(timedelta(minutes=20))
+        journey.tick(FakeGateway(extractions=[None]))
+    if wrote_again:  # read this time, and the earlier one still isn't
+        journey.writes("¿Hola?", FakeGateway(extractions=[ex(), None], replies=[None]))
+        assert journey.state().progress.unread_tries
+    before = journey.everything_sent()
+    journey.clock.advance(booked.starts_at - journey.clock.now() - timedelta(minutes=30))
+    assert ("call_reminder", "unread_message") in journey.tick()
+    assert journey.everything_sent() == before
+
+
+def test_a_message_that_may_have_changed_an_answer_goes_back_to_whoever_decided(journey):
+    journey.move_to_qualified()
+    journey.says("¿Cuánto pagan, no?", off_topic=False, questions=["¿Cuánto pagan?"])
+    assert not journey.waiting()
+    journey.says("Al final no tengo seguro, ¿verdad?", insured_for_rider="no")
+    assert journey.state().status == "qualified"
+    assert journey.waiting()
+    assert "May have changed an answer, check the chat" in journey.page()
+    journey.post("keep", journey.form(note=NOTE))
+    assert not journey.waiting()
 
 
 def test_a_stop_nobody_answered_yet_silences_the_notice(journey):
