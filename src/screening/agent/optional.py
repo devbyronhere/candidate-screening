@@ -77,35 +77,6 @@ def read_yes_no(text: str) -> str | None:
     return "no" if _NO.search(said) else None
 
 
-# Which call someone means, after they booked one: "a esa hora", "el jueves", "a las 12". Not "los
-# lunes" or "de lunes a viernes", which are about the job.
-_WHICH = (
-    r"(?:es[ae] (?:hora|dia|momento)|la (?:llamada|cita)|a las? \d|\d:\d\d|"
-    r"(?:el|este) (?:lunes|martes|miercoles|jueves|viernes)|that (?:time|day)|the call|at \d|"
-    r"(?:mon|tues|wednes|thurs|fri)day\b)"
-)
-_CANT = (
-    r"(?:no (?:puedo|podre|voy a poder|me (?:va|viene|queda))|"
-    r"ca(?:n['\u2019]?t|nnot|n not)|won['\u2019]?t be able|not able|unable)\b"
-)
-_ANOTHER_TIME = re.compile(
-    rf"\b{_CANT}.*\b{_WHICH}|\b(?:mejor|better|instead)\b.*\b{_WHICH}|"
-    rf"\b{_WHICH}.*\b(?:mejor|better|instead)\b|"
-    r"\b(?:cambi|mov|aplaz|retras|adelant|pospon|cancel|anul|chang|mov|reschedul|postpon)\w*"
-    r"(?: \w+){0,3} (?:hora|llamada|cita|dia|time|call|day)\b|\breschedul|"
-    r"\b(?:otr[oa] (?:hora|dia|momento)|(?:an)?other (?:time|day)|different (?:time|day))\b|"
-    r"\bal final no (?:puedo|podre|voy a poder)\b|\bme (?:ha )?surgi(?:o|do)\b|"
-    r"\bcan['\u2019]?t make it\b|\bsomething(?:['\u2019]s| has)? c[ao]me up\b"
-)
-_ABOUT_WORK = re.compile(r"\btrabaj|\bto work\b")
-
-
-def wants_another_time(text: str) -> bool:
-    """Whether someone with a call booked says they can't make it, or asks to move it."""
-    said = fold(text)
-    return _ANOTHER_TIME.search(said) is not None and _ABOUT_WORK.search(said) is None
-
-
 def read_hours(text: str) -> HoursRange | None:
     """Hours a week: "20" is 20 to 20, "de 12 a 20" is a range, "todas las que pueda" has no
     maximum. Hours a day or per shift aren't hours a week, so they stay in the transcript."""

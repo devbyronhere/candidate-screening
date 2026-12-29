@@ -1,7 +1,7 @@
 """Booking the recruiter call in the chat (docs/decisions/journey-order-booking-and-reprompts.md).
 
     verified ─► offer: numbered list of free times ─► "2", "la segunda", or "jueves a las 10"
-                  ▲                                            │ read by code, never the model
+                  ▲                                            │ read in agent/call_reply.py
                   └── taken meanwhile, or not clear ◄──────────┤
                                                                └─► desk.claim ─► booked
 
@@ -13,29 +13,26 @@ The desk is how this reaches the bookings without knowing about the database.
 
 from __future__ import annotations
 
-import re
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
+from screening.agent.call_reply import BOOKING, SLOT_ID, CallReply, list_is_open
 from screening.agent.extraction import Extraction
 from screening.agent.machine import CHANGE_FLAG, Inbound, failed_try, step_answered
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.settings import Settings
-from screening.text import fold
 from screening.vocab import WEEKDAYS, Country
-
-BOOKING = "booking"
-_SLOT_ID = "%Y-%m-%dT%H%M"
 
 Unbooked = Literal["slot_taken", "unclear"]
 
 # Each leaves the recruiter something to do (agent/summary.py has the sentence).
 NO_TIMES_FLAG = "no_free_call_time"
 NONE_FIT_FLAG = "no_offered_time_fits"
+UPLOADS_DONE_FAILED_FLAG = "uploads_done_failed"
 
 
 @dataclass(frozen=True)
@@ -69,13 +66,13 @@ class CallDesk(Protocol):
 
 
 def slot_id(start: datetime) -> str:
-    return start.strftime(_SLOT_ID)
+    return start.strftime(SLOT_ID)
 
 
 def slot_start(slot: str, country: Country, settings: Settings) -> datetime | None:
     zone = ZoneInfo(settings.country_timezones[country])
     try:
-        return datetime.strptime(slot, _SLOT_ID).replace(tzinfo=zone)
+        return datetime.strptime(slot, SLOT_ID).replace(tzinfo=zone)
     except ValueError:
         return None
 
@@ -138,6 +135,8 @@ def offer(
         return step
     slots = [slot_id(s) for s in pick_offer(desk.free(state.country), settings)]
     state.set_flag(NO_TIMES_FLAG, not slots)
+    # Whatever we couldn't send after their photos came in, this is it.
+    state.set_flag(UPLOADS_DONE_FAILED_FLAG, False)
     if not slots:
         return step
     facts = step.facts | {
@@ -158,40 +157,73 @@ def settle(
     before: CandidateState,
     inbound: Inbound,
     ex: Extraction,
+    reply: CallReply | None,
     desk: CallDesk | None,
     settings: Settings,
     *,
-    today: date,
     returning: bool,
 ) -> Unbooked | None:
     """Book the call if this message picks a time, and say what went wrong if it tried to.
+    ``reply`` is what it means for the call (agent/call_reply.py).
 
     A hello after a silence, a question or a voice note isn't a try, so none of them counts
     towards giving up and leaving the call to a recruiter. Nor is "none of those": it's clear, so a
     recruiter takes over at once. "unclear" is the one place that says we didn't understand."""
     p = state.progress
-    offered = before.progress.call_slots_offered
-    if (desk is None or not offered or p.opted_out or p.call_slot is not None
-            or state.country != before.country  # the list they saw was in the other one's time
-            or step_answered(before, inbound) != BOOKING):  # fmt: skip
+    asked = step_answered(before, inbound)
+    if desk is None or not list_is_open(before, asked) or p.opted_out:
         return None
-    text = inbound.text
-    asked = any(q.strip() for q in ex.questions)
-    slot = None if asked and not asks_for(text) else read_slot(text, offered, today)
-    start = slot_start(slot, state.country, settings) if slot else None
-    if slot and start is not None:
-        if desk.claim(state.country, start):
-            p.call_slot = slot
+    if state.country != before.country:  # the list they saw was in the other one's time
+        if BOOKING in p.gave_up:
+            p.call_slots_offered = []
+        return None
+    means = reply.means if reply else None
+    late = asked != BOOKING  # they had turned the list down, and we'd moved on
+    if late and means is None:
+        return None
+    if means == "none_fit":
+        if not late:
+            p.gave_up.append(BOOKING)
+        state.add_flag(NONE_FIT_FLAG)
+        _back_to_the_call(state)
+        return None
+    if late:  # they've changed their mind
+        _reopen(state)
+    if means in ("pick", "any_fits"):
+        picked = reply.slot if reply else None
+        wanted = [picked] if picked else [slot_id(t) for t in desk.free(state.country)]
+        if any(_claim(slot, state, desk, settings) for slot in wanted):
+            _back_to_the_call(state)
             return None
         return "slot_taken"
-    if asked or inbound.media_count or not text.strip() or (returning and _is_greeting(text)):
+    asks = means == "question" or (means is None and any(q.strip() for q in ex.questions))
+    if asks or inbound.media_count or not inbound.text.strip() or (means is None and returning):
         return None
-    if none_fit(text):
-        p.gave_up.append(BOOKING)
-        state.add_flag(NONE_FIT_FLAG)
-        return None
-    failed_try(state, BOOKING, settings)
+    if not late:
+        failed_try(state, BOOKING, settings)
     return "unclear"
+
+
+def _claim(slot: str, state: CandidateState, desk: CallDesk, settings: Settings) -> bool:
+    start = slot_start(slot, state.country, settings)
+    if start is None or not desk.claim(state.country, start):
+        return False
+    state.progress.call_slot = slot
+    return True
+
+
+def _reopen(state: CandidateState) -> None:
+    """The call is theirs to pick again, so a recruiter has nothing to arrange."""
+    if BOOKING in state.progress.gave_up:
+        state.progress.gave_up.remove(BOOKING)
+    for flag in (NONE_FIT_FLAG, f"failed_twice:{BOOKING}"):
+        state.set_flag(flag, False)
+
+
+def _back_to_the_call(state: CandidateState) -> None:
+    """The message was about the call, whatever we asked last, so the next one says what came of
+    it before anything else."""
+    state.last_step = BOOKING
 
 
 def tell_call(
@@ -199,194 +231,14 @@ def tell_call(
 ) -> Step:
     """What the message says about the booked call. The time always comes from the booking itself,
     never worked out again from where they live now. It isn't repeated once the call has started, or
-    when they've said they can't make it. ``change`` is them saying so in this message."""
+    when they've said they can't make it. ``change`` is them saying so in this message. After STOP
+    nothing says a recruiter will write, since the same message says we won't."""
     facts = dict(step.facts)
     if "call" in facts and desk is not None and (call := desk.booked()) is not None:
         facts |= {"call": call.slot, "call_country": call.country}
         over = call.starts_at <= now or CHANGE_FLAG in state.flags
         if step.id == "done" and over:
             facts = {}
-    if change:
+    if change and not state.progress.opted_out:
         facts["openings"] = ["booking.change", *facts.get("openings", [])]
     return step.model_copy(update={"facts": facts})
-
-
-# --- Reading a typed answer -----------------------------------------------------------------------
-
-_NEGATED = re.compile(
-    r"\b(?:no|ni|not|cannot|excepto|salvo|menos|except|neither|nor)\b|n['\u2019]t\b"
-)
-# Not a pick, though every word could stand around one.
-_NOT_A_PICK = re.compile(r"\bone second\b|\bi work\b")
-# "¿Puede ser el jueves a las 10?" picks a time. Any other question asks about one.
-_REQUEST = re.compile(
-    r"\b(?:puede ser|podria ser|puedo|podemos|podriamos|me (?:das|pones|reservas|apuntas)|"
-    r"(?:can|could) (?:i|we)(?: (?:have|take|get|do|book))?)\b"
-)
-# An hour with anything that makes it a time and not a row: "a las 4", "10:30", "4 pm".
-_TIME = re.compile(
-    r"\b(?:(?P<at>a las?|las|at)\s+)?(?P<hour>\d{1,2})(?!\d)"
-    r"(?:\s*[:.h]\s*(?P<minute>[0-5]\d)\b|\s*(?P<h>h(?:oras|rs)?)\b)?"
-    r"(?:\s+y\s+(?P<part>media|cuarto)\b)?"
-    r"(?:\s+(?P<sharp>en punto|o'?clock)\b)?"
-    r"(?:\s+(?:(?:de|por|en) la|in the)\s+(?P<half>manana|tarde|noche|morning|afternoon|evening)\b"
-    r"|\s*(?P<ampm>[ap])\.?\s?m\b\.?)?"
-)
-_MARKS_A_TIME = ("at", "minute", "h", "part", "sharp", "half", "ampm")
-_PAST_THE_HOUR = {"media": 30, "cuarto": 15}
-_ZONE = re.compile(r"\([^)]*\)")  # "(hora de Madrid)", copied from our own message
-_NUMBER = re.compile(r"\b\d{1,2}\b")
-_ORDINAL_DIGITS = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th|er[oa]?|[oa])\b")  # "2nd", "2ª"
-_ORDINALS = {
-    word: place
-    for place, words in enumerate(
-        ("primer primero primera first", "segundo segunda second", "tercer tercero tercera third",
-         "cuarto cuarta fourth", "quinto quinta fifth", "sexto sexta sixth",
-         "septimo septima seventh", "octavo octava eighth", "noveno novena ninth",
-         "decimo decima tenth"), 1)
-    for word in words.split()
-}  # fmt: skip
-# All that can stand around a row's number or a time. Any other word may change what it means:
-# "dame 5 minutos", "tengo 2 preguntas", "después de las 4", "half past 2".
-_AROUND_TEXT = """
-    el la lo de numero num opcion hora horario turno fila por favor porfa porfavor ok okay vale si
-    claro perfecto genial bien gracias hola pues entonces me mi te para queda quedo viene va vendria
-    parece gusta quiero quisiera prefiero puedo podria solo elijo escojo cojo tomo reservo reserva
-    reservame dame ponme pon mejor seria es disponible libre
-    the number option time slot row one please pls yes yep sure perfect great good fine thanks thank
-    you i d ll s it is that would be we like want prefer take choose pick book go let on
-    do with for works work suits best only hi hello then so available free"""
-_MONTHS_TEXT = """
-    enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre
-    january february march april may june july august september october november december"""
-_DAY_NAMES = (
-    ("lunes", "monday"),
-    ("martes", "tuesday"),
-    ("miercoles", "wednesday"),
-    ("jueves", "thursday"),
-    ("viernes", "friday"),
-    ("sabado", "saturday"),
-    ("domingo", "sunday"),
-)
-_CALENDAR = [*_MONTHS_TEXT.split(), *(name for names in _DAY_NAMES for name in names)]
-_AROUND_A_PICK = frozenset(
-    [*_AROUND_TEXT.split(), *_CALENDAR, *(name[:3] for name in _CALENDAR),
-     "hoy", "today", "manana", "tomorrow"]
-)  # fmt: skip
-_WORD = re.compile(r"[a-z]+")
-_TOMORROW = re.compile(r"(?<!la )(?<!de )\bmanana\b|\btomorrow\b")
-_TODAY = re.compile(r"\bhoy\b|\btoday\b")
-_HALF_DAY = 12  # "a las 5" is 17:00 when calls run from 10 to 18
-
-
-def read_slot(text: str, offered: Sequence[str], today: date) -> str | None:
-    """The offered slot a message points at: its number, "the second one", "jueves a las 10", or
-    the row's own words. None unless exactly one fits, and every word in it could be part of
-    picking one. Any "no" in it means None: "a las 10 no puedo" names the time they can't do. So
-    does a question, unless it asks for the time itself."""
-    said = _ORDINAL_DIGITS.sub(r"\1", _ZONE.sub(" ", fold(text)))
-    if _NEGATED.search(said) or _NOT_A_PICK.search(said) or ("?" in said and not asks_for(text)):
-        return None
-    slots = [(slot, _naive(slot)) for slot in offered]
-    times, rest = _times(_REQUEST.sub(" ", said))
-    days = _days(rest, today)
-    numbers = [int(n) for n in _NUMBER.findall(rest)]
-    words = _WORD.findall(rest)
-    if any(w not in _ORDINALS and w not in _AROUND_A_PICK for w in words):
-        return None
-    ordinals = [_ORDINALS[w] for w in words if w in _ORDINALS]
-    if times or days is not None:
-        fits = [
-            slot
-            for slot, (day, at) in slots
-            if (not times or at in times)
-            and (days is None or days(day))
-            and (not numbers or day.day in numbers)
-        ]
-        return fits[0] if len(fits) == 1 and not ordinals else None
-    rows = numbers + ordinals
-    return offered[rows[0] - 1] if len(rows) == 1 and 1 <= rows[0] <= len(offered) else None
-
-
-def asks_for(text: str) -> bool:
-    """ "¿Puede ser la 3?" asks for a time, where "¿la 3 es hoy?" asks about one."""
-    return _REQUEST.search(fold(text)) is not None
-
-
-# "Ninguna me viene bien", "I can't do any of those". A clear answer: nothing we offered fits.
-_NONE_FIT = re.compile(
-    r"\bningun[oa]\b(?! (?:preferencia|duda|pregunta))|\bningun (?:horario|dia|hueco)\b|"
-    r"\bnone\b|\bneither\b|"
-    r"(?:n['\u2019]t|\bnot|\bcannot)\b.*\bany\b(?! (?:questions?|preference|idea))|"
-    r"\bno (?:puedo|me (?:vienen?|van?|quedan?|sirven))\b(?: \w+){0,3} (?:es|est)[oa]s\b|"
-    r"\b(?:those|these)\b.*(?:n['\u2019]t|\bnot)\b"
-)
-
-
-def none_fit(text: str) -> bool:
-    return "?" not in text and _NONE_FIT.search(fold(text)) is not None
-
-
-# All a greeting is made of. Someone back after an hour says hello before they answer.
-_GREETING_WORDS = frozenset(
-    """hola buenas buenos dias tardes noches que tal ya estoy aqui de vuelta sigo perdon perdona
-    disculpa gracias hi hello hey good morning afternoon evening i m am back here again there sorry
-    thanks""".split()  # noqa: SIM905
-)
-
-
-def _is_greeting(text: str) -> bool:
-    words = _WORD.findall(fold(text))
-    return bool(words) and all(word in _GREETING_WORDS for word in words)
-
-
-def _naive(slot: str) -> tuple[date, time]:
-    day, _, at = slot.partition("T")
-    return date.fromisoformat(day), time(int(at[:2]), int(at[2:]))
-
-
-def _times(said: str) -> tuple[set[time], str]:
-    """The times of day in it and the text without them. Both halves of the clock, unless they say
-    which: "a las 5" can be 17:00, "a las 10 de la noche" is never 10:00."""
-    found: set[time] = set()
-
-    def take(match: re.Match[str]) -> str:
-        hour = int(match["hour"])
-        if hour >= 24 or not any(match[mark] for mark in _MARKS_A_TIME):
-            return match[0]  # a row or a date
-        minute = int(match["minute"] or _PAST_THE_HOUR.get(match["part"] or "", 0))
-        late = hour + _HALF_DAY if hour < _HALF_DAY else hour
-        if match["ampm"] == "a" or (match["half"] == "noche" and hour == _HALF_DAY):
-            hours = {hour % _HALF_DAY}
-        elif match["half"] in ("manana", "morning"):
-            hours = {hour}  # "las 12 de la mañana" is noon in Spain
-        elif match["ampm"] or match["half"]:
-            hours = {late}
-        else:
-            hours = {hour, late}
-        found.update(time(h, minute) for h in hours)
-        return " "
-
-    return found, _TIME.sub(take, said)
-
-
-class _Days:
-    def __init__(self, weekdays: Collection[int], dates: Collection[date]) -> None:
-        self._weekdays, self._dates = weekdays, dates
-
-    def __call__(self, day: date) -> bool:
-        return day.weekday() in self._weekdays or day in self._dates
-
-
-def _days(said: str, today: date) -> _Days | None:
-    words = _WORD.findall(said)
-    weekdays = {
-        i for i, names in enumerate(_DAY_NAMES) for word in words
-        if any(word == name or (len(word) == 3 and name.startswith(word)) for name in names)
-    }  # fmt: skip
-    dates = set()
-    if _TODAY.search(said):
-        dates.add(today)
-    if _TOMORROW.search(said):
-        dates.add(today + timedelta(days=1))
-    return _Days(weekdays, dates) if weekdays or dates else None

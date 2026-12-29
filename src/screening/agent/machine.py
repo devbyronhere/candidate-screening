@@ -21,6 +21,7 @@ from datetime import date
 from pydantic import ValidationError
 
 from screening.agent import gates
+from screening.agent.call_reply import BOOKING, CallReply, read_call_reply
 from screening.agent.dates import resolve_date
 from screening.agent.documents import required_documents
 from screening.agent.extraction import Extraction
@@ -29,7 +30,6 @@ from screening.agent.optional import (
     only_side_notes,
     optional_answered,
     read_optional,
-    wants_another_time,
     without_lookalikes,
 )
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
@@ -116,7 +116,12 @@ class Applied:
     country_changed: bool = False
     clarifying: bool = False  # an ambiguous answer we haven't offered the choices for yet
     refused_readback: bool = False  # "no" to the read-back; we ask what to change next
-    call_change: bool = False  # they can't make the booked call, so a recruiter finds a new time
+    call: CallReply | None = None  # what the message means for the recruiter call, if anything
+
+    @property
+    def call_change(self) -> bool:
+        """They can't make the booked call, so a recruiter finds a new time."""
+        return self.call is not None and self.call.means == "cant_make_it"
 
 
 # The booking stays as it is until a recruiter changes it.
@@ -168,6 +173,10 @@ def apply_extraction(
         if asked is None and state.last_step is not None:
             return applied
 
+    here = today(state.country) if callable(today) else today
+    applied.call = read_call_reply(state, inbound.text, ex, asked, here, settings)
+    if applied.call_change:  # even beside a STOP: a recruiter shouldn't ring for nothing
+        state.add_flag(CHANGE_FLAG)
     if ex.opt_out:
         p.opted_out = True
         f.keep_me = "no"  # STOP withdraws consent too (talent-pool-keep-me-question.md)
@@ -180,12 +189,10 @@ def apply_extraction(
     ):
         state.language = ex.language
         applied.language_changed = True
-    if asked == "booking":
-        ex = without_lookalikes(ex)  # code reads the time (agent/booking.py)
-    elif p.call_slot is not None and wants_another_time(inbound.text):
+    if asked == BOOKING:
+        ex = without_lookalikes(ex)
+    elif applied.call is not None:
         # About the call, so it answers nothing: "no puedo a esa hora" isn't a no to our question.
-        applied.call_change = True
-        state.add_flag(CHANGE_FLAG)
         ex, asked = only_side_notes(ex), None
     elif asked in OPTIONAL_STEPS:
         read = read_optional(state, asked, inbound.text, inbound.button_id, ex)

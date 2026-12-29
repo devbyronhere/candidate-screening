@@ -14,17 +14,11 @@ from sqlmodel import Session, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
-from screening.agent.booking import (
-    booked_call,
-    call_times,
-    none_fit,
-    pick_offer,
-    read_slot,
-    slot_id,
-)
+from screening.agent.booking import booked_call, call_times, pick_offer, slot_id
+from screening.agent.extraction import CallAnswer, CallMeaning
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, stage
-from screening.agent.optional import read_hours, read_yes_no, wants_another_time
+from screening.agent.optional import read_hours, read_yes_no
 from screening.agent.state import CandidateState, HoursRange
 from screening.agent.summary import summary_text
 from screening.agent.wording import format_slot, nudge_text
@@ -172,121 +166,13 @@ def test_the_offer_is_short_and_spread_over_two_days(settings):
     assert [f"{t:%H:%M}" for t in offer[5:]] == ["10:00", "12:00", "14:00", "15:30", "17:30"]
 
 
-# --- Reading the answer ------------------------------------------------------------------------
-
-OFFERED = ["2027-01-13T1200", "2027-01-13T1730", "2027-01-14T1000", "2027-01-14T1200",
-           "2027-01-14T1730"]  # fmt: skip
-
-
-@pytest.mark.parametrize(
-    ("said", "slot"),
-    [
-        ("3", OFFERED[2]),
-        ("La 3 por favor", OFFERED[2]),
-        ("the first one", OFFERED[0]),
-        ("I'll take the second one", OFFERED[1]),
-        ("the 2nd one please", OFFERED[1]),
-        ("la segunda", OFFERED[1]),
-        ("El tercero, gracias", OFFERED[2]),
-        ("la 4ª", OFFERED[3]),
-        ("the tenth", None),  # only five were offered
-        ("the first or the second", None),
-        ("un segundo", None),
-        ("one second", None),
-        ("dame 5 minutos", None),
-        ("tengo 2 preguntas", None),
-        ("First, how long is it?", None),
-        ("las 3", None),  # a time, not a row
-        ("jue 14 ene, 10:00", OFFERED[2]),  # the row's own words
-        ("3. jue 14 ene, 10:00", OFFERED[2]),
-        ("Thu 14 Jan, 12:00", OFFERED[3]),
-        ("mañana a las 10", OFFERED[2]),
-        ("jueves a las 5 y media", OFFERED[4]),
-        ("el jueves a las 17:30", OFFERED[4]),
-        ("tomorrow at 12", OFFERED[3]),
-        ("a las 10", OFFERED[2]),  # only one day has a 10:00
-        ("a las 12", None),  # both days do
-        ("jueves", None),
-        ("a las 11", None),
-        ("9", None),
-        ("2 o 3", None),
-        ("la 3 no puedo", None),
-        ("I can't do 3", None),
-        ("ninguna", None),
-        ("el viernes a las 10", None),
-        ("hola", None),
-    ],
-)
-def test_an_answer_is_read_or_asked_again_but_never_guessed(said, slot):
-    assert read_slot(said, OFFERED, TODAY) == slot
-
-
-# Ten rows, so every small number is also a row, and the afternoon has a time for "4" and "2".
-FULL_LIST = [
-    "2027-01-13T1200", "2027-01-13T1330", "2027-01-13T1430", "2027-01-13T1600", "2027-01-13T1730",
-    "2027-01-14T1000", "2027-01-14T1030", "2027-01-14T1100", "2027-01-14T1530", "2027-01-14T1700",
-]  # fmt: skip
-
-
-@pytest.mark.parametrize(
-    ("said", "slot"),
-    [
-        # Another time, or no exact one
-        ("jueves a las 10 y cuarto", None),
-        ("a las 10 y cuarto", None),
-        ("quarter past 10", None),
-        ("half past 2", None),
-        ("half past 10 on Thursday", None),
-        ("después de las 4", None),
-        ("a partir de las 4", None),
-        ("antes de las 11", None),
-        ("sobre las 4", None),
-        ("after 4", None),
-        ("around 4 pm", None),
-        ("entre las 10 y las 11", None),
-        ("a las 10 de la noche", None),
-        ("10 pm", None),
-        ("a las 5 de la mañana", None),
-        ("a las 12 de la noche", None),
-        ("a las 4 o a las 5", None),
-        ("el jueves a las 10 trabajo", None),
-        # A question about a time
-        ("¿El jueves a las 10 es hora de Madrid?", None),
-        ("a las 4 es hora de Madrid?", None),
-        ("Is Thursday at 10 Madrid time?", None),
-        ("¿La 3 es hoy?", None),
-        ("¿La llamada dura 5 minutos?", None),
-        # Really that time
-        ("4 de la tarde", FULL_LIST[3]),
-        ("a las 4", FULL_LIST[3]),
-        ("las 4", FULL_LIST[3]),
-        ("4pm", FULL_LIST[3]),
-        ("hoy a las 4:00 pm", FULL_LIST[3]),
-        ("10 y media", FULL_LIST[6]),
-        ("jueves a las 10 y media", FULL_LIST[6]),
-        ("a las 10 de la mañana", FULL_LIST[5]),
-        ("thursday at 10 am please", FULL_LIST[5]),
-        ("jueves 14 de enero a las 10:00 (hora de Madrid)", FULL_LIST[5]),
-        ("jue 14 ene, 10:00", FULL_LIST[5]),
-        ("mejor el jueves a las 11", FULL_LIST[7]),
-        # Asking for one is picking it
-        ("¿Puede ser el jueves a las 10?", FULL_LIST[5]),
-        ("¿puede ser la 3?", FULL_LIST[2]),
-        ("Can I have the second one?", FULL_LIST[1]),
-        ("could we do Thursday at 10?", FULL_LIST[5]),
-    ],
-)
-def test_a_time_books_only_that_time_and_a_question_books_nothing(said, slot):
-    assert read_slot(said, FULL_LIST, TODAY) == slot
-
-
-def test_a_weekday_and_an_hour_pick_that_day(settings):
-    offered = ["2027-01-18T1000", "2027-01-19T1000", "2027-01-19T1200"]  # Monday, Tuesday
-    assert read_slot("martes a las 10", offered, TODAY) == offered[1]
-    assert read_slot("Tuesday at 10", offered, TODAY) == offered[1]
-
-
 # --- In the chat -------------------------------------------------------------------------------
+# What each message means is in test_call_reply.py. Here the fake model's reading goes in as
+# ``booking``, and what matters is what comes of it.
+
+
+def call(means: CallMeaning, row: int | None = None) -> CallAnswer:
+    return CallAnswer(means=means, row=row)
 
 
 async def test_a_typed_time_books_the_call_and_plans_one_reminder(chat: Chat):
@@ -318,7 +204,7 @@ async def test_two_times_left_are_still_numbered_text(engine):
     slots = await chat.offered()
     assert len(slots) == 2
     assert chat.text.sent[-1].buttons == ()
-    await chat.says("la segunda")
+    await chat.says("la segunda", booking=call("pick", 2))
     assert chat.state().progress.call_slot == slots[1]
 
 
@@ -383,10 +269,10 @@ async def test_a_made_up_or_old_button_books_nothing(chat: Chat, slot):
 
 async def test_two_answers_we_cant_match_leave_it_to_a_recruiter(chat: Chat):
     await chat.offered()
-    again = await chat.says("cualquier día por la tarde")
+    again = await chat.says("cualquier día por la tarde", booking=call("unclear"))
     assert again.step_id == "booking"
     assert again.step_kind == "reask"
-    after = await chat.says("ya te digo, cuando sea")
+    after = await chat.says("la 3 de mañana", booking=call("pick", 3))  # row 3 is today
     assert "un reclutador te escribirá" in after.reply
     state = chat.state()
     assert "failed_twice:booking" in state.flags
@@ -401,20 +287,15 @@ async def test_an_answer_an_hour_later_is_told_we_didnt_understand_but_a_hello_i
     assert "no lo he entendido" not in hello.reply
     assert not chat.state().progress.attempts.get("booking")
     chat.clock.advance(timedelta(hours=3))
-    unclear = await chat.says("por la tarde")
+    unclear = await chat.says("por la tarde", booking=call("unclear"))
     assert unclear.step_kind == "reask"
     assert "no lo he entendido" in unclear.reply
     assert chat.state().progress.attempts["booking"] == 1
 
 
-@pytest.mark.parametrize(
-    "said",
-    ["Ninguna me viene bien", "ninguna", "No puedo ninguna de esas", "no me van bien esas horas",
-     "None of those work for me", "I can't do any of those", "those times don't suit me"],
-)  # fmt: skip
-async def test_none_of_the_times_fit_is_a_clear_answer(chat: Chat, said):
+async def test_none_of_the_times_fit_is_a_clear_answer(chat: Chat):
     await chat.offered()
-    result = await chat.says(said)
+    result = await chat.says("trabajo a esas horas", booking=call("none_fit"))
     assert "no lo he entendido" not in result.reply
     assert "un reclutador te escribirá" in result.reply
     assert result.step_id == "optional.vehicle_in_own_name"
@@ -423,26 +304,117 @@ async def test_none_of_the_times_fit_is_a_clear_answer(chat: Chat, said):
     assert chat.bookings() == []
 
 
-def test_what_is_not_a_no_to_every_time():
-    for said in (
-        "ninguna preferencia",
-        "¿ninguna el viernes?",
-        "la 3",
-        "I don't have any questions",
-    ):
-        assert not none_fit(said), said
+async def test_any_time_is_fine_books_the_first_free_one_and_says_which(chat: Chat):
+    slots = await chat.offered(ANA)
+    await chat.offered(LUIS)
+    await chat.says("1", LUIS)  # gone since Ana saw the list
+    result = await chat.says("me da igual, cualquiera", booking=call("any_fits"))
+    booked = chat.state(ANA).progress.call_slot
+    assert booked == "2027-01-13T1300"
+    assert booked not in slots  # sooner than the next one on their list
+    assert "¡Hecho! Tu llamada con un reclutador es el miércoles 13 de enero a las 13:00" in (
+        result.reply
+    )
 
 
 async def test_a_question_about_a_time_never_books_it(chat: Chat):
     await chat.offered()
-    asked = ["¿es hora de Madrid?"]
-    for said in ("¿El jueves a las 10 es hora de Madrid?", "el jueves a las 10 es hoy"):
-        result = await chat.says(said, questions=asked)
+    for said, reading in (
+        ("¿El jueves a las 10 es hora de Madrid?", call("question")),
+        ("¿El jueves a las 10 es hora de Madrid?", None),
+    ):
+        result = await chat.says(said, questions=["¿es hora de Madrid?"], booking=reading)
         assert result.step_id == "booking"
     assert chat.bookings() == []
     assert not chat.state().progress.attempts.get("booking")
-    await chat.says("¿Puede ser el jueves a las 10?", questions=["¿puede ser el jueves a las 10?"])
-    assert chat.state().progress.call_slot == "2027-01-14T1000"
+
+
+async def test_a_pick_with_a_question_books_it_and_answers_the_question(chat: Chat):
+    slots = await chat.offered()
+    result = await chat.says("La 3, gracias. ¿Cuánto pagan?", questions=["¿Cuánto pagan?"],
+                             booking=call("pick", 3))  # fmt: skip
+    assert chat.state().progress.call_slot == slots[2]
+    assert "Eso te lo dirá un reclutador." in result.reply
+    assert "¡Hecho! Tu llamada" in result.reply
+    assert "¿Cuánto pagan?" in chat.summary()
+
+
+async def test_a_row_the_model_made_up_or_misread_books_nothing(chat: Chat):
+    await chat.offered()
+    await chat.says("el 5 de febrero", booking=call("pick", 5))
+    assert chat.bookings() == []
+    await chat.says("la que dijimos", booking=call("pick", 99))
+    assert chat.bookings() == []
+
+
+LATER = ("sí", "20", "no")  # to the two optional questions, then keep-me
+
+
+@pytest.mark.parametrize("answered", range(4))
+@pytest.mark.parametrize(
+    ("said", "reading", "row"),
+    [("la 3", None, 3), ("bueno, la 3 sí puedo", call("pick", 3), 3),
+     ("al final cualquiera", call("any_fits"), 1)],
+)  # fmt: skip
+async def test_a_change_of_mind_after_none_of_those_books_the_call(
+    chat: Chat, said, reading, row, answered
+):
+    """Right away, after each later question, and once there's nothing left to ask."""
+    slots = await chat.offered()
+    await chat.says("ninguna", booking=call("none_fit"))
+    for answer in LATER[:answered]:
+        await chat.says(answer, confirmation=answer if answer == "no" else None)
+    before = chat.state()
+    result = await chat.says(said, booking=reading, confirmation="yes")
+    after = chat.state()
+    assert after.progress.call_slot == slots[row - 1]
+    assert "Tu llamada" in result.reply
+    assert after.flags == []
+    assert after.progress.optional_done == before.progress.optional_done
+    assert after.fields.hours_per_week == before.fields.hours_per_week
+    assert after.fields.vehicle_in_own_name == before.fields.vehicle_in_own_name
+    assert len(chat.reminders()) == 1
+    assert "None of the call times" not in chat.summary()
+
+
+async def test_a_change_of_mind_we_cant_match_gets_the_list_again(chat: Chat):
+    await chat.offered()
+    await chat.says("ninguna", booking=call("none_fit"))
+    again = await chat.says("bueno, el jueves", booking=call("pick", 6))  # five rows are
+    assert again.step_id == "booking"
+    assert "Responde con su número" in again.reply
+    assert chat.state().flags == []
+    assert chat.state().progress.optional_done == []
+    await chat.says("6")
+    assert len(chat.bookings()) == 1
+
+
+async def test_a_change_of_mind_too_late_for_that_time_gets_a_new_list(chat: Chat):
+    await chat.offered(ANA)
+    await chat.offered(LUIS)
+    await chat.says("ninguna", ANA, booking=call("none_fit"))
+    await chat.says("3", LUIS)
+    result = await chat.says("la 3", ANA)
+    assert "ya no está libre" in result.reply
+    assert [b.candidate_id for b in chat.bookings()] == [2]
+
+
+async def test_none_of_those_twice_changes_nothing(chat: Chat):
+    await chat.offered()
+    for _ in range(2):
+        result = await chat.says("no puedo, trabajo", confirmation="no", booking=call("none_fit"))
+        assert "un reclutador te escribirá" in result.reply
+        assert result.step_id == "optional.vehicle_in_own_name"
+    assert chat.state().flags == ["no_offered_time_fits"]
+    assert chat.state().fields.vehicle_in_own_name is None
+
+
+async def test_an_old_list_is_dropped_when_they_move_country_after_turning_it_down(chat: Chat):
+    await chat.offered()
+    await chat.says("ninguna", booking=call("none_fit"))
+    await chat.says("ahora vivo en Ciudad de México", location_text="Ciudad de México")
+    await chat.says("la 3", booking=call("pick", 3))
+    assert chat.bookings() == []
 
 
 async def test_an_old_list_books_nothing_once_they_move_to_the_other_country(chat: Chat):
@@ -483,7 +455,8 @@ async def test_no_link_is_promised_for_later_once_they_have_been_told_the_outcom
 
 async def test_a_call_time_never_becomes_a_start_date(chat: Chat):
     await chat.offered()
-    await chat.says("mañana a las 10", start_date_text="mañana", preferred_schedule="morning")
+    await chat.says("mañana a las 10", start_date_text="mañana", preferred_schedule="morning",
+                    booking=call("pick", 6))  # fmt: skip
     fields = chat.state().fields
     assert chat.state().progress.call_slot == "2027-01-14T1000"
     assert (fields.start_date, fields.preferred_schedule) == (None, None)
@@ -584,9 +557,9 @@ async def test_stop_keeps_the_call_but_sends_nothing_more(chat: Chat):
     assert len(chat.bookings()) == 1
 
 
-CHANGES = ["No puedo a esa hora, me ha surgido algo", "mejor el jueves a las 12",
-           "¿Puedo cambiar la hora de la llamada?", "Al final no puedo", "I can't make it",
-           "Can we do another time?", "no podré el jueves"]  # fmt: skip
+CHANGES = ["No puedo a esa hora, tengo que trabajar", "I can't make it, I have to work",
+           "no me viene bien", "quiero cancelar", "¿puedo cambiarla?", "no voy a poder",
+           "I won't be able to make it", "mejor la 4"]  # fmt: skip
 
 
 @pytest.mark.parametrize("said", CHANGES)
@@ -597,7 +570,8 @@ async def test_a_change_of_mind_is_flagged_and_never_read_as_an_answer(chat: Cha
         if answer:
             await chat.says(answer, confirmation=answer if answer == "no" else None)
         before = chat.state()
-        result = await chat.says(said, confirmation="no", questions=["¿?"] if "?" in said else [])
+        result = await chat.says(said, confirmation="no", questions=["¿?"] if "?" in said else [],
+                                 booking=call("cant_make_it"))  # fmt: skip
         after = chat.state()
         assert "un reclutador te escribirá para buscar otra hora" in result.reply
         assert "Tu llamada es el" not in result.reply
@@ -612,17 +586,37 @@ async def test_a_change_of_mind_is_flagged_and_never_read_as_an_answer(chat: Cha
     assert "Tu llamada es el" not in (await chat.says("vale")).reply
 
 
-@pytest.mark.parametrize(
-    "said", ["no puedo los lunes", "mejor de lunes a viernes", "no puedo trabajar el jueves",
-             "a partir de las 18:00", "20 horas, no puedo más", "no, de mi padre"],
-)  # fmt: skip
-def test_what_is_not_a_change_to_the_call(said):
-    assert not wants_another_time(said)
+async def test_a_question_or_an_answer_after_booking_leaves_the_call_as_it_is(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    asked = ["¿A qué móvil será la llamada?"]
+    again = await chat.says(asked[0], questions=asked, booking=call("question"))
+    assert again.step_id == "optional.vehicle_in_own_name"
+    assert "Eso te lo dirá un reclutador" in again.reply
+    await chat.says("sí")
+    await chat.says("20 horas pero no puedo el viernes")
+    state = chat.state()
+    assert state.fields.hours_per_week == HoursRange(min=20, max=20)
+    assert state.flags == []
+    assert len(chat.reminders()) == 1
+
+
+@pytest.mark.parametrize("already_stopped", [False, True])
+async def test_stop_and_cant_make_it_are_both_heard(chat: Chat, already_stopped):
+    """The recruiter hears about the call. The candidate isn't told we'll write and we won't."""
+    await _booked(chat, "2027-01-14T1000")
+    if already_stopped:
+        await chat.says("STOP", opt_out=True)
+    result = await chat.says("no puedo a esa hora. STOP", opt_out=not already_stopped or None,
+                             booking=call("cant_make_it"))  # fmt: skip
+    assert "no te escribiremos más" in result.reply
+    assert "te escribirá" not in result.reply
+    assert chat.state().flags == ["call_change_wanted"]
+    assert "but they can't make it" in chat.summary()
 
 
 async def test_no_reminder_for_a_call_they_said_they_cant_make(chat: Chat):
     await _booked(chat, "2027-01-14T1000")
-    await chat.says("no puedo a esa hora")
+    await chat.says("no puedo a esa hora", booking=call("cant_make_it"))
     chat.clock.advance(timedelta(hours=22))
     assert ("call_reminder", "change_wanted") in await chat.tick()
 

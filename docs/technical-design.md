@@ -83,7 +83,7 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 - Qualified ─► WhatsApp sends a secret upload link, when `PUBLIC_BASE_URL` is set. It closes once every document is in.
 - Upload page: one slot per document, native camera input, size checked, then every photo is redrawn as a new JPEG, which drops EXIF and anything hidden in the file. Saved on the volume outside the static folder.
 - All required documents in ─► an `uploads_done` due item in the same transaction ─► status verified ─► agent sends "now let's book your call" with the next free times from `call_slots`. A restart in between loses nothing.
-- Candidate types a number, "la segunda" or "martes a las 10" ─► `booking` row, call reminder due item, booking shown in the portal. A unique constraint on country and time decides who gets it.
+- Candidate answers in their own words ─► the extract call says which row they mean ─► code checks it against their words, and asks again if they disagree ─► `booking` row, call reminder due item, booking shown in the portal. A unique constraint on country and time decides who gets it.
 
 **Candidate nudges (built)**
 - Every turn rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template). Uploads, booking and the optional questions are chased the same way, each switched per stage in `reprompt_enabled_by_stage`.
@@ -142,7 +142,8 @@ src/screening/
 config/            one YAML file per area (value, reason and decision link per setting), messages/
 migrations/        Alembic
 tests/             unit tests, route tests with TestClient
-evals/             scenarios/ (one YAML file each) and cassettes/ (recorded model calls)
+evals/             scenarios/ (one YAML file each), booking_phrases.yaml (how people answer about
+                   the call) and cassettes/ (recorded model calls)
 samples/           exported conversations
 ```
 Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `llm/` never import FastAPI or the models; they work on Pydantic objects, and a lint check enforces it ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).

@@ -40,7 +40,11 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
 - **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
 - **The times go as numbered text, not a tappable list,** because Twilio doesn't document what a tap sends back ([buttons and lists](interactive-messages-with-text-fallback.md)).
-- **Code reads the answer, never the model:** a number, "la segunda", or "jueves a las 10". It never guesses. If two times fit, the message has a "no" in it, or any word could change what the number means ("dame 5 minutos", "después de las 4"), the list goes again. A question about a time doesn't book it, but "¿puede ser la 3?" does.
+- **Claude reads the answer, code decides.** Claude says what they mean (picks a time, any is fine, none fit, can't make it, a question, unclear) and which row. Code books only if that row is on the list, still free, and agrees with every date, day, time or part of the day in their words. If not, the list goes again. So "el 5 de enero" never books row 5.
+- **A few answers don't need Claude:** a bare number, "la 3", or a row copied back. They win over what Claude read.
+- **"Any is fine"** books the first free time and says which. **A pick with a question** books it, and the question is answered too.
+- **They can change their mind** after "none of those", up to the end of the chat, and pick one after all.
+- **How we got here:** the first build read the answer with word patterns, with no model. A review kept finding ordinary sentences they got wrong, such as "la primera de mañana" booking today and "any of them works" read as none. Each new pattern broke another phrase.
 - **After two answers it can't match,** a recruiter arranges the call and the candidate is flagged.
 - **"None of those work"** is a clear answer, so nobody hears "I didn't understand". They're told a recruiter will message them, and a recruiter gets a flag (`no_offered_time_fits`). **Default taken, Byron to confirm.**
 - **"I can't make it" after booking:** they're told a recruiter will message them to find another time, and a recruiter gets a flag (`call_change_wanted`). The call stays booked, marked as needing a change in the summary, and no reminder goes. Nothing in that message is saved as an answer to the optional questions. **Default taken, Byron to confirm.**

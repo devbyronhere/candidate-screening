@@ -21,6 +21,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from screening.agent import booking
+from screening.agent.call_reply import call_context
 from screening.agent.checks import (
     FIX_HINTS,
     PLACEHOLDERS,
@@ -182,8 +183,8 @@ async def _run(
     )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
-    unbooked = booking.settle(new_state, state, inbound, extraction, desk, settings,
-                              today=today, returning=returning)  # fmt: skip
+    unbooked = booking.settle(new_state, state, inbound, extraction, applied.call, desk, settings,
+                              returning=returning)  # fmt: skip
     if new_state.status is Status.QUALIFIED and not missing_documents(
         new_state, uploaded, settings
     ):  # what they changed was the last thing missing, so go straight on to the call
@@ -220,7 +221,10 @@ async def _run(
     they_asked = [q.strip() for q in extraction.questions if q.strip()]
     if applied.call_change:  # "can I change it?" is answered by what we say about it
         they_asked = []
-    goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
+    just_booked = state.progress.call_slot is None and new_state.progress.call_slot is not None
+    goodbye = step.id == "done" and (
+        new_state.progress.opted_out or not they_asked or just_booked  # which says the time
+    )
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
@@ -378,7 +382,8 @@ def _extract_request(
     state: CandidateState, inbound: Inbound, chat: list[dict[str, str]], today: Any
 ) -> ExtractRequest:
     asked = None
-    if step_id := step_answered(state, inbound):
+    step_id = step_answered(state, inbound)
+    if step_id:
         p = state.progress
         options = p.clarify_availability if step_id == "availability" else p.clarify_options
         asked = {"id": step_id, "options": options or []}
@@ -396,6 +401,7 @@ def _extract_request(
             for i in state.memory.items
             if i.status == "open"
         ],
+        call=call_context(state, step_id),
     )
 
 
