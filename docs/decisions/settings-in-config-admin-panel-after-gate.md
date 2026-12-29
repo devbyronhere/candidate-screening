@@ -66,6 +66,8 @@ Every setting named so far:
 | `shift_slots` | Lunch, dinner | Evidence | Slots in the availability grid ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `min_age` | 18, per country | Judgment (Spain), Evidence (Mexico) | Age knockout ([right to work and age](right-to-work-and-age.md)) |
 | `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
+| `nationality_words` | Spanish, EU, EEA and Swiss, and Mexican, in both languages | Judgment | A nationality that needs a permit where the job is never counts as citizenship ([right to work and age](right-to-work-and-age.md)) |
+| `dual_nationality_words` | "doble nacionalidad", "dual nationality" and similar | Judgment | Someone with two nationalities still counts as a citizen |
 | `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
 | `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this are marked overdue in the portal, and later in the recruiter reminder |
 | `rejection_contact_email` | A made-up address | Assumption | The way to reach a person, named in every rejection notice |
