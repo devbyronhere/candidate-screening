@@ -1034,3 +1034,39 @@ def test_a_motorbike_a_bicycle_owner_plans_to_buy_is_not_theirs_yet(settings):
     chat.say(vehicle_type="bicycle")
     chat.say(vehicle_type="motorbike", confirmation="yes")
     assert (chat.state.fields.own_vehicle, chat.state.fields.vehicle_type) == (False, "bicycle")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["None", "no", "Nothing", "Nope, not yet", "No experience", "Ninguna", "nada", "No.", "Nunca",
+     "ninguna de momento, gracias", "ningna", "Ninguna, la verdad", "0"],
+)  # fmt: skip
+def test_a_bare_none_to_the_experience_question_is_no_experience(settings, text):
+    """Our own question says "just say None", so it can't depend on how the model reads it."""
+    chat = _to_experience(settings)
+    apply_extraction(chat.state, ex(), Inbound(text=text), settings, TODAY)
+    f = chat.state.fields
+    assert (f.experience_years, f.experience_platforms) == (0, [])
+    assert "reasked:experience_years" not in chat.state.flags
+
+
+@pytest.mark.parametrize(
+    "text", ["No, tengo experiencia", "no sé", "None of your business", "gracias"]
+)
+def test_more_than_a_bare_none_is_left_to_the_model(settings, text):
+    chat = _to_experience(settings)
+    apply_extraction(chat.state, ex(), Inbound(text=text), settings, TODAY)
+    assert chat.state.fields.experience_years is None
+
+
+def test_a_none_only_counts_as_no_experience_for_that_question(settings):
+    early = _to_experience(settings).state
+    apply_extraction(early, ex(), Inbound(text="no", before_question=True), settings, TODAY)
+    assert early.fields.experience_years is None  # it answered the question before
+    named_an_app = _to_experience(settings).state
+    named_an_app.fields.experience_platforms = ["glovo"]
+    apply_extraction(named_an_app, ex(), Inbound(text="nada"), settings, TODAY)
+    assert named_an_app.fields.experience_years is None
+    other_step = _through_location(settings).state
+    apply_extraction(other_step, ex(own_vehicle=False), Inbound(text="no"), settings, TODAY)
+    assert other_step.fields.experience_years is None

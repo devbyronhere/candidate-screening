@@ -283,6 +283,7 @@ reply_checks:
     invented_urls: enforce
     upload_link: enforce
     country_named: enforce
+    other_country: enforce
     step_words: shadow
     language: enforce
     other_numbers: shadow

@@ -662,3 +662,60 @@ def test_every_fallback_renders_with_no_leftover_placeholders(step_id, language,
     text = fallback_text(step, state)
     assert re.findall(r"\{(\w+)\}", text) in ([], ["upload_link"])
     assert Wording.default().has(step_id)
+
+
+_RIGHT_TO_WORK = {
+    ("ES", "es"): ("¿Eres español o tienes una tarjeta para trabajar en España?",
+                   "Ahora estás en España. ¿Eres ciudadano mexicano?", "trabajar en España"),
+    ("MX", "es"): ("¿Tienes nacionalidad mexicana o una tarjeta para trabajar en México?",
+                   "¿Puedes trabajar en España?", "trabajar en México"),
+    ("ES", "en"): ("Are you Spanish, or do you have a card to work in Spain?",
+                   "You're in Spain now. Can you work in Mexico?", "work in Spain"),
+    ("MX", "en"): ("Are you Mexican, or do you have a card to work in Mexico?",
+                   "Are you a Spanish citizen?", "work in Mexico"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("where", "texts"), _RIGHT_TO_WORK.items())
+async def test_the_right_to_work_question_never_names_the_other_country(settings, where, texts):
+    country, language = where
+    right, wrong, pre_written = texts
+    state = _state(last_step="right_to_work")
+    state.country, state.language = country, language
+    state.fields.full_name, state.fields.age_18_plus = "Ana López Ruiz", True
+
+    def said(text: str) -> Reply:
+        return Reply(text=text, asks=["right_to_work"], language=language, acknowledges=[])
+
+    good = await _turn(state, "?", FakeGateway([ex()], [said(right)]), settings)
+    assert good.problems == []
+    regenerated = await _turn(state, "?", FakeGateway([ex()], [said(wrong), said(right)]), settings)
+    assert regenerated.text == right
+    fallback = await _turn(state, "?", FakeGateway([ex()], [said(wrong), said(wrong)]), settings)
+    assert fallback.used_fallback
+    assert fallback.problems == ["other_country_named"]
+    assert pre_written in fallback.text
+
+
+async def test_a_surname_that_is_a_country_is_not_the_other_country(settings):
+    state = _state(last_step="right_to_work")
+    state.country = "MX"
+    state.fields.full_name, state.fields.age_18_plus = "Ana España Ruiz", True
+    reply = _reply("Gracias, Ana España. ¿Puedes trabajar en México?", "right_to_work")
+    result = await _turn(state, "?", FakeGateway([ex()], [reply]), settings)
+    assert not result.used_fallback
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "text"),
+    [("ES", "es", "Ninguna"), ("MX", "es", "nada"), ("ES", "en", "None"), ("MX", "en", "no")],
+)
+async def test_none_to_the_experience_question_moves_on(settings, country, language, text):
+    from test_machine import _to_experience
+
+    state = _to_experience(settings).state
+    state.country, state.language = country, language
+    result = await _turn(state, text, FakeGateway([ex()]), settings)
+    assert result.state.fields.experience_years == 0
+    assert result.step is not None
+    assert result.step.id == "confirm"

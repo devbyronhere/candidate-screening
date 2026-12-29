@@ -236,3 +236,17 @@ def test_a_date_in_another_year_needs_its_year(settings, said, ok):
     chat.state.ready_by = date(2028, 3, 1)
     problems = _check(settings, f"Lo retomamos el {said}. ¿Qué carnet tienes?", chat=chat).problems
     assert ("invented_date" not in problems) is ok
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("Perdona, antes te pregunté por México. ¿Puedes trabajar en España?", True),
+        ("Estás en España, pero los puestos son en México. ¿Tienes permiso?", False),
+        ("Los puestos son en España. ¿Eres ciudadano mexicano?", False),
+        ("Gracias. ¿Tienes permiso de trabajo?", True),  # naming the country is another check
+    ],
+)
+def test_a_reply_may_mention_the_other_country_but_not_ask_about_it(settings, text, ok):
+    step = Step(id="right_to_work", kind="ask")
+    assert ("other_country_named" not in _check(settings, text, step=step).problems) is ok

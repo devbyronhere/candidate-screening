@@ -172,6 +172,8 @@ def apply_extraction(
         today = today(state.country)
     _apply_button(state, inbound, asked, applied, settings)
     ex = _without_planned(with_tapped_answer(ex, inbound.button_id, asked), state, asked)
+    if asked == "experience" and _says_no_experience(state, ex, inbound):
+        ex = ex.model_copy(update={"experience_years": 0.0, "experience_platforms": []})
 
     if ex.full_name is not None:
         said = _joined_name(p.one_word_name, ex.full_name) if asked == "full_name" else ex.full_name
@@ -362,6 +364,31 @@ def _without_planned(ex: Extraction, state: CandidateState, asked: str | None) -
     ):
         drop.add("vehicle_type")
     return ex.model_copy(update=dict.fromkeys(drop)) if drop else ex
+
+
+# A bare "none" in the ways people type it, and the words that can sit beside it.
+_NONE_WORDS = frozenset(
+    ["no", "none", "nope", "nop", "nah", "non", "nothing", "never", "zero", "cero", "0", "not",
+     "ninguna", "ninguno", "ningun", "ningna", "ninguan", "nada", "nunca", "sin"]
+)  # fmt: skip
+_BESIDE_NONE = frozenset(
+    ["experiencia", "experience", "de", "momento", "por", "ahora", "para", "la", "verdad",
+     "todavia", "aun", "yet", "at", "all", "gracias", "thanks", "thank", "you", "sorry", "perdon"]
+)  # fmt: skip
+
+
+def _says_no_experience(state: CandidateState, ex: Extraction, inbound: Inbound) -> bool:
+    """A bare "None" to the experience question, which is what our own wording tells them to say.
+    The model sometimes calls it unclear. Only the whole message counts, so "no, tengo experiencia"
+    is still the model's to read, and so is anything about an app they already named."""
+    if inbound.before_question or inbound.media_count:
+        return False
+    if ex.experience_years is not None or ex.experience_platforms:
+        return False
+    if state.fields.experience_platforms:
+        return False
+    words = set(re.findall(r"[a-z0-9]+", fold(inbound.text)))
+    return bool(words & _NONE_WORDS) and words <= _NONE_WORDS | _BESIDE_NONE
 
 
 def _platform_id(name: str, settings: Settings) -> str:

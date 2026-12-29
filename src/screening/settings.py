@@ -73,6 +73,7 @@ class ReplyChecks(_Frozen):
     invented_urls: CheckMode
     upload_link: CheckMode
     country_named: CheckMode
+    other_country: CheckMode
     step_words: CheckMode
     language: CheckMode
     other_numbers: CheckMode
