@@ -17,7 +17,7 @@ from screening.agent.common_answers import CommonAnswers
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.14"
+PROMPT_VERSION = "2026-12-29.15"
 
 _EXTRACT_RULES = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -67,7 +67,8 @@ a date.
 0 with an empty experience_platforms. Null when they give no amount of time ("a while"). Write \
 apps by their usual name.
 - A question or a what-if about an answer isn't an answer: "what if I had no licence?" and "¿y \
-si no tuviera carnet?" leave every field null. "Actually I have no licence" is one, and the latest \
+si no tuviera carnet?" leave every answer null, but still give the language and put the question \
+in questions. "Actually I have no licence" is one, and the latest \
 answer always counts, even if known_fields says something else.
 - Ages: age_18_plus is true or false only when they say their age or answer the age question.
 - Insurance: insured_for_rider is "yes" when they answer the insurance question with a yes, \
