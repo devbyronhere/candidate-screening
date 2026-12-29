@@ -117,6 +117,9 @@ table.candidates .flag { white-space: normal; }
 .clock-message { font-weight: 600; }
 
 @media (max-width: 576px) {
+  body > header .who { display: none; }
+  body > header nav { flex-wrap: wrap; }
+  body > header nav li { padding-block: 0.4rem; white-space: nowrap; }
   .transcript li.msg { max-width: 95%; }
   .key-data { grid-template-columns: 1fr; }
   .key-data dd { margin-bottom: 0.4rem; }

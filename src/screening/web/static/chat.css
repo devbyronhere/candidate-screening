@@ -23,12 +23,20 @@
 .chat-countries { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .chat-countries legend { width: 100%; }
 
+/* The chat fills whatever the header and the test clock leave, so opening the clock panel never
+   pushes it off the screen. */
+body:has(.chat) { display: flex; flex-direction: column; height: 100dvh; }
+body:has(.chat) > header { padding-block: 0; }
+body:has(.chat) > main { flex: 1; min-height: 20rem; padding-block: 0.5rem 1rem; }
+body:has(.chat) .clock-panel { margin-bottom: 0.25rem; }
+body:has(.chat) .clock-message { margin-bottom: 0.5rem; font-size: 0.875rem; }
+body:has(.chat) .clock-actions :is(button, input) { width: auto; height: auto; margin: 0; padding: 0.3rem 0.7rem; font-size: 0.875rem; }
+
 .chat {
   display: flex;
   flex-direction: column;
   max-width: 44rem;
-  height: calc(100dvh - 12rem);
-  min-height: 26rem;
+  height: 100%;
   margin: 0 auto;
   border: 1px solid var(--chat-line);
   border-radius: 1rem;
@@ -111,6 +119,5 @@
 
 @media (max-width: 576px) {
   .bubble { max-width: 90%; }
-  .chat { height: calc(100dvh - 11rem); }
   .chat-head nav { gap: 0.75rem; }
 }

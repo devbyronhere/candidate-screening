@@ -43,8 +43,8 @@
 | Failed sends aren't retried | Stored as failed with Twilio's error code and logged. `twilio_send_retry_schedule` isn't built | `twilio_api.py` |
 | A restart mid-turn | Built (29 Dec). At start-up, each candidate's latest message from the last 24 h with no trace gets a retry row due now, so the first tick answers it, opening with "perdona la espera". Only the latest: an older one the candidate wrote past is never answered after a newer one | `stall_retry.py` (`queue_interrupted`), `scheduler.py` (`start_scheduler`) |
 | Stalled-turn retries: when the delays count from, and what the candidate hears | Built (29 Dec). Draft: `stalled_turn_retry_minutes` (1, 5, 15) are minutes after the stall, not between tries, so the last try is 15 min in. A failed try sends nothing. **Settled (Byron, 29 Dec, final):** giving up sends one "a recruiter will message you" line, inside the 24 hour window only ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)). Still for Byron to agree: counting the delays from the stall | `config/stalls.yaml`, `stall_retry.py` |
-| Stalled-turn retries need the model on the tick | The scheduler gets the Claude gateway only when Twilio is set up. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
-| Starting with no Twilio account (added 29 Dec) | Default taken: with neither Twilio variable the app starts as a portal only and logs a warning, since the local-dev switch is gone. With just one it refuses to start | `web/app.py` |
+| Stalled-turn retries need the model on the tick | The scheduler always gets the Claude gateway, with or without Twilio. The test clock panel's tick has none, so a jump leaves a retry for the next real tick (within a minute) | `scheduler.py`, `web/app.py` |
+| Starting with no Twilio account (added 29 Dec) | Default taken: with neither Twilio variable WhatsApp is off and a warning is logged. The portal, the scheduler and the demo web chat run. With just one it refuses to start | `web/app.py` |
 | Several quick messages (changed 29 Dec) | Answered as separate turns, in order. **Default taken:** one sent before a question went out can't answer that question if it's a gate, consent or a yes or no. It's still read for anything else it says. A question we only repeated keeps its first time, so a "sí" already on its way counts. A message found late counts from when it was sent | `conversation.py` (`_same_question`), `agent/machine.py` (`step_answered`) |
 | A turn that crashes (added 29 Dec) | Default taken: it goes on the same retry schedule as a stalled one, instead of waiting for a restart | `conversation.py`, `stall_retry.py` (`after_crash`) |
 | Someone names the other country once we hold a document of theirs, or a recruiter has decided on them. **Default taken, Byron to confirm** | Nothing changes, a recruiter gets a flag with what they wrote, and they hear a recruiter will look at it ([outcomes](decisions/outcomes-and-statuses.md)) | `agent/machine.py` (`_names_the_other_country`) |
@@ -85,6 +85,21 @@
 | Someone says STOP after booking | The call stays booked. No reminder goes | `scheduler.py` |
 | Which contract size does the hours line name? | None: the rule isn't written down | `agent/summary.py` |
 | Which field brings a tapped list row? Twilio doesn't document it | No tappable list. Call times are numbered text, and the candidate types one. Test a tap once the Twilio account works | `agent/booking.py`, [buttons and lists](decisions/interactive-messages-with-text-fallback.md) |
+
+## Demo web chat (29 Dec)
+**TL;DR:** a page at `/chat`, behind the portal login, that stands in for WhatsApp. From the stored message on, it's the same code. Defaults taken, Byron agrees or changes each.
+
+| Question or gap | What the code does now | Where it lives |
+|---|---|---|
+| How is a web candidate told apart? | `candidate.channel` is `whatsapp` or `web`. One function picks the sender from it, and refuses an address that belongs to the other channel | `sending.py` (`Senders.pick`) |
+| What stands in for the phone number? | `web:` and 26 random letters, hashed like a phone number. It's also the chat's address, so anyone logged in who has the link can open the chat | `store/candidates.py` (`start_web_chat`) |
+| How many chats can be started? | 50 in 24 hours, on the app's clock, so a test clock jump of a day frees them. There's no cap on messages inside a chat | `config/web_chat.yaml` |
+| What does picking a country do? | It settles the country, so a postcode found in both never asks "which country?". They can still change it in the chat. Both start in Spanish, Mexico with the es-MX wording | `store/candidates.py` (`start_web_chat`) |
+| Which buttons can be tapped? | The ones on the last message, until the candidate writes. Buttons are now stored with each message, for WhatsApp too | `message.buttons`, `web/chat.py` |
+| The upload link is hidden in the saved transcript | Still is. Only the chat page puts it back, always the newest link | `_chat_thread.html` |
+| Nudges after the 24 hour window | Simulated templates, as on WhatsApp, and labelled as simulated in the chat | `sending.py`, `_chat_thread.html` |
+| The upload page's last screen says "Back to WhatsApp" | Wording kept. For a web candidate the button opens the chat | `web/uploads.py` |
+| How do new messages turn up? | The page asks every 1.5 seconds, only while its tab is showing | `config/web_chat.yaml`, `static/chat.js` |
 
 ## Build assumptions (28 Dec)
 **TL;DR:** the core build needed answers the decisions didn't give. These are the drafts it runs on, labelled as assumptions and kept easy to change. Byron agrees or changes each; nothing here is final.

@@ -23,16 +23,25 @@ if (chat) {
   let latest = 0; // answers can arrive out of order: only the newest request counts
   let unsent = null; // the last message that didn't get through, and its key
 
+  let following = true; // reading the newest message, not scrolled up to an older one
+
   const toBottom = () => {
     thread.scrollTop = thread.scrollHeight;
   };
+  thread.addEventListener("scroll", () => {
+    following = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  });
+  // Opening the test clock panel makes the chat shorter: keep the newest message in sight.
+  new ResizeObserver(() => {
+    if (following) toBottom();
+  }).observe(thread);
 
   const show = (html, jump) => {
     if (html === shown) return;
-    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+    const follow = jump || following;
     shown = html;
     thread.innerHTML = html;
-    if (jump || atBottom) toBottom();
+    if (follow) toBottom();
   };
 
   const fail = (text) => {
