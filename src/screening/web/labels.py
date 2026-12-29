@@ -263,6 +263,12 @@ def local_time(moment: datetime | None, country: str, settings: Settings) -> str
     return local.strftime("%d %b %Y, %H:%M %Z")
 
 
+def opted_out_label(moment: datetime | None, country: str, settings: Settings) -> str:
+    """Such as "Asked us to stop, 29 Dec 2026", or no date when we don't have one."""
+    when = local_time(moment, country, settings).partition(",")[0]
+    return f"Asked us to stop, {when}" if when else "Asked us to stop"
+
+
 def waiting_label(waited: timedelta) -> str:
     """How long a draft has waited, such as "3 h" or "2 days 4 h"."""
     hours = max(0, int(waited.total_seconds() // 3600))

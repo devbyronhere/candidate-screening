@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from screening.clock import Clock
 from screening.models import Candidate, CandidateStore, Event
-from screening.store.candidates import log_event
+from screening.store.candidates import OPTED_OUT, log_event
 
 # The actor column now fits any recruiter username (both allow 64). Clipping to its length
 # stays as a guard, so a future mismatch shortens the log entry rather than failing the
@@ -29,6 +31,16 @@ def candidate_stores(session: Session, candidate_id: int) -> list[CandidateStore
             .order_by(col(CandidateStore.distance_km))
         ).all()
     )
+
+
+def opted_out(session: Session, rows: Sequence[Candidate]) -> dict[int, datetime | None]:
+    """Who asked us to stop, and when. No date for one stored before that was logged."""
+    ids = [r.id for r in rows if r.id is not None and r.state["progress"].get("opted_out")]
+    asked = select(Event.candidate_id, func.min(col(Event.created_at))).where(
+        Event.kind == OPTED_OUT, col(Event.candidate_id).in_(ids)
+    )
+    when = dict(session.exec(asked.group_by(col(Event.candidate_id))).all())
+    return {id_: when.get(id_) for id_ in ids}
 
 
 def log_portal_event(

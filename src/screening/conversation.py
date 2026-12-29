@@ -157,7 +157,7 @@ def _save_opt_out(session: Session, row: Candidate, settings: Settings, clock: C
     before = state.model_copy(deep=True)
     record_opt_out(state)
     store.save_state(session, row, state, settings, clock)
-    store.log_event(session, clock, "candidate", "opted_out", row.id)
+    store.log_event(session, clock, "candidate", store.OPTED_OUT, row.id)
     log_changed_outcome(session, row, before, state, clock)
     assert row.id is not None
     # Closed rather than deleted: one can be going out right now, and its send still gets recorded.
@@ -307,6 +307,9 @@ async def _run_locked(
                     result.state.progress.goodbye_sent = False  # dropped, so STOP's turn says it
                 result.state.progress.read_up_to = message_id
                 store.save_state(session, row, result.state, settings, clock)
+                if result.state.progress.opted_out and not before.progress.opted_out:
+                    # In their own words, so Claude read it. A clear STOP is logged when stored.
+                    store.log_event(session, clock, "candidate", store.OPTED_OUT, row.id)
                 if len(result.state.progress.never_read) > len(before.progress.never_read):
                     store.log_event(session, clock, "agent", "missed_message_given_up", row.id,
                                     {"tries": settings.missed_message_max_tries})  # fmt: skip

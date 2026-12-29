@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Any, get_args
 from urllib.parse import urlencode
@@ -12,15 +12,15 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 
 from screening import storage
-from screening.db import session_scope
-from screening.models import Booking
+from screening.db import Session, session_scope
+from screening.models import Booking, Candidate
 from screening.store import bookings, sign_offs, uploads
 from screening.store import candidates as store
 from screening.store import portal as portal_store
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
 from screening.web.context import Portal, get_portal, render
-from screening.web.labels import DOCUMENT_LABELS, detail_rows
+from screening.web.labels import DOCUMENT_LABELS, detail_rows, opted_out_label
 from screening.web.review import PROBLEMS, review_context
 
 log = logging.getLogger(__name__)
@@ -155,6 +155,16 @@ def _call_time(portal: Portal, booking: Booking | None) -> str:
     return portal.local_time(booking.starts_at, booking.country) if booking else ""
 
 
+def _asked_to_stop(portal: Portal, session: Session, rows: Sequence[Candidate]) -> dict[int, str]:
+    """The label for everyone who opted out, with the date in their country."""
+    when = portal_store.opted_out(session, rows)
+    return {
+        row.id: opted_out_label(when[row.id], row.country, portal.settings)
+        for row in rows
+        if row.id in when
+    }
+
+
 def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
     limit = portal.settings.portal_list_limit
     with session_scope(portal.engine) as session:
@@ -167,12 +177,14 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
         )
         waiting = sign_offs.waiting_among(session, [row.id for row in rows])
         calls = bookings.bookings_for(session, [row.id for row in rows if row.id is not None])
+        stopped = _asked_to_stop(portal, session, rows)
         candidates = [
             {
                 "row": row,
                 "call": _call_time(portal, calls.get(row.id or 0)),
                 "last_activity": portal.local_time(row.updated_at, row.country),
                 "to_review": row.id in waiting,
+                "asked_to_stop": stopped.get(row.id or 0),
             }
             for row in rows
         ]
@@ -245,6 +257,7 @@ def candidate_detail(
             for d in uploads.documents(session, candidate_id)
         ]
         booked = bookings.booking_for(session, candidate_id)
+        stopped = _asked_to_stop(portal, session, [row])
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
     context = {
         "candidate": row,
@@ -257,6 +270,7 @@ def candidate_detail(
         "photos": photos,
         "call": _call_time(portal, booked),
         "last_activity": portal.local_time(row.updated_at, row.country),
+        "asked_to_stop": stopped.get(candidate_id),
         "review": review,
         "problem": PROBLEMS.get(problem),
         "next_draft": waiting[0] if waiting else None,

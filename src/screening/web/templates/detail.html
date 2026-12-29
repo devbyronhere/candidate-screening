@@ -9,8 +9,12 @@
     <span class="badge status-{{ candidate.status }}">{{ candidate.status | status_label }}</span>
     {% if candidate.reason %}{{ candidate.reason | humanise }}{% endif %}
     {%- if candidate.ready_by %}, ready by {{ candidate.ready_by | date_label }}{% endif %}
+    {%- if asked_to_stop %} <span class="badge stopped">{{ asked_to_stop }}</span>{% endif %}
   </p>
 </hgroup>
+{% if asked_to_stop %}
+<p class="stopped-note"><strong>The app won't message them again,</strong> whatever you decide here: no replies, reminders or notices. If it looks like a mistake, read their last messages in the transcript, then contact them yourself.</p>
+{% endif %}
 
 {% if review or problem %}{% include "_sign_off.html" %}{% endif %}
 

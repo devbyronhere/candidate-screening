@@ -45,6 +45,9 @@ from screening.vocab import Attachment
 # a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
 HASH_KEY_ENV = "PHONE_HASH_KEY"
 
+# The event for the moment they asked us to stop. The portal shows its date.
+OPTED_OUT = "opted_out"
+
 
 def phone_hash_key() -> bytes:
     """The key, or an error that says how to set it. The app calls this at start-up."""

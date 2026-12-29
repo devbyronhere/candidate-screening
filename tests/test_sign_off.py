@@ -284,7 +284,7 @@ def test_a_window_that_closes_while_the_page_is_open_shows_the_new_route_first(d
 def test_nothing_goes_to_someone_who_said_stop(desk):
     desk.id = desk.draft("whatsapp:+34600000002", opted_out=True)
     page = desk.page()
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert "Confirm and send" not in page
     after = desk.post("confirm", desk.form())
     assert desk.outbound() == []
@@ -559,7 +559,7 @@ def test_a_cut_off_notice_is_refused_like_a_failed_one(cut_off):
         row = store.get_candidate(session, cut_off.id)
         store.save_state(session, row, state, cut_off.settings, cut_off.clock)
     page = check(cut_off)
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert "Send it</button>" not in page
     cut_off.candidate_changes(licence_held=True, licence_class="A2")
     assert "/send-again" not in cut_off.page()  # a new decision is due first
@@ -711,7 +711,7 @@ def test_no_retry_to_someone_who_said_stop(failed):
         store.save_state(session, row, state, failed.settings, failed.clock)
     before = len(failed.outbound())
     page = failed.page()
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert ">Try again</button>" not in page
     failed.post("retry-notice", form)
     # Even with everything else on the form up to date.

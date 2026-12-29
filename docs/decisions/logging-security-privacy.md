@@ -33,6 +33,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **No unread message is skipped.** If they send a longer opt-out while Claude is down and then write again, every message nobody could read is read when Claude is back, oldest first, for an opt-out only, even if what they send next is a tap on an old button. Until all are read, no nudge or call reminder goes out and the candidate is flagged `message_not_read`.
 - **A message Claude can never read is left to a recruiter** after `missed_message_max_tries` (3) more turns (default taken, Byron to review). The flag stays, we stop trying, and the chat carries on. It may have been an opt-out, so no nudge, call reminder or template goes out until they write something we can read.
 - **STOP while an outcome is being worked out again** keeps the last outcome they heard ([outcomes](outcomes-and-statuses.md)).
+- **The portal shows it.** The list and the candidate page say "Asked us to stop" with the date, and the page says the app won't message them again. Where a rejection notice would go, it says why it can't. So a recruiter can spot a STOP sent by mistake.
 - **No way back in by chat yet.** Someone who said STOP by mistake has to be picked up by a recruiter. A way back in is on the [roadmap](../roadmap.md#2-next-features).
 
 ## How we got here (28 Dec)

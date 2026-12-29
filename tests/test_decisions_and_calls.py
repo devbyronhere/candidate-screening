@@ -299,6 +299,38 @@ def test_a_message_that_may_have_changed_an_answer_goes_back_to_whoever_decided(
     assert not journey.waiting()
 
 
+@pytest.mark.parametrize(
+    ("text", "opt_out"),
+    [("STOP", None), ("Ya tengo trabajo, no me escribáis más", True)],
+    ids=["read-by-code", "read-by-claude"],
+)
+def test_the_list_and_the_page_show_who_asked_us_to_stop(journey, text, opt_out):
+    other = journey.draft("whatsapp:+34600000002")
+    label = "Asked us to stop"
+    assert label not in journey.page() + journey.client.get("/").text
+    journey.says(text, opt_out=opt_out)
+    asked = f"{label}, {local_time(journey.clock.now(), 'ES', journey.settings).split(',')[0]}"
+    journey.clock.advance(timedelta(days=2))
+    store_inbound(journey.engine, phone=PHONE, inbound=Inbound(text="STOP"), twilio_sid=None,
+                  settings=journey.settings, clock=journey.clock)  # fmt: skip
+    for path in ("/", "/candidates/table"):
+        assert journey.client.get(path).text.count(asked) == 1  # the first time they asked
+    page = journey.page()
+    assert asked in page
+    assert "The app won't message them again" in page
+    assert "They asked us to stop, so the app can't send them this message." in page
+    assert "Confirm and send" not in page
+    journey.id = other
+    assert label not in journey.page()
+    assert "Confirm and send" in journey.page()
+
+
+def test_someone_who_asked_us_to_stop_before_that_was_dated_still_has_the_label(journey):
+    journey.id = journey.draft("whatsapp:+34600000002", opted_out=True)
+    for page in (journey.client.get("/").text, journey.page()):
+        assert "Asked us to stop</span>" in page
+
+
 def test_a_stop_nobody_answered_yet_silences_the_notice(journey):
     before = stops(journey)
     journey.post("confirm", journey.form())
