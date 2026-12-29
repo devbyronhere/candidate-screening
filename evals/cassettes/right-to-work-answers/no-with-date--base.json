@@ -1,0 +1,461 @@
+{
+  "scenario": "right-to-work-answers",
+  "path": "no-with-date",
+  "variant": "base",
+  "source": "recorded",
+  "turns": {
+    "happy-path-spain-moped:t1": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2223,
+              "result": "ok",
+              "input_tokens": 133,
+              "output_tokens": 300,
+              "cache_read_tokens": 5277,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Para empezar, ¿me dices tu nombre y apellido? Por ejemplo, María García.",
+            "asks": [
+              "full_name"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1452,
+              "result": "ok",
+              "input_tokens": 499,
+              "output_tokens": 92,
+              "cache_read_tokens": 2678,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t2": {
+      "extract": [
+        {
+          "value": {
+            "language": null,
+            "full_name": "Lucía Ferrer Gil",
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "full_name",
+                "source_text": "Lucía Ferrer Gil",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2604,
+              "result": "ok",
+              "input_tokens": 271,
+              "output_tokens": 484,
+              "cache_read_tokens": 5277,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía Ferrer Gil. Para seguir, ¿tienes 18 años o más? Para este puesto necesitas tener al menos 18 años.",
+            "asks": [
+              "age_18_plus"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1324,
+              "result": "ok",
+              "input_tokens": 660,
+              "output_tokens": 92,
+              "cache_read_tokens": 2678,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t3": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": true,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "age_18_plus",
+                "source_text": "Sí",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2129,
+              "result": "ok",
+              "input_tokens": 401,
+              "output_tokens": 329,
+              "cache_read_tokens": 5277,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. Ahora, ¿eres ciudadana o ciudadano español, de la UE, del EEE o de Suiza, o tienes una tarjeta que te permita trabajar en España?",
+            "asks": [
+              "right_to_work"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2666,
+              "result": "ok",
+              "input_tokens": 716,
+              "output_tokens": 401,
+              "cache_read_tokens": 2678,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "w1": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": "no",
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [
+              "Answered 'Todavía no' to the right-to-work question; they may be in the process of obtaining a permit or citizenship documents. Worth clarifying."
+            ],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "right_to_work",
+                "source_text": "Todavía no",
+                "confidence": "medium"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4230,
+              "result": "ok",
+              "input_tokens": 531,
+              "output_tokens": 795,
+              "cache_read_tokens": 5277,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. Para este puesto necesitas ser ciudadana o ciudadano español, de la UE, del EEE o de Suiza, o tener una tarjeta que te permita trabajar en España. ¿Tienes pensado conseguirla? Si es así, dime para cuándo.",
+            "asks": [
+              "plan_to_fix.right_to_work"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2990,
+              "result": "ok",
+              "input_tokens": 906,
+              "output_tokens": 488,
+              "cache_read_tokens": 2678,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "w2": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": true,
+            "plan_ready_by_text": "en abril, el día 10",
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [
+              "Expects to get the right to work (work permit) in April, on the 10th."
+            ],
+            "questions": [],
+            "memory_ops": [
+              {
+                "op": "add",
+                "id": null,
+                "words": "Me dan el permiso de trabajo en abril, el día 10",
+                "interpretation": "Candidate expects to obtain a work permit on April 10.",
+                "field": "plan_to_fix.right_to_work",
+                "time_frame": "en abril, el día 10",
+                "flag": null
+              }
+            ],
+            "evidence": [
+              {
+                "field": "plan_has_plan",
+                "source_text": "Me dan el permiso de trabajo en abril, el día 10",
+                "confidence": "high"
+              },
+              {
+                "field": "plan_ready_by_text",
+                "source_text": "en abril, el día 10",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 5460,
+              "result": "ok",
+              "input_tokens": 717,
+              "output_tokens": 881,
+              "cache_read_tokens": 5277,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. Son puestos en España. ¿Cuál es tu código postal? Si no lo sabes, dime tu barrio.",
+            "asks": [
+              "location"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4012,
+              "result": "ok",
+              "input_tokens": 1280,
+              "output_tokens": 679,
+              "cache_read_tokens": 2678,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

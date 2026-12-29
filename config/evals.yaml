@@ -26,6 +26,6 @@ eval_max_fallback_replies:
   decision: docs/decisions/evals-pytest-yaml-scenarios.md
 
 eval_min_replayed_runs:
-  value: 1
-  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. Raise it with every recording round.
+  value: 110
+  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. 110 is every recording from the 29 Dec round that passed live and still matches the code. Raise it with every recording round.
   decision: docs/decisions/evals-pytest-yaml-scenarios.md

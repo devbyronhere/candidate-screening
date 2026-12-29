@@ -13,13 +13,17 @@
 - [ ] **Get the hand-in branch onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
 - [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
 
-**Three calls to make:**
+**Gate item 9 is met (29 Dec):** 122 of 125 live runs passed across 25 scenario files, and six [sample conversations](../samples/README.md) are exported. See the [scorecard](eval-scorecard.md). Still to do: record `no-licence-no-plan` and `invalid-answer-twice` again (12 runs, about $0.17), since the not eligible message changed after the round.
+
+**Five calls to make:**
 
 | Call | What the code does now | The other option |
 |---|---|---|
 | A start date nobody can read, asked twice | Ends as a draft for a recruiter, not qualified, because the start date is a must-have ([outcomes](decisions/outcomes-and-statuses.md)) | Qualified with a flag. Kinder to someone who's vague, but "qualified" stops meaning every must-have passed |
 | How the silence nudge opens | "Seguimos cuando quieras", then the question | "¿Seguimos?", then the question. Warmer, but it's two questions, so a "sí" is unclear |
-| Two questions in one message | The prompt asks for one and the evals fail a run with two, but code lets it through to the candidate | Block it in code. Always one question, but a simple count of question marks also blocks natural replies like "¿Tienes carnet? ¿De qué tipo?" ([reply checks](decisions/reply-checks-and-allowed-facts.md)) |
+| Two questions in one message | The prompt asks for one and the evals fail a run with two, but code lets it through to the candidate | Block it in code. Always one question, but a simple count of question marks also blocks natural replies like "¿Tienes carnet? ¿De qué tipo?" ([reply checks](decisions/reply-checks-and-allowed-facts.md)). It failed 1 of the 125 final runs |
+| An answer that changes after the outcome ("I don't have a licence after all") | The status stays as they were told, and a recruiter sees a flag ([outcomes](decisions/outcomes-and-statuses.md)) | Work the outcome out again and tell them. More accurate, but someone told "qualified" could hear "not now" a minute later |
+| Blocking a reply that doesn't ask its step's question | The `step_words` check only records it (shadow), and the reply still goes out ([reply checks](decisions/reply-checks-and-allowed-facts.md)) | Enforce it. Safer, but its word list is too narrow today: on the 110 recorded runs it would have blocked 47 of 1,331 replies, and the evals' wider list found nothing wrong with any of them. Widen the list first |
 
 ## Open questions
 | Question | Options or draft | Blocks |
@@ -29,7 +33,7 @@
 | Do our own buttons and lists send from the sandbox? | Day-one test, record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | When does "qualified, uploads not done" become "not now"? [Outcomes](decisions/outcomes-and-statuses.md) lists unfinished uploads under both | Draft: stays qualified while upload reminders run (`upload_reminder_hours` 24 and 72), becomes not now after the last reminder with no upload | Status rules in the state machine, scheduler due items |
 | Distance defaults: per vehicle or per country? [Store matching](decisions/store-matching-by-distance.md) sets them per vehicle (car 12 km), the [comparable chains](investigations/comparable-chains-rider-ops.md) note talks per country (moto 10 km Spain, 12 km Mexico) | Draft: keep per vehicle, add an optional per-country override | Shape of `max_distance_km_by_vehicle` in config |
-| How many eval scenarios does gate item 9 need? The gate says about 15, the [evals decision](decisions/evals-with-claude-as-baseline.md) says 17, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
+| How many eval scenarios does gate item 9 need? The gate says about 15, the [evals decision](decisions/evals-with-claude-as-baseline.md) says 17, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Met on any of those counts: 25 files run, and 22 pass in every wording. Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
 | About 18 flow rules the eval scenarios found unclear (store list before vehicle, re-ask count, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
 | The rules the build had to assume (28 Dec) | Listed with where they live in the code in [build assumptions](#build-assumptions-28-dec) below. Each is a setting or one small function, so a change is cheap | Nothing yet: the build runs on the drafts |
 
