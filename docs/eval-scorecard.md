@@ -86,7 +86,7 @@ A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or
 - A few Spanish questions are missing the opening "¿".
 
 ## What replays offline
-All 121 passing runs are saved in [evals/cassettes/](../evals/cassettes/), and 108 replay in CI, with no key. The other 13 are from before code took over two kinds of message (the re-ask after an answer we can't use, and the first question after a country switch), so they're skipped until they're recorded again. The 4 failures aren't saved. We never edit a recording to make it pass.
+All 121 passing runs are saved in [evals/cassettes/](../evals/cassettes/) and replay in CI, with no key. The 4 failures aren't saved. We never edit a recording to make it pass.
 
 ## Run it again
 ```bash

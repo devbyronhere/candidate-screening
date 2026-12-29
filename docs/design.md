@@ -49,10 +49,10 @@ Claude reads the message into JSON. Code decides whether each value is accepted.
 |---|---|---|---|
 | **Qualified** | Every must-have passes | "You meet the requirements", and that a secure upload link is coming | Designed: upload, verified, booked call. Today a recruiter follows up |
 | **Not now** | Fails one but could fix it | What's missing and when to try again | Kept for later if they say yes |
-| **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application". Never a rejection from the AI | Saved as a draft. The recruiter's confirm button is designed only |
+| **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application", plus what the job needs if it's one thing they can fix. Never a rejection from the AI | Saved as a draft. The recruiter's confirm button is designed only |
 
 ### Tone and length
-- One question per message, under 300 characters (500 for store lists and the read-back).
+- One question per message, under 300 characters (500 for store lists and the read-back, 420 for an outcome that says what the job needs).
 - Buttons for short choices. One emoji at most, and only in the hello and the outcome.
 - Plain words: "A1 (125cc bike)", not "A1". Spain and Mexico get their own vocabulary.
 - Bad news is short, kind and says what's next.
@@ -130,7 +130,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | Case | What the agent does |
 |---|---|
 | **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). The silence nudge asks the pending question again. On return it picks up at the next missing field, with a one-line recap |
-| **Invalid answer** | Says it didn't understand their last answer, asks again with an example ([reply checks](decisions/reply-checks-and-allowed-facts.md)). After 2 failed tries on the same field, it moves on and flags the field for the recruiter. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
+| **Invalid answer** | Says it didn't understand their last answer, asks again with an example ([reply checks](decisions/reply-checks-and-allowed-facts.md)). After 2 failed tries on the same field, it says a recruiter will ask about that, moves on and flags the field. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
 | **Lives in the other country** | Asks which country they want to work in, then asks the right to work for that one ([country](decisions/country-from-phone-number.md)) |
 | **Changes an answer after the outcome** | The latest answer wins and the outcome is worked out again, unless a document or a recruiter decision contradicts it ([outcomes](decisions/outcomes-and-statuses.md)) |

@@ -81,7 +81,7 @@
   - Splitting qualified from verified shows who still owes an upload.
   - A human confirms every rejection, as GDPR art. 22 expects.
 - **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
-- **The latest answer wins, after the outcome too (agreed 29 Dec):** I chose to work the outcome out again because the most recent thing they tell us is the truth, and a recruiter calling someone with no licence wastes both their time. A document we hold or a recruiter's decision outweighs it, so then it's only flagged. The first build only flagged every change.
+- **The latest answer wins, after the outcome too (agreed 29 Dec):** I chose to work the outcome out again because the most recent thing they tell us is the truth, and a recruiter calling someone with no licence wastes both their time. A document we hold or a recruiter's decision outweighs it, so then it's only flagged, even when the new answers would give the same outcome as before. The first build only flagged every change.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -93,6 +93,7 @@
   - Lookup data ships in the repo, so nothing the candidate types goes to a third party.
 - **Not:** city only (too coarse in Madrid and Mexico City), named zones (confusing near borders), or radius from home (keeps the home location).
 - **A city with no store (29 Dec, Byron to review):** I chose to take "Barcelona" as an answer and offer the nearest store because asking again got them marked as missing answers, when they had told us clearly.
+- **No distance limit on the commute offer (agreed 29 Dec):** I chose to ask however far the nearest store is because they might relocate for the job, or have family near it to stay with, and we can't know. I passed on a 50 km limit.
 - **Would change if:** the client has real store delivery areas, or hires per city.
 - **Detail:** [Match candidates to stores by straight-line distance](decisions/store-matching-by-distance.md)
 
@@ -112,7 +113,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
-- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
+- **The silence nudge (agreed 29 Dec):** I chose to open with a statement and ask the pending question again ("Let's carry on, Lucía! Are you 18 or older?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -217,6 +218,7 @@
   - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
   - Mexico's 2025 data law expects a clear notice and a way to reach a person.
 - **One fixed message for a draft (29 Dec, Byron to review):** I chose pre-written words because a live run had the model say "we can't go ahead" before anyone had signed off.
+- **A tip in that message (agreed 29 Dec):** I chose to say what the job needs and what to do ("This job needs a motorbike licence. If you get one, message us") because it's useful and it's true, and it isn't a decision. Only for a licence, vehicle or insurance, since those are things they can fix.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 
@@ -275,10 +277,11 @@
 - **Not:** A/B tests for guards. They'd let real bad replies reach half the candidates. Shadow mode runs on everyone and changes nothing.
 - **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
 - **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
-- **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
+- **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for. It now reads each sentence as well as the whole message, because "Son puestos en España" got through in the middle of an English one.
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
 - **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
 - **Saying "I didn't understand" (agreed 29 Dec):** I chose a pre-written line plus an example because a candidate who gets the same question twice should know why, and the model often skipped it.
+- **Saying when we skip a question (agreed 29 Dec):** I chose a fixed line, "No problem, a recruiter will ask you about that", because moving on without a word looks like we ignored them.
 - **Two questions in one message (agreed 29 Dec):** I chose not to block it because it's rare, and counting question marks also blocks natural replies.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)

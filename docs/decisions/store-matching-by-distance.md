@@ -28,7 +28,7 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
    Happy to work at any of them?
    [All of them]  [Let me choose]
    ```
-6. **None within reach** (`offer_commute_when_none_nearby`, on): "There's no store within 8 km of you. The nearest is Sazón Coyoacán, 14 km away. Would you be willing to work from there?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area". **A city with no store counts too** (29 Dec, build default, Byron to review): Barcelona, Seville or 08500 is a clear answer, so they get this question instead of being asked again. `cities_without_stores.tsv` holds the bigger cities of both countries, and the first two digits of a Spanish postcode give its province.
+6. **None within reach** (`offer_commute_when_none_nearby`, on): "There's no store within 8 km of you. The nearest is Sazón Coyoacán, 14 km away. Would you be willing to work from there?" Yes means matched, with the distance flagged for the recruiter. No means not now, reason "outside area". **A city with no store counts too** (29 Dec, build default, Byron to review): Barcelona, Seville or 08500 is a clear answer, so they get this question instead of being asked again. `cities_without_stores.tsv` holds the bigger cities of both countries, and the first two digits of a Spanish postcode give its province. **No distance limit on this question** (agreed 29 Dec 2026 by Byron): we ask however far the nearest store is. They might relocate for the job, or have family near the store to stay with, and we can't know.
 7. **Stores are synthetic** for the demo: Grupo Sazón is fictional, so 16 stores sit at real neighbourhoods with real postcodes (8 Madrid area, 8 Mexico City area), clearly labelled as made up. Table in [location data and stores](../investigations/location-data-and-stores.md).
 8. **Lookup data:** GeoNames postcode centroids (CC BY 4.0), trimmed to the two metro areas and shipped in the repo. Mexico colonia names come from the same file; Madrid barrio names need a small hand table, and so do the Mexico City areas people name that aren't one colonia, like "Roma Norte" or "Coyoacán" (added 29 Dec). No online geocoder, so nothing the candidate types goes to a third party.
 9. **Always work from the postcode centroid,** even after a pin, so every path is the same and testable.
@@ -50,6 +50,13 @@ settings: [max_distance_km_by_vehicle, max_stores_shown, location_pin_allowed, o
 | City only | Simplest | Too coarse in Madrid and Mexico City, which crosses into Estado de México |
 | Named zones | Familiar to marketplace riders | Confusing near borders, lists to maintain |
 | Radius from home | Simple maths | Keeps the home location, weak on privacy |
+
+For the commute question (29 Dec):
+
+| Option | Pros | Cons |
+|---|---|---|
+| Ask however far the nearest store is (chosen) | Nobody willing to move is turned away | Someone 500 km away gets a question that may sound odd |
+| Don't ask past 50 km | Skips that question | Guesses for them, and loses people who'd relocate |
 
 ## What would change it
 - Real store delivery areas from the client: match on those instead of distance.

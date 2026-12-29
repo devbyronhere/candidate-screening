@@ -17,9 +17,22 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_nud
 ## Decision
 - **First message.** Says plainly that the candidate is chatting with an AI assistant for Grupo Sazón, and that a person reviews decisions.
 - **Not eligible.** The AI drafts the outcome. A recruiter confirms. Only then is the candidate told: "not eligible at this time", plus a human contact for questions. Until then they get one fixed message, "a recruiter will review your application", which the model never rewords (29 Dec, build default, Byron to review). No other message may say "we can't go ahead" either, except a not now.
+- **A tip in that message** (agreed 29 Dec 2026 by Byron). When the only thing missing is one they can fix (licence, vehicle or insurance), it also says what the job needs and what to do next. See [the tip](#the-tip-in-the-not-eligible-message).
 - **Not now.** Recruiters review these in a batch. The candidate is told what's missing and asked the plan-to-fix question.
 - **Qualified and verified.** No sign-off needed to move forward, a person meets them at interview.
 - The AI never rejects on its own.
+
+## The tip in the not eligible message
+**TL;DR:** the AI must not reject anyone, so the message states a requirement and a next step, never a decision. Agreed 29 Dec 2026 by Byron.
+
+> Thanks for your answers, Bruno. A recruiter will review your application and get back to you. This job needs a motorbike licence (A1, A2 or A). If you get one, message us and we'll add it to your application.
+
+- **Pre-written, never worded by the model.** The wording is in `config/messages/fallbacks.yaml`, in Spain Spanish, Mexico Spanish and English.
+- **The licence classes are the ones for their own vehicle and country,** from the [licence table](licence-gate-by-vehicle.md).
+- **It has to be true.** It says the licence is needed. It doesn't say it would "improve their chances", since it's a hard requirement.
+- **No tip** for age, right to work, incomplete answers, or more than one reason. Those keep the plain message.
+- **The keep-me question still follows,** so this message has its own length limit, 420 characters (`outcome_with_tip` in `reply_max_chars_by_step`).
+- **The vehicle tip isn't reached today.** With no vehicle, or only a bicycle, the outcome is always not now, and that message already says what's needed. The wording is there in case that changes.
 
 ## How rejection notices reach the candidate
 - **End of chat:** "Thanks! A recruiter will review your answers and get back to you as soon as possible." No promised number of days and no setting, so there's no promise to break and nothing extra to build.

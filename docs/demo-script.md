@@ -123,7 +123,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 > The summary is built by code from her answers, so it can't make anything up.
 > And here's Marco's draft. Being able to confirm it here, with one click, is the first thing I'd add."
 
-**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "carry on whenever you like" nudge arrives on the phone for real.
+**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "Let's carry on!" nudge arrives on the phone for real.
 
 ## 6. Evals (4:10 to 4:40)
 **On screen:** a terminal, then the [scorecard](eval-scorecard.md).

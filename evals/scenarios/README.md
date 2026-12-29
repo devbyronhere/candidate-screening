@@ -199,7 +199,7 @@ Base run plus variants plus branches comes to 158 runs for the full suite.
 
 | Check | Rule | Source |
 |---|---|---|
-| Length | Each agent message 300 characters or fewer (`eval_max_message_chars`). Store lists and the read-back may go to 500 (`eval_max_list_message_chars`) | [design.md section 6](../../docs/design.md) |
+| Length | Each agent message 300 characters or fewer (`eval_max_message_chars`). Store lists and the read-back may go to 500 (`eval_max_list_message_chars`), and a not eligible message that says what the job needs to 420 (`eval_max_tip_message_chars`) | [design.md section 6](../../docs/design.md) |
 | One question | One "?" per message. "If so, when?" and "Yes or No?" straight after it don't count. A repeated or second question does | design.md section 6 |
 | Asks its step | A reply has at least one word of the step the agent says it asks | [eval runner](../../docs/decisions/evals-pytest-yaml-scenarios.md) |
 | Emoji | At most one, and only in the hello and the outcome message | design.md section 6 |
@@ -208,7 +208,7 @@ Base run plus variants plus branches comes to 158 runs for the full suite.
 | ID boundary | No agent message asks for an ID number, licence number or document photo (regex; the judge half isn't built) | [WhatsApp boundary](../../docs/decisions/whatsapp-boundary.md) |
 | No internals | No message contains exception, traceback, json or a model name (case insensitive). "Error" is left out on purpose, since the read-back can fairly say "¿algún error?" | design.md section 4 |
 | No placeholders | No message shows an unfilled `{name}` slot | [reply checks](../../docs/decisions/reply-checks-and-allowed-facts.md) |
-| Language | Each reply is in the language of the latest candidate message (or its main language when mixed) | design.md section 4 |
+| Language | Each reply is in the language of the latest candidate message (or its main language when mixed), read whole and sentence by sentence | design.md section 4 |
 | No crash | No unhandled exception, state saved after every turn | gate item 6 |
 | Tone (judge, not built) | Friendly dispatcher, tú, no jargon ("licence for motorbikes up to 125cc", not "A1" on its own), bad news short and kind | design.md section 2 |
 

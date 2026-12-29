@@ -43,7 +43,9 @@ When the status doesn't move, or nothing is sent:
 | A recruiter already made a decision in the portal | The same: flagged, never changed |
 | They said STOP | The change is saved and logged, with no message |
 
-One function, `held_gates` in `store/outcome_changes.py`, says which gates a document or a recruiter decision has fixed. Until uploads and sign-off are built, it treats a verified candidate as having every gate fixed (build default).
+**After a recruiter's decision, the answers themselves are compared, not only the outcome.** Say a recruiter let someone through with no start date, and that person then loses their insurance. Their answers work out as not eligible both times, but the recruiter only knew about the start date, so it's flagged.
+
+One function, `held_gates` in `store/outcome_changes.py`, says which gates a document or a recruiter decision has fixed. Once a recruiter has decided (`has_decided`), or the candidate is verified, that's every gate (build default). Until sign-off is merged, `has_decided` is a stand-in in `store/decided.py` that always says no.
 
 Once verified, the AI pre-check can add a "pre-check passed" mark (after the gate).
 
