@@ -26,6 +26,23 @@ ignore:
        güey, wey, la verdad, pues, bueno]
   en: [lol, lmao, haha, hahaha, hehe, thanks, thank you, please, mate, to be honest, tbh, well]
 
+# Not answers, and not in the prompt. Once a message had no answer we can use, code looks for these
+# anywhere in it to choose how to ask again, so "I didn't understand" is only said when it's true
+# (docs/decisions/reply-checks-and-allowed-facts.md).
+mentions:
+  # "No problem", then the question with its example. It still counts as a try.
+  dont_know:
+    es: [no sé, no lo sé, no sabría, ni idea, no tengo idea, no lo tengo claro, no estoy seguro, no estoy segura]
+    en: [don't know, do not know, dunno, idk, no idea, not sure, haven't decided, no clue]
+  # Only after the outcome: they're being polite, so the open question is asked again and that's all.
+  thanks:
+    es: [gracias]
+    en: [thanks, thank you, thx, cheers]
+  # They've delivered before and gave no amount, so we only ask roughly how long.
+  some_experience:
+    es: [bastante, bastantes, mucha, mucho, hace tiempo, un tiempo, una temporada, un poco, poquito, algo, varios años]
+    en: [a lot, lots, loads, plenty, a while, some, a bit, a little, for years, several years]
+
 # Not an answer: the whole message asks us to stop. Read at every step and after any outcome, before
 # Claude is called, so it works when Claude is down (docs/decisions/logging-security-privacy.md).
 # Only clear forms. Left out because they can be an answer or mean something smaller: "no", "para"
@@ -56,13 +73,18 @@ right_to_work:
   not_sure: &not_sure
     es: [no sé, no lo sé, no estoy seguro, no estoy segura, no tengo ni idea, ni idea]
     en: [not sure, i'm not sure, don't know, i don't know, no idea, dunno, idk]
+# Only the place and nothing else. A country somewhere in a longer message ("mi hermano vive en
+# España") is the model's to read. If the model read the other country, code asks again instead.
 work_country:
   ES:
-    es: [España, en España, a España, la de España]
-    en: [Spain, in Spain]
+    es: [España, en España, a España, la de España, estoy en España, toy en España, vivo en España, ando en España,
+         ahora vivo en España, ahora estoy en España, quiero trabajar en España, busco trabajo en España]
+    en: [Spain, in Spain, i'm in Spain, i am in Spain, i live in Spain, i want to work in Spain]
   MX:
-    es: [México, en México, Méjico, la de México]
-    en: [Mexico, in Mexico]
+    es: [México, en México, Méjico, en Méjico, a México, la de México, estoy en México, toy en México, vivo en México,
+         ando en México, ando en Méjico, ahora vivo en México, ahora estoy en México, quiero trabajar en México,
+         busco trabajo en México]
+    en: [Mexico, in Mexico, i'm in Mexico, i am in Mexico, i live in Mexico, i want to work in Mexico]
 store_choice:
   store_all:
     es: [todas, todos, todas ellas, todas me valen, me valen todas, todas me sirven, me sirven todas, cualquiera,

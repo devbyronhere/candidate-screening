@@ -146,6 +146,12 @@ start_date_confirm:
 experience:
   es: "¿Has repartido antes? Si es así, dime cuánto tiempo y con qué apps."
   en: "Have you done deliveries before? If so, tell me how long and with which apps."
+# They've said they have some, and not how much.
+experience.how_long:
+  es: "¿Cuánto tiempo has repartido, más o menos? Dime también con qué apps, por ejemplo \"6 meses en Glovo\"."
+  es-MX: "¿Cuánto tiempo has repartido, más o menos? Dime también con qué apps, por ejemplo \"6 meses en Rappi\"."
+  en: "Roughly how long have you done deliveries for? Tell me which apps too, for example \"6 months with Glovo\"."
+  en-MX: "Roughly how long have you done deliveries for? Tell me which apps too, for example \"6 months with Rappi\"."
 confirm:
   es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
   en: "Here's what I have:\n{readback}\nIs everything right?"
@@ -282,6 +288,10 @@ not_understood:
   es: "Perdona, no he entendido tu última respuesta."
   es-MX: "Perdona, no entendí tu última respuesta."
   en: "Sorry, I didn't understand your last answer."
+# The same, when they said they don't know yet: we understood that perfectly well.
+dont_know:
+  es: "No pasa nada."
+  en: "No problem."
 example:
   es: "Por ejemplo: {example}."
   en: "For example: {example}."
@@ -304,6 +314,9 @@ availability.clarify:
   en: "Which suits you best: {options}?"
 
 # What an answer looks like, by step, for the line above. A step that isn't here takes yes_no.
+# {date} is `example_date_days_ahead` from today, always inside `start_date_max_days`, and {licence} is
+# the first licence on the list they're shown: someone may well copy the example as it is. A choice
+# between two answers takes its example from those two.
 examples:
   yes_no: {es: '"sí" o "no"', en: '"yes" or "no"'}
   full_name: {es: '"Ana García López"', en: '"Ana García López"'}
@@ -313,16 +326,16 @@ examples:
   store_choice: {es: '"todas" o "prefiero elegir"', en: '"all of them" or "let me choose"'}
   store_choice_numbers: {es: '"1 y 2"', en: '"1 and 2"'}
   vehicle_type: {es: '"moto" o "coche"', es-MX: '"moto" o "carro"', en: '"motorbike" or "car"'}
-  licence_class: {es: '"B" o "ninguno"', es-MX: '"A1" o "ninguna"', en: '"B" or "none"', en-MX: '"A1" or "none"'}
+  licence_class: {es: '"{licence}" o "ninguno"', es-MX: '"{licence}" o "ninguna"', en: '"{licence}" or "none"'}
   licence_years_held: {es: '"4 años"', en: '"4 years"'}
   insured_for_rider: {es: '"sí", "no" o "no lo sé"', en: '"yes", "no" or "not sure"'}
   availability: {es: '"media jornada"', es-MX: '"medio tiempo"', en: '"part time"'}
   preferred_schedule: {es: '"por la tarde" o "me da igual"', en: '"evenings" or "any"'}
-  start_date: {es: '"el 1 de febrero" o "ya"', en: '"1 February" or "now"'}
+  start_date: {es: '"el {date}" o "ya"', en: '"{date}" or "now"'}
   experience: {es: '"6 meses en Glovo" o "ninguna"', es-MX: '"6 meses en Rappi" o "ninguna"', en: '"6 months with Glovo" or "none"', en-MX: '"6 months with Rappi" or "none"'}
-  confirm.what_to_change: {es: '"empiezo el 1 de febrero"', en: '"I start on 1 February"'}
-  plan_to_fix.age: {es: '"el 2 de marzo"', en: '"2 March"'}
-  plan_to_fix.right_to_work: &plan {es: '"sí, en marzo" o "no"', en: '"yes, in March" or "no"'}
+  confirm.what_to_change: {es: '"empiezo el {date}"', en: '"I start on {date}"'}
+  plan_to_fix.age: {es: '"el {date}"', en: '"{date}"'}
+  plan_to_fix.right_to_work: &plan {es: '"sí, el {date}" o "no"', en: '"yes, on {date}" or "no"'}
   plan_to_fix.vehicle: *plan
   plan_to_fix.licence: *plan
   plan_to_fix.insurance: *plan

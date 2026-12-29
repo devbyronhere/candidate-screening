@@ -125,11 +125,13 @@ _COUNTRY_RE: dict[Country, re.Pattern[str]] = {
     "MX": re.compile(r"\b(m[eé]xico|mexican[oa]?s?)\b", re.IGNORECASE),
 }
 
-# "Estos puestos son en", right before a country.
+# "Estos puestos son en", right before a country, unless it says they're not there: "no en México",
+# "no son en México", "aren't in Mexico".
 _JOBS_ARE_IN = re.compile(
     r"\b(puestos?|trabajos?|vacantes?|jobs?|positions?|roles?)\b[^.?!\n]{0,25}\b(en|in)\s+$",
     re.IGNORECASE,
 )
+_NOT_IN = re.compile(r"(?:\b(?:no|not)|n['\u2019]t)(?:\s+\w+){0,2}\s+(?:en|in)\s+$", re.IGNORECASE)
 
 # Shadow: words a message for each step is expected to use, besides its option labels.
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
@@ -341,8 +343,10 @@ def check_other_country(
     for own in [*(state.fields.full_name or "").split(), *facts.words]:
         text = re.sub(rf"\b{re.escape(own)}\b", " ", text, flags=re.IGNORECASE)
     other: Country = "MX" if state.country == "ES" else "ES"
-    if any(_JOBS_ARE_IN.search(text[: m.start()]) for m in _COUNTRY_RE[other].finditer(text)):
-        return "other_country_named"
+    for match in _COUNTRY_RE[other].finditer(text):
+        lead = text[: match.start()]
+        if _JOBS_ARE_IN.search(lead) and not _NOT_IN.search(lead):
+            return "other_country_named"
     if step.id != "right_to_work" or not _COUNTRY_RE[other].search(text):
         return None
     question = " ".join(s for s in _SENTENCE_RE.split(text) if "?" in s)
@@ -514,6 +518,7 @@ def check_reply(
     return result
 
 
+# What the second try is told. Code fills in {country} and {step_id}; {upload_link} stays as it is.
 FIX_HINTS = {
     "empty_text": "Write a short message.",
     "unknown_placeholder": "Use only the placeholders you were given.",
@@ -534,8 +539,8 @@ FIX_HINTS = {
     "recruiter_link_missing": "There is no link to give yet. Say a recruiter will send them a "
     "secure link to upload their documents.",
     "country_not_named": "Say in passing which country the jobs are in, using country_name.",
-    "other_country_named": "The jobs for this candidate are in country_name. Ask about the right "
-    "to work there, and don't name any other country or its nationality.",
+    "other_country_named": "The jobs for this candidate are in {country}. Ask only the question "
+    "for the step {step_id}, and don't name any other country or its nationality.",
     "wrong_language": "Write the whole message in the given language, whatever the chat so far "
     "or the candidate's name looks like.",
 }

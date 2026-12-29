@@ -74,6 +74,15 @@ class PlanAnswer(_Model):
     ready_by: date | None = None
 
 
+class ToldOutcome(_Model):
+    """An outcome as the candidate heard it."""
+
+    status: Status
+    reason: Reason | None = None
+    reasons: list[Reason] = Field(default_factory=list)
+    ready_by: date | None = None
+
+
 class Progress(_Model):
     """What the conversation has done so far, beyond the field values."""
 
@@ -108,11 +117,16 @@ class Progress(_Model):
     ask_right_to_work_afresh: bool = False  # moved country, and not asked about the new one yet
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
-    # The status they had before an answer they changed, until the new outcome.
-    status_before_change: Status | None = None
+    # The outcome they had when something they said opened the chat again, until the new one, and
+    # whether their answers now say something else.
+    outcome_before_change: ToldOutcome | None = None
+    answers_differ: bool = False
+    has_some_experience: bool = False  # they've delivered before, and haven't said how long
     upload_link_sent: bool = False
     opted_out: bool = False
     goodbye_sent: bool = False  # the one reply they get after opting out
+    # Every message up to this stored id has been read for an opt-out, answered or not.
+    read_up_to: int | None = None
 
 
 class MemoryItem(_Model):
@@ -162,6 +176,15 @@ class CandidateState(_Model):
     progress: Progress = Field(default_factory=Progress)
     memory: Memory = Field(default_factory=Memory)
     last_step: str | None = None
+
+    def outcome(self) -> ToldOutcome:
+        return ToldOutcome(
+            status=self.status, reason=self.reason, reasons=self.reasons, ready_by=self.ready_by
+        )
+
+    def set_outcome(self, outcome: ToldOutcome) -> None:
+        self.status, self.reason = outcome.status, outcome.reason
+        self.reasons, self.ready_by = list(outcome.reasons), outcome.ready_by
 
     def add_flag(self, flag: str) -> None:
         if flag not in self.flags:

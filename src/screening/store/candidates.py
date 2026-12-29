@@ -387,6 +387,27 @@ def turn_ran(session: Session, message_id: int) -> bool:
     return session.exec(query).first() is not None
 
 
+def missed_before(session: Session, message: Message, read_up_to: int) -> list[str]:
+    """What they typed before ``message`` that no turn could read, because each one stalled or
+    never ran, and that hasn't been read since. Oldest first."""
+    read = select(TurnTrace.message_id).where(
+        col(TurnTrace.message_id).is_not(None), col(TurnTrace.stalled).is_(False)
+    )
+    rows = session.exec(
+        select(Message)
+        .where(
+            Message.candidate_id == message.candidate_id,
+            Message.direction == "in",
+            col(Message.id) < message.id,
+            col(Message.id) > read_up_to,
+            col(Message.button_id).is_(None),
+            col(Message.id).not_in(read),
+        )
+        .order_by(col(Message.id))
+    ).all()
+    return [m.body for m in rows if m.body.strip()]
+
+
 def unanswered_inbound(session: Session, since: datetime) -> list[Message]:
     """Each candidate's latest message since ``since`` that no turn ever started on: the app
     stopped between storing it and running its turn. Oldest first."""

@@ -7,7 +7,7 @@ fill the fallback messages in config/messages/fallbacks.yaml.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from functools import cache
 from itertools import groupby
 from pathlib import Path
@@ -257,16 +257,32 @@ def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[s
 
 
 # What code opens a pre-written question with, when there's something to say first.
-OpeningLine = Literal["not_understood", "country_switched"]
+OpeningLine = Literal["not_understood", "dont_know", "country_switched"]
 
 
-def example_text(step: Step, state: CandidateState) -> str:
-    """An answer they could copy: "Por ejemplo: "el 1 de febrero" o "ya"."."""
+def example_day(today: date, settings: Settings) -> date:
+    """The date an example gives. People copy it, so it's always one we can take."""
+    return today + timedelta(
+        days=min(settings.example_date_days_ahead, settings.start_date_max_days)
+    )
+
+
+def example_text(step: Step, state: CandidateState, example_date: date) -> str:
+    """An answer they could copy: "Por ejemplo: "el 27 de enero" o "ya"."."""
     w = Wording.default()
-    key = f"{step.id}.{step.reask_reason}" if step.reask_reason else step.id
-    group = next((k for k in (key, step.id) if w.has_label("examples", k)), "yes_no")
-    example = w.label("examples", group, state.language, state.country)
-    return w.text("example", state.language, state.country, example=example)
+    lang, country = state.language, state.country
+    if step.kind == "clarify":  # one of the two we've just offered
+        labels = [w.option(o, lang, country).split(" (")[0].lower() for o in step.options]
+        joiner = f" {w.label('joiners', 'or', lang, country)} "
+        example = joiner.join(f'"{label}"' for label in labels)
+    else:
+        key = f"{step.id}.{step.reask_reason}" if step.reask_reason else step.id
+        group = next((k for k in (key, step.id) if w.has_label("examples", k)), "yes_no")
+        licence = next((o for o in step.options if o != "none"), "")
+        example = w.label("examples", group, lang, country).format(
+            date=format_date(example_date, lang), licence=licence
+        )
+    return w.text("example", lang, country, example=example)
 
 
 def question_text(step: Step, state: CandidateState) -> str:
@@ -300,24 +316,27 @@ def fallback_text(
     state: CandidateState,
     they_asked: bool = False,
     code_opening: OpeningLine | None = None,
+    example_date: date | None = None,
 ) -> str:
     """The pre-written message for a step, with a link placeholder left for code to fill. When
     they asked something it says a recruiter will answer, since pre-written words can't.
-    ``not_understood`` says so and adds an example of what to write."""
+    ``not_understood`` and ``dont_know`` say so and add an example of what to write, for which
+    ``example_date`` is the date to give."""
     w = Wording.default()
     opening: list[str] = []
     if state.last_step is None and step.kind != "waiting":
         opening.append("ai_notice")
     elif code_opening is not None:
         opening.append(code_opening)
-    if they_asked and step.kind not in ("outcome", "waiting") and step.id != "done":
+    if they_asked and step.kind != "waiting" and not state.progress.opted_out:
         opening.append("question_prefix")
-    not_understood = code_opening == "not_understood"
-    if step.kind == "plan" and not not_understood:
+    asked_again = code_opening in ("not_understood", "dont_know")
+    if step.kind == "plan" and not asked_again:
         opening.append("plan_lead")
     country = w.label("countries", state.country, state.language, state.country)
     lines = [w.text(k, state.language, state.country, country_name=country) for k in opening]
     lines.append(question_text(step, state))
-    if not_understood and step.id != "shift_grid":  # that question always has one
-        lines.append(example_text(step, state))
+    if asked_again and step.id != "shift_grid":  # that question always has one
+        assert example_date is not None, "asking again needs a date for its example"
+        lines.append(example_text(step, state, example_date))
     return " ".join(lines)

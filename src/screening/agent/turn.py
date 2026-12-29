@@ -47,12 +47,13 @@ from screening.agent.wording import (
     OpeningLine,
     Wording,
     button_labels,
+    example_day,
     fallback_text,
     reply_parts,
 )
 from screening.clock import Clock, Stopwatch, local_date
 from screening.settings import Settings
-from screening.vocab import Status
+from screening.vocab import Country, Status
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ class TurnResult:
     allowed_facts: dict[str, list[str]] | None = None
     applied: Applied | None = None
     silent: bool = False  # nothing goes to the candidate
+    unread: bool = False  # an earlier message still couldn't be read, and may be an opt-out
 
 
 async def run_turn(
@@ -97,13 +99,15 @@ async def run_turn(
     upload_link: str | None = None,
     returning: bool = False,
     held: frozenset[Gate] = frozenset(),
+    missed: Sequence[str] = (),
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
     ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
-    ``held`` is for ``apply_extraction``: the gates a changed answer can't undo."""
+    ``held`` is for ``apply_extraction``: the gates a changed answer can't undo.
+    ``missed`` is their earlier messages nobody could read, which are read for an opt-out only."""
     stopwatch = Stopwatch()
-    holding = _start_holding(state, settings, on_slow)
+    holding = None if state.progress.opted_out else _start_holding(state, settings, on_slow)
     try:
         return await _run(
             state,
@@ -116,6 +120,7 @@ async def run_turn(
             upload_link,
             returning,
             held,
+            missed,
         )
     finally:
         if holding is not None:
@@ -133,6 +138,7 @@ async def _run(
     upload_link: str | None,
     returning: bool,
     held: frozenset[Gate],
+    missed: Sequence[str],
 ) -> TurnResult:
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
@@ -155,8 +161,8 @@ async def _run(
     started = stopwatch.elapsed()
     extraction: Extraction
     old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
-    unread = (old_tap and state.last_step) or asks_to_stop(inbound.text)
-    if inbound.text.strip() and not unread:
+    read_by_code = (old_tap and state.last_step) or asks_to_stop(inbound.text)
+    if inbound.text.strip() and not read_by_code:
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -177,6 +183,24 @@ async def _run(
     else:
         extraction = empty_extraction()
     mark("extract", started, "ok")
+
+    # An opt-out in an earlier message we couldn't read still counts. Nothing else in those is
+    # taken: they answered a question we may since have asked again.
+    unread = False
+    for text in () if state.progress.opted_out or asks_to_stop(inbound.text) else missed:
+        if extraction.opt_out:
+            break
+        started = stopwatch.elapsed()
+        earlier = await gateway.extract(
+            replace(_extract_request(state, Inbound(text=redact(text)), chat, today), asked=None),
+            stopwatch.remaining(settings.turn_budget_seconds),
+        )
+        attempts += earlier.attempts
+        mark("extract_missed", started, "ok" if earlier.value else earlier.failure or "failed")
+        if earlier.value is None:
+            unread = True
+        elif earlier.value.opt_out:
+            extraction, unread = extraction.model_copy(update={"opt_out": True}), False
 
     # 2. Update the state and decide, all in code.
     started = stopwatch.elapsed()
@@ -236,14 +260,15 @@ async def _run(
     # couldn't use, which has to say so.
     told_again = step.id == "done" and step.kind == "outcome"
     new_country = step.id == "right_to_work" and new_state.progress.ask_right_to_work_afresh
-    asked_again = applied.not_understood == step.id and step.kind != "clarify"
+    not_understood = applied.not_understood == step.id
+    asked_again = not_understood or applied.dont_know == step.id
     pre_written = (
         goodbye or draft or told_again or new_country or asked_again
         or step.id == "work_country" or max_chars <= 0
     )  # fmt: skip
     code_opening: OpeningLine | None = None
     if asked_again:
-        code_opening = "not_understood"
+        code_opening = "not_understood" if not_understood else "dont_know"
     elif new_country and applied.country_changed:
         code_opening = "country_switched"
     request = _reply_request(
@@ -292,7 +317,9 @@ async def _run(
         else:
             raw += consent
     else:
-        raw = fallback_text(step, new_state, bool(they_asked), code_opening)
+        raw = fallback_text(
+            step, new_state, bool(they_asked), code_opening, example_day(today, settings)
+        )
         if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
@@ -315,6 +342,7 @@ async def _run(
         trace=trace,
         allowed_facts=facts.snapshot() if settings.trace_store_allowed_facts else None,
         applied=applied,
+        unread=unread,
     )
 
 
@@ -471,7 +499,12 @@ def _previous_country(state: CandidateState) -> dict[str, str]:
 
 
 def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:
-    hints = [FIX_HINTS.get(p, p) for p in problems]
+    country: Country = "ES" if request.country == "ES" else "MX"
+    name = Wording.default().label("countries", country, "en", country)
+    hints = [
+        FIX_HINTS.get(p, p).replace("{country}", name).replace("{step_id}", request.step["id"])
+        for p in problems
+    ]
     return ReplyRequest(**{**request.__dict__, "fix": hints})
 
 

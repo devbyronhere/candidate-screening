@@ -155,6 +155,78 @@ async def test_a_longer_opt_out_is_read_when_the_model_is_back(engine, settings)
     assert _new_messages(world, sent) == [hold, f"{apology} {GOODBYE['es']}"]
 
 
+LONG = "Ya he encontrado trabajo, no quiero que me sigáis escribiendo"
+
+
+@pytest.mark.parametrize("still_down", [True, False], ids=["both-missed", "second-answered"])
+async def test_a_longer_opt_out_counts_even_if_they_write_again_first(engine, settings, still_down):
+    """The newest message is the one that gets answered, but every one we missed is read."""
+    world = World(engine, settings)
+    await world.start()
+    down = _down(world)
+    await world.inbound(LONG, "SM-long")
+    await world.inbound("¿Seguís ahí?", "SM-between")
+    if still_down:
+        await world.inbound("¿Hola?", "SM-newest")
+    sent = len(world.outbound())
+    # The newest is read first, then the ones that never were, oldest first.
+    world.gateway = FakeGateway([ex(), ex(opt_out=True)])
+    if still_down:
+        await world.wait(timedelta(minutes=settings.stalled_turn_retry_minutes[0]))
+    else:
+        await world.inbound("¿Hola?", "SM-newest")
+    read = [r.message for r in world.gateway.extract_requests]
+    assert read == ["¿Hola?", LONG]  # an opt-out settles it, so the rest needn't be read
+    assert world.gateway.extract_requests[1].asked is None  # not an answer to the last question
+    assert world.state().progress.opted_out
+    assert world.state().fields.keep_me == "no"
+    assert len(down.extract_requests) >= 2
+    await _silence_for_days(world)
+    [goodbye] = _new_messages(world, sent)
+    assert goodbye.endswith(GOODBYE["es"])
+
+
+async def test_a_tap_after_a_missed_opt_out_still_reads_it(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    world.gateway = FakeGateway([ex(opt_out=True)])
+    await handle_inbound(engine, phone=PHONE, inbound=Inbound(text="", pin=(40.4, -3.7)),
+                         twilio_sid="SM-pin", gateway=world.gateway, senders=world.senders,
+                         settings=settings, clock=world.clock)  # fmt: skip
+    assert world.state().progress.opted_out
+
+
+async def test_a_missed_message_that_is_no_opt_out_is_read_once(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound("¿Cuánto se tarda?", "SM-missed")
+    world.gateway = FakeGateway([ex(age_18_plus=True), ex(age_18_plus=False)])
+    await world.inbound("Tengo 25", "SM-newest")
+    assert world.state().fields.age_18_plus is True  # only read for an opt-out
+    assert not world.state().progress.opted_out
+    read = len(world.gateway.extract_requests)
+    await world.inbound("vale", "SM-later")
+    assert len(world.gateway.extract_requests) == read + 1
+
+
+async def test_nobody_is_nudged_while_a_message_is_still_unread(engine, settings):
+    """It might be an opt-out. They wrote, so they get an answer, and it's read next time."""
+    world = World(engine, settings)
+    await world.start()
+    _down(world)
+    await world.inbound(LONG, "SM-long")
+    world.gateway = FakeGateway([ex(), None])
+    await world.inbound("¿Hola?", "SM-again")
+    assert not world.state().progress.opted_out
+    assert world.pending() == []
+    world.gateway = FakeGateway([ex(), ex(opt_out=True)])
+    await world.inbound("¿Hay alguien?", "SM-last")
+    assert world.state().progress.opted_out
+
+
 async def test_no_nudge_goes_out_if_the_model_never_comes_back(engine, settings):
     world = World(engine, settings)
     await world.start()
@@ -256,6 +328,15 @@ async def test_a_repeated_webhook_and_turn_say_goodbye_once(engine, settings):
         assert len(events) == 1
     await run_stored_turn(engine, stop[0].id, gateway=world.gateway, senders=world.senders,
                           settings=settings, clock=world.clock)  # fmt: skip
+    assert _new_messages(world, sent) == [GOODBYE["es"]]
+
+
+async def test_a_question_beside_an_opt_out_gets_only_the_goodbye(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sent = len(world.outbound())
+    world.gateway.extractions.append(ex(opt_out=True, questions=["¿Me podéis borrar?"]))
+    await world.inbound("Dejad de escribirme ya, ¿me podéis borrar?", "SM-stop")
     assert _new_messages(world, sent) == [GOODBYE["es"]]
 
 

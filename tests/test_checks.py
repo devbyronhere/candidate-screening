@@ -305,3 +305,25 @@ def test_a_date_in_another_year_needs_its_year(settings, said, ok):
 def test_a_reply_may_mention_the_other_country_but_not_ask_about_it(settings, text, ok):
     step = Step(id="right_to_work", kind="ask")
     assert ("other_country_named" not in _check(settings, text, step=step).problems) is ok
+
+
+@pytest.mark.parametrize("step_id", ["location", "own_vehicle", "right_to_work"])
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("Los puestos son en España, no en México. ¿Dónde vives?", True),
+        ("These jobs are in Spain, not in Mexico. Where do you live?", True),
+        ("Los puestos no son en México, son en España. ¿Dónde vives?", True),
+        ("These jobs aren't in Mexico, they're in Spain. Where do you live?", True),
+        ("Estos puestos son en México. ¿Dónde vives?", False),
+        ("No, los puestos son en México. ¿Dónde vives?", False),
+        ("Los puestos, no te preocupes, son en México. ¿Dónde vives?", False),
+        ("Los puestos son en España y en México. ¿Dónde vives?", False),
+    ],
+)
+def test_a_reply_may_say_the_jobs_are_not_in_the_other_country(settings, step_id, text, ok):
+    step = Step(id=step_id, kind="ask")
+    if step_id == "right_to_work":  # that question has to name the right country itself
+        text = text.replace("¿Dónde vives?", "¿Puedes trabajar en España?")
+        text = text.replace("Where do you live?", "Can you work in Spain?")
+    assert ("other_country_named" not in _check(settings, text, step=step).problems) is ok

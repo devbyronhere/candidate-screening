@@ -160,6 +160,7 @@ class Settings(_Frozen):
     bicycles_allowed: bool
     insurance_reask_enabled: bool
     start_date_max_days: int = Field(gt=0)
+    example_date_days_ahead: int = Field(gt=0)
     month_part_days: dict[MonthPart, Annotated[int, Field(ge=1, le=28)]]
     max_field_attempts: int = Field(ge=1)
     max_redirects_per_field: int = Field(ge=0)

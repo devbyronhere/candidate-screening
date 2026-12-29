@@ -29,7 +29,7 @@ from screening.agent.geo import Gazetteer, LocationLookup
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
 from screening.agent.redaction import was_redacted
 from screening.agent.rules import vehicle_allowed
-from screening.agent.state import GATES, CandidateState, Gate, PlanAnswer
+from screening.agent.state import GATES, CandidateState, Gate, PlanAnswer, ToldOutcome
 from screening.agent.steps import (
     AVAILABILITY,
     CONFIRM_STEPS,
@@ -114,6 +114,7 @@ class Applied:
     # The question whose answer we couldn't use, so asking it again says so. Never set for a clear
     # answer that needs a detail, a question to us or an off-topic message.
     not_understood: str | None = None
+    dont_know: str | None = None  # the question they don't know the answer to yet
     # We've just given up on a question, so it stays open and the reply says a recruiter will ask.
     skipped: bool = False
     # The outcome changed for someone who said STOP, so it's saved and nothing is sent.
@@ -145,10 +146,16 @@ def step_answered(state: CandidateState, inbound: Inbound) -> str | None:
 
 def record_opt_out(state: CandidateState) -> None:
     """They asked us to stop. It withdraws consent to keep their details too
-    (docs/decisions/talent-pool-keep-me-question.md)."""
-    state.progress.opted_out = True
-    state.progress.keep_me_pending = False
+    (docs/decisions/talent-pool-keep-me-question.md). If an answer they changed had opened the chat
+    again, the last outcome they heard stays, flagged when their answers no longer fit it."""
+    p = state.progress
+    p.opted_out = True
+    p.keep_me_pending = False
     state.fields.keep_me = "no"
+    if p.outcome_before_change is not None and not p.outcome_told:
+        state.set_outcome(p.outcome_before_change)
+        p.outcome_before_change, p.outcome_told = None, True
+        state.set_flag(OUTCOME_CHANGED_FLAG, p.answers_differ)
 
 
 def apply_extraction(
@@ -190,7 +197,7 @@ def apply_extraction(
 
     if before is not None and _only_asks(inbound.text):
         ex = empty_extraction().model_copy(update={n: getattr(ex, n) for n in _NOT_ANSWERS})
-    ex = _with_common_answer(state, ex, inbound, asked, applied)
+    ex = _with_common_answer(state, ex, inbound, asked, applied, settings)
     _apply_location(state, ex, inbound, asked, settings, applied)
     if callable(today):
         today = today(state.country)
@@ -279,6 +286,10 @@ def apply_extraction(
         _set(state, applied, "experience_years", 0.0)
     if f.experience_years == 0 and f.experience_platforms is None:
         f.experience_platforms = []
+    if asked == "experience" and f.experience_years is None:
+        some = CommonAnswers.default().mentions("some_experience", inbound.text)
+        applied.needs_detail = applied.needs_detail or some or ex.confirmation == "yes"
+        p.has_some_experience = p.has_some_experience or applied.needs_detail
 
     if asked is not None and asked.startswith("plan_to_fix."):
         gate = cast("Gate", asked.removeprefix("plan_to_fix."))
@@ -297,7 +308,9 @@ def apply_extraction(
             "shift_grid_confirm": ex.shift_grid is not None
             and "shift_grid" not in applied.rejected,
         }
-        _apply_confirmation(state, asked, ex.confirmation, applied, settings,
+        # "OK" to "what's wrong, and what should it say?" is a nod, not a yes to the read-back.
+        nod = asked == "confirm" and p.readback_refused and ex.confirmation == "yes"
+        _apply_confirmation(state, asked, None if nod else ex.confirmation, applied, settings,
                             brought_back=said_again.get(asked, False))  # fmt: skip
 
     if ex.preferred_name:
@@ -316,8 +329,7 @@ def apply_extraction(
     if not inbound.media_count:
         # A voice note may well hold the answer. Not being able to read it is our limit, so it's
         # never a failed try: we ask them to type it, as many times as they send one.
-        dropped = was_redacted(inbound.text)
-        _count_attempt(state, ex, asked, applied, settings, id_dropped=dropped)
+        _count_attempt(state, ex, asked, applied, settings, inbound.text)
     if "vehicle_type" in p.gave_up:
         p.clarify_options = None
     if "work_country" in p.gave_up and p.location_unresolved == "which_country":
@@ -370,36 +382,61 @@ def _rework_outcome(
 ) -> None:
     """The latest answer wins, after the outcome too (docs/decisions/outcomes-and-statuses.md).
     A changed gate opens the chat again: ``next_step`` asks what's now missing, plan to fix it
-    included, then gives the new outcome. Where we hold a document or a recruiter has decided, the
-    status stays and a recruiter sees a flag."""
-    was = gates.decide_outcome(before, settings, today)
+    included, then gives the new outcome. So does an address that needs its stores or its country
+    asked again. Where we hold a document or a recruiter has decided, the status stays and a
+    recruiter sees a flag."""
     now = gates.decide_outcome(state, settings, today)
     p = state.progress
+    told = Status.QUALIFIED if state.status == Status.VERIFIED else state.status
     gates_before = gates.evaluate(before, settings, today)
     gates_now = gates.evaluate(state, settings, today)
     changed: set[Gate] = {g for g in GATES if gates_before[g] != gates_now[g]
                or before.progress.plans.get(g) != p.plans.get(g)}  # fmt: skip
-    if changed & held:
+    if (
+        Reason.START_DATE_TOO_FAR in state.reasons
+        and before.fields.start_date != state.fields.start_date
+    ):
+        # Too far off when they were told, and maybe near enough by now, so today's reading of the
+        # old date can look the same as the new one.
+        changed.add("start_date")
+    which_country = p.location_unresolved == "which_country"
+    lost_stores = (
+        before.fields.stores_chosen is not None
+        and state.fields.stores_chosen is None
+        and bool(state.fields.stores_in_reach)
+    )
+    if which_country and (p.opted_out or "area" in held):
+        p.location_unresolved = p.place_elsewhere = None  # nobody to ask
+    if changed & held or ("area" in held and (which_country or lost_stores)):
         # The recruiter may have decided against what the answers say, so two answers can work out
         # the same and still matter: no start date, which they let through, and now no insurance.
-        told = Status.QUALIFIED if state.status == Status.VERIFIED else state.status
+        was = gates.decide_outcome(before, settings, today)
         back = was != now and (now.status, now.reasons) == (told, state.reasons)
         state.set_flag(OUTCOME_CHANGED_FLAG, not back)
         return
-    if was == now:
-        return
-    state.set_flag(OUTCOME_CHANGED_FLAG, False)
-    for gate in changed:
-        if gates_now[gate].status == "fail" and gates_before[gate].status != "fail":
-            _forget_plan(state, gate)
+    # Against the outcome they were told, not one worked out again today.
+    differs = bool(changed) and (now.status, now.reasons, now.ready_by) != (
+        told, state.reasons, state.ready_by,
+    )  # fmt: skip
+    if differs:
+        state.set_flag(OUTCOME_CHANGED_FLAG, False)
+        for gate in changed:
+            if gates_now[gate].status == "fail" and gates_before[gate].status != "fail":
+                _forget_plan(state, gate)
     if p.opted_out:
-        finalise_outcome(state, settings, today)
-        applied.silent = True
+        if differs:
+            finalise_outcome(state, settings, today)
+            applied.silent = True
+        if lost_stores:
+            state.add_flag("incomplete:stores_chosen")
         return
-    p.outcome_told = False
-    p.status_before_change = state.status
-    state.status, state.reason, state.reasons = Status.IN_PROGRESS, None, []
-    state.ready_by = None
+    if not (differs or which_country or lost_stores):
+        return
+    if lost_stores:
+        p.attempts.pop("stores_chosen", None)  # new stores, so a new question
+    p.outcome_told, p.answers_differ = False, differs
+    p.outcome_before_change = state.outcome()
+    state.set_outcome(ToldOutcome(status=Status.IN_PROGRESS))
 
 
 def _forget_plan(state: CandidateState, gate: Gate) -> None:
@@ -458,7 +495,12 @@ def _without_planned(ex: Extraction, state: CandidateState, asked: str | None) -
 
 
 def _with_common_answer(
-    state: CandidateState, ex: Extraction, inbound: Inbound, asked: str | None, applied: Applied
+    state: CandidateState,
+    ex: Extraction,
+    inbound: Inbound,
+    asked: str | None,
+    applied: Applied,
+    settings: Settings,
 ) -> Extraction:
     """When the whole message is on the common answers list for the question we just asked, code's
     reading wins (docs/decisions/common-answers-list.md): the model has called "none" unclear, and
@@ -466,9 +508,15 @@ def _with_common_answer(
     words goes too, except its notes."""
     if asked is None or inbound.before_question or inbound.attachment or inbound.button_id:
         return ex
+    if asked == "confirm" and state.progress.readback_refused:
+        return ex  # the list is for the read-back, and this answers "what's wrong with it?"
     meaning = CommonAnswers.default().meaning(asked, inbound.text)
     if meaning is None:
         return ex
+    if asked == "work_country" and _names_another_country(state, ex, meaning, settings):
+        # Moving country wipes answers, so when the two readings disagree nobody moves and we ask
+        # again (docs/decisions/country-from-phone-number.md).
+        return ex.model_copy(update={"location_text": None})
     if asked == "experience" and meaning == "none" and state.fields.experience_platforms:
         return ex  # they named an app, so this is about something else
     applied.needs_detail = asked == "experience" and meaning == "some"
@@ -476,22 +524,61 @@ def _with_common_answer(
     return empty_extraction().model_copy(update=kept | FILLS[asked][meaning])
 
 
+def _names_another_country(
+    state: CandidateState, ex: Extraction, country: str, settings: Settings
+) -> bool:
+    """Whether the place the model read is clearly in a country other than ``country``."""
+    if not ex.location_text:
+        return False
+    lookup = Gazetteer.default().lookup(
+        ex.location_text, state.country, fuzzy_cutoff=settings.location_fuzzy_cutoff
+    )
+    read = lookup.place.country if lookup.place else lookup.country
+    if lookup.other_country:
+        read = _other(state.country)
+    return read is not None and read != country
+
+
 # What an extraction holds besides answers to our questions.
 _NOT_ANSWERS = ("language", "opt_out", "preferred_name", "contact_time", "notes", "questions",
                 "memory_ops", "evidence")  # fmt: skip
 
+# Accents and the comma count here: "y si no tengo" is a what-if, "y sí, no tengo" isn't.
 _WHAT_IF = re.compile(
-    r"^(?:y si|(?:que|y que) pasa(?:ria)? si|(?:and |but )?what if|"
+    r"(?:y si\b(?!\s*,)|(?:y )?qu[eé] pasa(?:r[ií]a)? si|(?:and |but |so )?what if|"
     r"what (?:happens|would happen) if|imagina que|imagine)\b"
 )
-_A_QUESTION = re.compile(r"[^.!?\n]*\?+")
+# Opens a question: "si pierdo el carnet, ¿qué pasa?". Without one it can be a "sí" with no accent.
+_IF = re.compile(r"(?:si\b(?!\s*,)|if\b)")
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?\n]*")
+# Before a question, these say nothing about their answers. "Sí" and "no" do.
+_SMALL_TALK = frozenset(
+    ["hola", "buenas", "oye", "oiga", "perdona", "perdón", "perdon", "disculpa", "una", "otra",
+     "pregunta", "duda", "vale", "ok", "okay", "va", "bueno", "pues", "gracias", "y", "pero",
+     "entonces", "hi", "hey", "hello", "sorry", "so", "and", "but", "well", "thanks", "question",
+     "one", "quick", "just", "a"]
+)  # fmt: skip
 
 
 def _only_asks(text: str) -> bool:
-    """Whether the message is only a question or a what-if ("what if I had no licence?")."""
-    rest = _A_QUESTION.sub(" ", text)
-    nothing_else = "?" in text and not any(c.isalpha() for c in rest)
-    return nothing_else or _WHAT_IF.match(fold(text).lstrip("¿ ")) is not None
+    """Whether the message is only questions and what-ifs ("what if I had no licence?"). What comes
+    before a question in the same sentence is a statement: "al final no tengo carnet, ¿pasa
+    algo?" tells us and asks us."""
+    asked = False
+    for sentence in _SENTENCE.findall(unicodedata.normalize("NFC", text).casefold()):
+        rest = sentence.strip(" ¿¡")
+        question = "?" in sentence
+        if question:
+            # It starts at the "¿", or after the last comma for those who don't type one.
+            start = sentence.find("¿") if "¿" in sentence else sentence.rfind(",")
+            rest = sentence[: max(start, 0)].strip(" ,;:¡")
+        if _WHAT_IF.match(rest) or (question and _IF.match(rest)):
+            asked = True
+            continue
+        asked = asked or question
+        if set(re.findall(r"\w+", rest)) - _SMALL_TALK:
+            return False
+    return asked
 
 
 def _platform_id(name: str, settings: Settings) -> str:
@@ -618,12 +705,12 @@ def _apply_location(
             named_there = _other(state.country)
             found = gazetteer.lookup(ex.location_text, named_there, fuzzy_cutoff=cutoff)
             lookup = replace(found, country=named_there, other_country=False)
-    elif asked_country and (said := _country_named(inbound.text)):
-        # Live, the model once read nothing into "Estoy en México" here.
-        lookup = LocationLookup(None, country=said)
     if lookup is None:
         return
     named = lookup.place.country if lookup.place else lookup.country
+    nowhere = lookup.place is None and not (lookup.ambiguous or lookup.other_country)
+    if asked_country and named is None and nowhere:
+        return  # "vivo aquí" names no country, so the question stays open
     moved = named is not None and named != state.country
     if named is not None and moved:
         _switch_country(state, named, applied)
@@ -667,24 +754,6 @@ def _apply_location(
 
 
 _COUNTRY_OF_BUTTON: dict[str, Country] = {"ES": "ES", "MX": "MX"}
-_COUNTRY_WORDS: dict[Country, re.Pattern[str]] = {
-    "ES": re.compile(r"\b(?:espana|spain)\b"),
-    "MX": re.compile(r"\b(?:mexico|mejico)\b"),
-}
-# "Soy de México" is where they're from, and "no" can turn the answer round.
-_NOT_THE_ANSWER = re.compile(r"\b(?:de|from) (?:espana|spain|mexico|mejico)\b")
-_NEGATED = re.compile(r"\b(?:no|not|ni|nunca|never|don'?t|can'?t|won'?t)\b")
-
-
-def _country_named(text: str) -> Country | None:
-    """The one country a plain answer to "which country?" names. Anything with a question, a "no"
-    or both countries in it is the model's to read."""
-    said = fold(text).replace("\u2019", "'")
-    if "?" in said or _NEGATED.search(said):
-        return None
-    said = _NOT_THE_ANSWER.sub(" ", said)
-    named: list[Country] = [c for c, words in _COUNTRY_WORDS.items() if words.search(said)]
-    return named[0] if len(named) == 1 else None
 
 
 def _other(country: Country) -> Country:
@@ -898,6 +967,9 @@ def _apply_confirmation(
         # change in it is a failed try, which _count_attempt sees.
         applied.refused_readback = answer == "no" and not changed and not p.readback_refused
         p.readback_refused = not changed and (answer == "no" or p.readback_refused)
+        if p.location_unresolved == "which_country":
+            # What to change is which country they want, so that's asked, then a new read-back.
+            applied.refused_readback = p.readback_refused = False
     if answer == "yes" and not (what == "readback" and changed):
         state.confirm(what)
     elif answer == "no":
@@ -938,8 +1010,7 @@ def _count_attempt(
     asked: str | None,
     applied: Applied,
     settings: Settings,
-    *,
-    id_dropped: bool,
+    text: str,
 ) -> None:
     """A failed try is a question we asked that still has no usable answer."""
     if asked is None or applied.clarifying or applied.country_changed or applied.refused_readback:
@@ -949,10 +1020,15 @@ def _count_attempt(
         return
     if asked == "keep_me" and applied.learned:
         return  # they corrected something else instead
-    if _is_not_an_attempt(state, ex, key, settings, id_dropped):
+    if _is_not_an_attempt(state, ex, key, settings, was_redacted(text)):
         return
     _failed_try(state, key, settings)
-    if not _clear_but_incomplete(state, ex, asked, applied):
+    common = CommonAnswers.default()
+    if _clear_but_incomplete(state, ex, asked, applied, text):
+        pass
+    elif common.mentions("dont_know", text):
+        applied.dont_know = asked
+    elif not (asked == "keep_me" and common.mentions("thanks", text)):
         applied.not_understood = asked
     applied.skipped = key in state.progress.gave_up and asked not in _NOTHING_LEFT_TO_ASK
 
@@ -967,24 +1043,25 @@ _UNDERSTOOD = frozenset({"ambiguous", "other_country", "in_the_past", "no_days_o
 
 
 def _clear_but_incomplete(
-    state: CandidateState, ex: Extraction, asked: str, applied: Applied
+    state: CandidateState, ex: Extraction, asked: str, applied: Applied, text: str
 ) -> bool:
-    """A clear answer that only needs a detail: a first name, "bike", a city with no area. Saying
-    we didn't understand would be wrong, and a bit rude."""
+    """A clear answer that only needs a detail: a first name, "bike", a city with no area, "ok" to
+    "what's wrong?". Saying we didn't understand would be wrong, and a bit rude."""
     f, p = state.fields, state.progress
     if applied.needs_detail or applied.rejected.get(FIELD_OF_STEP.get(asked, "")) in _UNDERSTOOD:
         return True
     if asked == "full_name":
         return ex.full_name is not None and p.one_word_name is not None
     if asked == "experience":
-        return bool(f.experience_platforms) or ex.confirmation == "yes"
+        return bool(f.experience_platforms)
     if asked == "licence_class":
         return ex.licence_held is True
     if asked == "vehicle_type":
         return bool(ex.vehicle_options)
     if asked == "availability":
         return bool(ex.availability_options)
-    return asked == "confirm" and ex.confirmation == "no"
+    listed = CommonAnswers.default().meaning(asked, text) is not None
+    return asked == "confirm" and (listed or ex.confirmation is not None)
 
 
 def _failed_try(state: CandidateState, key: str, settings: Settings) -> None:
@@ -1097,8 +1174,9 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
         return _ask(
             state, "age_18_plus", options=YES_NO, facts={"min_age": _min_age(state, settings)}
         )
-    if missing("postcode") and p.location_unresolved == "which_country":
-        # Before the right to work, which is about one country.
+    if p.location_unresolved == "which_country":
+        # Before the right to work, which is about one country. Asked with a postcode on file too:
+        # "no, vivo en Barcelona" can be the correction to the read-back.
         return _ask(state, "work_country", options=COUNTRIES)
     if missing("right_to_work"):
         return _ask(state, "right_to_work", facts={"country": state.country})
@@ -1184,6 +1262,8 @@ def next_step(state: CandidateState, settings: Settings, today: date) -> Step:
         return _confirm(state, "start_date_confirm", facts)
 
     if missing("experience_years"):
+        if "experience_years" in p.attempts and (p.has_some_experience or f.experience_platforms):
+            return _ask(state, "experience", reask_reason="how_long")
         return _ask(state, "experience")
 
     if unconfirmed("confirm") and p.readback_refused:
@@ -1260,7 +1340,7 @@ def finalise_outcome(state: CandidateState, settings: Settings, today: date) -> 
     state.reasons = outcome.reasons
     state.ready_by = outcome.ready_by
     state.progress.outcome_told = True
-    state.progress.status_before_change = None
+    state.progress.outcome_before_change = None
     # Every question we gave up on that still has no answer, so the recruiter knows what to ask.
     for name in dict.fromkeys(FIELD_OF_STEP.values()):
         if name in state.progress.gave_up and getattr(state.fields, name) is None:

@@ -89,6 +89,7 @@ class _Loaded:
     history: list[HistoryMessage]
     previous_inbound_at: datetime | None
     held: frozenset[Gate]
+    missed: list[str]
 
 
 async def handle_inbound(
@@ -149,9 +150,11 @@ def _save_opt_out(session: Session, row: Candidate, settings: Settings, clock: C
     state = CandidateState.model_validate(row.state)
     if state.progress.opted_out:
         return
+    before = state.model_copy(deep=True)
     record_opt_out(state)
     store.save_state(session, row, state, settings, clock)
     store.log_event(session, clock, "candidate", "opted_out", row.id)
+    log_changed_outcome(session, row, before, state, clock)
     assert row.id is not None
     assert row.last_inbound_at is not None
     due.replace_nudges(session, row.id, [], row.last_inbound_at)
@@ -245,6 +248,7 @@ async def _run_locked(
             clock,
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
             held=loaded.held,
+            missed=loaded.missed,
             on_slow=None if retry_item_id is not None else on_slow,
         )
 
@@ -265,8 +269,12 @@ async def _run_locked(
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
             message = store.get_message(session, message_id)
+            before = loaded.state
             if CandidateState.model_validate(row.state).progress.opted_out:
                 record_opt_out(result.state)  # kept, even if it was stored after this turn began
+                # Logged when it was stored, so it isn't news now.
+                before = before.model_copy(deep=True)
+                before.progress.opted_out = True
             tell_we_gave_up = stall_retry.before_save(
                 session, row, result, message_id=message_id, retry_item_id=retry_item_id,
                 send_status=sent.result.status if sent else None, settings=settings, clock=clock,
@@ -276,8 +284,10 @@ async def _run_locked(
                     # Anything stored by now was written before they could read this question.
                     stored = store.transcript(session, loaded.candidate_id)
                     result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
+                if not result.unread:
+                    result.state.progress.read_up_to = message_id
                 store.save_state(session, row, result.state, settings, clock)
-                log_changed_outcome(session, row, loaded.state, result.state, clock)
+                log_changed_outcome(session, row, before, result.state, clock)
                 store.forget_pins(session, message)
             if sent is not None:
                 store.record_delivery(session, row, sent, clock)
@@ -287,10 +297,12 @@ async def _run_locked(
             # Over the spend limit: flag it for a recruiter once, and carry on talking.
             store.check_cost_limit(session, row, settings, clock)
             # Every message opens a new window, so the plan starts again. A stalled turn gets
-            # none: the candidate is waiting on us, and its retries answer them.
+            # none: the candidate is waiting on us, and its retries answer them. Nor does one with
+            # an earlier message still unread, since that may be the one asking us to stop.
             assert row.last_inbound_at is not None
-            plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
-                                                         settings, clock.now())  # fmt: skip
+            quiet = result.stalled or result.unread
+            plan = [] if quiet else plan_nudges(result.state, row.last_inbound_at, settings,
+                                                clock.now())  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
         if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
@@ -348,6 +360,7 @@ def _load(
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
             held=held_gates(session, row),
+            missed=store.missed_before(session, message, state.progress.read_up_to or 0),
         )
 
 

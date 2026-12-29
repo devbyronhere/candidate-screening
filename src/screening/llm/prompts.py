@@ -17,7 +17,7 @@ from screening.agent.common_answers import CommonAnswers
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.16"
+PROMPT_VERSION = "2026-12-29.17"
 
 _EXTRACT_RULES = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -168,6 +168,8 @@ is, and asks if they'd go there to work.
 ask if it's right.
 - If reask_reason is what_to_change, they said the read-back is wrong: don't show it again, ask \
 which detail is wrong and what it should say, in one question.
+- If reask_reason is how_long, they've done deliveries and didn't say for how long: ask only \
+roughly how long, and with which apps if they haven't named any.
 - If you aren't given {options}, the choices are shown as buttons: just ask the question. Don't \
 list them, and never write "Responde Sí o No" or "Reply Yes or No".
 - full_name asks for their first name and surname, and never mentions ID or documents.

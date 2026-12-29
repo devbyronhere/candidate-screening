@@ -161,7 +161,8 @@ def test_the_first_message_says_it_is_an_ai_whatever_it_asks(step_id, language):
 
 def test_asking_the_name_again_does_not_say_hello_again():
     text = fallback_text(Step(id="full_name", kind="reask"), _state(last_step="full_name"),
-                         code_opening="not_understood")  # fmt: skip
+                         code_opening="not_understood",
+                         example_date=date(2027, 1, 27))  # fmt: skip
     assert (
         text
         == "Perdona, no he entendido tu última respuesta. ¿Cómo te llamas? Nombre y apellidos, "

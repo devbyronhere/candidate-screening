@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -20,6 +20,7 @@ from screening.text import fold
 
 COMMON_ANSWERS_PATH = CONFIG_DIR / "common_answers.yaml"
 ANY_STEP = "any_step"  # phrases that count whatever we asked
+Mention = Literal["dont_know", "thanks", "some_experience"]
 
 _YES_NO: dict[str, dict[str, Any]] = {
     "yes": {"confirmation": "yes"},
@@ -85,6 +86,10 @@ class CommonAnswers:
         ignore = {_words(p) for phrases in data.pop("ignore", {}).values() for p in phrases}
         longest_first = sorted(ignore, key=len, reverse=True)
         self._ignore = re.compile(rf"\b(?:{'|'.join(map(re.escape, longest_first))})\b")
+        self._mentions = {
+            kind: {_words(str(p)) for phrases in by_language.values() for p in phrases}
+            for kind, by_language in data.pop("mentions", {}).items()
+        }
         self.phrases: dict[str, dict[str, list[str]]] = {}
         self._meaning: dict[tuple[str, str], str] = {}
         for step, meanings in data.items():
@@ -112,6 +117,12 @@ class CommonAnswers:
         said = _words(text)
         bare = " ".join(self._ignore.sub(" ", said).split())
         return self._meaning.get((step, said)) or self._meaning.get((step, bare))
+
+    def mentions(self, kind: Mention, text: str) -> bool:
+        """Whether one of the ``kind`` phrases is anywhere in the message. Only for choosing how to
+        ask again once there was no usable answer: it never fills anything in."""
+        said = f" {_words(text)} "
+        return any(f" {phrase} " in said for phrase in self._mentions[kind])
 
     def examples(self) -> Iterable[tuple[str, dict[str, Any], list[str]]]:
         """The question, what an answer fills in and the phrases, for the extraction prompt. The

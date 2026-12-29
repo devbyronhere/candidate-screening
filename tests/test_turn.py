@@ -993,6 +993,12 @@ async def test_a_reply_that_puts_the_jobs_in_the_other_country_is_blocked(settin
     gateway = FakeGateway([ex(confirmation="yes")], [wrong, right])
     result = await _turn(state, "sí", gateway, settings)
     assert result.text == "¿Tienes vehículo propio?"
+    # The second try is told which question to ask, or it asks about the right to work and the
+    # "sí" is stored as a vehicle.
+    hints = " ".join(gateway.reply_requests[1].fix)
+    assert "own_vehicle" in hints
+    assert "Spain" in hints
+    assert "right to work" not in hints
 
 
 @pytest.mark.parametrize(
