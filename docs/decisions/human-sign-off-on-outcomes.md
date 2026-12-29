@@ -55,10 +55,16 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 - Every decision stays in the history: who, when and why.
 - Why: people do get a licence or find out their insurance doesn't cover deliveries, and a person made the last call, so a person makes the next one.
 
+**When the notice fails to send**
+- The candidate stays in **To review**, marked "Not told", until a recruiter sends it again or marks that they told them another way.
+- **Try again** shows the exact text and how it goes now, then sends it once. The decision doesn't change. The page shows who tried, when and how it went.
+- Refused after a STOP, with notices off, if they wrote since the page opened, or once a newer decision replaced this one.
+- Why: someone who was rejected should always hear it, and nothing goes without a person's click, so there are no automatic retries.
+
 ## What's built (29 Dec)
 **TL;DR:** everything in the section above, plus confirming and overturning each not eligible draft in the portal. The daily nudge and the not now batch aren't built.
 
-- **To review tab:** a count, every waiting draft and everyone who changed an answer after a decision, longest wait first, marked overdue after `rejection_confirm_target_hours`.
+- **To review tab:** a count, every waiting draft, everyone who changed an answer after a decision and everyone whose notice failed, longest wait first, marked overdue after `rejection_confirm_target_hours`.
 - **Confirm** shows the exact message and how it will go, then sends it. With `send_rejection_notices` off, or after a STOP, the decision is saved and nothing goes.
 - **Overturn** moves them to qualified or not now, needs a reason, and sends nothing.
 - **Who decided, when, what and why** is saved in the `sign_off` table, a row per decision, and shown on the page. One decision per round, whoever clicks.

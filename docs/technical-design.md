@@ -101,6 +101,7 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 - Confirm ─► `sign_off` row saved ─► notice sent (free in the window, simulated template after it) ─► the row says how it went.
 - Overturn ─► `sign_off` row and the new status saved together. Nothing is sent.
 - An answer changed after a decision puts them back on the list. Keep, overturn or confirm ─► a new `sign_off` row for the next round, and the flag clears.
+- A failed notice keeps them on the list. Try again ─► sent once more, same decision. I've told them ─► settled, nothing sent. Both go in `event` with who and when.
 - One decision per round: it takes the same per-candidate lock as a turn, and candidate plus round is unique. A page opened before the candidate's latest message or answers can't decide.
 
 ## Data model

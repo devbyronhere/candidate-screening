@@ -208,6 +208,7 @@
 - **One at a time, never in bulk (29 Dec):** I chose to send the notice only after a recruiter opened the candidate and saw the exact message, because a click on a list isn't a person looking at the case. The notice names an email address because the bot answers the WhatsApp number.
 - **The reason in the notice (29 Dec):** I chose to say why only for a licence, vehicle or insurance, because they can fix those and come back. Age, right to work and mixed cases are sensitive or need a conversation, so a person explains. A lawyer should check the wording before real use.
 - **Deciding again (29 Dec):** I chose to send someone who changes an answer after a decision back to the recruiter because a person made the last call, so a person makes the next one. Every decision stays in the history.
+- **A notice that fails (29 Dec):** I chose a Try again button over automatic retries because every notice should follow a person's click. They stay in To review until they've been told, so nobody is forgotten.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 

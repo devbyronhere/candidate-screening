@@ -167,7 +167,9 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | If the candidate wrote, or their answers were updated, after the page was opened, the recruiter has to look first. The same if the notice would now read differently or go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
 | An "ok" to the notice isn't taken as a yes to the keep-me question before it. If they never answered it, their next message gets it asked again | Consent has to be clear | `sign_off.py` |
 | Overturning to qualified clears the reason; to not now keeps it. Flags stay | The flags are what to ask on the call | `sign_off.py` |
-| A failed notice isn't tried again. The page says they haven't been told | Send retries aren't built for any message yet | `sign_off.py` |
+| A failed notice is never tried again on its own. A recruiter can press **Try again**, or **I've told them**, and until then the candidate stays in To review (Byron asked for the button, 29 Dec) | Nobody is left untold, and a person decides on every send | `sign_off.py` (`retry_notice`, `mark_contacted`) |
+| A notice cut off mid-send ("Not known") has no Try again and isn't in To review | It may have arrived, so the page says to check the transcript | `sign_off.py` |
+| Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
 
 ### Sample candidates (29 Dec)
 **TL;DR:** `uv run screening-seed` adds seven made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
