@@ -82,6 +82,7 @@
   - A human confirms every rejection, as GDPR art. 22 expects.
 - **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
 - **The latest answer wins, after the outcome too (agreed 29 Dec):** I chose to work the outcome out again because the most recent thing they tell us is the truth, and a recruiter calling someone with no licence wastes both their time. A document we hold or a recruiter's decision outweighs it, so then it's only flagged, even when the new answers would give the same outcome as before. The first build only flagged every change.
+- **Compared with what they were told (29 Dec, Byron to review):** I chose to compare a change with the outcome they heard, not one worked out again today, because "I can start now" weeks later deserves an answer. If they say STOP halfway, they keep the last outcome they heard, because half-asked questions can't decide a new one.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -144,6 +145,7 @@
   - The number is free, early information.
   - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
 - **"Which country do you want to work in?" (agreed 29 Dec):** I chose to ask when they give a place only the other country has because insisting on our guess is wrong, and switching on a typo would wipe their answers.
+- **The model reads the country, code only a bare place name (29 Dec, Byron to review):** I chose this because "Mi hermano vive en España" isn't a move. When the two disagree we ask again, because moving wipes answers. After two unclear answers we keep the country from their number, because the chat has to go on.
 - **Code writes the first question after a switch (agreed 29 Dec):** I chose pre-written wording because a live chat moved to Spain and then asked if they could work in Mexico. The model was following its own earlier messages, so it's also told about the change, and a check blocks the old country.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
@@ -163,6 +165,7 @@
   - The model read "None" and "cuando sea" differently from run to run. A fixed phrase should always mean the same thing.
   - It only covers the question just asked, and only phrases with one possible meaning, so it can't guess.
   - Anyone can read it and add to it without touching code.
+- **A second group, matched anywhere (29 Dec, Byron to review):** I chose to look for "no sé", "gracias" and "bastante" inside a message because they only decide how we ask again, never an answer, so a wrong match does no harm.
 - **Not:** examples in the prompt alone (the model can still vary), or matching a phrase inside a longer message ("no, tengo dos años" contains "no").
 - **Would change if:** real chats show a listed phrase being used to mean something else.
 - **Detail:** [A list of common short answers](decisions/common-answers-list.md)
@@ -281,6 +284,7 @@
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
 - **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
 - **Saying "I didn't understand" (agreed 29 Dec):** I chose a pre-written line plus an example because a candidate who gets the same question twice should know why, and the model often skipped it.
+- **Only when it's true, with an example that works (29 Dec, Byron to review):** I chose "No problem" for "I don't know yet" because we did understand. Example dates are worked out from today, because people copy examples and a fixed date would one day be too far off.
 - **Saying when we skip a question (agreed 29 Dec):** I chose a fixed line, "No problem, a recruiter will ask you about that", because moving on without a word looks like we ignored them.
 - **Two questions in one message (agreed 29 Dec):** I chose not to block it because it's rare, and counting question marks also blocks natural replies.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
@@ -517,7 +521,7 @@
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
 - **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory. I removed the planned switch for message text in logs because nothing used it, and the transcript is in the portal anyway.
-- **STOP read by code (29 Dec, Byron to review):** I chose a list of clear forms ("STOP", "dame de baja", "unsubscribe") that code reads without Claude because someone who asks us to stop has to be heard even when the model is down. It's saved with the message, gets one goodbye, and nothing goes out after it.
+- **STOP read by code (29 Dec, Byron to review):** I chose a list of clear forms ("STOP", "dame de baja", "unsubscribe") that code reads without Claude because someone who asks us to stop has to be heard even when the model is down. It's saved with the message, gets one goodbye, and nothing goes out after it. A longer opt-out needs Claude, so any message missed while it was down is read once it's back, because writing again shouldn't cancel a "stop".
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)

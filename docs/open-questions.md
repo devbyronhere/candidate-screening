@@ -83,7 +83,12 @@
 | A date or shifts corrected at the read-back are read back again there, with no extra confirm step (added 29 Dec) | The read-back already is the confirm | `agent/machine.py` (`_reconfirm`) |
 | STOP sets keep-me to no, even after an earlier yes (added 29 Dec) | STOP withdraws consent | `agent/machine.py` |
 | After STOP they get one goodbye, then nothing, even if they ask something later. No way back in by chat (added 29 Dec) | We've just told them we won't message again. A recruiter still sees what they write | `agent/turn.py`, [privacy](decisions/logging-security-privacy.md#stop-works-without-claude-29-dec) |
-| A longer opt-out sent while Claude is down is skipped if they write again before its retry (added 29 Dec) | The retry only ever answers the newest message. The clear forms aren't affected | `stall_retry.py` |
+| A message Claude couldn't read, followed by a newer one, is read later for an opt-out only. Its other answers aren't taken (changed 29 Dec) | A missed "stop writing to me" has to count. An old answer may be to a question we've since asked again | `agent/turn.py`, `store/candidates.py` (`missed_before`) |
+| "I don't know yet" gets "No pasa nada." / "No problem.", then the question and an example. It still counts as a try (added 29 Dec) | We did understand them, and two tries keeps the chat moving | `config/common_answers.yaml` (`mentions`), `agent/machine.py` |
+| Vague but clear experience ("bastante", "a while") just gets "roughly how long?" (added 29 Dec) | It's a real answer that needs a number | `config/common_answers.yaml` (`mentions`), `config/messages/fallbacks.yaml` (`experience.how_long`) |
+| "Gracias" after the outcome never gets "I didn't understand". The open question is asked once more, then left (added 29 Dec) | They're being polite | `config/common_answers.yaml` (`mentions`) |
+| "Ok" or a typed yes after "what's wrong with it?" never confirms the read-back (added 29 Dec) | It answers our question, not the read-back. A tap on Yes still confirms | `agent/machine.py` |
+| After two unclear answers to "which country?" we keep the one from their number (added 29 Dec) | [Country](decisions/country-from-phone-number.md) | `agent/machine.py` |
 | No vehicle and bicycle only are always not now, even with no plan; the plan question is still asked | The outcomes table lists them as not now | `agent/gates.py` (`ALWAYS_NOT_NOW`) |
 | Outside the area and a start date too far get no plan-to-fix question | Nothing for the candidate to fix; the date gives the ready-by | `agent/gates.py` (`NO_PLAN_QUESTION`) |
 | Start date too far: not now with ready-by = start date minus `start_date_max_days` | So the team contacts them in time for their start | `agent/gates.py` |

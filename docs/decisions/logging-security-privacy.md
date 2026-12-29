@@ -30,8 +30,9 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **Saved with the message, not by its turn,** so it holds if the turn crashes, the app restarts, or the message is found too late to answer.
 - **A reply already being written is dropped** when STOP arrives, so the goodbye is the last thing they get.
 - **Left off the list** because it can be an answer or mean less than "stop everything": "no", "para", "alto", "cancelar", "ya no", "no me interesa".
-- **Known gap:** if they send a longer opt-out while Claude is down and then write again before it's retried, only the newer message is read. The older one stays in the chat history.
-- **No way back in by chat yet.** Someone who said STOP by mistake has to be picked up by a recruiter.
+- **No unread message is skipped.** If they send a longer opt-out while Claude is down and then write again, every message nobody could read is read when Claude is back, oldest first, for an opt-out only. Until all are read, no nudge goes out.
+- **STOP while an outcome is being worked out again** keeps the last outcome they heard ([outcomes](outcomes-and-statuses.md)).
+- **No way back in by chat yet.** Someone who said STOP by mistake has to be picked up by a recruiter. A way back in is on the [roadmap](../roadmap.md#2-next-features).
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?

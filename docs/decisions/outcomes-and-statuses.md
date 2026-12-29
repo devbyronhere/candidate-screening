@@ -35,6 +35,18 @@ settings: [upload_reminder_hours]
 - Only a clear statement about their own answer counts. "What if I had no licence?" changes nothing.
 - Each change is logged as an `outcome_changed` event with the old and new status.
 
+**Details of that rule (29 Dec, build defaults, Byron to review):**
+
+| They write | What happens |
+|---|---|
+| A change and a question: "Al final no tengo carnet, ¿pasa algo?" | The change is taken and the question is answered |
+| Only a question or a what-if | Nothing changes, whatever the model read. "Y si no tengo" is a what-if, "y sí, no tengo" isn't |
+| "Puedo empezar ya", weeks after "not now, too far off" | Compared with the outcome they were told, not one worked out again today. So they hear they qualify now |
+| A new postcode near other stores | They're asked which stores again. The same outcome afterwards isn't logged as a change |
+| A place in the other country | They're asked [which country](country-from-phone-number.md) they want, and nothing is wiped until they say |
+| A slip, put right before the new outcome | Not logged as a change. A new reason for the same status is |
+| STOP before the new outcome | They keep the last outcome they heard, logged as `outcome_kept`, and flagged `answers_changed_after_outcome` if their answers no longer fit it |
+
 When the status doesn't move, or nothing is sent:
 
 | Case | What happens |

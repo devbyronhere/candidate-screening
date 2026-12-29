@@ -99,6 +99,7 @@ Every setting named so far:
 | `country_timezones` | Spain Europe/Madrid, Mexico America/Mexico_City | Evidence | Which local date "today" and "next Monday" mean (added in the build, [start date](start-date-and-ready-soon.md)) |
 | `max_field_attempts` | 2 | Assumption | Failed tries on one field before the agent moves on and flags it (added in the build, [open questions](../open-questions.md#build-assumptions-28-dec)) |
 | `max_redirects_per_field` | 1 | Judgment | Polite redirects for rude or off-topic input before it counts as a failed try (added 29 Dec, [open questions](../open-questions.md#build-assumptions-28-dec)) |
+| `example_date_days_ahead` | 14 | Judgment | How far off the date in an example is, never past `start_date_max_days` (added 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `month_part_days` | Start 1, middle 15, end 25 | Assumption | The day a month with no day stands for, like "early March" (added 29 Dec, [start date](start-date-and-ready-soon.md)) |
 | `experience_platforms` | Each platform with the names people use for it: Glovo, Uber Eats, Just Eat, Rappi, DiDi Food, Deliveroo | Evidence | Delivery apps recognised in the experience answer; anything else is stored as "other" (added in the build, [screening questions](screening-questions.md)) |
 | `sqlite_busy_timeout_ms` | 5,000 | Judgment | How long a second writer waits for SQLite's single write lock before failing (added in the build, [database](database-sqlite-sqlmodel.md)) |

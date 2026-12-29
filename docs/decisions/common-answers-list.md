@@ -27,10 +27,12 @@ How it works:
 - **Whole message only.** "No, tengo dos años" isn't "no", so the model reads it.
 - **Only the question just asked.** "Ya" answers the start date, not the licence.
 - **Small differences don't matter:** capitals, accents, punctuation, emoji, stretched letters ("siiii") and fillers like "jaja", "lol" or "gracias".
-- **It beats the model for that question.** Things the model picked up to remember are kept.
+- **It beats the model for that question.** Things the model picked up to remember are kept. One exception: for "which country?", if the model read the other country we [ask again](country-from-phone-number.md), since moving wipes answers.
+- **Not used after "what's wrong with it?"** at the read-back. "Ok" there is a nod, so it never confirms.
 - **The same list goes into the extraction prompt as examples,** so the model learns from it for longer messages.
 - **Not used** for a message with a question in it, or one sent before the question went out.
 - **One group counts at every step:** `any_step` holds the clear ways to say "stop messaging me", read with no Claude call ([STOP works without Claude](logging-security-privacy.md#stop-works-without-claude-29-dec)). It isn't in the prompt, since those messages never reach the model.
+- **A second group, `mentions`, is matched anywhere in the message** and never fills anything in. Once there was no answer we can use, it picks [how to ask again](reply-checks-and-allowed-facts.md#what-code-guarantees-whatever-the-model-writes-29-dec): "I don't know yet", "thanks", or some experience with no amount. It isn't in the prompt.
 
 **Nothing goes on the list if it could mean two things for that question.** Left out for that reason:
 
