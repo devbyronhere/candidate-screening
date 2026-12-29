@@ -72,6 +72,7 @@
 | Which files does the page take? The decision says JPEG, PNG, HEIC and PDF | JPEG and PNG only | `config/uploads.yaml`, `photos.py` |
 | Who gets the link? | Qualified people only. Someone who sends a photo earlier hears that a link comes later | `agent/machine.py` |
 | Someone says "yes" to right to work and nothing else | No permit photo is asked for. A recruiter checks on the call | `agent/documents.py` |
+| Someone names only a nationality from the other country, like "soy mexicano" in Spain (added 29 Dec). **Default taken, Byron to confirm** | It isn't citizenship there. A permit they've told us about stays, otherwise we ask again: citizen there too, or a permit? A bare "sí" to that means the permit photo is asked for, and someone we still can't read goes to a recruiter. The wording is ours, not Byron's yet | `agent/nationality.py`, `config/defaults.yaml` (`nationality_words`), `fallbacks.yaml` (`right_to_work.other_nationality`) |
 | How many calls fit in one time? | One per country. With 13 recruiters that may be too few | `config/booking.yaml` |
 | Can they change or cancel a call? **Default taken, Byron to confirm** | Not in the chat. We say a recruiter will message them to find another time, and flag it. The call stays booked, marked as needing a change. The portal can't edit one either | `agent/call_reply.py`, `agent/machine.py` |
 | None of the times offered work for them. **Default taken, Byron to confirm** | We say a recruiter will message them, and flag it. No second list, but they can still pick one from the first | `agent/booking.py`, `agent/call_reply.py` |
@@ -89,13 +90,15 @@
 | Question or gap | What the code does now | Where it lives |
 |---|---|---|
 | How is a web candidate told apart? | `candidate.channel` is `whatsapp` or `web`. One function picks the sender from it, and refuses an address that belongs to the other channel | `sending.py` (`Senders.pick`) |
-| What stands in for the phone number? | `web:` and 26 random letters, hashed like a phone number. It's also the chat's address, so anyone logged in who has the link can open the chat | `store/candidates.py` (`start_web_chat`) |
-| How many chats can be started? | 50 in 24 hours, on the app's clock, so a test clock jump of a day frees them. There's no cap on messages inside a chat | `config/web_chat.yaml` |
+| What stands in for the phone number? | `web:` and 26 random letters, hashed like a phone number. It's also the chat's address, see the next row | `store/candidates.py` (`start_web_chat`) |
+| Who can open a chat? **Known limit** | Any portal login can read and write in any web chat, and sees its upload link. Fine for one shared demo login and made-up data. Real use would tie a chat to whoever started it | `web/chat.py` (`_find`) |
+| How many chats can be started? **Known limit** | 50 in 24 hours, on the app's clock, so a test clock jump of a day frees them. It counts chats, not messages: one chat can run as long as someone keeps writing | `config/web_chat.yaml` |
+| Asking only to switch language. **Known rough edge** | "Can we do this in English please?" switches to English, but the reply opens with "Sorry, I didn't understand your last answer", since the question we asked wasn't answered. Left as it is for the hand-in | `agent/turn.py` |
 | What does picking a country do? | It settles the country, so a postcode found in both never asks "which country?". They can still change it in the chat. Both start in Spanish, Mexico with the es-MX wording | `store/candidates.py` (`start_web_chat`) |
-| Which buttons can be tapped? | The ones on the last message, until the candidate writes. Buttons are now stored with each message, for WhatsApp too | `message.buttons`, `web/chat.py` |
+| Which buttons can be tapped? | Only the newest message's, until the candidate writes. A nudge that asks a question again brings its buttons, on the web chat only. After a call reminder or a rejection there are none, but a typed answer still counts. Buttons are now stored with each message, for WhatsApp too | `message.buttons`, `web/chat.py`, `scheduler.py` |
 | The upload link is hidden in the saved transcript | Still is. Only the chat page puts it back, always the newest link | `_chat_thread.html` |
 | Nudges after the 24 hour window | Simulated templates, as on WhatsApp, and labelled as simulated in the chat | `sending.py`, `_chat_thread.html` |
-| The upload page's last screen says "Back to WhatsApp" | Wording kept. For a web candidate the button opens the chat | `web/uploads.py` |
+| Where does the upload page send people back to? | A web candidate gets "Back to the chat", a WhatsApp one "Back to WhatsApp". A link that isn't valid only offers WhatsApp when it's connected | `web/uploads.py`, `config/messages/upload_page.yaml` |
 | How do new messages turn up? | The page asks every 1.5 seconds, only while its tab is showing | `config/web_chat.yaml`, `static/chat.js` |
 
 ## Build assumptions (28 Dec)

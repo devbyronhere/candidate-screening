@@ -43,10 +43,10 @@ from screening.agent.gateway import ModelGateway
 from screening.agent.machine import CHANGE_FLAG, mark_asked, pending_step
 from screening.agent.nudges import Phase, may_have_said_stop, still_wanted, window_open
 from screening.agent.state import CandidateState
-from screening.agent.wording import format_slot, nudge_text, safe_text
+from screening.agent.wording import button_labels, format_slot, nudge_text, safe_text
 from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock, SystemClock, local_date
-from screening.conversation import phone_lock, run_stored_turn
+from screening.conversation import phone_lock, run_stored_turn, step_buttons
 from screening.db import Session, session_scope
 from screening.sending import (
     Outbound,
@@ -60,7 +60,7 @@ from screening.settings import Settings
 from screening.store import bookings, due, uploads
 from screening.store import candidates as store
 from screening.twilio_api import TwilioClient, TwilioSender
-from screening.vocab import UTILITY, Status
+from screening.vocab import UTILITY, WEB_CHAT, Status
 
 log = logging.getLogger(__name__)
 
@@ -210,6 +210,11 @@ async def _send_nudge(
                 return skip("no_upload_link")
             text = text.replace("{upload_link}", uploads.link_url(link, settings))
         outbound = Outbound(to=row.phone, text=text)
+        if row.channel == WEB_CHAT and pending is not None:
+            # On WhatsApp the question's buttons stay on screen under it. The web chat only shows
+            # the newest message's.
+            labels = button_labels(pending, state, settings)
+            outbound = replace(outbound, buttons=step_buttons(pending, labels))
         if phase == "outside_window":
             outbound = replace(outbound, template=payload["template"],
                                category=payload["category"])  # fmt: skip

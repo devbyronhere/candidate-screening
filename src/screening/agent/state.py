@@ -133,6 +133,8 @@ class Progress(_Model):
     country_settled: bool = False  # they've answered which country they want to work in
     previous_country: Country | None = None  # the one we had before they moved
     ask_right_to_work_afresh: bool = False  # moved country, and not asked about the new one yet
+    # They named a nationality that needs a permit here, so "yes" alone isn't citizenship.
+    other_nationality_said: bool = False
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
     # The outcome they had when something they said opened the chat again, until the new one, and

@@ -198,10 +198,8 @@ def _thread(portal: Portal, processor: InboundProcessor, key: str) -> dict[str, 
 
 
 def _open_buttons(rows: list[Message]) -> list[dict[str, str]]:
-    """The quick replies to show: those of our last message that had any, until they write."""
-    for message in reversed(rows):
-        if message.direction == "in":
-            return []
-        if message.buttons:
-            return message.buttons
-    return []
+    """The quick replies to show: only the newest message's, or an old question's Yes and No would
+    sit under a rejection. A nudge brings its question's with it (``scheduler.py``)."""
+    if not rows or rows[-1].direction == "in":
+        return []
+    return rows[-1].buttons or []

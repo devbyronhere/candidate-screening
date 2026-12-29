@@ -172,18 +172,28 @@ def _page(
     if upload is None:
         # We don't know who this is, so it's in both languages.
         both: tuple[Language, ...] = ("es", "en")
+        text = "not_valid.text"
+        if request.app.state.webhook is None:  # nobody would answer them on WhatsApp
+            text, context["whatsapp_url"] = "not_valid.text_chat", None
         context["languages"] = [
             (
                 language,
-                {name: w.text(f"not_valid.{name}", language, "ES") for name in ("title", "text")},
+                {
+                    "title": w.text("not_valid.title", language, "ES"),
+                    "text": w.text(text, language, "ES"),
+                },
             )
             for language in both
         ]
         return _render(request, portal, "upload_not_valid.html", context, status_code or 404)
-    if (chat := chat_url(upload.candidate)) is not None:
-        context["whatsapp_url"] = chat  # the web chat stands in for WhatsApp
     language, country = upload.state.language, upload.state.country
-    context |= {"language": language, "t": _texts(upload.state)}
+    texts = _texts(upload.state)
+    if (chat := chat_url(upload.candidate)) is not None:  # it stands in for WhatsApp
+        context["whatsapp_url"] = chat
+        texts["done_back"] = w.text("done.back_chat", language, country)
+        if not upload.state.progress.opted_out:
+            texts["done_text"] = w.text("done.text_chat", language, country)
+    context |= {"language": language, "t": texts}
     if upload.closed:
         return _render(request, portal, "upload_done.html", context, status_code or 200)
     max_mb = _max_mb(settings)

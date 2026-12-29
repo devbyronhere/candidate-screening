@@ -180,6 +180,8 @@ class Settings(_Frozen):
     # Gates
     min_age: dict[Country, int]
     require_work_permit_upload: dict[Country, bool]
+    nationality_words: dict[Literal["ES", "EU", "MX"], tuple[str, ...]]
+    dual_nationality_words: tuple[str, ...] = Field(min_length=1)
     retention_months: int = Field(gt=0)
     bicycles_allowed: bool
     insurance_reask_enabled: bool
@@ -327,6 +329,8 @@ class Settings(_Frozen):
             ):
                 if country not in table:
                     raise ValueError(f"{name} has no entry for {country}")
+        if not all(self.nationality_words.get(group) for group in ("ES", "EU", "MX")):
+            raise ValueError("nationality_words needs words for ES, EU and MX")
         if set(self.month_part_days) != set(get_args(MonthPart)):
             raise ValueError("month_part_days needs exactly start, middle and end")
         if any(h < self.whatsapp_window_hours for h in self.upload_reminder_hours):
