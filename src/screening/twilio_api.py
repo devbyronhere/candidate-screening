@@ -8,7 +8,6 @@ Twilio's documented HMAC-SHA1. The account SID and auth token come only from env
 variables, never from config/ (logging-security-privacy.md).
 
     TwilioSender.send ─► quick reply (Content API) ──refused──► text with the labels
-                     ├─► list picker (Content API) ──refused──► the same text, numbered
                      └─► text (Messages API)
 """
 
@@ -48,11 +47,6 @@ NOT_FOUND = 404
 QUICK_REPLY_MAX_BUTTONS = 3
 QUICK_REPLY_MAX_TITLE = 20
 QUICK_REPLY_MAX_BODY = 1024
-# And for a list picker.
-LIST_MAX_ROWS = 10
-LIST_MAX_TITLE = 24
-LIST_MAX_BUTTON = 20
-LIST_MAX_BODY = 1024
 
 _DEFAULT_PORTS = {"https": 443, "http": 80}
 
@@ -176,22 +170,6 @@ class TwilioClient:
         response = await self._request("POST", CONTENT_URL, json=payload)
         return str(response.json()["sid"])
 
-    async def create_list_picker(
-        self, body: str, button: str, rows: tuple[Button, ...], language: str
-    ) -> str:
-        """The same for a list to pick from. Twilio calls a row's title ``item``."""
-        items = [{"item": r.label, "id": r.id} for r in rows]
-        payload = {
-            "friendly_name": f"list_picker_{_short_hash(body, rows)}",
-            "language": language,
-            "types": {
-                "twilio/list-picker": {"body": body, "button": button, "items": items},
-                "twilio/text": {"body": body},
-            },
-        }
-        response = await self._request("POST", CONTENT_URL, json=payload)
-        return str(response.json()["sid"])
-
     async def delete_content(self, content_sid: str) -> None:
         await self._request("DELETE", f"{CONTENT_URL}/{content_sid}")
 
@@ -289,7 +267,6 @@ class TwilioSender:
         self._since_last: Stopwatch | None = None
         self._deletions: set[asyncio.Task[None]] = set()
         self.quick_replies_refused = False
-        self.lists_refused = False
 
     async def send(self, message: Outbound) -> SendResult:
         if message.template is not None:
@@ -316,20 +293,12 @@ class TwilioSender:
                 self.quick_replies_refused = True
                 log.warning("quick reply refused (http %s, code %s); sending buttons as text",
                             error.http_status, error.code)  # fmt: skip
-        elif message.list_button and self._use_list(message, message.list_button):
-            try:
-                return await self._send_list(message, message.list_button)
-            except TwilioError as error:
-                self.lists_refused = True
-                log.warning("list refused (http %s, code %s); sending numbered text",
-                            error.http_status, error.code)  # fmt: skip
         return await self._send_text(message.to, _with_labels(message))
 
     def _use_quick_reply(self, message: Outbound) -> bool:
         buttons = message.buttons
         return (
             bool(buttons)
-            and message.list_button is None
             and self._settings.interactive_messages_enabled
             and not self.quick_replies_refused
             and len(buttons) <= QUICK_REPLY_MAX_BUTTONS
@@ -337,31 +306,10 @@ class TwilioSender:
             and len(message.text) <= QUICK_REPLY_MAX_BODY
         )
 
-    def _use_list(self, message: Outbound, button: str) -> bool:
-        rows = message.buttons
-        return (
-            bool(rows)
-            and self._settings.interactive_messages_enabled
-            and not self.lists_refused
-            and len(button) <= LIST_MAX_BUTTON
-            and len(rows) <= LIST_MAX_ROWS
-            and all(len(r.label) <= LIST_MAX_TITLE for r in rows)
-            and len(message.text) <= LIST_MAX_BODY
-        )
-
     async def _send_quick_reply(self, message: Outbound) -> SendResult:
         content_sid = await self._client.create_quick_reply(
             message.text, message.buttons, self._settings.default_language
         )
-        return await self._send_content(message, content_sid)
-
-    async def _send_list(self, message: Outbound, button: str) -> SendResult:
-        content_sid = await self._client.create_list_picker(
-            message.text, button, message.buttons, self._settings.default_language
-        )
-        return await self._send_content(message, content_sid)
-
-    async def _send_content(self, message: Outbound, content_sid: str) -> SendResult:
         deletion = asyncio.create_task(self._delete_content_later(content_sid))
         self._deletions.add(deletion)  # keep a reference, or the task can be collected
         deletion.add_done_callback(self._deletions.discard)
@@ -394,6 +342,6 @@ class TwilioSender:
 def _with_labels(message: Outbound) -> str:
     """The text fallback for buttons: the labels on their own line, so a candidate can type
     one back. Typed answers are always read, so this works on any step."""
-    if not message.buttons or message.list_button:  # a list's text already numbers its rows
+    if not message.buttons:
         return message.text
     return message.text + "\n\n" + " / ".join(b.label for b in message.buttons)

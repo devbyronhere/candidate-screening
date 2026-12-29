@@ -211,23 +211,19 @@ upload.no_link:
 booking:
   es: "¡Gracias! Ya tenemos tus documentos. Un reclutador te escribirá para acordar la llamada."
   en: "Thanks! We have your documents. A recruiter will message you to arrange the call."
-# {call_times} is the numbered list of free times. The same times go as a WhatsApp list to tap, whose
-# button is booking.list_button (20 characters at most).
+# {call_times} is the numbered list of free times.
 booking.first:
-  es: "¡Gracias! Ahora reservamos tu llamada con un reclutador. ¿Qué hora te viene bien? Toca una o escribe su número:\n{call_times}"
-  es-MX: "¡Gracias! Ahora agendamos tu llamada con un reclutador. ¿Qué hora te queda bien? Toca una o escribe su número:\n{call_times}"
-  en: "Thanks! Now let's book your call with a recruiter. Which time suits you? Tap one or type its number:\n{call_times}"
+  es: "¡Gracias! Ahora reservamos tu llamada con un reclutador. ¿Qué hora te viene bien? Responde con su número:\n{call_times}"
+  es-MX: "¡Gracias! Ahora agendamos tu llamada con un reclutador. ¿Qué hora te queda bien? Responde con su número:\n{call_times}"
+  en: "Thanks! Now let's book your call with a recruiter. Which time suits you? Reply with its number:\n{call_times}"
 booking.again:
-  es: "¿Qué hora te viene bien para tu llamada con un reclutador? Toca una o escribe su número:\n{call_times}"
-  es-MX: "¿Qué hora te queda bien para tu llamada con un reclutador? Toca una o escribe su número:\n{call_times}"
-  en: "Which time suits you for your call with a recruiter? Tap one or type its number:\n{call_times}"
+  es: "¿Qué hora te viene bien para tu llamada con un reclutador? Responde con su número:\n{call_times}"
+  es-MX: "¿Qué hora te queda bien para tu llamada con un reclutador? Responde con su número:\n{call_times}"
+  en: "Which time suits you for your call with a recruiter? Reply with its number:\n{call_times}"
 booking.slot_taken:
-  es: "Esa hora ya no está libre. ¿Cuál de estas te viene bien? Toca una o escribe su número:\n{call_times}"
-  es-MX: "Esa hora ya no está libre. ¿Cuál de estas te queda bien? Toca una o escribe su número:\n{call_times}"
-  en: "That time has just gone. Which of these suits you? Tap one or type its number:\n{call_times}"
-booking.list_button:
-  es: "Ver horas"
-  en: "See times"
+  es: "Esa hora ya no está libre. ¿Cuál de estas te viene bien? Responde con su número:\n{call_times}"
+  es-MX: "Esa hora ya no está libre. ¿Cuál de estas te queda bien? Responde con su número:\n{call_times}"
+  en: "That time has just gone. Which of these suits you? Reply with its number:\n{call_times}"
 booking.confirmed:
   es: "¡Hecho! Tu llamada con un reclutador es el {call_time}."
   en: "Done! Your call with a recruiter is on {call_time}."

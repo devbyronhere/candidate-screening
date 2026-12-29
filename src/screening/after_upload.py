@@ -19,7 +19,7 @@ from screening.agent import booking
 from screening.agent.machine import mark_asked, next_step
 from screening.agent.nudges import plan_nudges, window_open
 from screening.agent.state import CandidateState
-from screening.agent.wording import button_labels, list_button, nudge_text, question_text, safe_text
+from screening.agent.wording import button_labels, nudge_text, question_text, safe_text
 from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock, local_date
 from screening.conversation import phone_lock, step_buttons
@@ -85,7 +85,6 @@ async def carry_on(
                     to=phone,
                     text=question_text(step, state),
                     buttons=step_buttons(step, button_labels(step, state, settings)),
-                    list_button=list_button(step, state),
                 )
             else:  # the times would be old by the time they answer, so they get them then
                 outbound = Outbound(to=phone, text=nudge_text(f"template.{TEMPLATE}", state),

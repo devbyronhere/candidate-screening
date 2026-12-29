@@ -37,7 +37,7 @@ from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
 from screening.agent.steps import CONFIRM_STEPS, Step
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
-from screening.agent.wording import list_button, safe_text
+from screening.agent.wording import safe_text
 from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock
 from screening.db import session_scope
@@ -243,9 +243,7 @@ async def _run_locked(
         if retry_item_id is None or not result.stalled:
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text,
-                                buttons=step_buttons(result.step, result.buttons),
-                                list_button=list_button(result.step, result.state)
-                                if result.step else None)  # fmt: skip
+                                buttons=step_buttons(result.step, result.buttons))  # fmt: skip
             sender = senders.pick(outbound, window_open=True)
             assert sender is not None, "a free-text reply inside the window always has a sender"
             sent = await send_safely(sender, outbound, safe_text=safe_text(result.state))

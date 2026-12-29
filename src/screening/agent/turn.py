@@ -145,8 +145,7 @@ async def _run(
     extraction: Extraction
     answers = step_answered(state, inbound)
     old_tap = inbound.button_id is not None and answers is None
-    slot_tap = inbound.button_id is not None and answers == booking.BOOKING  # code reads the id
-    if inbound.text.strip() and not (old_tap and state.last_step) and not slot_tap:
+    if inbound.text.strip() and not (old_tap and state.last_step):
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),

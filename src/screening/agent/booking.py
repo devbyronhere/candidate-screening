@@ -1,13 +1,12 @@
 """Booking the recruiter call in the chat (docs/decisions/journey-order-booking-and-reprompts.md).
 
-    verified ─► offer: numbered list of free times ─► tap, number, or "jueves a las 10"
+    verified ─► offer: numbered list of free times ─► "2", "la segunda", or "jueves a las 10"
                   ▲                                            │ read by code, never the model
                   └── taken meanwhile, or not clear ◄──────────┤
                                                                └─► desk.claim ─► booked
 
-A slot is written as its local time in the candidate's country, ``2027-01-14T1000``. No colon,
-since a button id is "step:option". Times are never guessed: what doesn't point at exactly one
-offered slot gets the list again.
+A slot is written as its local time in the candidate's country, ``2027-01-14T1000``. Times are
+never guessed: what doesn't point at exactly one offered slot gets the list again.
 
 The desk is how this reaches the bookings without knowing about the database.
 """
@@ -150,8 +149,7 @@ def settle(
     if (desk is None or not offered or p.opted_out or p.call_slot is not None
             or step_answered(before, inbound) != BOOKING):  # fmt: skip
         return None
-    tapped = (inbound.button_id or "").rpartition(":")[2]
-    slot = tapped if inbound.button_id else read_slot(inbound.text, offered, today)
+    slot = read_slot(inbound.text, offered, today)
     start = slot_start(slot, state.country, settings) if slot else None
     if slot and start is not None:
         if desk.claim(state.country, start):
@@ -176,7 +174,27 @@ _AT_HOUR = re.compile(
     r"\b(?:a las?|at)\s+(\d{1,2})\b|\b(\d{1,2})\s*(?:am|pm|o'?clock)\b"
 )
 _NUMBER = re.compile(r"\b\d{1,2}\b")
-_FIRST = re.compile(r"\b(?:primer[oa]?|first)\b")
+_ORDINAL_DIGITS = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th|er[oa]?|[oa])\b")  # "2nd", "2ª"
+_ORDINALS = {
+    word: place
+    for place, words in enumerate(
+        ("primer primero primera first", "segundo segunda second", "tercer tercero tercera third",
+         "cuarto cuarta fourth", "quinto quinta fifth", "sexto sexta sixth",
+         "septimo septima seventh", "octavo octava eighth", "noveno novena ninth",
+         "decimo decima tenth"), 1)
+    for word in words.split()
+}  # fmt: skip
+# All that can stand around a row's number. With any other word the number may count something
+# else: "dame 5 minutos", "un segundo", "tengo 2 preguntas". "las" isn't here: "las 3" is a time.
+_AROUND_TEXT = """
+    el la lo de numero num opcion hora horario turno fila por favor porfa porfavor ok okay vale si
+    claro perfecto genial bien gracias hola pues entonces me mi te para queda quedo viene va vendria
+    parece gusta quiero quisiera prefiero puedo podria solo elijo escojo cojo tomo reservo reserva
+    reservame dame ponme pon mejor seria es disponible libre
+    the number option time slot row one please pls yes yep sure perfect great good fine thanks thank
+    you i d ll s it is that would be can could we have like want prefer take choose pick book go let
+    do with for works work suits best only hi hello then so available free"""
+_AROUND_A_NUMBER = frozenset(_AROUND_TEXT.split())
 _DAY_NAMES = (
     ("lunes", "monday"),
     ("martes", "tuesday"),
@@ -193,11 +211,11 @@ _HALF_DAY = 12  # "a las 5" is 17:00 when calls run from 10 to 18
 
 
 def read_slot(text: str, offered: Sequence[str], today: date) -> str | None:
-    """The offered slot a message points at: its number, "jueves a las 10", or the row's own
-    words. None unless exactly one fits. Any "no" in it means None: "a las 10 no puedo" names the
-    time they can't do."""
-    said = fold(text)
-    if _NEGATED.search(said):
+    """The offered slot a message points at: its number, "the second one", "jueves a las 10", or
+    the row's own words. None unless exactly one fits. Any "no" in it means None: "a las 10 no
+    puedo" names the time they can't do."""
+    said = _ORDINAL_DIGITS.sub(r"\1", fold(text))
+    if _NEGATED.search(said) or "one second" in said:  # that one asks for a moment
         return None
     slots = [(slot, _naive(slot)) for slot in offered]
     times, rest = _times(said)
@@ -212,11 +230,11 @@ def read_slot(text: str, offered: Sequence[str], today: date) -> str | None:
             and (not numbers or day.day in numbers)
         ]
         return fits[0] if len(fits) == 1 else None
-    if len(numbers) == 1 and 1 <= numbers[0] <= len(offered):
-        return offered[numbers[0] - 1]
-    if not numbers and _FIRST.search(rest):
-        return offered[0]
-    return None
+    words = _WORD.findall(rest)
+    rows = numbers + [_ORDINALS[w] for w in words if w in _ORDINALS]
+    if len(rows) != 1 or any(w not in _ORDINALS and w not in _AROUND_A_NUMBER for w in words):
+        return None
+    return offered[rows[0] - 1] if 1 <= rows[0] <= len(offered) else None
 
 
 def _naive(slot: str) -> tuple[date, time]:

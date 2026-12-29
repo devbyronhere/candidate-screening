@@ -74,7 +74,7 @@ def format_date(value: date, language: Language, today: date | None = None) -> s
 
 def format_slot(slot: str, language: Language, country: Country, *, short: bool = False) -> str:
     """A call time, "2027-01-14T1000", in words: "jueves 14 de enero a las 10:00 (hora de
-    Madrid)", or "jue 14 ene, 10:00" for a list row, which WhatsApp cuts at 24 characters."""
+    Madrid)", or "jue 14 ene, 10:00" for a row of the list."""
     w = Wording.default()
     on, _, at = slot.partition("T")
     day = date.fromisoformat(on)
@@ -246,22 +246,13 @@ WHATSAPP_MAX_BUTTONS = 3
 
 
 def button_labels(step: Step, state: CandidateState, settings: Settings) -> list[str]:
-    """The labels sent as buttons or list rows, or nothing when the choices have to be in the
-    text. Call times go as a list, with the same times numbered in the text."""
-    if not settings.interactive_messages_enabled:
+    """The labels sent as buttons, or nothing when the choices have to be in the text, as call
+    times always are."""
+    if not settings.interactive_messages_enabled or "call_times" in step.facts:
         return []
-    if "call_times" in step.facts:
-        return [format_slot(s, state.language, state.country, short=True) for s in step.options]
     if len(step.options) > WHATSAPP_MAX_BUTTONS:
         return []
     return [Wording.default().option(o, state.language, state.country) for o in step.options]
-
-
-def list_button(step: Step, state: CandidateState) -> str | None:
-    """What opens the list on their phone, for a step whose choices go as one."""
-    if "call_times" not in step.facts:
-        return None
-    return Wording.default().text("booking.list_button", state.language, state.country)
 
 
 def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[str, str]:

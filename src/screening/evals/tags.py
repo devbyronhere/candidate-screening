@@ -92,8 +92,9 @@ TAGS: dict[str, Callable[[TurnObservation], bool]] = {
     "recruiter_will_answer": _has(rf"\b(?:{_RECRUITER})"),
     "id_boundary_reason": _has(r"segur|\bsafe|secure|privacidad|privacy|protect|proteger"),
     "holding_message": lambda t: t.stalled or t.holding_sent,
-    # The numbered text and the list to tap have to offer the same number of times.
-    "booking_list": lambda t: 0 < len(time_lines(t.reply or "")) == len(t.buttons),
+    # The message has to number as many times as the agent will take an answer for.
+    "booking_list": lambda t: t.state is not None
+    and 0 < len(time_lines(t.reply or "")) == len(t.state.progress.call_slots_offered),
     "booking_confirmed": _has(r"(?:llamada|\bcall\b).*\b\d{1,2}\b.*\b\d{1,2}:\d{2}\b"),
     "optional_intro": _has(r"opcional|optional"),
     "keep_me_separately_prefix": _has(r"\baparte\b|\bseparately\b"),

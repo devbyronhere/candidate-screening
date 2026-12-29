@@ -8,7 +8,7 @@ call_slots:
 
 call_slots_offered:
   value: 10
-  reason: A WhatsApp list holds ten rows at most.
+  reason: Short enough to read in one message. A tappable WhatsApp list holds ten at most, so a later move to one fits.
   decision: docs/decisions/journey-order-booking-and-reprompts.md
 
 call_slots_offered_per_day:

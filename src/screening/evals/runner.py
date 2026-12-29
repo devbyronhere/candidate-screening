@@ -4,7 +4,6 @@
     button N  ──► Inbound(label N, button_id option N)  ──► handle_inbound ─┤ observation per turn
     location  ──► Inbound(pin)                          ──► handle_inbound ─┤ (step asked, state,
     media     ──► Twilio's fields ──► parse_webhook     ──► handle_inbound ─┤  reply, nudges sent)
-    select    ──► Inbound(row, button_id its id)        ──► handle_inbound ─┤
     event     ──► the link we sent, a drawn photo each  ──► carry_on_soon  ─┤
     wait      ──► FixedClock forward, run_tick at every due time            ─┘
 
@@ -414,11 +413,6 @@ class _Player:
             return self._media(run_turn.key, turn.media)
         if turn.button is not None:
             return self._tap(run_turn, turn.button, previous)
-        if turn.select == "first":
-            last = self.sent[-1] if self.sent else None
-            if last is None or not last.list_button or not last.buttons:
-                raise OffScript("a list row to tap, but the last agent message had no list")
-            return Inbound(text=last.buttons[0].label, button_id=last.buttons[0].id)
         raise ScenarioError(f"turn {run_turn.key}: {turn.action!r} turns aren't driven yet")
 
     def _tap(self, run_turn: RunTurn, number: int, previous: TurnObservation | None) -> Inbound:

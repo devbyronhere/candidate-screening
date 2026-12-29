@@ -431,54 +431,6 @@ async def test_a_refused_quick_reply_falls_back_to_text_with_the_labels():
     assert bodies == ["¿Tienes moto?\n\nSí / No"] * 2
 
 
-CALL_TIMES = Outbound(
-    to=PHONE, text="¿Qué hora?\n1. jue 14 ene, 10:00\n2. jue 14 ene, 12:00",
-    list_button="Ver horas",
-    buttons=(Button("booking:2027-01-14T1000", "jue 14 ene, 10:00"),
-             Button("booking:2027-01-14T1200", "jue 14 ene, 12:00")),
-)  # fmt: skip
-
-
-async def test_call_times_go_as_a_list_whose_content_is_deleted_after_the_send():
-    fake = FakeTwilio({
-        ("POST", "/v1/Content"): lambda _r: httpx.Response(201, json={"sid": "HX2"}),
-        ("POST", MESSAGES_PATH): sent_ok(),
-        ("DELETE", "/v1/Content/HX2"): lambda _r: httpx.Response(204),
-    })  # fmt: skip
-    sender = sender_with(fake, quick_reply_keep_seconds=0)
-    assert (await sender.send(CALL_TIMES)).status == "sent"
-    await asyncio.sleep(0.05)
-    [create] = fake.to("POST", "content.twilio.com")
-    assert json.loads(create.content)["types"]["twilio/list-picker"] == {
-        "body": CALL_TIMES.text,
-        "button": "Ver horas",
-        "items": [
-            {"item": "jue 14 ene, 10:00", "id": "booking:2027-01-14T1000"},
-            {"item": "jue 14 ene, 12:00", "id": "booking:2027-01-14T1200"},
-        ],
-    }
-    assert fake.requests[-1].method == "DELETE"
-
-
-@pytest.mark.parametrize("interactive", [True, False])
-async def test_a_list_falls_back_to_its_numbered_text_with_nothing_added(interactive):
-    fake = FakeTwilio({
-        ("POST", "/v1/Content"): lambda _r: httpx.Response(400, json={"code": 21656}),
-        ("POST", MESSAGES_PATH): sent_ok(),
-    })  # fmt: skip
-    sender = sender_with(fake, interactive_messages_enabled=interactive)
-    assert (await sender.send(CALL_TIMES)).status == "sent"
-    [sent] = fake.to("POST", "api.twilio.com")
-    assert form(sent)["Body"] == CALL_TIMES.text
-    assert not sender.quick_replies_refused  # Yes and No buttons may still work
-
-
-def test_a_tapped_list_row_brings_its_id():
-    parsed = parse_webhook(inbound(body="jue 14 ene, 10:00", ListId="booking:2027-01-14T1000"))
-    assert parsed is not None
-    assert parsed.inbound.button_id == "booking:2027-01-14T1000"
-
-
 async def test_buttons_are_sent_as_text_when_interactive_messages_are_off():
     fake = FakeTwilio({("POST", MESSAGES_PATH): sent_ok()})
     sender = sender_with(fake, interactive_messages_enabled=False)

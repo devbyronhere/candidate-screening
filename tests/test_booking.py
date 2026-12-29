@@ -149,13 +149,6 @@ def test_the_offer_is_short_and_spread_over_two_days(settings):
     assert [f"{t:%H:%M}" for t in offer[5:]] == ["10:00", "12:00", "14:00", "15:30", "17:30"]
 
 
-@pytest.mark.parametrize(("language", "country"), [("es", "ES"), ("es", "MX"), ("en", "ES")])
-def test_every_row_fits_a_whatsapp_list(settings, language, country):
-    for day in range(365):
-        slot = slot_id(datetime(2027, 1, 1, 17, 30, tzinfo=UTC) + timedelta(days=day))
-        assert len(format_slot(slot, language, country, short=True)) <= 24
-
-
 # --- Reading the answer ------------------------------------------------------------------------
 
 OFFERED = ["2027-01-13T1200", "2027-01-13T1730", "2027-01-14T1000", "2027-01-14T1200",
@@ -168,7 +161,21 @@ OFFERED = ["2027-01-13T1200", "2027-01-13T1730", "2027-01-14T1000", "2027-01-14T
         ("3", OFFERED[2]),
         ("La 3 por favor", OFFERED[2]),
         ("the first one", OFFERED[0]),
+        ("I'll take the second one", OFFERED[1]),
+        ("the 2nd one please", OFFERED[1]),
+        ("la segunda", OFFERED[1]),
+        ("El tercero, gracias", OFFERED[2]),
+        ("la 4ª", OFFERED[3]),
+        ("the tenth", None),  # only five were offered
+        ("the first or the second", None),
+        ("un segundo", None),
+        ("one second", None),
+        ("dame 5 minutos", None),
+        ("tengo 2 preguntas", None),
+        ("First, how long is it?", None),
+        ("las 3", None),  # a time, not a row
         ("jue 14 ene, 10:00", OFFERED[2]),  # the row's own words
+        ("3. jue 14 ene, 10:00", OFFERED[2]),
         ("Thu 14 Jan, 12:00", OFFERED[3]),
         ("mañana a las 10", OFFERED[2]),
         ("jueves a las 5 y media", OFFERED[4]),
@@ -191,17 +198,23 @@ def test_an_answer_is_read_or_asked_again_but_never_guessed(said, slot):
     assert read_slot(said, OFFERED, TODAY) == slot
 
 
+def test_a_weekday_and_an_hour_pick_that_day(settings):
+    offered = ["2027-01-18T1000", "2027-01-19T1000", "2027-01-19T1200"]  # Monday, Tuesday
+    assert read_slot("martes a las 10", offered, TODAY) == offered[1]
+    assert read_slot("Tuesday at 10", offered, TODAY) == offered[1]
+
+
 # --- In the chat -------------------------------------------------------------------------------
 
 
-async def test_a_tap_books_the_call_and_plans_one_reminder(chat: Chat):
+async def test_a_typed_time_books_the_call_and_plans_one_reminder(chat: Chat):
     slots = await chat.offered()
     message = chat.text.sent[-1]
-    assert message.list_button == "Ver horas"
-    assert [b.id for b in message.buttons] == [f"booking:{s}" for s in slots]
-    assert message.text.count("\n") == len(slots)  # and numbered, for a phone with no list
+    assert message.buttons == ()
+    rows = message.text.splitlines()[1:]
+    assert [row.partition(". ")[0] for row in rows] == [str(n + 1) for n in range(len(slots))]
 
-    result = await chat.says(message.buttons[2].label, button_id=message.buttons[2].id)
+    result = await chat.says(rows[2].partition(". ")[2])
     assert "¡Hecho!" in result.reply
     assert "hora de Madrid" in result.reply
     assert result.step_id == "optional.vehicle_in_own_name"
@@ -215,6 +228,16 @@ async def test_a_typed_number_books_too(chat: Chat):
     slots = await chat.offered()
     await chat.says("la 7")
     assert chat.state().progress.call_slot == slots[6]
+
+
+async def test_two_times_left_are_still_numbered_text(engine):
+    """Few enough to fit on buttons, but a slot isn't an option with wording of its own."""
+    chat = Chat(engine, make_settings(call_slots_offered=2))
+    slots = await chat.offered()
+    assert len(slots) == 2
+    assert chat.text.sent[-1].buttons == ()
+    await chat.says("la segunda")
+    assert chat.state().progress.call_slot == slots[1]
 
 
 async def test_two_people_can_never_have_the_same_time(chat: Chat):

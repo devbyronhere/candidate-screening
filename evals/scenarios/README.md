@@ -68,7 +68,7 @@ unresolved:                         # checks that rest on something no decision 
 |---|---|---|
 | `say` | Types text | `say: "28010"` |
 | `button` | Taps reply button N (1-based) | `button: 1` (All of them) |
-| `select` | Picks a row in a WhatsApp list | `select: first` |
+| `select` | Picks a row in a WhatsApp list. Not driven: we send no tappable lists, call times are numbered text | `select: first` |
 | `location` | Shares a pin | `location: {lat: 40.4188, lon: -3.7074}` |
 | `media` | Sends a photo, voice note or sticker | `media: {type: audio, seconds: 12}` |
 | `event` | Something outside the chat happens | `event: {type: upload_completed, documents: [licence]}`, `{type: recruiter_confirms_rejection}` |
@@ -114,7 +114,7 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 - **Tags and keys with no check:** the tags `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `scheduled`, and `recruiter` apart from `in_queue` and `queue_shows_booking`.
 - **`upload_link`:** only runs with an `upload_completed` event have a public address, so in the others a recruiter sends the link and the tag isn't checked. In the runs that have one, the event opens the link from the agent's own message, so a missing link stops the run.
 - **`summary`:** only `includes` is checked. The rest of the recruiter summary is tested on its own.
-- **Whole runs that can't be driven** (events other than `upload_completed`, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
+- **Whole runs that can't be driven** (`select` turns, events other than `upload_completed`, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
 
 ### End-of-chat checks
 

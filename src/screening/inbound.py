@@ -58,9 +58,7 @@ def parse_webhook(params: dict[str, str]) -> ParsedInbound | None:
         return None
     inbound = Inbound(
         text=params.get("Body", ""),
-        # A list row's id. Twilio's docs don't name this one clearly; if it never comes, the row's
-        # words are in Body and code reads the time from those (agent/booking.py).
-        button_id=params.get("ButtonPayload") or params.get("ListId") or None,
+        button_id=params.get("ButtonPayload") or None,
         pin=_pin(params.get("Latitude"), params.get("Longitude")),
         media_count=(media_count := _count(params.get("NumMedia"))),
         media_kind=_media_kind(params.get("MediaContentType0")) if media_count else None,

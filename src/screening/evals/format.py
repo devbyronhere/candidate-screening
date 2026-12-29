@@ -30,7 +30,7 @@ BASE = "base"
 
 # Turn kinds in the format, and the ones the runner drives today.
 ACTIONS = ("say", "button", "select", "location", "media", "event", "wait")
-DRIVEN_ACTIONS = frozenset(ACTIONS)
+DRIVEN_ACTIONS = frozenset(ACTIONS) - {"select"}  # we send no tappable lists
 UPLOAD_COMPLETED = "upload_completed"  # the one event type driven today
 
 _OFFSET = re.compile(r"^\+(\d+(?:\.\d+)?)([smhd])$")
