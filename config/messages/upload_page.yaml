@@ -17,6 +17,10 @@ tips:
 privacy:
   es: "Solo la verá el equipo de selección de Grupo Sazón. No envíes documentos por WhatsApp."
   en: "Only Grupo Sazón's recruiting team will see it. Please don't send documents on WhatsApp."
+# For someone on the web chat.
+privacy_chat:
+  es: "Solo la verá el equipo de selección de Grupo Sazón. No envíes documentos por el chat."
+  en: "Only Grupo Sazón's recruiting team will see it. Please don't send documents in the chat."
 take_photo:
   es: "Hacer foto"
   es-MX: "Tomar foto"

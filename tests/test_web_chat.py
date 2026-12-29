@@ -147,6 +147,9 @@ def test_a_chat_goes_the_whole_way_from_hello_to_a_booked_call(site: Site):
     assert "[secure link]" not in site.look(chat)
 
     # The photo goes in on the upload page, and the call times turn up in the chat by themselves.
+    form = site.browser.get(link.group(1)).text
+    assert "No envíes documentos por el chat." in form
+    assert "WhatsApp" not in form
     assert upload(site.browser, link.group(1), photo()).status_code == 303
     done = site.browser.get(link.group(1)).text
     assert f'href="{chat}">Volver al chat</a>' in done

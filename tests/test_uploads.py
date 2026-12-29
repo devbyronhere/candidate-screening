@@ -191,6 +191,7 @@ async def test_from_qualified_to_verified_and_back_in_the_chat(
         page = browser.get(path)
         assert page.status_code == 200
         assert "Carnet de conducir" in page.text
+        assert "No envíes documentos por WhatsApp." in page.text
         assert "Lucía" not in page.text  # whoever has the link learns nothing about them
         assert send(browser, path, photo()).status_code == 303
         done = browser.get(path).text
