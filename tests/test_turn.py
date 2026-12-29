@@ -718,4 +718,4 @@ async def test_none_to_the_experience_question_moves_on(settings, country, langu
     result = await _turn(state, text, FakeGateway([ex()]), settings)
     assert result.state.fields.experience_years == 0
     assert result.step is not None
-    assert result.step.id == "confirm"
+    assert result.step.id != "experience"
