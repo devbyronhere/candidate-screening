@@ -1,6 +1,6 @@
 # Risks
 
-**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. One has already happened: WhatsApp blocked the replies from our number, so the demo runs on a web chat. Two unknowns, Claude limits and Railway, still need a quick test (list at the bottom).
+**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. One has already happened: WhatsApp blocked the replies from our number, so the demo runs on a web chat. Claude's rate limits still need a quick test, and Railway is live with a few checks left (list at the bottom).
 
 Likelihood and impact are Judgment. The basis column says what the risk itself rests on. The design they protect is in [technical-design.md](technical-design.md).
 

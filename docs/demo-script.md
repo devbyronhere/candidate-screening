@@ -15,7 +15,9 @@
 | 4:45 | End | |
 
 ## Before you record
-**Do Lucía's whole chat first.** It's your finished chat, and a practice run.
+**On an empty database, run `uv run screening-seed` first.** It adds the sample candidates, Bruno included, and it refuses once anyone else is in there.
+
+**Then do Lucía's whole chat.** It's your finished chat, and a practice run.
 
 1. Log in to the portal as `demo`, open **Demo chat**, pick **Spain** and start.
 2. Send these one at a time. If it asks something in a different order, just answer it.
@@ -39,7 +41,7 @@
 | 15 | `Un año en Glovo` |
 | 16 | `Todo bien` |
 | 17 | Open the upload link and upload a made-up picture, never a real licence |
-| 18 | `2` (picks a call time) |
+| 18 | The number of a time tomorrow, so the call is still to come when you film |
 | 19 | `Sí` (the moped is in her name) |
 | 20 | `20` (hours a week) |
 | 21 | `Sí` (keep her details) |

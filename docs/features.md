@@ -109,7 +109,7 @@ Candidate says hello ─► screening chat ─► outcome ─┬─► qualified
 
 ## 12. Reply checks, and Claude being down
 **What it does:** stops a wrong reply before it's sent, and keeps the chat going when Claude fails.
-- **How it works:** code checks each reply for things like invented pay, dates or links, a rejection nobody signed off, and the wrong language. A blocked reply is worded again once, then swapped for a pre-written one. If Haiku fails, it tries once more, then Sonnet. If nobody can read the message, the candidate hears "give me a moment" and it's tried again later.
+- **How it works:** code checks each reply for things like invented pay, dates or links, a rejection nobody signed off, and the wrong language. A blocked reply is worded again once, then swapped for a pre-written one. If Haiku fails, it tries once more when that could help, then Sonnet. If nobody can read the message, the candidate hears "give me a moment" and it's tried again later.
 - **Why this way:** a prompt asks nicely, [code makes sure](decisions/reply-checks-and-allowed-facts.md). And [nobody should be met with silence](decisions/model-timeouts-and-fallback.md).
 - **See it:** [the failure tests](../evals/scenarios/model-failure-and-fallback.yaml), [`agent/checks.py`](../src/screening/agent/checks.py), [`llm/gateway.py`](../src/screening/llm/gateway.py)
 - **Not in it yet:** an alert when several chats fail at once, and a check on tone.

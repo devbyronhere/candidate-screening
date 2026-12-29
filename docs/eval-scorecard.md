@@ -10,7 +10,7 @@
 | **Length** | A full chat is usually 17 or 18 candidate messages. Someone who says a lot in one message needs 10 |
 | **Who grades** | Exact checks in code, against answers we wrote. Claude grades nothing |
 
-**What this covers:** the prompt and the code at `200f905`. Five code fixes go in after it and weren't part of this run. They cover the candidate's country and where their documents are, messages still unread when we send call times, and a plain yes or no after the call list. None of them changes the prompt.
+**What this covers:** the prompt and the code at `200f905`. The web chat and six code fixes came after it and weren't part of this run. The web chat runs the same agent. The fixes cover the candidate's country and where their documents are, messages still unread when we send call times, a plain yes or no after the call list, and a nationality that needs a permit. None of them changes the prompt.
 
 **Results vary.** The model words things differently each time, and each run was played once. All 4 failures from the round before passed this time.
 

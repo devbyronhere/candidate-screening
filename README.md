@@ -97,7 +97,7 @@ flowchart LR
 - **One agent, two ways in.** WhatsApp is the real channel, switched off for the demo. The web chat runs the same code from "Store the message" on.
 - **Store first, answer later.** The message is saved and acknowledged at once. The turn runs in the background, so a slow model never loses a message.
 - **Two Claude calls per turn, code in between.** The model never picks the next step or sets a status.
-- **A failure ladder.** Haiku, one retry, then Sonnet, then pre-written wording. If neither model can read the message, it's retried later, then flagged for a recruiter.
+- **A failure ladder.** Haiku, one retry where a retry could help, then Sonnet, then pre-written wording. If neither model can read the message, it's retried later, then flagged for a recruiter.
 - **`agent/` has no web or database code** ([src/screening](src/screening/)), and a test enforces it.
 - **Every tunable value sits in [config/](config/)** with a reason and a link to its decision.
 
