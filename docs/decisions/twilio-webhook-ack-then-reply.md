@@ -8,7 +8,7 @@ settings: [send_min_interval_seconds, twilio_whatsapp_from, twilio_http_timeout_
 ---
 # Answer Twilio's webhook at once, reply through the REST API
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline; the live test on a real phone is still to do ([setup checklist](../setup-twilio-and-deploy.md)).
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline. In the first live test, the same day, messages came in and were answered, but Meta had locked our new number, so the replies weren't delivered ([open questions](../open-questions.md#now-29-dec)).
 
 ## What was built (29 Dec)
 **TL;DR:** option A as written, plus the catch-up job and restart recovery. Send retries and the status callback are not built yet.

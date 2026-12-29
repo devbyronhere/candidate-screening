@@ -153,6 +153,7 @@
 - **"Which country do you want to work in?" (agreed 29 Dec):** I chose to ask when they give a place only the other country has because insisting on our guess is wrong, and switching on a typo would wipe their answers.
 - **The model reads the country, code only a bare place name (29 Dec, Byron to review):** I chose this because "Mi hermano vive en España" isn't a move. When the two disagree we ask again, because moving wipes answers. After two unclear answers we keep the country from their number, because the chat has to go on.
 - **Code writes the first question after a switch (agreed 29 Dec):** I chose pre-written wording because a live chat moved to Spain and then asked if they could work in Mexico. The model was following its own earlier messages, so it's also told about the change, and a check blocks the old country.
+- **Once verified, nobody is moved by a message (29 Dec, default taken, Byron to confirm):** I chose to keep everything and flag a recruiter because their photos prove their answers for the country they applied in, and a move would wipe those answers.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
 
@@ -314,7 +315,7 @@
 - **Because:**
   - Every rule becomes plain, testable code.
   - The model never sets a status. An answer it can't produce properly is asked again. If it misreads one, the read-back lets the candidate fix it, and a recruiter checks every "not eligible".
-  - Five add-ons help the one weak spot, wording: the recent chat goes to the reply call, a candidate memory, side remarks answered, a tone guide, and a check on every reply. The sixth, a tone judge, is **not built yet**. It still costs about 1.5 cents per conversation on Haiku.
+  - Five add-ons help the one weak spot, wording: the recent chat goes to the reply call, a candidate memory, side remarks answered, a tone guide, and a check on every reply. The sixth, a tone judge, is **not built yet**. It still costs about 1.6 cents per conversation on Haiku FINAL-RUN.
 - **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
 - **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
 - **Would change if:** evals show replies still feel scripted after the add-ons.
@@ -325,14 +326,14 @@
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
-  - It's cheap: about 1.5 cents a screening on Haiku, measured in live runs.
+  - It's cheap: about 1.6 cents a screening on Haiku FINAL-RUN, measured in live runs.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
 - **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
-  - **Not Sonnet for every extraction:** it works, but it's about 21 times the cost (32 cents a screening instead of 1.5) and slower.
+  - **Not Sonnet for every extraction:** it works, but it's about 20 times the cost (32 cents a screening instead of 1.6) FINAL-RUN and slower.
   - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
 - **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay about 20 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
 - **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
-- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.5 cents, so $1 never touches a normal chat and only catches runaway retry loops.
+- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.6 cents FINAL-RUN, so $1 never touches a normal chat and only catches runaway retry loops.
   - Evals fail a run over the limit and every scorecard shows its spend.
   - A live chat over it carries on, logs `cost_limit_reached` and flags the candidate for a recruiter, once. **Not** stopping the chat: a candidate must never hit a dead end because of our costs.
   - Spend comes from each call's input, output and cache tokens at list prices, which are settings.
@@ -420,7 +421,7 @@
 - **Detail:** [SQLite on a volume, through SQLModel](decisions/database-sqlite-sqlmodel.md)
 
 ### Host on one always-on Railway service · Agreed
-- **I chose:** one always-on Railway Hobby service in Amsterdam with a volume, deployed on git push. Fly.io in Frankfurt as the fallback.
+- **I chose:** one always-on Railway Hobby service in Amsterdam with a volume, deployed on git push. Fly.io in Frankfurt as the fallback. Live since 29 Dec, on the free trial for now.
 - **Not Vercel,** because it's serverless and our design needs a server that keeps running:
   - no disk, so the SQLite file disappears
   - no scheduler between requests, so no nudges or retries
@@ -433,13 +434,14 @@
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
 ### One sender interface, simulated templates, test clock · Agreed
-- **I chose:** all outbound messages go through one interface. Real in-window sends from our own WhatsApp number, labelled simulated templates after the window, and a clock that fast-forwards the 24 h window.
+- **I chose:** all outbound messages go through one interface. In-window messages go through Twilio from our own WhatsApp number, templates after the window are simulated and labelled, and a clock fast-forwards the 24 h window.
+- **Where the live test stands (29 Dec):** incoming messages work. Meta locked the new number, so replies aren't delivered until it's lifted ([open questions](open-questions.md#now-29-dec)).
 - **Because:**
   - After the window only templates Meta has approved can go, and ours haven't been submitted. The shared sandbox I started on can't send our own at all.
   - The sending code for real templates isn't built either, so turning `simulated_templates` off stops the app at start-up instead of failing quietly.
   - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
   - I left the test clock on in config because the hand-in is the demo. Production sets `test_clock_enabled` to false (29 Dec, agreed, Byron is reviewing it).
-- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is real. After 24 hours only Meta-approved templates are allowed, and ours aren't approved yet, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
+- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge goes out as a normal message. After 24 hours only Meta-approved templates are allowed, and ours aren't approved yet, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
 - **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
 - **Would change if:** Meta approves our templates. Then build the real template sender behind the same interface ([roadmap](roadmap.md)).
 - **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)

@@ -1,6 +1,6 @@
 # Risks
 
-**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. Three unknowns about buttons, Claude limits and Railway get settled by quick tests once it's deployed (list at the bottom).
+**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. One has already happened: Meta locked our new WhatsApp number, so replies aren't delivered yet. Three unknowns about buttons, Claude limits and Railway still need a quick test (list at the bottom).
 
 Likelihood and impact are Judgment. The basis column says what the risk itself rests on. The design they protect is in [technical-design.md](technical-design.md).
 
@@ -15,6 +15,7 @@ Likelihood and impact are Judgment. The basis column says what the risk itself r
 | New account sits on an unpublished evaluation-tier rate limit | Medium | Medium | Top up early, run a burst test on day one | [Fallback](decisions/model-timeouts-and-fallback.md) | Evidence, [Claude API](investigations/claude-api-for-extraction.md) |
 | Prompt cache is per model, so the Sonnet fallback starts cold and slower | Certain | Low | Accept it; fallback is rare and still cents | [Fallback](decisions/model-timeouts-and-fallback.md) | Evidence, [Claude API](investigations/claude-api-for-extraction.md) |
 | Twilio refuses our quick-reply buttons | Low | Medium | The same question goes out as plain text; `interactive_messages_enabled` turns buttons off; test on day one | [Buttons and lists](decisions/interactive-messages-with-text-fallback.md) | Judgment |
+| Meta locks our new WhatsApp number, so replies are accepted by Twilio and never delivered. **Happened on 29 Dec** (error 63051) | Certain | High | An appeal is planned. The chats can be filmed another way, and the evals and samples don't need WhatsApp | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, our live test ([open questions](open-questions.md#now-29-dec)) |
 | Templates after the window can't really send: none are approved, and no template sender is built | Certain | Medium | Simulated sender, labelled in the portal; test clock | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, [Twilio sandbox](investigations/twilio-sandbox-limits.md) |
 | Server asleep or restarted | Low | High | Always-on Railway service (Hobby, sleeping off); messages stored before processing; restart-safe scheduler; catch-up job for messages missed while down | [Hosting](decisions/hosting-railway-always-on.md) | Evidence, [hosting](investigations/hosting.md) |
 | Restart mid-turn kills the background task | Low | Low | Message is already stored; replay unanswered messages on start-up | [Webhook](decisions/twilio-webhook-ack-then-reply.md) | Judgment |
@@ -31,6 +32,6 @@ Likelihood and impact are Judgment. The basis column says what the risk itself r
 
 Each takes under an hour and turns a weak-evidence risk into a known.
 
-1. **Buttons from our own number.** Get to a yes or no question, check the buttons show, tap one, and check the answer is read right.
+1. **Buttons from our own number,** once Meta unlocks it. Get to a yes or no question, check the buttons show, tap one, and check the answer is read right.
 2. **Claude rate limits.** Top up, then fire a burst of parallel calls on Haiku 5.5 and Sonnet 5.6. Note the tier and any 429s.
-3. **Railway webhook timing.** Point our WhatsApp number at the deployed app, and time the round trip from send to 200.
+3. **Railway webhook timing.** Messages reach the deployed app. Now time the round trip from send to 200.

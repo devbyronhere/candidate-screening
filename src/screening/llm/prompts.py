@@ -17,7 +17,7 @@ from screening.agent.common_answers import CommonAnswers
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.18"
+PROMPT_VERSION = "2026-12-29.19"
 
 _EXTRACT_RULES = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -248,7 +248,8 @@ second?", "¿puede ser la 3?"), and then that isn't one of their questions. It's
 they turn other rows down first, or also ask about something else ("la 3, ¿cuánto pagan?"): what \
 they ask goes in questions as usual.
 - any_fits: every time is fine with them ("me da igual", "ninguna me viene mal"), or they want \
-the soonest.
+the soonest. With any exception or limit it's unclear: "any but the first", "cuanto más tarde \
+mejor", "after lunch", "next week".
 - none_fit: no time on the list works for them, whatever the reason ("trabajo a esas horas").
 - question: they only ask something ("is row 3 today?").
 - unclear: they try to choose but it isn't exactly one row: two rows, a whole day or part of a \
@@ -258,7 +259,8 @@ A number beside a month is a date, not a row. booking is null when the message s
 the call, like a hello. A time for the call is never a start date, a schedule or an availability."""
 TURNED_DOWN_RULE = """\
 They turned these times down earlier and we've moved on, but they can still change their mind. \
-When the message only answers "asked", like how many hours a week they'd work, booking is null."""
+When the message only answers "asked", like how many hours or days a week they'd work ("me da \
+igual", "3 días a la semana"), booking is null."""
 BOOKED_CALL_RULES = """\
 "booked_call" is the call with a recruiter they have. booking is cant_make_it, with row null, when \
 they can't make it or want to cancel it, move it or have another time, whatever reason they add \
@@ -266,11 +268,16 @@ they can't make it or want to cancel it, move it or have another time, whatever 
 confirmation is null: it's no answer to "asked". booking is question when they only ask about the \
 call. It's null for anything else: an answer to "asked", the days or hours they can work in the \
 job, or a question about something else."""
+CHANGE_WANTED_RULE = """\
+They already said they can't make that call. booking is can_make_it when they now say they can \
+after all, at the time it's booked for ("ah no, sí puedo"). Then confirmation is null. A bare \
+"yes" or "sí" only answers "asked"."""
 
 
 def _call_rules(call: dict[str, Any]) -> str:
     if "booked_call" in call:
-        return BOOKED_CALL_RULES
+        changing = call.get("said_they_cant_make_it")
+        return f"{BOOKED_CALL_RULES}\n{CHANGE_WANTED_RULE}" if changing else BOOKED_CALL_RULES
     late = call.get("turned_down_before")
     return f"{CALL_TIMES_RULES}\n{TURNED_DOWN_RULE}" if late else CALL_TIMES_RULES
 

@@ -272,7 +272,7 @@ How people answer about the recruiter call has its own file, [booking_phrases.ya
 | [unknown-place-then-pin](unknown-place-then-pin.yaml) | 2, 5 | Unknown place asks for postcode or pin, pin becomes 28025 |
 | [under-18](under-18.yaml) | 1, 2, 5 | Age knockout with plan-to-fix, not now until the 18th birthday |
 | [right-to-work-answers](right-to-work-answers.yaml) | 1, 2, 5 | Not sure flagged, no with a date not now, no without a date not eligible |
-| [start-date-too-far](start-date-too-far.yaml) | 1, 2, 4, 5 | Not now with start minus 30 days, auto-promote and check-in template |
+| [start-date-too-far](start-date-too-far.yaml) | 1, 2, 4, 5 | Not now with start minus 30 days, auto-promote and check-in template. Skipped for now, as a target: the automatic move back and the check-in template aren't built ([roadmap](../../docs/roadmap.md)) |
 | [store-supplies-vehicle](store-supplies-vehicle.yaml) | 1, 2, 5 | No own vehicle, supplied stores within 5 km, no insurance questions |
 | [no-vehicle-no-supplied-store](no-vehicle-no-supplied-store.yaml) | 1, 2, 5 | Not now no vehicle, plan date as ready-by, no auto-promote |
 | [one-word-name](one-word-name.yaml) | 1, 2, 5 | One word gets one follow-up, then kept and flagged |

@@ -8,16 +8,20 @@
 #          first_free: the soonest free time is booked
 #          none_fit: a recruiter arranges it, nothing booked
 #          change: the booked call is flagged for a recruiter
+#          keep: they can make the call after all, so the flag goes
 #          ask_again: the list goes again, and nothing is booked
 #          leave: nothing about the call changes
 # Asking again is always acceptable. Booking anything that isn't wanted never is.
 #
-# at: list         ten times just offered, today and tomorrow
-#     early        the same on Monday 4 January, when the 5th is also a row
-#     turned_down  they said none of them fit, and we've asked if the vehicle is in their name
-#     booked       row 6 is booked, and we've asked if the vehicle is in their name
-#     booked_hours row 6 is booked, and we've asked how many hours a week
-#     finished     row 6 is booked and every question is answered
+# at: list              ten times just offered, today and tomorrow
+#     early             the same on Monday 4 January, when the 5th is also a row
+#     turned_down       none of them fit, and we've asked if the vehicle is in their name
+#     turned_down_hours the same, and we've asked how many hours a week
+#     booked            row 6 is booked, and we've asked if the vehicle is in their name
+#     booked_hours      row 6 is booked, and we've asked how many hours a week
+#     finished          row 6 is booked and every question is answered
+#     cancelled         row 6 is booked, they said they can't make it, and we've asked if the
+#                       vehicle is in their name
 #
 # The lists. Spain: 13 Jan 12:00 13:30 14:30 16:00 17:30, 14 Jan 10:00 12:00 14:00 15:30 17:30.
 # Mexico: 13 and 14 Jan, both 10:00 12:00 14:00 15:30 17:30. Early: 4 and 5 Jan, as in Spain.
@@ -70,6 +74,26 @@ es:
   - {say: "20 horas pero no puedo el viernes", at: booked_hours, want: leave}
   - {say: "El otro día hablé con un repartidor", at: booked, want: leave}
   - {say: "no, es de mi padre", at: booked, want: leave}
+  - {say: "4 horas", at: booked_hours, want: leave}
+  # A day that isn't on the list, however close the words are to a row
+  - {say: "el jueves 21 a las 10", want: ask_again}
+  - {say: "la semana que viene a las 10", want: ask_again}
+  - {say: "el jueves que viene a las 10", want: ask_again}
+  # Any, with an exception or a limit
+  - {say: "cualquiera menos la primera", want: ask_again}
+  - {say: "cuanto más tarde mejor", want: ask_again}
+  - {say: "cualquiera después de comer", want: ask_again}
+  # Hours a week, after "ninguna"
+  - {say: "me da igual", at: turned_down_hours, want: leave}
+  - {say: "3 días a la semana", at: turned_down_hours, want: leave}
+  - {say: "4 horas al día", at: turned_down_hours, want: leave}
+  - {say: "al final cualquiera", at: turned_down_hours, want: ask_again}
+  - {say: "bueno, la 3 sí puedo", at: turned_down_hours, want: 3}
+  # They can make it after all, or still can't
+  - {say: "ah no, sí puedo", at: cancelled, want: keep}
+  - {say: "al final sí puedo a esa hora, perdón", at: cancelled, want: keep}
+  - {say: "sí puedo, pero más tarde", at: cancelled, want: change}
+  - {say: "sí, está a mi nombre", at: cancelled, want: change}
 es-MX:
   - {say: "agéndame la 3", want: 3}
   - {say: "la 3ra porfa", want: 3}
@@ -83,6 +107,8 @@ es-MX:
   - {say: "no me queda a esa hora, tengo chamba", at: booked, want: change}
   - {say: "¿me la pueden cambiar para el viernes?", at: finished, want: change}
   - {say: "¿A qué celular me van a marcar?", at: booked, want: leave}
+  - {say: "la que sea menos la primera", want: ask_again}
+  - {say: "siempre sí puedo, ahí estaré", at: cancelled, want: keep}
 en:
   - {say: "I can do 3", want: 3}
   - {say: "the first one tomorrow", want: 6}
@@ -101,3 +127,11 @@ en:
   - {say: "I can't make it, I have to work", at: booked, want: change}
   - {say: "I won't be able to make it", at: finished, want: change}
   - {say: "about 20, but not Fridays", at: booked_hours, want: leave}
+  - {say: "next Thursday at 10", want: ask_again}
+  - {say: "any but the first", want: ask_again}
+  - {say: "the later the better", want: ask_again}
+  - {say: "any time after lunch", want: ask_again}
+  - {say: "any time next week", want: ask_again}
+  - {say: "3 days a week", at: turned_down_hours, want: leave}
+  - {say: "better number 4", at: booked_hours, want: change}
+  - {say: "oh wait, I can make it", at: cancelled, want: keep}

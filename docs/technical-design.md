@@ -2,7 +2,7 @@
 
 **TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite lives on a Railway volume. Messages go out from our own WhatsApp number. Templates after the 24 hour window go through a simulated sender behind the same interface.
 
-**[Not built yet](roadmap.md):** recruiter nudges, Twilio's status callback, send retries and tappable list messages. Everything else below is built, unless it says otherwise. It runs on Railway's free trial for the first live test.
+**[Not built yet](roadmap.md):** recruiter nudges, Twilio's status callback, send retries and tappable list messages. Everything else below is built, unless it says otherwise. It's been live on Railway since 29 Dec, on the free trial. WhatsApp messages reach it, but replies aren't delivered while Meta has our new number locked ([open questions](open-questions.md#now-29-dec)).
 
 Status: agreed, with later changes noted in each decision. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
 

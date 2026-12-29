@@ -31,7 +31,7 @@ from screening.scheduler import run_tick
 from screening.sending import RecordingSender, Senders, SimulatedTemplateSender
 from screening.settings import Settings
 from screening.store import candidates as store
-from screening.store import due
+from screening.store import due, sign_offs
 from screening.vocab import Country, MediaKind, Status
 from screening.web.app import create_app
 from test_turn import _at_the_read_back
@@ -41,6 +41,7 @@ from test_web import SECRET, log_in, portal_client
 T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
 TODAY = date(2027, 1, 13)
 ANA, LUIS = "whatsapp:+34600000021", "whatsapp:+34600000022"
+MARIO = "whatsapp:+525500000021"
 MADRID = ZoneInfo("Europe/Madrid")
 
 
@@ -339,7 +340,8 @@ async def test_a_place_only_the_other_country_has_never_interrupts_an_open_list(
     assert moved.step_id == "booking"
     state = chat.state()
     assert (state.country, state.status) == ("ES", Status.VERIFIED)
-    assert "answers_changed_after_outcome" in state.flags
+    assert state.flags == ["named_other_country"]
+    assert not state.progress.attempts.get("booking")
     assert "no he entendido" not in moved.reply
     await chat.says("1")
     assert chat.state().progress.call_slot == offered[0]
@@ -418,6 +420,11 @@ async def test_a_change_of_mind_after_none_of_those_books_the_call(
         await chat.says(answer, confirmation=answer if answer == "no" else None)
     before = chat.state()
     result = await chat.says(said, booking=reading, confirmation="yes")
+    if answered == 1 and "cualquiera" in said:  # any call, or any hours a week? So ask
+        assert "Responde con su número" in result.reply
+        assert chat.bookings() == []
+        assert chat.state().fields.hours_per_week is None
+        return
     after = chat.state()
     assert after.progress.call_slot == slots[row - 1]
     assert "Tu llamada" in result.reply
@@ -461,20 +468,95 @@ async def test_none_of_those_twice_changes_nothing(chat: Chat):
     assert chat.state().fields.vehicle_in_own_name is None
 
 
-async def test_an_old_list_is_dropped_when_they_move_country_after_turning_it_down(chat: Chat):
-    await chat.offered()
+async def test_a_list_they_turned_down_keeps_its_times_after_they_name_the_other_country(
+    chat: Chat,
+):
+    """They stay in Spain until a recruiter has looked, so the third row is still a Madrid time."""
+    offered = await chat.offered()
     await chat.says("ninguna", booking=call("none_fit"))
     await chat.says("ahora vivo en Ciudad de México", location_text="Ciudad de México")
     await chat.says("la 3", booking=call("pick", 3))
-    assert chat.bookings() == []
+    assert [b.country for b in chat.bookings()] == ["ES"]
+    assert chat.state().progress.call_slot == offered[2]
 
 
-async def test_an_old_list_books_nothing_once_they_move_to_the_other_country(chat: Chat):
-    """The rows they saw were Madrid times, and "3" would now be a Mexico City one."""
-    await chat.offered()
-    result = await chat.says("la 3", location_text="Ciudad de México")
-    assert chat.bookings() == []
-    assert result.step_id == "booking"
+MADE_FOR = {
+    "ES": {"right_to_work": "yes", "right_to_work_basis": "citizen", "postcode": "28004",
+           "stores_chosen": "all", "licence_held": True, "licence_class": "A1",
+           "licence_years_held": 3.0, "insured_for_rider": "yes"},
+    "MX": {"right_to_work": "yes", "right_to_work_basis": "citizen", "postcode": "06700",
+           "stores_chosen": "all", "licence_held": True, "licence_class": "A1",
+           "licence_years_held": 3.0, "insured_for_rider": "yes"},
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("booked", [True, False], ids=["call-booked", "no-call-yet"])
+@pytest.mark.parametrize(
+    ("phone", "country", "text", "place"),
+    [
+        (ANA, "ES", "Ahora vivo en México y tengo la A2", "México"),
+        (ANA, "ES", "Me he mudado a Monterrey", "Monterrey"),
+        (MARIO, "MX", "Ahora vivo en España y tengo la A2", "España"),
+        (MARIO, "MX", "Me mudé a Barcelona", "Barcelona"),
+    ],
+)
+async def test_naming_the_other_country_once_verified_changes_nothing(
+    chat: Chat, phone: str, country: Country, text: str, place: str, booked: bool
+):
+    """We hold documents for the country they're in, so a recruiter looks at it."""
+    chat.verified(phone, **MADE_FOR[country])
+    await chat.says("hola", phone)
+    if booked:
+        await chat.says("2", phone)
+    before, calls = chat.state(phone), chat.bookings()
+    assert before.country == country
+    assert len(calls) == booked
+
+    result = await chat.says(text, phone, location_text=place, licence_class="A2")
+    after = chat.state(phone)
+    assert (after.country, after.status) == (country, Status.VERIFIED)
+    assert after.fields == before.fields
+    assert after.progress.call_slot == before.progress.call_slot
+    assert [(b.country, b.starts_at) for b in chat.bookings()] == [
+        (b.country, b.starts_at) for b in calls
+    ]
+    assert after.flags == ["named_other_country"]
+    with Session(chat.engine) as session:  # a flag only: To review is for decisions
+        assert sign_offs.count_waiting(session) == 0
+    assert "Un reclutador lo" in result.reply
+    assert result.step_id == before.last_step  # and what we'd asked still needs an answer
+    assert f'they named the other country: "{text}"' in chat.summary()
+
+
+async def test_a_pin_in_the_other_country_once_verified_changes_nothing(chat: Chat):
+    chat.verified(**MADE_FOR["ES"])
+    chat.clock.advance(timedelta(minutes=1))
+    result = await handle_inbound(
+        chat.engine, phone=ANA, inbound=Inbound(pin=(19.4326, -99.1332)), twilio_sid=None,
+        gateway=FakeGateway(), senders=chat.senders, settings=chat.settings, clock=chat.clock,
+    )  # fmt: skip
+    assert result is not None
+    assert "Un reclutador lo mirará" in result.reply
+    state = chat.state()
+    assert (state.country, state.fields.postcode) == ("ES", "28004")
+    assert state.flags == ["named_other_country"]
+
+
+async def test_only_asking_about_the_other_country_once_verified_raises_nothing(chat: Chat):
+    chat.verified(**MADE_FOR["ES"])
+    result = await chat.says("¿Puedo trabajar en México?", location_text="México",
+                             questions=["¿Puedo trabajar en México?"])  # fmt: skip
+    assert "Un reclutador lo mirará" not in result.reply
+    assert chat.state().country == "ES"
+    assert chat.state().flags == []
+
+
+async def test_a_question_beside_the_other_country_is_answered_too(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    text = "Ahora vivo en México. ¿Sigue en pie la llamada?"
+    result = await chat.says(text, location_text="México", questions=["¿Sigue en pie la llamada?"])
+    assert "Un reclutador lo mirará" in result.reply
+    assert "Eso te lo dirá un reclutador" in result.reply
 
 
 async def test_a_question_instead_of_a_time_isnt_a_failed_try(chat: Chat):
@@ -652,6 +734,69 @@ async def test_a_question_or_an_answer_after_booking_leaves_the_call_as_it_is(ch
     assert len(chat.reminders()) == 1
 
 
+async def test_a_change_read_as_a_pick_is_flagged_and_never_hours(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("sí")
+    result = await chat.says("mejor la 4", booking=call("pick", 4))
+    assert "un reclutador te escribirá para buscar otra hora" in result.reply
+    assert chat.state().flags == ["call_change_wanted"]
+    assert chat.state().fields.hours_per_week is None
+    assert chat.state().progress.call_slot == "2027-01-14T1000"
+
+
+@pytest.mark.parametrize("means", ["pick", "any_fits", "none_fit", "unclear"])
+async def test_a_misread_message_about_the_call_saves_no_answer(chat: Chat, means):
+    await _booked(chat, "2027-01-14T1000")
+    again = await chat.says("no, no puedo a esa hora", confirmation="no", booking=call(means))
+    assert again.step_id == "optional.vehicle_in_own_name"
+    assert chat.state().fields.vehicle_in_own_name is None
+    assert chat.state().progress.optional_done == []
+    assert chat.state().flags == []
+
+
+async def test_plain_answers_are_saved_even_when_the_call_is_misread(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("sí, está a mi nombre", confirmation="yes", booking=call("cant_make_it"))
+    await chat.says("4 horas", booking=call("pick", 4))
+    await chat.says("no", confirmation="no", booking=call("none_fit"))
+    state = chat.state()
+    assert state.fields.vehicle_in_own_name is True
+    assert state.fields.hours_per_week == HoursRange(min=4, max=4)
+    assert state.fields.keep_me == "no"
+    assert state.flags == []
+
+
+@pytest.mark.parametrize("answers", [(), ("sí",), ("sí", "20"), ("sí", "20", "no")])
+async def test_they_can_make_it_after_all_so_the_reminder_goes(chat: Chat, answers):
+    await _booked(chat, "2027-01-14T1000")
+    for answer in answers:
+        await chat.says(answer, confirmation=answer if answer == "no" else None)
+    await chat.says("no puedo a esa hora", booking=call("cant_make_it"))
+    before = chat.state()
+    result = await chat.says("ah no, sí puedo", confirmation="yes", booking=call("can_make_it"))
+    assert "Mantenemos tu llamada con un reclutador, el jueves 14 de enero a las 10:00" in (
+        result.reply
+    )
+    after = chat.state()
+    assert after.flags == []
+    assert after.fields == before.fields
+    assert after.last_step == before.last_step
+    assert "can't make it" not in chat.summary()
+    with session_scope(chat.engine) as session:
+        due.replace_nudges(session, 1, [], chat.clock.now())
+    chat.clock.advance(timedelta(hours=22))
+    assert await chat.tick() == [("call_reminder", "sent")]
+
+
+async def test_taking_it_back_too_late_leaves_it_to_a_recruiter(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("no puedo a esa hora", booking=call("cant_make_it"))
+    chat.clock.advance(timedelta(hours=26))
+    result = await chat.says("ah no, sí puedo", booking=call("can_make_it"))
+    assert "Mantenemos" not in result.reply
+    assert chat.state().flags == ["call_change_wanted"]
+
+
 @pytest.mark.parametrize("already_stopped", [False, True])
 async def test_stop_and_cant_make_it_are_both_heard(chat: Chat, already_stopped):
     """The recruiter hears about the call. The candidate isn't told we'll write and we won't, and
@@ -688,12 +833,12 @@ async def test_once_the_call_has_happened_we_stop_saying_it_is_coming(chat: Chat
     assert "Tu llamada" not in (await chat.says("gracias")).reply
 
 
-async def test_the_call_keeps_its_own_time_after_a_change_of_country(chat: Chat, settings):
+async def test_the_call_keeps_its_own_time_after_they_name_the_other_country(chat: Chat, settings):
     """Booked for 10:00 in Madrid. Living in Mexico now doesn't make it 10:00 there."""
     await _booked(chat, "2027-01-14T1000")
     await chat.says("ahora vivo en Ciudad de México", location_text="Ciudad de México")
-    assert chat.state().country == "MX"
-    for answer in ("20", "no"):
+    assert chat.state().country == "ES"
+    for answer in ("sí", "20", "no"):
         last = await chat.says(answer, confirmation=answer if answer == "no" else None)
     chat.clock.advance(timedelta(hours=22))
     await chat.tick()

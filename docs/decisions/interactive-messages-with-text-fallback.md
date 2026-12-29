@@ -8,7 +8,7 @@ settings: [interactive_messages_enabled, quick_reply_keep_seconds]
 ---
 # WhatsApp buttons, with a text fallback
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that they're refused. Still to check on the first live send from our own number.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that they're refused. Still to check: whether they arrive. The first live test couldn't show it, because Meta locked our new number and no reply was delivered ([open questions](../open-questions.md#now-29-dec)).
 
 **Built (29 Dec):** quick replies go through Twilio's Content API: the sender makes a `twilio/quick-reply` content item for the text and buttons, sends its `ContentSid`, and deletes the item `quick_reply_keep_seconds` (60) later. If Twilio refuses one, that reply and every later one go as text with the labels on a last line (`Sí / No`), so a number that can't send our buttons costs one failed call. Labels over 20 characters or more than 3 buttons go as text too. Other steps with more than 3 options put them in the text.
 

@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any
 
 from screening.agent.booking import BookedCall
-from screening.agent.machine import CHANGE_FLAG
+from screening.agent.machine import CHANGE_FLAG, OTHER_COUNTRY_FLAG
 from screening.agent.rules import work_permit_upload_required
 from screening.agent.state import CandidateState, HoursRange
 from screening.agent.wording import Wording, format_experience, format_slot
@@ -167,6 +167,11 @@ def _to_do(state: CandidateState) -> list[str]:
     if state.fields.commute_to:
         store = state.fields.commute_to
         lines.append(f"Long commute: they'd travel {store.km:g} km to {store.name}")
+    if OTHER_COUNTRY_FLAG in state.flags:
+        lines.append(
+            f'Once verified, they named the other country: "{state.progress.other_country_said}". '
+            "Nothing was changed. Check where they'll work."
+        )
     return lines + [text for flag, text in _ACT_ON.items() if flag in state.flags]
 
 

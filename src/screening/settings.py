@@ -6,9 +6,10 @@ frozen ``Settings`` object at start-up, so a typo stops the app at once instead 
 misbehaving later. Defaults live only in the YAML: nothing here has a default value.
 
 Settings change only by editing the YAML and pushing. There are no database overrides and
-environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md), with one
-exception: ``PUBLIC_BASE_URL``, the address of this deployment. Tests and evals may layer
-overrides on top, which exist only in that process.
+environment variables hold secrets only (docs/decisions/settings-yaml-pydantic.md), with two
+exceptions: ``PUBLIC_BASE_URL``, the address of this deployment, and ``PORT``, which the host
+sets (read in run.py). Tests and evals may layer overrides on top, which exist only in that
+process.
 """
 
 from __future__ import annotations

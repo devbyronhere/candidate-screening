@@ -1,6 +1,6 @@
 # Demo video script
 
-**TL;DR:** five and a half minutes, seven sections, three WhatsApp chats. The order of questions was checked by running each chat through the real turn code. How Claude words each reply will vary, so do one practice run of each chat first.
+**TL;DR:** five and a half minutes, seven sections, three chats. They work from any phone, with an extra step if the agent asks which country. The order of questions was checked by running each chat through the real turn code. How Claude words each reply will vary, so do one practice run of each chat first.
 
 | Time | Section |
 |---|---|
@@ -13,15 +13,21 @@
 | 5:00 to 5:30 | [7. What's next](#7-whats-next-500-to-530) |
 
 ## Before you record
-- [ ] App running and connected to our WhatsApp number ([setup checklist](setup-twilio-and-deploy.md)), with `PUBLIC_BASE_URL` set. Without it Lucía gets no upload link, and there's no booking to film.
-- [ ] **One phone is one candidate.** Best is three phones, so the portal shows three people.
-- [ ] **Only one phone?** Run locally. After each chat, film that candidate's portal page. Then stop the app, delete `data/screening.db` and its `-wal` and `-shm` files, and start again. The portal section will only show the last person.
-- [ ] **Never send STOP from a phone you still need.** It silences that phone for good. If you want to show it, make it the very last thing you film.
-- [ ] **Which number you use matters.** Numbers starting +52, +1 or another +5 start as Mexico. Most others start as Spain, including +34 and +62. Use a Spain-start number for sections 2 and 4. Any number works for section 3.
+- [ ] **Check that replies arrive where you'll film the chats.** On 29 Dec our WhatsApp number was still locked by Meta ([where it stands](open-questions.md#now-29-dec)). The messages below are the same wherever the chat runs. If it isn't WhatsApp, say so on camera.
+- [ ] App running ([setup checklist](setup-twilio-and-deploy.md)), with `PUBLIC_BASE_URL` set. Without it Lucía gets no upload link, and there's no booking to film.
+- [ ] **One number is one candidate.** Best is three, so the portal shows three people.
+- [ ] **Only one number?** Run locally. After each chat, film that candidate's portal page. Then stop the app, delete `data/screening.db` and its `-wal` and `-shm` files, and start again. The portal section will only show the last person.
+- [ ] **Never send STOP from a number you still need.** It silences that number for good. If you want to show it, make it the very last thing you film.
+- [ ] **Know if you'll get the country question.** The agent guesses the country from the number, then asks "¿En qué país quieres trabajar?" if the address is in the other one. Each section has that reply as its own step.
+
+  | Your number starts | It guesses | Sections 2 and 4 (Madrid) | Section 3 (Mexico City) |
+  |---|---|---|---|
+  | +34, and most others | Spain | Skip the country step | No step needed |
+  | +52, +1 or another +5 | Mexico | Do the country step | No step needed |
 - [ ] **A made-up photo for the upload,** JPEG or PNG, on the phone. Never a real licence.
 - [ ] **Want a fuller list?** On an empty database, run `uv run screening-seed` before the first chat. It adds seven made-up candidates, and never messages them, even with Twilio connected, so both sample drafts are safe to click. If you use it, say on camera that they're sample data. Filtering by **Not eligible** then shows Bruno and Nuria as well as Marco.
 - [ ] Hide the real phone number. It shows on the candidate page in the portal.
-- [ ] Phone mirrored on screen, notifications off. Portal logged in as `demo` in a second window.
+- [ ] Chat on screen, notifications off. Portal logged in as `demo` in a second window.
 - [ ] Record the chats in full, then speed them up in the edit. They won't fit in real time.
 - [ ] Use the made-up names below, never a real one.
 
@@ -35,7 +41,7 @@
 > So I flipped it. The candidate messages first, on WhatsApp, and an AI does the screening. Let me show you."
 
 ## 2. Qualified, uploaded and booked (0:25 to 2:15)
-**On screen:** WhatsApp, full screen. Based on [happy-path-spain-moped](../evals/scenarios/happy-path-spain-moped.yaml).
+**On screen:** the chat, full screen. Based on [happy-path-spain-moped](../evals/scenarios/happy-path-spain-moped.yaml).
 
 **Send these, one at a time:**
 
@@ -45,7 +51,9 @@
 | 2 | `Lucía Ferrer Gil` | 18 or over |
 | 3 | `Sí` | Right to work |
 | 4 | `Sí, soy española` | Where she lives |
-| 5 | `28010` | Stores nearby |
+| 5 | `28010` | Stores nearby, or which country |
+| 5a | **Only if it asks which country:** tap **España** (or type it). Skip on a +34 number | Right to work again, now for Spain |
+| 5b | **Only after 5a:** `Sí, soy española` | Stores nearby |
 | 6 | Tap **Todas** (or type it) | Own vehicle |
 | 7 | `Sí, un ciclomotor de 50cc` | Licence |
 | 8 | `El AM` | Insurance |
@@ -63,7 +71,7 @@
 | 20 | `20` | Whether to keep her details for other jobs |
 | 21 | `Sí` | Thanks her and repeats the call time |
 
-In the edit, spend the time on 1 to 8, 13, and 16 to 18. Speed through the rest.
+In the edit, spend the time on 1 to 8, 13, and 16 to 18. Speed through the rest, and cut 5a and 5b if you had them.
 
 **Say while it plays:**
 > "It says it's an AI straight away. One short question at a time, like a normal chat.
@@ -71,21 +79,22 @@ In the edit, spend the time on 1 to 8, 13, and 16 to 18. Speed through the rest.
 > Here it checks the licence against the vehicle. AM covers a moped, so she's fine. The rules are different in Mexico, and they're plain code, not the AI's opinion.
 > 'Next Monday' becomes a real date, and it checks that with her.
 > It reads everything back once, and she's qualified.
-> Now the proof. She opens a secure page and uploads her licence photo there, because we never take documents in WhatsApp.
+> Now the proof. She opens a secure page and uploads her licence photo there, because we never take documents in the chat.
 > The moment it's in, she gets times for a call. She types a number, and it's booked. No recruiter has done anything yet."
 
 ## 3. Everything in one message, then English (2:15 to 3:00)
-**On screen:** WhatsApp, a new candidate. Based on [several-fields-one-message](../evals/scenarios/several-fields-one-message.yaml) and [language-switch-mid-chat](../evals/scenarios/language-switch-mid-chat.yaml).
+**On screen:** the chat, a new candidate. Based on [several-fields-one-message](../evals/scenarios/several-fields-one-message.yaml) and [language-switch-mid-chat](../evals/scenarios/language-switch-mid-chat.yaml).
 
 | # | Send | The agent then asks about |
 |---|---|---|
 | 1 | `Hola, quiero ser repartidor` | Name |
 | 2 | `Soy Diego Ramírez Soto, vivo en la Roma Norte, Ciudad de México, tengo carro y licencia tipo A, busco tiempo completo en las noches, tengo 2 años en Uber Eats y puedo empezar el lunes` | 18 or over, nothing he already said |
+| 2a | **Only if it asks which country:** tap **México** (or type it). It shouldn't, on any number, +34 and +52 included | 18 or over |
 | 3 | `Sorry, can we switch to English? Yes, I'm 24` | Right to work, **in English** |
 | 4 | `Yes, I'm Mexican` | Stores in Mexico City |
 | 5 | Tap **All of them** (or type it) | Insurance |
 
-**Keep "Ciudad de México" in message 2.** From a Spanish number, "Roma Norte" alone makes it ask which country he wants to work in.
+**Keep "Ciudad de México" in message 2.** It names the country, so there's no question. From a number it reads as Spanish, "Roma Norte" alone makes it ask.
 
 You can cut here. To finish the chat, so the portal shows him as qualified:
 
@@ -103,13 +112,14 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 > Then he switches to English, and it follows. Nothing is lost and nothing gets asked twice."
 
 ## 4. Not eligible, saved as a draft (3:00 to 3:30)
-**On screen:** WhatsApp, a new candidate. Based on [no-licence-no-plan](../evals/scenarios/no-licence-no-plan.yaml), moved to Madrid. In the edit, show messages 6 and 7, then jump to 13.
+**On screen:** the chat, a new candidate. Based on [no-licence-no-plan](../evals/scenarios/no-licence-no-plan.yaml), moved to Madrid. In the edit, show messages 6 and 7, then jump to 13.
 
 | # | Send | The agent then asks about |
 |---|---|---|
 | 1 | `Hola, quiero ser repartidor` | Name |
 | 2 | `Marco Villegas Cruz, vivo en el 28010 y tengo moto propia` | 18 or over |
-| 3 | `Sí` | Right to work |
+| 3 | `Sí` | Right to work, or which country |
+| 3a | **Only if it asks which country:** tap **España** (or type it). Skip on a +34 number | Right to work |
 | 4 | `Sí, soy español` | Stores nearby |
 | 5 | Tap **Todas** (or type it) | Licence |
 | 6 | `No tengo carnet` | Does he plan to get it? |
@@ -132,7 +142,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 3. Search `lucia`, without the accent. Lucía still shows up.
 4. Open Lucía. Point at the summary, then the licence photo, the call and the transcript.
 5. Go back, open the **To review** tab, then Marco. Point at the reason and the exact message.
-6. Press **Confirm and send**. The notice arrives on WhatsApp, and the page shows who decided and when.
+6. Press **Confirm and send**. The notice arrives in his chat, and the page shows who decided and when.
 
 **Say:**
 > "This is what the recruiter gets. Everyone in one list, with their status and their call time. I can filter it, or search by name, with or without the accent.
@@ -142,7 +152,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 
 **With the sample data:** Bruno's 24 hour window has closed, so the page shows his notice as a simulated template before you confirm. Either notice is then saved in the transcript as "Sample, not sent". Nuria only missed her start date, so she's the one to overturn.
 
-**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. It fires whatever is due next for anyone, so Diego's upload reminder may come first. Press again until the fourth chat's nudge arrives on the phone for real: "¡Sigamos!", then the question they stopped at ("Let's carry on!" in English).
+**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. It fires whatever is due next for anyone, so Diego's upload reminder may come first. Press again until the fourth chat's nudge arrives in the chat: "¡Sigamos!", then the question they stopped at ("Let's carry on!" in English).
 
 ## 6. Evals (4:30 to 5:00)
 **On screen:** a terminal, then the [scorecard](eval-scorecard.md).

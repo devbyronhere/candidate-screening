@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from screening.vocab import (
     Availability,
@@ -63,7 +63,9 @@ class MemoryOp(_Strict):
     flag: Literal["sensitive", "manipulation"] | None
 
 
-CallMeaning = Literal["pick", "any_fits", "none_fit", "cant_make_it", "question", "unclear"]
+CallMeaning = Literal[
+    "pick", "any_fits", "none_fit", "cant_make_it", "can_make_it", "question", "unclear"
+]
 
 
 class CallAnswer(_Strict):
@@ -131,6 +133,13 @@ class Extraction(_Strict):
     questions: list[str] = Field(description="Questions for the recruiter we must not answer.")
     memory_ops: list[MemoryOp]
     evidence: list[Evidence]
+
+    @field_validator("booking", mode="before")
+    @classmethod
+    def _an_empty_booking_is_none(cls, value: object) -> object:
+        """The main model's schema is only in its prompt, so it can spell "nothing about the call"
+        as an object of nulls. That's clear, and not worth a second try."""
+        return None if value == {"means": None, "row": None} else value
 
 
 def empty_extraction() -> Extraction:

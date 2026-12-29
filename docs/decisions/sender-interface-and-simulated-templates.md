@@ -10,8 +10,10 @@ settings: [simulated_templates, text_sender, test_clock_enabled, test_clock_pres
 
 Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: the sandbox can't send real templates after the 24 hour window, so a labelled simulation plus a test clock is the honest way to show the full nudge journey in a demo. Built. Since 29 Dec we send from our own WhatsApp number, not the sandbox, and the real `TwilioSender` (`twilio_api.py`) sends free text and quick replies; `text_sender` picks it (`twilio`) or the recording sender (`recorded`), which tests and evals always use. Templates stay simulated: no real template sender is built yet ([roadmap](../roadmap.md)). A run with no Twilio account records replies instead of sending them, and logs a warning at start-up.
 
+**Live test (29 Dec):** Twilio accepted our replies, but WhatsApp didn't deliver them, because Meta locked our new number ([open questions](../open-questions.md#now-29-dec)).
+
 ## At a glance
-- **Decision:** all outbound messages go through one sender interface. `TwilioSender` sends in-window messages for real. `SimulatedTemplateSender` logs the rendered template, its category and cost, and marks it sent. An injectable clock fast-forwards the 24 h window.
+- **Decision:** all outbound messages go through one sender interface. `TwilioSender` sends in-window messages through Twilio. `SimulatedTemplateSender` logs the rendered template, its category and cost, and marks it sent. An injectable clock fast-forwards the 24 h window.
 - **Why:** the sandbox only allows Twilio's three built-in templates, so our after-window nudge couldn't really send when we chose this. A production sender needs Meta business verification, which "can take several weeks" (Evidence, [Twilio sandbox](../investigations/twilio-sandbox-limits.md)).
 - **Basis:** Evidence for the sandbox limits, Judgment for the design.
 - **What would change it:** templates approved by Meta and a real template sender in the code. Until then `simulated_templates` has to stay on: switching it off stops the app at start-up.
@@ -45,8 +47,8 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - Twilio's real window doesn't move. Our code picks the sender from our clock, so after a jump it routes to the simulated sender. That's the logic we want to show.
 
 **Demo flow:** chat on WhatsApp and stop replying mid-screening, then press **Next event** three times:
-1. The first free nudge, after an hour of silence. It really reaches the phone.
-2. The last free nudge, 2 hours before the window closes. Also real.
+1. The first free nudge, after an hour of silence. It goes out as a normal WhatsApp message.
+2. The last free nudge, 2 hours before the window closes. The same.
 3. The template nudge, an hour after the window closed. Simulated: the transcript shows its text, category and cost.
 
 Then nothing is due. Silence never becomes "not now": they stay in progress. Reply on WhatsApp and the chat picks up where it stopped. Someone who qualified and still owes photos gets the 24 h and 72 h upload reminders instead of step 3.

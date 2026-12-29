@@ -31,7 +31,7 @@ Status: agreed by Byron on 28 Dec 2026. First agreed as Python 3.13 so the build
 | None | No setup | Type hints go unchecked, like TypeScript without `tsc` | Never for code others review |
 
 - Covers src, tests, evals and migrations. Configured in `pyproject.toml`, run by `uv run pyright` and in CI.
-- An ignore must name its rule and give a reason. Most are SQLModel's table names, which it types as `declared_attr`. A few others still lack their reason.
+- An ignore must name its rule and give a reason. Most are SQLModel's table names, which it types as `declared_attr`.
 - **What would change it:** the Django move, if pyright with the Django type packages proves weaker than mypy's plugin (Judgment).
 
 ## Options

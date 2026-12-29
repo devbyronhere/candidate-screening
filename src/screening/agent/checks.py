@@ -5,8 +5,8 @@ off (skipped), shadow (recorded, nothing changes) or enforce (block, regenerate 
 pre-written wording). Invented facts are caught against ``AllowedFacts``, rebuilt from stored
 data on every turn so it can never drift from the truth.
 
-Known limit (in the decision): word checks catch definite phrases, not paraphrases. The
-naturalness judge in the evals covers those.
+Known limit (in the decision): word checks catch definite phrases, not paraphrases. No judge
+model covers those or the tone: a person reads the sample conversations.
 """
 
 from __future__ import annotations

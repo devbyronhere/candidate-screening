@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, func, select
 
-from screening.agent.machine import OUTCOME_CHANGED_FLAG, TO_CHECK_FLAG
+from screening.agent.machine import OTHER_COUNTRY_FLAG, OUTCOME_CHANGED_FLAG, TO_CHECK_FLAG
 from screening.models import Candidate, Event, Message, SignOff
 from screening.vocab import Status
 
@@ -30,7 +30,7 @@ TOLD = ("sent", "simulated", "recorded", "sample", "contacted")
 # They wrote back after the notice, or asked something about it. With an answer that changed, or may
 # have, what brings someone back after a decision. The next decision clears them all.
 WROTE_FLAG, ASKED_FLAG = "wrote_after_notice", "asked_after_notice"
-REVIEW_FLAGS = (OUTCOME_CHANGED_FLAG, TO_CHECK_FLAG, WROTE_FLAG, ASKED_FLAG)
+REVIEW_FLAGS = (OUTCOME_CHANGED_FLAG, OTHER_COUNTRY_FLAG, TO_CHECK_FLAG, WROTE_FLAG, ASKED_FLAG)
 
 # Event kinds about a notice: a send starting and its result, then what a recruiter did about one
 # that didn't clearly go: sent it again, told the candidate themselves, or found it had arrived.

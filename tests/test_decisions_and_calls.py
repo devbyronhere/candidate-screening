@@ -163,9 +163,16 @@ def test_no_reminder_for_a_call_once_a_recruiter_has_turned_them_down(journey):
     assert journey.everything_sent() == before
     # The call stays in the calendar for the recruiter to take out.
     assert journey.booking() is not None
-    for text in ("No puedo a esa hora", "Que no puedo a esa hora"):  # nobody arranges another
-        reply = journey.says(text, booking=CallAnswer(means="cant_make_it", row=None))
+    for text, answer in (  # nobody arranges another
+        ("No puedo a esa hora", CallAnswer(means="cant_make_it", row=None)),
+        ("Que no puedo a esa hora", CallAnswer(means="cant_make_it", row=None)),
+        ("Mejor la 4", CallAnswer(means="pick", row=4)),
+        ("Ah no, sí puedo", CallAnswer(means="can_make_it", row=None)),
+    ):
+        reply = journey.says(text, booking=answer)
         assert "otra hora" not in reply
+        assert "Mantenemos tu llamada" not in reply
+        assert "call_change_wanted" not in journey.state().flags
 
 
 def test_the_times_we_offered_book_nothing_after_a_rejection(journey):
@@ -295,6 +302,18 @@ def test_a_message_that_may_have_changed_an_answer_goes_back_to_whoever_decided(
     assert journey.state().status == "qualified"
     assert journey.waiting()
     assert "May have changed an answer, check the chat" in journey.page()
+    journey.post("keep", journey.form(note=NOTE))
+    assert not journey.waiting()
+
+
+def test_naming_the_other_country_goes_back_to_whoever_decided(journey):
+    journey.up_to_the_times()
+    assert not journey.waiting()
+    reply = journey.says("Ahora vivo en México", location_text="México")
+    assert "Un reclutador lo mirará" in reply
+    assert (journey.state().country, journey.state().status) == ("ES", "verified")
+    assert journey.waiting()
+    assert "Named the other country, check the chat" in journey.page()
     journey.post("keep", journey.form(note=NOTE))
     assert not journey.waiting()
 

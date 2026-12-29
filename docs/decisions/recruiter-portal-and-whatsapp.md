@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-27
 basis: Evidence + Judgment
 backed_by: [../investigations/recruiter-phones-and-whatsapp.md, ../investigations/whatsapp-id-document-policy.md]
-settings: [recruiter_nudges, recruiter_nudge_recipients]
+settings: none
 ---
 # Recruiter portal first, WhatsApp for nudges, contact through the company number
 

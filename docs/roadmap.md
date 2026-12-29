@@ -20,13 +20,14 @@
 **TL;DR:** compliance first (deleting old data, the model's data agreement, the lawyer's check), then the moves off the demo setup: Postgres, a private bucket for photos, a worker, approved WhatsApp templates, monitoring and SSO.
 
 ### Compliance: must be done before launch
-**TL;DR:** no real candidate uses this until all three are done. The demo is fine without them, because its data is made up.
+**TL;DR:** no real candidate uses this until the first three are done. The fourth is a known limit for the client to accept or close. The demo is fine without them, because its data is made up.
 
 | What | Why it matters | Decided in | Size |
 |---|---|---|---|
 | **Delete photos and records after `retention_months` (12).** Required, not built (Byron, 29 Dec 2026) | ID document photos are personal data, and GDPR says keep it no longer than needed. We tell candidates "up to 12 months", and today nothing deletes | [keep-me question](decisions/talent-pool-keep-me-question.md), [uploads](decisions/document-upload-storage.md), [turn traces](decisions/turn-traces-and-event-log.md) | M |
 | **A signed data agreement and EU processing for the model,** with its own retention terms, then the evals run again on that setup | Candidate messages go to the model, and only the client can settle these terms | [which LLM](decisions/llm-choice.md) | S (XL lead time) |
 | **A lawyer's check of the rejection wording,** in Spain and Mexico | It tells someone they didn't get a job, so it has to be fair, accurate and give them a person to contact | [human sign-off](decisions/human-sign-off-on-outcomes.md) | S (waiting on the lawyer) |
+| **Proof of work for people who only say "yes" or "not sure"** (default taken, Byron to review) | Only someone who says they work on a permit uploads proof. A bare "yes" or a "not sure" uploads nothing, so the recruiter checks it with them on the call. In Spain, hiring without a permit means a heavy fine | [licence upload](decisions/licence-upload-before-recruiter.md), [right to work and age](decisions/right-to-work-and-age.md) | S |
 
 **How the deletion should work:**
 - **Goes:** the candidate's record, transcript, traces and photos.
@@ -52,10 +53,13 @@
 | **The rest of the recruiter sign-off:** WhatsApp nudges to recruiters (daily review, overdue drafts, calls coming up), undoing a decision, and the batch review for not now. Confirming, overturning and deciding again after a changed answer are built | Notices are free only while the 24 hour window is open, so reviews need to be quick | [human sign-off](decisions/human-sign-off-on-outcomes.md), [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) | M |
 | **A message when a recruiter moves someone to qualified** | Nothing goes out today. They get the upload link only when they next write, so the recruiter has to contact them | [human sign-off](decisions/human-sign-off-on-outcomes.md) | S |
 | **Clearing the "message not read" flag** in the portal | It stays on the candidate for good, even after a recruiter has read the message | [STOP](decisions/logging-security-privacy.md#stop-works-without-claude-29-dec) | XS |
+| **Keeping answers when someone with photos already in switches country.** Known limit | Someone qualified but not verified, with some photos uploaded, still moves country in the chat and loses their postcode, right to work and licence answers. A verified person is safe: nothing changes and a recruiter gets a flag | [country](decisions/country-from-phone-number.md), [outcomes](decisions/outcomes-and-statuses.md) | S |
+| **Reading several quick messages together.** Decided, not built | Each message gets its own turn, so three in a row get three replies | [webhook](decisions/twilio-webhook-ack-then-reply.md) | S |
 | **Messaging a candidate from the portal,** sent from the company number. Decided, not built | A recruiter can only phone today, or send the rejection notice | [recruiter portal](decisions/recruiter-portal-and-whatsapp.md) | M |
 | **The config version (git commit) on every trace.** Decided, not built | A trace holds the prompt version only, so it can't say which settings a turn ran on | [turn traces](decisions/turn-traces-and-event-log.md) | XS |
 | **Admin panel showing every setting read-only,** with its reason and decision link | Ops can see why the bot behaves as it does; changes still go through a pull request | [settings](decisions/settings-in-config-admin-panel-after-gate.md), [settings as YAML](decisions/settings-yaml-pydantic.md) | S |
 | **Portal SSO** (Google or Microsoft) | Real recruiters shouldn't share demo passwords | [portal login](decisions/portal-login-password-session.md) | M |
+| **Small things:** a sticky action bar on the candidate page, Playwright checks at phone size, and reading "3 pm" as 15:00 when the reply checks compare times | Nice to have, none of them blocks a pilot | [portal UI](decisions/portal-ui-htmx.md), [reply checks](decisions/reply-checks-and-allowed-facts.md) | S |
 
 ## 2. Next features
 

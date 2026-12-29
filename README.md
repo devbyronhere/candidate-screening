@@ -93,7 +93,7 @@ More in the [technical design](docs/technical-design.md).
 
 ## Why Haiku 5.5, with Sonnet 5.6 behind it
 - **The job is small:** read a short message into fields, word a short reply. Code does the reasoning, so a fast, cheap model is enough.
-- **Cost:** about 1.5 cents a screening, measured on live eval runs. Reading every message with Sonnet would make it about 32 cents, some 21 times more.
+- **Cost:** about 1.6 cents a screening FINAL-RUN, measured on live eval runs. Reading every message with Sonnet would make it about 32 cents, some 20 times more FINAL-RUN.
 - **Sonnet is the safety net.** It steps in when Haiku times out, is overloaded, refuses or returns bad JSON.
 - **The catch:** our extraction schema is too big for Haiku to enforce, so it goes in the prompt and code validates the answer. Sonnet gets it enforced ([how we call Claude](docs/decisions/claude-calls-json-outputs-two-step.md)).
 - The model is one config line. Production depends on the client's cloud and data terms ([which LLM](docs/decisions/llm-choice.md)).
@@ -126,19 +126,21 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 
 ## Scaling to 10K candidates a week
 - **Load is modest.** 10K chats x about 18 messages x 2 Claude calls is around 36 calls a minute on average. Peaks will be much higher, so I'd load test.
-- **Claude is the small bill:** about $150 a week. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
+- **Claude is the small bill:** about $160 a week FINAL-RUN. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
 - **What breaks first is the single process.** SQLite, the in-app scheduler and the in-memory lock per candidate all assume one server.
 - **The fix, in order:** Postgres, photos in a bucket, then a queue with workers that keeps each candidate's messages in order. The agent code doesn't change.
 - **People are the real limit.** 13 recruiters need several calls bookable at once, a ranked queue and quick sign-offs more than they need faster servers.
 
 ## Known limitations
+- **Replies from our WhatsApp number aren't delivered yet.** The app has been live on Railway since 29 Dec and messages reach it, but Meta locked the new number, so Twilio accepts our replies and WhatsApp drops them. An appeal is planned.
 - **One call at a time per country.** Each half hour can be booked once in Spain and once in Mexico, however many recruiters are free. Candidates can't cancel a booked call in the chat: a recruiter is flagged.
+- **Switching country partway through the photos loses answers.** Someone qualified but not verified starts the postcode, right to work and licence questions again. A verified person keeps everything, and a recruiter gets a flag.
 - **Moving someone to qualified doesn't message them.** A recruiter who does it in the portal has to phone.
 - **STOP is final.** There's no way back in by chat, and a "message not read" flag can't be cleared in the portal.
 - **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer or writes back. A notice that fails or is cut off waits in To review for a recruiter to send it again: nothing retries it automatically.
 - **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one, and have a lawyer check the wording, before real candidates.
 - **The upload link needs `PUBLIC_BASE_URL`.** Without it the journey stops at "qualified": the agent says a recruiter will send a link, and nothing in the portal sends one.
-- **Nobody checks that a photo is genuine.** "Verified" means the documents are in. A recruiter looks at them.
+- **Nobody checks that a photo is genuine.** "Verified" means the documents are in. A recruiter looks at them. Someone who only says "yes" or "not sure" to right to work uploads no proof of it, so the recruiter checks on the call.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
 - **Templates are simulated,** because Meta hasn't approved any of ours and the code to send them isn't built. The transcript labels them. Turning `simulated_templates` off stops the app at start-up.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".

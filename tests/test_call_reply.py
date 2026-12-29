@@ -10,10 +10,11 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from pydantic import ValidationError
 
 from conftest import ex, make_settings
 from screening.agent.call_reply import CallReply, call_context, read_call_reply
-from screening.agent.extraction import CallAnswer, CallMeaning
+from screening.agent.extraction import CallAnswer, CallMeaning, Extraction, empty_extraction
 from screening.agent.gateway import ExtractRequest
 from screening.agent.state import CandidateState
 from screening.llm.prompts import extract_user_message
@@ -31,6 +32,7 @@ EARLY = [s.replace("-13T", "-04T").replace("-14T", "-05T") for s in TEN]
 def about_the_call(offered: list[str], **progress) -> CandidateState:
     state = CandidateState(phone="+34600000021", country="ES", language="es")
     state.progress.call_slots_offered = offered
+    state.flags = progress.pop("flags", [])
     for name, value in progress.items():
         setattr(state.progress, name, value)
     return state
@@ -107,8 +109,6 @@ PICKS = {
     (9,): "a las 3 y media | 3:30 | 15:30 | el jueves a las 3 y media | nueve | la 9",
     (10,): """la última | the last one | jueves 17:30 | mañana 17:30 | las 17:30 de mañana
         la última del jueves | esta no, la de mañana a las 5 y media""",
-    # Two rows named. Which one they settled on is the model's to say.
-    (3, 4): "la 3 no, la 4 | no la 3 sino la 4 | la 3, no, espera, la 4",
     # Nothing on the list, or more than one row of it.
     (): """a las 4 y media | 17:30 | 17h30 | a las 5:30 | 12 de la mañana | a las 12 | 12:00
         jueves 14 | 14 | el 14 | 14 de enero | hoy a las 10 | hoy 10 | jueves 10 | Thursday 10
@@ -122,6 +122,37 @@ PICKS = {
         6. jue 14 ene, 12:00 | 7. jue 14 ene, 10:00 | la 3 a las 10 | la 3 de mañana | 1/2 | 0 | 15
         +34 612 34 56 78 | 612 345 678 | esa | that one | la 12 | the eleventh""",
 }  # fmt: skip
+
+
+SECOND_THOUGHTS = {
+    (4,): "la 3 no, la 4 | no la 3 sino la 4 | la 3, no, espera, la 4 | la 3 no, mejor la 4",
+    (3,): "I can't do 4 but 3 is fine | la 3, tengo 2 preguntas",
+    (6,): "hoy no puedo, mañana a las 10 | el jueves 14 a las 10",
+    (): """la 3 no puedo | la 3 no | la 3, no puedo | no puedo a las 4 | I can't do 3
+        the third one, I can't | el jueves a las 10 no puedo | el jueves a las 10 trabajo
+        a partir de las 4 | después de las 4 | antes de las 4 | after 4 | before 4 | around 4
+        desde las 4 | hasta las 4 | sobre las 4 | entre las 3 y las 4 | from 4 | la 3 o la 4
+        4 o más tarde | dame 5 minutos | tengo 2 preguntas | tengo 3 hijos | en 3 días
+        el jueves 21 a las 10 | jueves 21 | thursday 21 at 10 | jueves 15 a las 10
+        la primera del jueves 21 | jueves 7 a las 10 | jueves 11 a las 10 | el 28 a las 10
+        miércoles 20 a las 4 | el jueves que viene a las 10 | next thursday at 10
+        la semana que viene a las 10 | next week, thursday at 10 | el próximo jueves a las 10
+        en febrero a las 4 | el fin de semana a las 4 | de 3 a 4 | ten to four | en 2 horas
+        la 3 y la 4 me van mal | la primera de la semana que viene
+        Thursday the week after at 10""",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("said", "rows"), _table(SECOND_THOUGHTS))
+def test_a_no_a_limit_or_a_later_date_around_a_row_is_no_pick(said, rows):
+    assert bookable(said, TEN, TODAY) == rows
+
+
+def test_next_week_books_when_the_list_reaches_it():
+    friday = date(2027, 1, 15)
+    offered = ["2027-01-15T1600", "2027-01-18T1000", "2027-01-18T1200"]
+    for said in ("el lunes que viene a las 10", "next monday at 10", "next week, monday at 10"):
+        assert bookable(said, offered, friday) == {2}
 
 
 @pytest.mark.parametrize(("said", "rows"), _table(PICKS))
@@ -175,7 +206,13 @@ def test_any_time_is_fine(said):
 @pytest.mark.parametrize(
     "said",
     ["cualquiera menos la 3", "any afternoon", "cualquiera del jueves", "a partir de las 4",
-     "cualquier día por la tarde", "any of them after 4", "mañana me da igual"],
+     "cualquier día por la tarde", "any of them after 4", "mañana me da igual",
+     "any but the first", "any but the first one", "cualquiera menos la primera",
+     "todas menos la primera", "any except the first", "cualquiera, pero no la primera",
+     "cuanto más tarde mejor", "the later the better", "any time after lunch",
+     "después de comer cualquiera", "cualquiera que no sea temprano", "any time next week",
+     "cualquiera de la semana que viene", "a primera hora", "cuando salga de trabajar",
+     "ninguna me viene bien", "none of those work", "a partir de febrero"],
 )  # fmt: skip
 def test_any_of_some_of_them_is_not_any_time(said):
     assert read(said, "any_fits") == CallReply("unclear")
@@ -216,11 +253,69 @@ def test_they_cant_make_the_booked_call_whatever_we_asked_last(said, asked):
     ("said", "means"),
     [("Me ha surgido una duda: ¿cuánto pagan?", None), ("Adelante con la llamada", None),
      ("¿A qué móvil será la llamada?", "question"), ("20 horas pero no puedo el viernes", None),
-     ("El otro día hablé con un repartidor", None), ("la 3", None), ("4", "pick")],
+     ("El otro día hablé con un repartidor", None)],
 )  # fmt: skip
 def test_everything_else_after_booking_leaves_the_call_alone(said, means):
     state = about_the_call(TEN, **BOOKED)
     assert read(said, means, 4, state=state, asked="optional.hours_per_week") is None
+
+
+ANY_READING: tuple[CallMeaning, ...] = (
+    "pick", "any_fits", "none_fit", "cant_make_it", "can_make_it", "question", "unclear",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("asked", "said"),
+    [("optional.hours_per_week", s) for s in
+     ("4", "4 horas", "20", "unas 20 horas", "de 12 a 20", "20h a la semana", "20 hours a week")]
+    + [("optional.vehicle_in_own_name", s) for s in
+       ("sí", "Sí, gracias", "no", "Sí, está a mi nombre", "no, es de mi padre",
+        "Yes, it's in my name")]
+    + [("keep_me", s) for s in ("sí", "no", "no, gracias", "yes please")],
+)  # fmt: skip
+def test_a_plain_answer_counts_whatever_the_model_makes_of_the_call(asked, said):
+    state = about_the_call(TEN, **BOOKED, flags=["call_change_wanted"])
+    for means in ANY_READING:
+        assert read(said, means, 4, state=state, asked=asked) is None
+
+
+def test_after_booking_another_row_or_time_is_a_change_and_the_rest_is_asked_again():
+    state = about_the_call(TEN, **BOOKED)
+
+    def means(said, reading, row=None):
+        reply = read(said, reading, row, state=state, asked="optional.hours_per_week")
+        return reply and reply.means
+
+    for said, row in (("mejor la 4", 4), ("la 4", 4), ("mejor hoy a las 4", 4), ("la última", 10)):
+        assert means(said, "pick", row) == "cant_make_it"
+    for said in ("la 6", "el jueves a las 10", "mejor después de las 4", "mejor el jueves"):
+        assert means(said, "pick", 6) == "unclear"
+    for reading in ("any_fits", "none_fit", "unclear", "can_make_it"):
+        assert means("no puedo a esa hora", reading) == "unclear"
+    assert means("la 4", None) == "unclear"  # never 4 hours a week
+    assert means("¿la 4 sigue libre?", "question") == "unclear"
+
+
+CANCELLED = {**BOOKED, "flags": ["call_change_wanted"]}
+
+
+@pytest.mark.parametrize(
+    ("said", "means"),
+    [("ah no, sí puedo", "can_make_it"), ("al final sí puedo ir", "can_make_it"),
+     ("perdón, sí puedo el jueves a las 10", "can_make_it"),
+     ("sorry, I can make it after all", "can_make_it"),
+     ("sí puedo, no hay problema", "can_make_it"),
+     ("al final no puedo", "unclear"), ("sí puedo, pero más tarde", "unclear"),
+     ("sí puedo a otra hora", "unclear"), ("¿puedo cambiarla?", "unclear"),
+     ("sí puedo hoy a las 4", "unclear"), ("I can if it's later", "unclear")],
+)  # fmt: skip
+def test_they_can_make_it_after_all(said, means):
+    for asked in ("optional.vehicle_in_own_name", "optional.hours_per_week", "keep_me", "done"):
+        reply = read(said, "can_make_it", state=about_the_call(TEN, **CANCELLED), asked=asked)
+        assert reply == CallReply(means)
+    booked = about_the_call(TEN, **BOOKED)  # nothing to take back
+    assert read(said, "can_make_it", state=booked, asked="done") == CallReply("unclear")
 
 
 TURNED_DOWN = {"gave_up": ["booking"]}
@@ -243,6 +338,26 @@ def test_after_none_of_those_a_number_of_hours_is_no_pick(said):
     state = about_the_call(TEN, **TURNED_DOWN)
     for row in range(1, 11):
         assert read(said, "pick", row, state=state, asked="optional.hours_per_week") is None
+
+
+@pytest.mark.parametrize(
+    "said", ["me da igual", "las que sean", "al final cualquiera", "3 días a la semana",
+             "4 horas al día", "4 al día", "tres días", "unas 5 tardes", "la mitad"],
+)  # fmt: skip
+def test_at_the_hours_question_only_a_named_row_day_or_time_can_book(said):
+    state = about_the_call(TEN, **TURNED_DOWN)
+    asked = "optional.hours_per_week"
+    assert read(said, "any_fits", state=state, asked=asked) in (None, CallReply("unclear"))
+    for row in range(1, 11):
+        reply = read(said, "pick", row, state=state, asked=asked)
+        assert reply in (None, CallReply("unclear"))
+
+
+def test_an_empty_booking_object_says_nothing_about_the_call():
+    blank = empty_extraction().model_dump()
+    assert Extraction.model_validate(blank | {"booking": {"means": None, "row": None}}) == ex()
+    with pytest.raises(ValidationError):
+        Extraction.model_validate(blank | {"booking": {"means": None, "row": 3}})
 
 
 @pytest.mark.parametrize("asked", ["optional.vehicle_in_own_name", "keep_me", "done"])
@@ -284,4 +399,7 @@ def test_the_prompt_says_how_to_read_the_call_only_on_those_turns():
     assert "turned these times down" not in listed
     late = prompt(call_context(about_the_call(TEN, **TURNED_DOWN), "keep_me"))
     assert "turned these times down" in late
-    assert "cant_make_it" in prompt(call_context(about_the_call(TEN, **BOOKED), "keep_me"))
+    booked = prompt(call_context(about_the_call(TEN, **BOOKED), "keep_me"))
+    assert "cant_make_it" in booked
+    assert "can_make_it" not in booked
+    assert "can_make_it" in prompt(call_context(about_the_call(TEN, **CANCELLED), "keep_me"))

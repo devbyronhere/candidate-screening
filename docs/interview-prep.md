@@ -27,8 +27,10 @@
 
 **The three weakest spots, be ready for these**
 1. **The upload gate has no drop-off data behind it.** We added a step before the recruiter call with zero public evidence on how many people it loses. Defence: it's a setting, and pilot drop-off is the first thing to measure. ([upload drop-off](investigations/document-upload-drop-off.md))
-2. **The demo simulates the paid half of WhatsApp.** We send from our own number, but Meta hasn't approved any templates of ours, so anything after the 24 h window (nudges, reminders, late rejection notices) is logged instead of sent. The code that sends real ones isn't built either. Defence: the timing is real, there's one sender interface to plug it into, and the portal labels each one "simulated". ([sender interface](decisions/sender-interface-and-simulated-templates.md))
+2. **The demo simulates the paid half of WhatsApp.** We have our own number, but Meta hasn't approved any templates of ours, so anything after the 24 h window (nudges, reminders, late rejection notices) is logged instead of sent. The code that sends real ones isn't built either. Defence: the timing is real, there's one sender interface to plug it into, and the portal labels each one "simulated". ([sender interface](decisions/sender-interface-and-simulated-templates.md))
 3. **Accuracy is proven only by our own scenarios.** No real conversations yet, and we wrote both sides of the scripts. Defence: we wrote the expected answers, not a model, and code does the checking. ([evals](decisions/evals-with-claude-as-baseline.md))
+
+**Also say it straight if asked about the live WhatsApp test (29 Dec):** messages from a phone reached the app on Railway and got answered by the code. Then Meta locked our new number, so Twilio accepted the replies and WhatsApp didn't deliver them. An appeal is planned ([open questions](open-questions.md#now-29-dec)).
 
 ---
 
@@ -105,6 +107,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"How do you guess the country? What about a Venezuelan living in Madrid?"**
 - The number's prefix sets the starting country: +34 Spain, +52 Mexico, other Europe to Spain, Latin America and +1 to Mexico. The agent then says it out loud ("These jobs are in Mexico") so a wrong guess is caught in one message. Naming Madrid, Mexico City or a country moves them. A place we only know in the other country gets "Spain or Mexico, which do you want to work in?", because a typo shouldn't wipe their answers.
+- Once someone is verified, naming the other country changes nothing by itself: we hold their documents, so a recruiter gets a flag and looks first.
 - That exact case is eval scenario 6c.
 - **Alternative:** ask the country. **Why not:** one more question for what I expect is the common case, a +34 or +52 number (not measured). Basis is Judgment plus an Assumption on foreign prefixes.
 - Links: [country from phone](decisions/country-from-phone-number.md), [eval scenarios](../evals/scenarios.md).
@@ -235,7 +238,7 @@ ad link ─► WhatsApp chat (24 h window open)
 - Unit tests for the licence table, status rules, settings and parsing. No LLM needed.
 - 33 scripted scenarios, one YAML file each, most in several wordings (Spain Spanish, Mexico Spanish, English, typos and slang). 29 can run today, 4 wait for features or runner support.
 - Latest full live round: 121 of 125 runs passed FINAL-RUN ([scorecard](eval-scorecard.md)). The first round was 39 of 122.
-- Booking a call: 70 ways of answering, each read live 3 times. 206 of 210 did what we wanted, the other 4 were asked again, and no wrong time was booked.
+- Booking a call: 96 ways of answering, each read live 3 times. 282 of 288 did what we wanted, the other 6 were asked again, and no wrong time was booked.
 - Planned, not built: a simulated candidate, where an LLM plays 6 to 10 personas, each with a hidden true profile, so fields would still be checked exactly. 5 runs each, 80% pass bar.
 - A scorecard line per run: fields right, outcome right, turns, longest message, pre-written replies and spend. Re-asks and language are checked too, a wrong one fails the run.
 - **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows.
@@ -332,7 +335,7 @@ These come from the technical review and [technical-design.md](technical-design.
 - Links: [hosting](decisions/hosting-railway-always-on.md), research: [Railway vs Fly](investigations/hosting-railway-vs-fly.md), [Fly vs Vercel](investigations/hosting-fly-vs-vercel.md).
 
 **"How do you demo templates you can't send yet?"**
-- One sender interface. In-window messages go out for real, from our own WhatsApp number. Templates go through a simulated sender that logs the rendered template, category and cost, labelled "simulated" in the portal. A test clock jumps "25 hours later" in seconds.
+- One sender interface. In-window messages go to Twilio, from our own WhatsApp number (locked by Meta for now, see the top of this page). Templates go through a simulated sender that logs the rendered template, category and cost, labelled "simulated" in the portal. A test clock jumps "25 hours later" in seconds.
 - I kept them simulated because Meta has to approve each template first, and the timing logic is the part worth showing.
 - To go live: get the templates approved, then build the real template sender. Switching `simulated_templates` off before that stops the app at start-up, on purpose.
 - Links: [sender interface and simulated templates](decisions/sender-interface-and-simulated-templates.md), [in-app scheduler](decisions/scheduler-in-app-due-items.md), [buttons with text fallback](decisions/interactive-messages-with-text-fallback.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).
@@ -340,7 +343,7 @@ These come from the technical review and [technical-design.md](technical-design.
 **"Which LLM and why?"**
 - Claude Haiku 5.5 on the direct API for the demo, with synthetic data. Fast and cheap for short chats. Fallback Sonnet 5.6.
 - Production is undecided on purpose: it's gated on a signed DPA, retention terms, EU hosting and our eval. Shortlist: Haiku on Bedrock EU or Vertex eu, GPT-6 Luna on Azure EU Data Zone, Gemini 3.5 Flash-Lite on Vertex eu. No client preference means Haiku on Bedrock EU.
-- Cost doesn't decide it: we measured about 1.5 cents a screening on Haiku, so about USD 150 a week at 10K candidates. The vendor comparison was done earlier on smaller token estimates.
+- Cost doesn't decide it: we measured about 1.6 cents a screening on Haiku FINAL-RUN, so about USD 160 a week at 10K candidates FINAL-RUN. The vendor comparison was done earlier on smaller token estimates.
 - My first pass leaned towards Anthropic, so I redid it as a neutral comparison with the same questions per vendor.
 - Links: [LLM choice](decisions/llm-choice.md), research: [neutral comparison](investigations/llm-neutral-comparison.md), [first pass, superseded](investigations/llm-choice-first-pass.md).
 
@@ -390,7 +393,7 @@ These come from the technical review and [technical-design.md](technical-design.
 **TL;DR:** the LLM is the cheap part. WhatsApp fees and templates matter more, and they're still small.
 
 **"What does one screening cost?"**
-- LLM: about 1.5 cents a screening on Haiku, measured in live runs. On Sonnet it would be about 32 cents. The early estimate was $0.008, before the schema went into the prompt ([how we call Claude](decisions/claude-calls-json-outputs-two-step.md)).
+- LLM: about 1.6 cents a screening on Haiku FINAL-RUN, measured in live runs. On Sonnet it would be about 32 cents. The early estimate was $0.008, before the schema went into the prompt ([how we call Claude](decisions/claude-calls-json-outputs-two-step.md)).
 - Twilio adds $0.005 per message. My arithmetic, not a doc figure: 20 outbound replies is about $0.10, so Twilio, not the LLM, is the bigger per-chat cost. Our notes don't say whether inbound messages are charged too.
 - Meta: since 1 Oct 2026, service messages in the window carry no Meta fee up to 1,000 a month per number, then a small fee our notes don't pin down. Utility templates are paid even inside the window, about USD 0.02 in Spain, 0.01 in Mexico.
 - Links: research: [Claude API](investigations/claude-api-for-extraction.md), [Twilio sandbox](investigations/twilio-sandbox-limits.md), [24 h window](decisions/whatsapp-first-24h-window.md).
@@ -408,7 +411,7 @@ These come from the technical review and [technical-design.md](technical-design.
 **TL;DR:** the 9-point gate passed on 29 Dec, and uploads, booking and sign-off were built after it. Next is compliance, then the pilot upgrades, then features.
 
 - **Compliance, before any real candidate:** delete data on time, sign the model's data agreement with EU processing, and have a lawyer check the rejection wording ([roadmap](roadmap.md#compliance-must-be-done-before-launch)).
-- **Known limits I'd fix early:** one call at a time per country, no message when a recruiter moves someone to qualified, no cancelling a booked call in the chat, no clearing the "message not read" flag, and no way back in after STOP.
+- **Known limits I'd fix early:** one call at a time per country, no message when a recruiter moves someone to qualified, no cancelling a booked call in the chat, no clearing the "message not read" flag, no way back in after STOP, and someone halfway through their photos who switches country has to answer again.
 - **Next features, in order:** 1. peak-shift fit score (cheap because the availability grid exists, and it ties screening to the client's staffing need), 2. masked calls so recruiters don't expose their own number, 3. live queue and callbacks. See the [roadmap](roadmap.md#2-next-features).
 - **Then:** AI document pre-checks labelled "assistive, not proof", a full admin panel with a change log, weekly recruiter digest.
 - **For a pilot:** approved WhatsApp templates and the code to send them, retries for failed sends, Postgres in the EU, photos in a private bucket, a queue and worker, recruiter SSO, an EU-hosted model with a signed DPA.
@@ -438,7 +441,7 @@ These come from the technical review and [technical-design.md](technical-design.
 - Honest bit: no real conversations yet, and we wrote the scripts ourselves, which flatters the agent. The numbers we do have are on the [eval scorecard](eval-scorecard.md), from scripted chats. The first pilot week should sample real transcripts against recruiter judgement.
 
 **"What happens at 10x volume, 10K candidates a week?"**
-- LLM: still cheap. About USD 150 a week, from the measured 1.5 cents a screening.
+- LLM: still cheap. About USD 160 a week FINAL-RUN, from the measured 1.6 cents a screening FINAL-RUN.
 - Rate limits: the Start tier gives 4,000 requests a minute per model. My arithmetic: 10K chats × 20 turns × 2 calls is about 400K calls a week, roughly 40 a minute on average. Peaks could be many times that, so test it.
 - WhatsApp: 1,000 free service messages a month per number goes fast, so in-window messages start carrying a Meta fee. Our notes don't have that per-message rate.
 - Architecture: SQLite, one machine and the in-app scheduler are single-instance. The pilot path is Postgres, a queue and worker, object storage. The state machine and settings don't change.
@@ -507,8 +510,8 @@ These come from the technical review and [technical-design.md](technical-design.
 - 60% don't answer calls. 80% of recruiter time goes on unqualified candidates.
 
 **LLM** ([Claude API](investigations/claude-api-for-extraction.md), [neutral comparison](investigations/llm-neutral-comparison.md), [simulated candidates](investigations/simulated-candidate-evals.md))
-- Measured: about 1.5 cents a screening on Haiku 5.5, about 32 cents if Sonnet 5.6 did every extraction.
-- About USD 150 a week at 10K candidates. Claude on Bedrock or Vertex EU about 10% extra.
+- Measured: about 1.6 cents a screening on Haiku 5.5 FINAL-RUN, about 32 cents if Sonnet 5.6 did every extraction.
+- About USD 160 a week at 10K candidates FINAL-RUN. Claude on Bedrock or Vertex EU about 10% extra.
 - SDK default 10 minute timeout and 2 retries. Start tier 4,000 requests a minute per model. $5 minimum top-up.
 - Cache: 512 token minimum, reads at 0.1x on Haiku, 5 minute lifetime.
 - Haiku 5.5 scores 98.1% of English on Global-MMLU in Spanish. Retirement no sooner than 7 Oct 2027.

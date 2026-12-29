@@ -1,12 +1,12 @@
 ---
-title: Model timeouts, one retry, Sonnet fallback, then a canned reply
+title: Model timeouts, retries by failure type, Sonnet fallback, then a pre-written reply
 status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
 settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model, llm_fallback_budget_share, llm_retry_max_tokens, stalled_turn_retry_minutes]
 ---
-# Model timeouts, one retry, Sonnet fallback, then a canned reply
+# Model timeouts, retries by failure type, Sonnet fallback, then a pre-written reply
 
 Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative timeouts, per-step timings, retries by failure type, stall rescue, cold cache accepted). The original 5 second version is kept for the history.
 

@@ -19,10 +19,9 @@ from datetime import date, datetime, timedelta
 from typing import Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
-from screening.agent.call_reply import BOOKING, SLOT_ID, list_is_open
+from screening.agent.call_reply import BOOKING, CHANGE_FLAG, SLOT_ID, CallReply, list_is_open
 from screening.agent.extraction import Extraction
 from screening.agent.machine import (
-    CHANGE_FLAG,
     OUTCOME_CHANGED_FLAG,
     Applied,
     Inbound,
@@ -210,7 +209,7 @@ def settle(
     if asks or inbound.media_count or not inbound.text.strip() or (means is None and returning):
         return None
     changed = OUTCOME_CHANGED_FLAG in state.flags and OUTCOME_CHANGED_FLAG not in before.flags
-    if means is None and (applied.learned or changed):
+    if means is None and (applied.learned or changed or applied.other_country):
         return None
     if not late:
         failed_try(state, BOOKING, settings)
@@ -240,18 +239,47 @@ def _back_to_the_call(state: CandidateState) -> None:
     state.last_step = BOOKING
 
 
+def keep_call(
+    state: CandidateState, reply: CallReply | None, desk: CallDesk | None, now: datetime
+) -> bool:
+    """They said they couldn't make the call and now they can. The booking never moved, so with
+    the flag gone the reminder goes as planned. Too late once the call was due to start: a
+    recruiter has someone to write to."""
+    if reply is None or reply.means != "can_make_it" or state.progress.opted_out:
+        return False
+    booked = desk.booked() if desk else None
+    if booked is None or booked.starts_at <= now:
+        return False
+    state.set_flag(CHANGE_FLAG, False)
+    return True
+
+
 def tell_call(
-    step: Step, state: CandidateState, desk: CallDesk | None, now: datetime, *, change: bool
+    step: Step,
+    state: CandidateState,
+    desk: CallDesk | None,
+    now: datetime,
+    *,
+    change: bool,
+    kept: bool = False,
 ) -> Step:
     """What the message says about the booked call. The time always comes from the booking itself,
     never worked out again from where they live now. It isn't repeated once the call has started, or
-    when they've said they can't make it. ``change`` is them saying so in this message. After STOP
-    nothing says a recruiter will write, since the same message says we won't."""
+    when they've said they can't make it. ``change`` is them saying so in this message, and
+    ``kept`` is them taking it back. After STOP nothing says a recruiter will write, since the same
+    message says we won't."""
     facts = dict(step.facts)
+    if kept:
+        if step.id == "done":  # which would say the time again
+            facts = {}
+        facts |= {
+            "call": state.progress.call_slot,
+            "openings": ["booking.kept", *facts.get("openings", [])],
+        }
     if "call" in facts and desk is not None and (call := desk.booked()) is not None:
         facts |= {"call": call.slot, "call_country": call.country}
         over = call.starts_at <= now or CHANGE_FLAG in state.flags
-        if step.id == "done" and over:
+        if step.id == "done" and over and not kept:
             facts = {}
     if change and not state.progress.opted_out:
         facts["openings"] = ["booking.change", *facts.get("openings", [])]

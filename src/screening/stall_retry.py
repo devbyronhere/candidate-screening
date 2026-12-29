@@ -46,8 +46,8 @@ from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
 
-# A flag, not a status (docs/decisions/model-timeouts-and-fallback.md): the portal's
-# "Needs help" queue picks it up.
+# A flag, not a status (docs/decisions/model-timeouts-and-fallback.md): the portal shows it as a
+# badge on the candidate.
 STALL_FLAG = "system_stalled"
 
 

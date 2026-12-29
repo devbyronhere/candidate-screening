@@ -14,7 +14,8 @@ from screening.store.candidates import OPTED_OUT, log_event
 
 # The actor column now fits any recruiter username (both allow 64). Clipping to its length
 # stays as a guard, so a future mismatch shortens the log entry rather than failing the
-# insert on Postgres.
+# insert on Postgres. Ignored: SQLModel adds ``__table__`` at runtime, so the type checker can't
+# see it.
 _ACTOR_MAX: int = Event.__table__.c.actor.type.length  # type: ignore[attr-defined]
 
 

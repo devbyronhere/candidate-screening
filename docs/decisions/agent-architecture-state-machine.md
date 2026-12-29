@@ -44,7 +44,7 @@ The model never sets a status. That fits [human sign-off](human-sign-off-on-outc
 | 5. Naturalness judge | A judge scores acknowledging new info, no re-asks, right step, length, tone, language. Exact checks stay primary | [Not built yet](../roadmap.md) |
 | 6. Reply check | JSON reply with the fields asked; code checks it against `allowed_facts` and a set of checks, each off, shadow or enforce; one regenerate, then pre-written wording. Full detail, including which checks were dropped for being too strict, in [reply checks and allowed facts](reply-checks-and-allowed-facts.md) | Yes |
 
-Cost with all of it: about 1.5 cents per conversation on Haiku, [measured later](claude-calls-json-outputs-two-step.md). We expected 2 to 4 seconds per reply (Judgment, from [Claude API](../investigations/claude-api-for-extraction.md) prices).
+Cost with all of it: about 1.6 cents per conversation on Haiku FINAL-RUN, [measured later](claude-calls-json-outputs-two-step.md). We expected 2 to 4 seconds per reply (Judgment, from [Claude API](../investigations/claude-api-for-extraction.md) prices).
 
 ## Candidate memory
 **Four typed fields** that code acts on: language (with Spain or Mexico wording), contact time, preferred name, deferred questions. Language, contact time and name hold one value each, and a new one overwrites the old. Deferred questions pile up in a list for the recruiter.

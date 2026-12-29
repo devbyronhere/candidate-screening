@@ -1,6 +1,6 @@
 # Set up WhatsApp and deploy the bot
 
-**TL;DR:** register a WhatsApp sender in Twilio, deploy to Railway with six variables, point the sender's webhook at `https://<your host>/twilio/whatsapp`, send "hola". Just want to try it? The [sandbox](#short-alternative-the-twilio-sandbox) and a laptop take about 15 minutes.
+**TL;DR:** register a WhatsApp sender in Twilio, deploy to Railway with six variables, point the sender's webhook at `https://<your host>/twilio/whatsapp`, send "hola". Ours has been live on Railway since 29 Dec, but Meta locked our number, so [replies aren't delivered yet](#if-it-doesnt-work). Just want to try it? The [sandbox](#short-alternative-the-twilio-sandbox) and a laptop take about 15 minutes.
 
 ```
 your phone ──WhatsApp──► our Twilio number ──POST──► https://<host>/twilio/whatsapp ──► our app
@@ -21,7 +21,7 @@ You need a Twilio number that can receive a text, and a Facebook login that can 
 3. **Connect with Facebook.** Choose **Create a new** number, not the virtual number that only shows a display name.
 4. Verify by text. The code shows up on the Twilio page.
 5. Pick a business portfolio, create a WhatsApp Business account, fill in the business details and approve access.
-6. The sender should show **Online**. Ours did straight away, even with the Trust Hub profile still in draft.
+6. The sender should show **Online**. Ours did straight away, even with the Trust Hub profile still in draft. Online doesn't prove replies arrive, so do the [smoke test](#5-smoke-test-2-min).
 7. Set `twilio_whatsapp_from` in [config/twilio.yaml](../config/twilio.yaml) to `whatsapp:+<the number>`. It must be the number candidates write to, or replies fail.
 8. Copy the **Account SID** and **Auth Token** from the console home page. You'll need both in step 2.
 
@@ -63,10 +63,12 @@ Settings are made by hand, because Railway doesn't read them from the repo ([why
 - **Run one copy per Twilio account.** Two would both answer missed messages, so stop the local one first.
 
 ## 4. Point the number at the app
-1. In the Twilio console, open the WhatsApp sender from step 1. The webhook is set on the sender, not in the sandbox settings.
-2. For incoming messages: `https://<host>/twilio/whatsapp`, method **POST**.
-3. Leave the status callback empty.
-4. Save.
+The webhook is set on the WhatsApp sender, not in the sandbox settings.
+
+1. In the Twilio console: **Communications** > **Phone numbers & senders** > **Buy and manage** > **WhatsApp** tab, then click the number.
+2. **Configuration details** > **Edit Details**.
+3. **Webhook URL:** `https://<host>/twilio/whatsapp`. **HTTP Format:** `POST`.
+4. Leave the status callback empty, then **Save changes**.
 
 ## 5. Smoke test (2 min)
 1. Send `hola` to the number.
@@ -98,4 +100,5 @@ The quick tunnel's address changes every time you start it. Update the sandbox s
 | Log warns `inbound To ... is not twilio_whatsapp_from` | Fix the number in [config/twilio.yaml](../config/twilio.yaml) |
 | "A recruiter will send you a secure link" instead of the link | `PUBLIC_BASE_URL` isn't set |
 | "Give me a moment", then nothing useful | `ANTHROPIC_API_KEY` is missing or wrong. It tries again after 1, 5 and 15 minutes, then says a recruiter will follow up |
+| The portal shows a reply, but nothing reaches the phone. Twilio's log says **Undelivered**, error `63051` | Meta has locked the sender or the WhatsApp account. The sender can still say **Online**, and our portal doesn't show it, since the status callback isn't built. Appeal to Meta. It happened to ours on 29 Dec, with no reason given |
 | Log shows `twilio_63015` | Sandbox only: your phone hasn't joined, or the 3 days are up. Send the join code again |
