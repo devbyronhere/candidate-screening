@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-27
 basis: Evidence + Judgment + Assumption
 backed_by: [../investigations/right-to-work-and-age.md, ../investigations/comparable-chains-rider-ops.md]
-settings: [min_age, require_work_permit_upload]
+settings: [min_age, require_work_permit_upload, nationality_words, dual_nationality_words]
 ---
 # Ask about right to work and age, with proof where it matters
 
@@ -34,9 +34,21 @@ settings: [min_age, require_work_permit_upload]
 - **Never in the chat:** no card numbers or card photos. Proof goes through the [upload page](documents-via-upload-page.md) only.
 - Proof is a photo, the norm in both countries. Database checks (Mexico CURP and INE) are a later idea.
 
+## A nationality from the other country (29 Dec, default for Byron to confirm)
+**TL;DR:** "soy mexicano" in a chat about Spain isn't citizenship there, so we ask again and never skip the permit photo.
+
+- **What was wrong:** the model read it as "citizen" (3 of 3 live, and the same for "soy español" in Mexico). The licence photo alone could then make them verified.
+- **What code does now:** it ignores that reading when the only nationality named needs a permit where the job is. A permit they've already told us about stays. Otherwise we say thanks, that we need to know if they can work in that country, and ask: citizen there too, or a permit?
+- **Still a citizen:** "soy mexicano y español", "tengo doble nacionalidad", and any EU, EEA or Swiss nationality in Spain.
+- **A bare "sí" to that question** counts as a yes with a permit, so they're asked for the photo.
+- **Still unclear after the usual tries:** the application goes to a recruiter as a draft, flagged.
+- **Known gap:** the nationalities are a list of words. One that isn't on it leaves the model's reading as it is.
+
 ## Settings
 | Setting | Default | Basis |
 |---|---|---|
+| `nationality_words` | Spanish, EU, EEA and Swiss, and Mexican, in both languages | Judgment |
+| `dual_nationality_words` | "doble nacionalidad", "dual nationality" and similar | Judgment |
 | `min_age` | 18, per country | Spain Judgment (client policy), Mexico Evidence (law) |
 | `require_work_permit_upload` | On in both countries, non-citizens only. Per-country setting | Judgment |
 

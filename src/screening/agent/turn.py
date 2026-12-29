@@ -242,6 +242,8 @@ async def _run(
     if applied.other_country and not new_state.progress.opted_out:
         openings = ["other_country.recruiter_looks", *step.facts.get("openings", [])]
         step = step.model_copy(update={"facts": step.facts | {"openings": openings}})
+    if applied.other_nationality and step.id == "right_to_work":
+        step = step.model_copy(update={"kind": "reask", "reask_reason": "other_nationality"})
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
@@ -297,6 +299,7 @@ async def _run(
         goodbye or draft or told_again or new_country or asked_again
         or step.id == "work_country" or max_chars <= 0 or is_pre_written(step)
         or applied.other_country  # left to itself, the model would say they've moved
+        or step.reask_reason == "other_nationality"  # has to say why we ask again
     )  # fmt: skip
     code_opening: OpeningLine | None = None
     if asked_again:

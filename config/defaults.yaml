@@ -141,6 +141,31 @@ require_work_permit_upload:
   reason: Non-citizens upload proof of work authorisation before a recruiter calls; citizens never see the step.
   decision: docs/decisions/right-to-work-and-age.md
 
+nationality_words:
+  value:
+    ES: [español, española, spanish, spaniard, de España, from Spain]
+    # The EU, the EEA and Switzerland, whose citizens can work in Spain.
+    EU: [europeo, europea, comunitario, comunitaria, eu, european,
+         alemán, alemana, german, austriaco, austriaca, austrian, belga, belgian, búlgaro, búlgara, bulgarian,
+         checo, checa, czech, chipriota, cypriot, croata, croatian, danés, danesa, danish, eslovaco, eslovaca, slovak,
+         esloveno, eslovena, slovenian, estonio, estonia, estonian, finlandés, finlandesa, finnish, francés, francesa, french,
+         griego, griega, greek, húngaro, húngara, hungarian, irlandés, irlandesa, irish, islandés, islandesa, icelandic,
+         italiano, italiana, italian, letón, letona, latvian, liechtensteiniano, liechtensteiniana, lituano, lituana, lithuanian,
+         luxemburgués, luxemburguesa, luxembourgish, maltés, maltesa, maltese, neerlandés, neerlandesa, holandés, holandesa, dutch,
+         noruego, noruega, norwegian, polaco, polaca, polish, portugués, portuguesa, portuguese, rumano, rumana, romanian,
+         sueco, sueca, swedish, suizo, suiza, swiss,
+         de Alemania, from Germany, de Francia, from France, de Italia, from Italy, de Portugal, from Portugal,
+         de Rumanía, from Romania, de Bulgaria, from Bulgaria, de Polonia, from Poland]
+    MX: [mexicano, mexicana, mejicano, mejicana, mexican, de México, de Méjico, from Mexico]
+  reason: The model reads any Spanish, EU or Mexican nationality as "citizen", whichever country the job is in, so "soy mexicano" in Spain skipped the permit photo. With only a nationality from the other side, code asks again. Capitals and accents don't matter. A word missing here leaves the model's reading as it is.
+  decision: docs/decisions/right-to-work-and-age.md
+
+dual_nationality_words:
+  value: [doble nacionalidad, las dos nacionalidades, ambas nacionalidades, dual nationality, dual national, dual citizen,
+          dual citizenship, both nationalities]
+  reason: Someone with two nationalities who names only the other one is still taken as a citizen here, since the second is most likely the one that counts.
+  decision: docs/decisions/right-to-work-and-age.md
+
 retention_months:
   value: 12
   reason: How long the keep-me question says we keep their details. Assumption, for the client's data protection officer to set. It's only the wording; nothing deletes by it yet.
