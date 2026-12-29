@@ -132,6 +132,35 @@
     - say: "No, gracias"
       reads: {keep_me: "no"}
 
+# Not eligible draft, Spain, Spanish. Everything fits, but she never gives a start date. One for a
+# recruiter to overturn after a call.
+- phone: "+34600000107"
+  hours_ago: 5
+  chat:
+    - say: "Hola, busco trabajo de repartidora"
+    - say: "Nuria Modelo Rey, 41 años, española, vivo en el 28004"
+      reads: {full_name: Nuria Modelo Rey, age_18_plus: true, right_to_work: "yes", right_to_work_basis: citizen, location_text: "28004"}
+    - say: "Todas"
+      tap: store_all
+    - say: "Tengo coche y carnet B"
+      reads: {own_vehicle: true, vehicle_type: car, licence_held: true, licence_class: B}
+    - say: "Sí, el seguro cubre repartos y conduzco yo"
+      reads: {insured_for_rider: "yes"}
+    - say: "Media jornada, por la mañana"
+      reads: {availability: part_time, preferred_schedule: morning}
+    - say: "Martes y jueves en la comida"
+      reads: {shift_grid: {tue: [lunch], thu: [lunch]}}
+    - say: "Sí"
+      reads: {confirmation: "yes"}
+    - say: "Depende de unas cosas"
+    - say: "Ya os diré"
+    - say: "Dos años en Just Eat"
+      reads: {experience_years: 2, experience_platforms: [Just Eat]}
+    - say: "Todo bien"
+      reads: {confirmation: "yes"}
+    - say: "Sí, guardadlos"
+      reads: {keep_me: "yes"}
+
 # In progress, Mexico, Spanish. Wasn't sure about the insurance, then went quiet.
 - phone: "+525500000106"
   hours_ago: 1
