@@ -191,10 +191,12 @@ def apply_extraction(
         _apply_store_choice(state, ex, applied)
 
     vehicle_before = (f.own_vehicle, f.vehicle_type)
+    had_unusable = _unusable(state, settings)
     if ex.vehicle_type is not None:
         _set(state, applied, "vehicle_type", ex.vehicle_type)
         p.clarify_options = None
-        if f.own_vehicle is None:
+        # A bicycle set this to no by itself, so correcting it to a motorbike takes that back.
+        if f.own_vehicle is None or (had_unusable and not _unusable(state, settings)):
             _set(state, applied, "own_vehicle", True)
     elif ex.vehicle_options and asked in ("own_vehicle", "vehicle_type"):
         options = [v for v in dict.fromkeys(ex.vehicle_options)]
@@ -349,6 +351,8 @@ def _without_planned(ex: Extraction, state: CandidateState, asked: str | None) -
     drop: set[str] = set()
     if asked in _PLAN_STEPS and (ex.plan_has_plan or ex.plan_ready_by_text):
         drop.update(_PLAN_STEPS[asked])
+    if asked == "plan_to_fix.vehicle" and ex.confirmation == "yes" and not ex.own_vehicle:
+        drop.add("vehicle_type")  # "sí, una moto" is what they plan to get
     if (
         state.fields.own_vehicle is False
         and state.fields.vehicle_type is None

@@ -1014,3 +1014,23 @@ def _finish_work_fit(chat: Chat, *, from_availability: bool = True) -> None:
     if chat.asks == "experience":
         chat.say(experience_years=1, experience_platforms=["glovo"])
     assert chat.asks == "confirm", chat.asks
+
+
+@pytest.mark.parametrize("own", [None, True])
+def test_a_bicycle_corrected_to_a_motorbike_ends_qualified(settings, own):
+    chat = _through_location(settings)
+    assert chat.say(vehicle_type="bicycle").id == "plan_to_fix.vehicle"
+    chat.say(vehicle_type="motorbike", own_vehicle=own, confirmation="no")
+    assert chat.state.fields.own_vehicle is True
+    assert chat.asks == "licence_class"
+    assert chat.say(licence_class="A2").id == "insured_for_rider"
+    chat.say(insured_for_rider="yes")
+    _finish_work_fit(chat)
+    assert gates.decide_outcome(chat.state, settings, TODAY).status == Status.QUALIFIED
+
+
+def test_a_motorbike_a_bicycle_owner_plans_to_buy_is_not_theirs_yet(settings):
+    chat = _through_location(settings)
+    chat.say(vehicle_type="bicycle")
+    chat.say(vehicle_type="motorbike", confirmation="yes")
+    assert (chat.state.fields.own_vehicle, chat.state.fields.vehicle_type) == (False, "bicycle")

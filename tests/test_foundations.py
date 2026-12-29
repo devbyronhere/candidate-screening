@@ -278,3 +278,16 @@ def test_settings_can_switch_bicycles_on():
     chat.say(button="store_all")
     # A bicycle needs no licence and no insurance question.
     assert chat.say(own_vehicle=True, vehicle_type="bicycle").id == "availability"
+
+
+@pytest.mark.parametrize(
+    "text", ["Barcelona 08020", "08020 Barcelona", "Calle X 3, 08020, Barcelona"]
+)
+def test_a_city_named_beside_a_postcode_wins_over_the_postcode(text):
+    lookup = Gazetteer.default().lookup(text, "MX", fuzzy_cutoff=0.8)
+    assert (lookup.place, lookup.other_country) == (None, True)
+    # The postcode alone, or a street with the city's name, is still the one in Mexico City.
+    for local in ("08020", "Calle Barcelona 12, 08020"):
+        place = Gazetteer.default().lookup(local, "MX", fuzzy_cutoff=0.8).place
+        assert place is not None
+        assert (place.country, place.postcode) == ("MX", "08020")

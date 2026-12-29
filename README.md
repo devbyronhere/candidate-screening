@@ -131,5 +131,5 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 - **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".
 - **Data isn't deleted automatically yet,** so use synthetic data only.
-- **Locations cover the Madrid and Mexico City areas only,** where the made-up stores are. Someone in Barcelona isn't recognised, so they end as a draft for a recruiter to check.
+- **Neighbourhoods and stores cover the Madrid and Mexico City areas only,** where the made-up stores are. Someone in Barcelona is told how far the nearest store is and asked if they'd travel. If not, the result is not now, outside the area. From a number we read as Mexican, "Barcelona" gets asked again instead, until they say they're in Spain.
 - **Login is demo-grade.** Single sign-on is the upgrade for a real client.

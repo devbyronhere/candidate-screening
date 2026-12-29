@@ -174,6 +174,8 @@ class Gazetteer:
         said = self._country_named(key, country_hint)
         country = said or country_hint
         codes = _POSTCODE_RE.findall(text)
+        if codes and said is None and self._city_abroad(text, country):
+            return LocationLookup(None, other_country=True)
         for code in codes:
             place = self.by_postcode(code, country)
             if place is not None:
@@ -221,6 +223,21 @@ class Gazetteer:
             return None
         close = difflib.get_close_matches(key, in_country, n=1, cutoff=cutoff)
         return in_country[close[0]] if close else None
+
+    def _city_abroad(self, text: str, country: Country | None) -> bool:
+        """Whether a city that only the other country has stands beside the postcode, as in
+        "Barcelona 08020". The same five digits can be a real postcode in both countries, so the
+        city says which one is meant. "Calle Barcelona 12, 08020" is a street, not the city."""
+        if country is None:
+            return False
+        other: Country = "MX" if country == "ES" else "ES"
+        parts = {_normalise(part) for part in _POSTCODE_RE.sub(" ", text).split(",")}
+        return any(
+            (other, name) in self._far_cities
+            and (country, name) not in self._far_cities
+            and name not in self._names_in[country]
+            for name in parts
+        )
 
     def _country_named(self, key: str, hint: Country | None) -> Country | None:
         """The country of the city they name inside a sentence ("vivo en Madrid"), when it's only
