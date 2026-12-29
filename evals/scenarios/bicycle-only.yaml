@@ -1,0 +1,157 @@
+# Bicycle only, with bicycles_allowed off (the default). Not now, reason
+# bicycle only, keep-me asked. Insurance is never asked, since there's no
+# motor vehicle.
+id: bicycle-only
+title: Bicycle only, bicycles not allowed
+plan_row: "8"
+proves: [1, 2, 5]
+what_it_proves: >
+  The vehicle gate reads bicycles_allowed. A bicycle rider is not now with
+  reason bicycle only, never not eligible, still has the rest of the fields
+  collected, and gets the keep-me question.
+decisions:
+  - docs/decisions/licence-gate-by-vehicle.md
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/talent-pool-keep-me-question.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 009"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings:
+  bicycles_allowed: false   # the default
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Nerea Iglesias Campos"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy española"
+    expect: {asks: location}
+  - id: t5
+    say: "28010"
+    expect: {asks: store_choice}
+  - id: t6
+    button: 1
+    expect: {asks: own_vehicle}
+  - id: t7
+    say: "No, solo tengo bicicleta"
+    expect:
+      asks: plan_to_fix.vehicle
+      state: {vehicle_type: bicycle, own_vehicle: false}
+  - id: t8
+    say: "De momento no, solo la bici"
+    expect:
+      asks: licence_class
+      state: {provisional_outcome: not_now}
+  - id: t9
+    say: "Tengo el B"
+    expect: {asks: availability}
+  - id: t10
+    say: "Fines de semana"
+    expect: {asks: preferred_schedule}
+  - id: t11
+    say: "Flexible"
+    expect: {asks: shift_grid}
+  - id: t12
+    say: "Sábado y domingo en la comida"
+    expect: {asks: shift_grid_confirm}
+  - id: t13
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: t14
+    say: "Cuando queráis"
+    expect: {asks: experience}
+  - id: t15
+    say: "Un año en Glovo en bici"
+    expect: {asks: confirm}
+  - id: t16
+    say: "Sí"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+      judge: "Says kindly that for now the roles need a moped, motorbike or car, without sounding final, then asks the keep-me question separately."
+  - id: t17
+    say: "Sí, guardadlos"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_now
+    reason: bicycle_only
+    ready_by: null
+  fields:
+    country: ES
+    full_name: "Nerea Iglesias Campos"
+    own_vehicle: false
+    vehicle_type: bicycle
+    licence_held: true
+    licence_class: B
+    insured_for_rider: null   # never asked for a bicycle
+    availability: weekends
+    preferred_schedule: flexible
+    shift_grid:
+      sat: [lunch]
+      sun: [lunch]
+    start_date: "2027-01-13"   # "whenever you like" read as now
+    experience_years: 1
+    experience_platforms: [glovo]
+    keep_me: "yes"
+  messages:
+    never_asked: [insured_for_rider, vehicle_in_own_name]
+  recruiter:
+    in_not_now_batch: true
+  summary:
+    status: not_now
+    reason: bicycle_only
+    keep_me: "yes"
+
+unresolved:
+  - check: t7 plan-to-fix and the final status
+    note: >
+      The outcomes decision lists "bicycle only" under not now outright, but
+      the general rule is that a fail with no plan to fix is not eligible.
+      Here the candidate has no plan and the script still expects not now,
+      following the outcomes table. Whether the plan-to-fix question is asked
+      at all for a bicycle is not written down; this script expects it.
+  - check: t14 start_date
+    note: >
+      "Cuando queráis" (whenever) is not "now" in so many words. The design
+      only covers "now" and real or relative dates. Expecting today's date.
+
+variants:
+  - id: es-MX
+    say:
+      t7: "No, nada más tengo bici"
+      t8: "Por ahora no, nomás la bici"
+      t9: "Tengo la licencia B"
+      t14: "Cuando ustedes quieran"
+      t17: "Sí, guárdenlos"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to deliver"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      t6: "All of them"
+      t7: "No, I only have a bicycle"
+      t8: "Not for now, just the bike"
+      t9: "I have a B licence"
+      t10: "Weekends"
+      t11: "Flexible"
+      t12: "Saturday and Sunday lunch"
+      t13: "Yes"
+      t14: "Whenever you like"
+      t15: "One year with Glovo by bike"
+      t16: "Yes"
+      t17: "Yes, keep them"
+  - id: typos
+    say:
+      t7: "no solo tngo bici"
+      t8: "d momento no"
+      t14: "cuando querais"

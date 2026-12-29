@@ -1,0 +1,468 @@
+# Why we chose it
+
+**TL;DR:** one block per decision, grouped like the [decisions index](decisions/README.md). Each block says what we chose, why, what we didn't pick, and what would change our mind.
+
+**How to use:** read the "Because" lines aloud. Open the linked decision for detail.
+
+## Process
+
+### Core first, behind a 9-point gate · Agreed
+- **I chose:** nothing outside the core gets built until all 9 gate points pass. Ideas go on the ideas list.
+- **Because:**
+  - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.
+  - A reviewer tries the demo first. If the core breaks, the docs don't save it.
+  - A gate makes "done" concrete, so scope creep is visible.
+- **Not:** building features in parallel. More to show, but high risk of a flaky core and a rushed video.
+- **Would change if:** the gate passes with more than a day to spare, then take on a second extra.
+- **Detail:** [Build the core first, behind a 9-point gate](decisions/core-first-gate.md)
+
+### Claim now, prove later · Agreed
+- **I chose:** candidates self-declare in chat. Proof comes later as uploads, checked by a person.
+- **Because:**
+  - The chat stays short and conversational.
+  - No ID numbers or document photos land in WhatsApp, which the policy forbids.
+  - Recruiter time goes to people who already pass the gates on their own answers.
+- **Not:** proving everything during screening. Slow, more drop-off, policy risk.
+- **Would change if:** pilot data shows false claims are common. Then move more proof before recruiter contact via settings.
+- **Detail:** [Claim now, prove later](decisions/claim-now-prove-later.md)
+
+## Channel
+
+### Design around the WhatsApp 24 hour window · Agreed
+- **I chose:** the candidate starts the chat (link or QR). The AI collects everything in the 24 h window and hands off before it closes.
+- **Because:**
+  - Inside the window, free-form messages are allowed and cheap: no Meta fee up to 1,000 a month per number, plus Twilio's $0.005. Outside it, only paid, pre-approved templates.
+  - Delivery drivers apply to several platforms at once, and the first to answer often wins.
+  - WhatsApp is the main channel for the target candidates in Spain and Mexico.
+- **Not:** business-initiated outreach via templates. Paid, needs opt-in, feels spammy.
+- **Would change if:** Grupo Sazón has a large opted-in list, or a market uses another app more.
+- **Detail:** [Design the flow around the WhatsApp 24 hour window](decisions/whatsapp-first-24h-window.md)
+
+### What stays in WhatsApp and what leaves it · Agreed
+- **I chose:** the conversation stays in WhatsApp. Document photos and ID numbers never go through it.
+- **Because:**
+  - The WhatsApp Business Policy says "Don't share or ask people to share ... personal ID card numbers".
+  - The enforcement ladder runs up to a permanent ban. Losing the number stops all screening for the client.
+  - WhatsApp Flows don't get around it, they still run inside WhatsApp.
+- **Would change if:** written guidance from Meta or the provider that a document type is allowed.
+- **Detail:** [What stays in WhatsApp and what leaves it](decisions/whatsapp-boundary.md)
+
+## Screening flow
+
+### What the screening asks · Agreed
+- **I chose:** the 7 brief fields plus vehicle type, vehicle in your name, insured for you, and one plan-to-fix follow-up per fixable fail.
+- **Because:**
+  - Licence rules depend on the vehicle, so we have to know the vehicle.
+  - Insurance that only covers the owner, or excludes delivery work, is a known hidden blocker.
+  - Availability goes into a days-by-shifts grid, read back to confirm, so it can be matched to real shifts.
+- **Not:** the brief's availability categories alone (too coarse to match shifts), or a button per day or shift (7 to 14 taps).
+- **Would change if:** every store supplies vehicles (drop "in your name" and insurance), or a fleet policy covers all riders.
+- **Detail:** [What the screening asks](decisions/screening-questions.md)
+
+### Licence class must match the vehicle, per country · Agreed
+- **I chose:** a per-country table that checks licence class against vehicle type. Bicycles off by default.
+- **Because:**
+  - "Has a licence" isn't enough. A car licence doesn't cover a motorbike in Mexico City.
+  - 125cc in Spain needs A1, or B held 3+ years.
+  - Delivering on the wrong licence is a legal and insurance risk for the client, and the table is small enough to unit test.
+- **Would change if:** DGT or SEMOVI rules change, or Grupo Sazón allows bicycles.
+- **Detail:** [Licence class must match the vehicle, per country](decisions/licence-gate-by-vehicle.md)
+
+### Outcomes and statuses · Agreed
+- **I chose:** five statuses: in progress, qualified, verified, not now, not eligible. Only verified sit in the recruiter queue.
+- **Because:**
+  - Splitting "fixable later" from "won't fit" keeps good future riders, a cheap pipeline in low-supply cities.
+  - Splitting qualified from verified shows who still owes an upload.
+  - A human confirms every rejection, as GDPR art. 22 expects.
+- **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
+- **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
+
+### Match to stores by straight-line distance · Agreed
+- **I chose:** neighbourhood, postcode or pin, then every store within a max straight-line distance per vehicle. Offer a commute if none are close.
+- **Because:**
+  - A chain with its own riders hires per store, so the store is the zone.
+  - Postcodes and pins need no zone names. Pins are turned into a postcode and the coordinates are dropped.
+  - Lookup data ships in the repo, so nothing the candidate types goes to a third party.
+- **Not:** city only (too coarse in Madrid and Mexico City), named zones (confusing near borders), or radius from home (keeps the home location).
+- **Would change if:** the client has real store delivery areas, or hires per city.
+- **Detail:** [Match candidates to stores by straight-line distance](decisions/store-matching-by-distance.md)
+
+### Recruiter portal first, WhatsApp for nudges · Agreed
+- **I chose:** all recruiter work in a mobile web portal. WhatsApp nudges recruiters with counts, times and links only. Candidates are messaged from the company number.
+- **Because:**
+  - Recruiters use personal phones, and candidate chats on personal WhatsApp are a GDPR risk. The AEPD fined LVMH Iberia (€70k cut to €42k).
+  - A shared WhatsApp Business app allows 4 linked devices, 10 with Meta Verified. Too few for 13 recruiters.
+  - Nudges to all 13 recruiters cost roughly USD 6 a month.
+- **Not:** a WhatsApp assistant only. Can't show documents, a second agent to build, candidate data in chats.
+- **Would change if:** the client issues work phones, or Meta business verification makes WhatsApp calls easy.
+- **Detail:** [Recruiter portal first, WhatsApp for nudges](decisions/recruiter-portal-and-whatsapp.md)
+
+### Journey order, call booking and re-prompts · Agreed
+- **I chose:** required questions, then uploads, then book a call, then optional questions, then the keep-me question. Every step chased by tunable nudges.
+- **Because:**
+  - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
+  - No call can be booked before uploads, so recruiters never call an unverified candidate.
+  - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
+- **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
+- **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
+
+### Right to work and age, with proof where it matters · Agreed
+- **I chose:** ask "18 or over?" and a right-to-work question in both countries. Non-citizens upload proof before a recruiter calls, in both.
+- **Because:**
+  - In Spain a missing permit carries fines of EUR 10,001 to 100,000 per worker.
+  - About 3 in 10 platform riders in Mexico are migrants, and under 18s can't legally drive for work there.
+  - The step only reaches non-citizens, so it costs citizens nothing.
+- **Not:** proof in Spain only (the first draft). The idea that Mexico sees fewer had no evidence.
+- **Would change if:** a lawyer's view, or pilot data showing heavy drop-off (then "checked at contract").
+- **Detail:** [Ask about right to work and age](decisions/right-to-work-and-age.md)
+
+### Each store says whether it supplies the vehicle · Agreed (v1)
+- **I chose:** each store is "vehicle supplied" or "not supplied". "Mixed" is in the data model for v2 only.
+- **Because:**
+  - Comparable chains differ: Telepizza and Burger King Spain supply motos, many Mexican stores expect your own.
+  - Hard-coding "own vehicle" would wrongly turn away good riders.
+- **Not:** mixed fleets now. Needs live inventory, recruiter routing and softer wording.
+- **Would change if:** Grupo Sazón confirms one policy for all stores, which makes it a single setting.
+- **Detail:** [Each store says whether it supplies the vehicle](decisions/vehicle-supply-per-store.md)
+
+### Country from the phone number, said out loud · Agreed
+- **I chose:** the country code picks Spain or Mexico, and the agent names the country so the candidate can correct it.
+- **Because:**
+  - Licence rules and everyday words (coche vs carro, móvil vs celular) differ by country.
+  - The number is free, early information.
+  - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
+- **Would change if:** one WhatsApp number per country, or country-specific ad links.
+- **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
+
+### Start date decides "ready soon" · Agreed
+- **I chose:** start within 30 days passes. Later is not now, moved back to qualified automatically 30 days before the date.
+- **Because:**
+  - A good candidate starting in two months shouldn't be lost, or called too early.
+  - Only time-based blockers move automatically. "I'll have my A1 by March" gets a check-in, because it has to be proven.
+- **Would change if:** the client hires further ahead, for example for a new store opening.
+- **Detail:** [Start date decides "ready soon"](decisions/start-date-and-ready-soon.md)
+
+## Documents
+
+### One secure upload page · Agreed
+- **I chose:** one link, one mobile page, a slot per document, progress saved, no login.
+- **Because:**
+  - The WhatsApp policy forbids asking for ID in chat.
+  - One page with all slots is less work than several links or chat steps.
+  - No public drop-off data was found, so the design follows general form advice: fewer steps, save progress, no forced login.
+- **Not:** photos in chat (breaks the policy), WhatsApp Flows (same rule), or email (slow, riders don't check it).
+- **Would change if:** pilot data shows high drop-off at the page.
+- **Detail:** [Documents arrive through one secure upload page](decisions/documents-via-upload-page.md)
+
+### Licence photo before recruiter contact · Agreed
+- **I chose:** a licence photo is required before booking or talking to a recruiter, on by default. Other items are admin-chosen.
+- **Because:**
+  - It filters out people claiming a licence they don't have, before a recruiter spends time.
+  - One photo is a small ask once someone has passed screening.
+  - It gives the recruiter something real to look at before the call.
+- **Not:** everything required (heavy ask, more drop-off) or nothing required (recruiters chase unlicensed people).
+- **Would change if:** pilot drop-off is high. Then turn it off and rely on the verification boost.
+- **Detail:** [Licence photo upload before recruiter contact](decisions/licence-upload-before-recruiter.md)
+
+### Document and background checks · Agreed
+- **I chose:** a recruiter signs off every document before the first shift. AI checks assist after the gate. No criminal, social or credit checks.
+- **Because:**
+  - AI reading a photo can be fooled and can't prove a licence is real.
+  - There's no public employer lookup in Spain. Mexico City has the SEMOVI lookup.
+  - Criminal, social and credit checks are out of proportion and legally risky. Selfie matching adds biometric data for little gain.
+- **Would change if:** an official Spanish employer lookup opens up, or legal advice says a check is required.
+- **Detail:** [Document and background checks](decisions/onboarding-document-checks.md)
+
+## Ranking
+
+### Verified candidates rank higher · Agreed
+- **I chose:** uploads boost the lead score, plus a "verified first" toggle on the queue.
+- **Because:**
+  - The score keeps ranking honest, the toggle lets a recruiter cut straight to ready people.
+  - Candidates are told up front, which turns the penalty into an incentive.
+- **Not:** toggle only (unverified mixed in by default) or score only (can't filter fast).
+- **Would change if:** pilot data shows verified status doesn't predict who shows up.
+- **Detail:** [Verified candidates rank higher](decisions/verification-in-ranking.md)
+
+## Legal and consent
+
+### A person signs off every negative outcome · Agreed
+- **I chose:** a recruiter confirms every "not eligible" before the candidate is told. "Not now" goes to batch review. The first message says it's an AI.
+- **Because:**
+  - GDPR art. 22 limits decisions made only by a machine that affect people a lot.
+  - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
+  - Mexico's 2025 data law expects a clear notice and a way to reach a person.
+- **Would change if:** client legal advice that batch review is enough for "not eligible" too.
+- **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
+
+### The keep-me question at the end · Agreed
+- **I chose:** ask everyone a separate yes or no about keeping their details for future roles. Silence is no.
+- **Because:**
+  - The AEPD says a talent pool needs its own consent, free, specific and separate.
+  - Asking at the end means they already know their outcome, so the choice is fairer.
+  - Asking everyone gives the biggest legal pool for a later "message everyone" campaign.
+- **Not:** asking up front (feels bundled, lower trust) or only "not now" (loses qualified people who later drop out).
+- **Would change if:** the client's DPO sets a different retention period (default 12 months) or wording.
+- **Detail:** [Ask everyone the keep-me question at the end](decisions/talent-pool-keep-me-question.md)
+
+## LLM and evals
+
+### Which LLM · Agreed (demo), Proposed (production)
+- **I chose:** Claude Haiku 5.5 on the direct API for the demo. Production defaults to Haiku on Bedrock EU, gated on a DPA and the eval.
+- **Because:**
+  - Haiku is fast and cheap for short chats.
+  - Production needs a signed DPA, retention terms and EU hosting, which only the client can settle.
+  - The model name is one config line, so swapping is easy.
+- **Not:** GPT-6 Luna on Azure or Gemini 3.5 Flash-Lite on Vertex, which would win if the client already runs on that cloud.
+- **Would change if:** the client's cloud, DPA terms, or another model beating Haiku on our eval at similar cost.
+- **Detail:** [Which LLM](decisions/llm-choice.md)
+
+### Evals, with Claude as the baseline · Agreed
+- **I chose:** three layers of tests, expected answers written by us, Claude as the baseline other models are compared against.
+- **Because:**
+  - If the model writes the answers, the eval just checks the model agrees with itself.
+  - Hard checks (fields, outcome, status) are code, not a judge, since Claude grading Claude is kind to itself.
+  - The eval is how we prove the core works and how a client would pick a production model.
+- **Would change if:** the client supplies real, labelled conversations.
+- **Detail:** [Evals, with Claude as the baseline](decisions/evals-with-claude-as-baseline.md)
+
+## Settings
+
+### Settings in config, admin panel after the gate · Agreed
+- **I chose:** every setting read from `config/*.yaml` (was `config/defaults.py`), no settings UI until the gate passes, and never any live editing.
+- **Because:**
+  - Anything resting on an assumption or real behaviour is a setting, so the client can tune it later.
+  - Settings in one file are easy to test and show in the video.
+  - A real admin panel isn't on the gate.
+- **Settled 28 Dec:** YAML with a Pydantic loader replaces `config/defaults.py`, changed only by a push.
+- **Would change if:** the gate passes early. Then a read-only settings page is a strong extra for the demo.
+- **Detail:** [Settings live in config, admin panel after the gate](decisions/settings-in-config-admin-panel-after-gate.md)
+
+## Technical decisions
+
+### Reply checks and allowed facts · Agreed
+- **I chose:** code checks every reply before it's sent. Each check is off, shadow or enforce. Invented facts are caught against a set rebuilt every turn.
+- **Because:**
+  - The model writes freely so replies feel natural. The checks keep that safe.
+  - Checks that are too strict block good replies, so only real harms are enforced: invented money, times, dates, URLs, ID requests, outcomes before sign-off.
+  - Allowed facts are rebuilt from stored data each turn, so a corrected date or closed store can never leave a stale fact.
+- **Not:** A/B tests for guards. They'd let real bad replies reach half the candidates. Shadow mode runs on everyone and changes nothing.
+- **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
+- **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
+- **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
+
+### Agent architecture, a state machine in code · Agreed
+- **I chose:** code owns stages, gates and outcomes. The model reads messages into fields and memory, and words the reply for the step code picked.
+- **Because:**
+  - Every rule becomes plain, testable code.
+  - A bad model answer can only lead to a re-ask, never a wrong outcome. The model never sets a status.
+  - Six add-ons fix the one weak spot, wording, and it still costs about one cent per conversation on Haiku.
+- **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
+- **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
+- **Would change if:** evals show replies still feel scripted after the add-ons.
+- **Detail:** [Agent architecture, a state machine in code](decisions/agent-architecture-state-machine.md)
+
+### How we call Claude · Agreed
+- **I chose:** two calls per turn. `messages.parse()` with Pydantic extracts fields, code decides the step, a second call words the reply.
+- **Because:**
+  - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
+  - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
+  - About $0.008 per 20-turn chat on Haiku.
+- **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
+- **Would change if:** eval latency is too high for chat. Then try one call as a speed tweak.
+- **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
+
+### Model timeouts and fallback · Agreed
+- **I chose:** conservative timeouts (5 s to connect, 30 s per try, 60 s cap per turn, "Un segundo…" after 10 s), retries that depend on the kind of failure, then Sonnet, then pre-written or canned wording. Turns that can't be recovered are retried and, if still stuck, flagged for a recruiter.
+- **Because:**
+  - Gate 6 says no crash on an LLM timeout or bad output, and in live chat silence is the worst outcome.
+  - The aim is "never feels broken", not the tightest average. 5 s was a guess and could cut off a healthy answer, since Haiku's thinking counts toward its output budget.
+  - Different failures need different handling: a network blip is worth a retry, an overload goes straight to Sonnet, our own bug isn't retried at all.
+  - Every step is timed in the trace, so timeouts are tuned from data, not guesses.
+- **Not:** SDK defaults (a hung call can take minutes). Not one retry for everything (wastes the turn budget on failures a retry can't fix).
+- **Accepted trade-off:** Sonnet's first fallback call has no prompt cache, so it's a fraction of a second slower and a fraction of a cent dearer. Rare and tiny, so we build nothing for it.
+- **Would change if:** traces show slow-case latency near the timeout (raise it), or frequent fallbacks (warm Sonnet's cache on the first Haiku failure).
+- **How it evolved:** started at 5 s and one retry; Byron pushed for conservative timeouts, per-step timings, retries by failure type and a way to rescue stalled candidates.
+- **Detail:** [Model timeouts and fallback](decisions/model-timeouts-and-fallback.md)
+
+### Answer Twilio's webhook at once, reply via REST · Proposed
+- **I chose:** check the signature, store the message, return 200. A background task runs the turn and replies via the Twilio API.
+- **Because:**
+  - Twilio gives up after 15 seconds total and retries only on connect failures.
+  - Two model calls plus a fallback can pass that, and then the reply is lost.
+  - Messages are stored first, so a restart picks up anything unanswered.
+  - It's what makes the holding message ("Un segundo…" at 10 s) possible, since the reply goes out separately.
+  - Failed Twilio sends get staggered retries (10 s, 1 min, 5 min, 30 min, 2 h), so a Twilio outage doesn't lose the chat. Flagged for a recruiter after 5 minutes, retries carry on.
+- **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit. Not one retry on send: any outage past a few seconds would lose the reply.
+- **Guard rails on retries:** if the candidate has written since, drop the old reply and run a fresh turn; never send after the 24 h window closes, hand over to the template nudge and recruiter instead.
+- **Note for questions:** the timeouts didn't create this problem. Even with 5 s timeouts a turn could pass Twilio's 15 s.
+- **Would change if:** pilot volume, or restarts mid-turn becoming common. Then a separate queue and worker.
+- **Detail:** [Answer Twilio's webhook at once, reply via REST](decisions/twilio-webhook-ack-then-reply.md)
+
+### One FastAPI service · Agreed
+- **I chose:** one FastAPI app for the webhook, upload page, booking and portal, with SQLAdmin for the admin panel.
+- **Because:**
+  - Async by default. The background turn (two Claude calls, up to 60 s, holding message, lock per candidate) is the riskiest part of the build, and in FastAPI it's a plain asyncio task.
+  - Pydantic is built in, so the same models serve extraction, settings and routes.
+  - One service is simpler to host, test and explain than two.
+  - SQLAdmin gives a working admin over our own tables (settings, stores, recruiters) for little work, so settings editing moves from v2 to after the gate.
+- **Not:** Django. I looked at it seriously because its admin and login would help with tuning settings. But it makes the async turn harder, and switching a day before hand-in meant reworking three decisions.
+- **What I gave up (checked against SQLAdmin's docs):** inline editing of a store's child rows, editing from the list page, a Spanish admin UI, a CSRF token (we add middleware) and password reset. SQLAdmin now has roles, groups and an audit log of its own, so those weren't lost.
+- **Would change if:** the client wants many admin users with fine-grained roles, a Spanish self-serve back office, or mandates another stack.
+- **Long term, I'd likely go Django:** "For a one-day MVP I picked FastAPI because the risky part is the async chat turn. If this became a long-term product, I'd expect to move turns to a queue and worker anyway. At that point Django's admin, auth and Spanish UI would pay for themselves, so I'd seriously consider Django for the web and back office, with the agent logic in plain Python modules that either framework can call."
+- **What keeps that switch cheap:** the agent logic has no framework imports, so a switch rewrites routes and admin, not the agent.
+- **Detail:** [One FastAPI service](decisions/web-framework-fastapi.md)
+
+### Recruiter portal in Jinja and HTMX · Agreed
+- **I chose:** server-rendered Jinja pages, HTMX for filters and actions, one small CSS layer.
+- **Because:**
+  - Gate 7 is the first thing a reviewer clicks, and recruiters use phones.
+  - Real mobile HTML and native camera upload (`capture="environment"`), with plain HTTP tests.
+  - One codebase, so my time went into the agent, where the brief puts the weight.
+  - It ports to Django almost as-is: Django templates are nearly Jinja, and HTMX is widely used with Django. Only the routes change.
+- **Not:** Streamlit (weak on phones, and a dead end in a Django move), NiceGUI or Reflex (fewer examples, also dead ends), or React plus an API (two codebases in one day, though it's the upgrade path with a front-end team).
+- **Django admin isn't the portal:** after a move it replaces SQLAdmin for ops staff. Recruiters keep this portal.
+- **Would change if:** the client wants a long-lived product with its own front-end team.
+- **Detail:** [Recruiter portal in Jinja and HTMX](decisions/portal-ui-htmx.md)
+
+### Agent logic independent of the framework · Agreed
+- **I chose:** the agent works on plain Pydantic objects and never imports FastAPI or the database models. A few storage functions load and save.
+- **Because:**
+  - If this becomes a product, I expect to move the web and back office to Django. With this rule the move rewrites routes, admin and storage, never the agent.
+  - It costs nothing today, and the agent can be unit tested with no database or web app.
+- **What to say:** "I chose the pieces that survive a move. The agent is framework-free, the portal is server-rendered templates that port almost as-is to Django, and SQLAdmin is a stand-in for Django admin. So moving later is a series of small steps, not a rewrite."
+- **Not:** letting the agent read and write SQLModel objects directly. Fewer files today, but a Django move would rewrite the agent too.
+- **Would change if:** never. Even if we stay on FastAPI, the testing benefit keeps it worth having.
+- **Detail:** [Agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)
+
+### SQLite on a volume, through SQLModel · Agreed
+- **I chose:** one SQLite file on the always-on Railway server, WAL mode, SQLModel for the models. Managed Postgres in the EU for the pilot, Supabase by default.
+- **Because:**
+  - Zero setup, can't pause, trivial to seed and reset with synthetic data. Reviewers reach it over the internet like any website.
+  - SQLModel keeps the move to Postgres a connection string change plus copying data, and only `store/` touches the database.
+  - Postgres is also what a later Django move wants.
+- **Not:** Supabase Free now (pauses if the app stops, no backups, more setup). Not Neon Free at all: our 60 s scheduler would use up its compute in about 16.7 days.
+- **Rules that keep the move cheap:** Alembic migrations from day one, no SQLite-only habits, a Postgres CI run before the pilot. Enforced through [coding rules](coding-rules.md).
+- **What to say:** "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
+- **Would change if:** the pilot, needing more than one server, or a client cloud (then their managed Postgres instead of Supabase).
+- **Detail:** [SQLite on a volume, through SQLModel](decisions/database-sqlite-sqlmodel.md)
+
+### Host on one always-on Railway service · Agreed
+- **I chose:** one always-on Railway Hobby service in Amsterdam with a volume, deployed on git push. Fly.io in Frankfurt as the fallback.
+- **Not Vercel,** because it's serverless and our design needs a server that keeps running:
+  - no disk, so the SQLite file disappears
+  - no scheduler between requests, so no nudges or retries
+  - the turn can freeze after we answer Twilio, so no reply
+- **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
+- **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
+- **Would change if:** Railway outages during review, or the client names a cloud.
+- **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
+
+### One sender interface, simulated templates, test clock · Proposed
+- **I chose:** all outbound messages go through one interface. Real in-window sends, labelled simulated templates on the sandbox, and a clock that fast-forwards the 24 h window.
+- **Because:**
+  - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
+  - A production sender needs Meta business verification, which "can take several weeks".
+  - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
+- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is real. After 24 hours only Meta-approved templates are allowed, and the sandbox can't send ours, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
+- **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
+- **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
+- **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)
+
+### Buttons and lists with a text fallback · Proposed
+- **I chose:** quick replies (up to 3 buttons) and list pickers (up to 10 rows), with a setting that switches to numbered text.
+- **Because:**
+  - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
+  - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.
+- **Not:** interactive only. Breaks the demo if the sandbox refuses.
+- **Would change if:** the day-one test fails. Then the default flips to off.
+- **Detail:** [Buttons and lists with a text fallback](decisions/interactive-messages-with-text-fallback.md)
+
+### In-app scheduler over a due-items table · Agreed
+- **I chose:** APScheduler in the app ticks every minute over a table of rows with due times. A worker with a queue for the pilot.
+- **Because:**
+  - Nothing extra to host, and state lives in the database, so a restart loses nothing.
+  - One minute is fine because the shortest rule is about an hour of silence. Replies don't wait for the tick.
+  - Not much to port when we need to scale. Job logic, the due-items table, the clock and the tests all carry over; only the ~50-line tick is replaced. The rest of the move is infrastructure a worker needs whenever it's built.
+  - Starting with a worker would force Postgres, a queue and a second service on hand-in day (a Railway volume can't be shared by two services), about 1 to 1.5 extra days for one server that doesn't need it.
+  - **Blocked later by two moves:** the worker can't reach the web app's volume, so Postgres and the photo bucket must come first. Order: Postgres, then the bucket, then the worker.
+- **Not:** external cron, which is no more restart-safe than the table. Not a worker with a queue yet: it's for more than one server, which the demo doesn't have.
+- **What to say:** "A for now, a worker with a queue later for scaling. For this demo the in-app tick is enough: it's restart-safe because the due items are in the database. Jobs are plain, idempotent functions, so moving them onto a queue is a day or two. Starting with a worker would have meant Postgres, a queue and a second service on day one, for a single server that doesn't need them. I wrote the jobs queue-ready instead, so the later move is setting up infrastructure, not rewriting logic."
+- **Would change if:** more than one app instance, which would double-send.
+- **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
+
+### Store uploads on our own volume · Proposed
+- **I chose:** licence and permit photos as files on the volume, served only to logged-in recruiters, purged at retention end.
+- **Because:**
+  - These are the most sensitive data we hold.
+  - Type and size checked on the server (max 10 MB), EXIF stripped, random file names.
+  - The link lasts 7 days, which covers the 24 h and 72 h reminders.
+- **Not:** Supabase Storage now. On the free plan the project can pause, with no backups, and we're not using Supabase for the hand-in database.
+- **Would change if:** the pilot. Then a private EU bucket with signed links: Supabase Storage if Supabase is the pilot database (one vendor), otherwise S3 or R2.
+- **Blocks the pilot worker:** a Railway volume attaches to one service only, so a worker (a second service) can't reach the photos, and the retention purge would break. So the photos move to the bucket before any worker is added. All file access goes through one storage module, so the move is one module swap.
+- **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)
+
+### Portal login with password and session cookie · Agreed
+- **I chose:** recruiters seeded with argon2 hashes, a Secure HttpOnly session cookie for 7 days, CSRF tokens on every form.
+- **Because:**
+  - Secure enough for synthetic data, with no email provider.
+  - Reviewers can log in with a demo account.
+  - Three standard guards, each against a different attack: argon2 (a leaked database gives no passwords), the cookie flags (the session can't be sniffed, stolen by injected code, or sent by another site), CSRF tokens (another site can't submit our forms).
+  - One session for the portal and the admin, with admin and recruiter roles on it.
+- **What to say:** "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
+- **Not:** magic links. Need an email provider and are awkward for reviewers.
+- **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
+- **Would change if:** a real client with an identity provider. Then SSO.
+- **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
+
+### Settings as YAML, validated with Pydantic · Agreed
+- **I chose:** defaults and reasons in `config/*.yaml`, loaded into Pydantic models at start-up, changed only by a push. No database overrides, no live tuning.
+- **Because:**
+  - The repo is always the truth: what git says is what the app runs, so there's no drift.
+  - Live tuning wasn't worth the drift. A change is a YAML edit and a push, a few minutes on Railway, and git history is the change log.
+  - Each entry holds the value, the reason and a link to its decision, readable in git. Typos are caught at start-up.
+  - Lists and tables like `stores` and `max_distance_km_by_vehicle` fit YAML naturally.
+  - It fits the planned Django move. Live tuning waits for Django admin, which has the change history, permissions and Spanish UI to do it well. The YAML is imported into the database once and then deleted, so the Django admin becomes the single source of truth: still one layer, still no drift. Nothing built now is thrown away. The trade then is that git review gives way to Django's change history.
+- **Not:** database overrides, which let the live value differ from the repo. Not a Python defaults file, where reasons sit in comments. Not env vars for settings, which would be a hidden second layer (env holds secrets only).
+- **What to say:** "Settings live in YAML in the repo and change only by a push. I chose that over live tuning so the repo is always the truth: no drift, and git history is the change log. Every trace records the commit, so I know exactly which settings a conversation ran on. Live tuning comes with the planned Django admin, which has the history and permissions to do it properly, and the YAML becomes its starting defaults."
+- **Would change if:** a client needs non-developers to tune settings themselves. That's the Django move.
+- **Detail:** [Settings as YAML, validated with Pydantic](decisions/settings-yaml-pydantic.md)
+
+### Evals in pytest from YAML scenarios · Proposed
+- **I chose:** one pytest runner. Each YAML scenario drives the real agent with exact checks on fields and status. Simulated candidate behind a flag.
+- **Because:**
+  - Gate 9 is the most convincing thing to show a reviewer. One command, repeatable checks.
+  - The Batch API suits only single-turn tests, so multi-turn runs use the async client.
+  - Recorded model calls replay, so CI runs without an API key.
+- **Not:** promptfoo or similar. Built for single prompts, not stateful multi-turn flows.
+- **Would change if:** a client-supplied eval tool or labelled real conversations.
+- **Detail:** [Evals in pytest from YAML scenarios](decisions/evals-pytest-yaml-scenarios.md)
+
+### Turn traces and event log · Agreed
+- **I chose:** record why the agent did what it did every turn (`turn_trace`), and everything else (`event`), in the database from day one.
+- **Because:**
+  - A conversation we didn't trace can never be analysed later.
+  - It's about half a day of work, and debugging and evals need it anyway.
+  - Reports and suggestions only mean something at volume, so they wait.
+- **How it evolved:** while agreeing which reply checks only log, Byron asked if we log everything to see results and data used. The logging decision covered privacy, not analysis, so this added the trace layer.
+- **Would change if:** the client's DPO refuses service-improvement use. Then traces are for debugging only.
+- **Detail:** [Turn traces and event log](decisions/turn-traces-and-event-log.md)
+
+### Redacted logs, signed webhooks, secrets in env · Proposed
+- **I chose:** JSON logs with hashed phone numbers and no message bodies, Twilio signature check on every webhook, secrets in env, candidate text wrapped as untrusted data.
+- **Because:**
+  - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
+  - Reviewers will ask, and these controls are cheap.
+  - A failed signature check returns 403 and stores nothing.
+- **Not:** Sentry or Logfire. Another processor of personal data.
+- **Would change if:** a client data agreement allowing an observability service.
+- **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)
+
+### Python 3.13 with uv, ruff and pytest · Agreed
+- **I chose:** Python 3.13, uv, ruff, pytest and a `src/` layout.
+- **Because:**
+  - Modern, fast, one command to set up, which keeps the README short.
+  - Reviewers judge a repo in its first minute.
+- **Not:** Poetry. Well known, but slower.
+- **Would change if:** the client's own Python standard.
+- **Detail:** [Python 3.13 with uv, ruff and pytest](decisions/python-tooling-uv-ruff.md)

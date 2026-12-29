@@ -1,0 +1,113 @@
+# A good candidate who can only start on 15 March, 61 days out. Over
+# start_date_max_days (30), so not now with ready-by 13 February (start date
+# minus 30 days). On that date the daily check moves them back to qualified
+# and sends a paid check-in template. Their yes gets the upload link.
+id: start-date-too-far
+title: Start date too far, then moved back automatically
+plan_row: "22 (new)"
+proves: [1, 2, 4, 5]
+what_it_proves: >
+  The start-date gate, the ready-by maths, the closing message that sets
+  expectations, and start_date_auto_promote moving a timing-only not now back
+  to qualified on the right day, with one utility template.
+decisions:
+  - docs/decisions/start-date-and-ready-soon.md
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 022"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t15   # start date just asked
+settings:
+  start_date_max_days: 30       # the default
+  start_date_auto_promote: true # the default
+
+turns:
+  - id: d1
+    say: "El 15 de marzo, antes no puedo"
+    expect:
+      asks: experience
+      state: {start_date: "2027-03-15", provisional_outcome: not_now}
+  - id: d2
+    say: "Un año en Glovo"
+    expect: {asks: confirm}
+  - id: d3
+    say: "Todo bien"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+      mentions: {es: ["15 de marzo"], en: ["15 march"]}
+      judge: "Says she's on the list for a 15 March start and they'll message closer to the date. No hard promise of a job."
+  - id: d4
+    say: "Sí"
+    expect: {asks: done}
+  - id: d5
+    wait: "until 2027-02-13T09:00:00+01:00"
+    expect:
+      state: {status: qualified}
+      sent_as: template
+      template: start_date_checkin
+      mentions: {es: ["15 de marzo"], en: ["15 march"]}
+  - id: d6
+    say: "Sí, sigo pudiendo"
+    expect:
+      asks: upload
+      tags: [upload_link]
+      window_reopened: true
+
+expect:
+  outcome:
+    status: qualified
+  history:
+    - {status: not_now, reason: start_date_too_far, ready_by: "2027-02-13"}
+    - {status: qualified, on: "2027-02-13"}
+  fields:
+    start_date: "2027-03-15"
+    keep_me: "yes"
+  sent:
+    templates: [start_date_checkin]
+
+branches:
+  - id: auto-promote-off
+    settings: {start_date_auto_promote: false}
+    replace_from: d5
+    expect_mode: replace
+    turns:
+      - id: d5
+        wait: "until 2027-02-14T09:00:00+01:00"
+    expect:
+      outcome:
+        status: not_now
+        reason: start_date_too_far
+        ready_by: "2027-02-13"
+      sent:
+        templates: []
+
+unresolved:
+  - check: d1 plan-to-fix
+    note: >
+      Design.md stage 4 sends "start too far" to plan-to-fix, but the start-date
+      decision has no plan-to-fix question, only the not-now outcome. This
+      script expects no follow-up ("could you start earlier?"). If one is
+      added, insert a turn after d1.
+  - check: d5 time of day
+    note: The daily check's run time isn't a setting yet. 09:00 local is assumed.
+
+variants:
+  - id: es-MX
+    say:
+      d1: "El 15 de marzo, antes no puedo"
+      d6: "Sí, todavía puedo"
+  - id: en
+    language: en
+    say:
+      d1: "15 March, I can't before then"
+      d2: "One year with Glovo"
+      d3: "All good"
+      d4: "Yes"
+      d6: "Yes, still good"
+  - id: typos
+    say:
+      d1: "el 15 d marzo, antes no pueo"
+      d6: "si sigo pudiendo"

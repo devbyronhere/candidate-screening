@@ -1,0 +1,80 @@
+---
+title: Model timeouts, one retry, Sonnet fallback, then a canned reply
+status: agreed
+date: 2026-12-28
+basis: Evidence + Judgment
+backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
+settings: [llm_timeout_seconds, llm_max_retries, llm_fallback_model]
+---
+# Model timeouts, one retry, Sonnet fallback, then a canned reply
+
+Status: agreed by Byron on 28 Dec 2026, with his changes below (conservative timeouts, per-step timings, retries by failure type, stall rescue, cold cache accepted). The original 5 second version is kept for the history.
+
+## At a glance
+- **Decision:** a short ladder on every model call. Haiku with a 5 second timeout and 1 retry. If that fails, Sonnet once. If that fails too, the candidate gets a canned "give me a moment" and the turn is saved for retry and flagged for review.
+- **Why:** gate 6 says no crash on an LLM timeout or bad output. The SDK default is a 10 minute timeout with 2 retries, far past anything a chat can wait (Evidence, [Claude API note](../investigations/claude-api-for-extraction.md)).
+- **Basis:** Evidence for the SDK defaults, Judgment for the 5 seconds and the ladder.
+- **What would change it:** eval timings showing Haiku often needs more than 5 seconds.
+
+## Options
+| Option | Pros | Cons | Best for |
+|---|---|---|---|
+| **A. Short timeout, one retry, Sonnet, canned message** | Bounded wait; always replies; fallback has a different failure profile | Sonnet costs about 20x more (still cents); cache starts cold on the fallback | Live chat, where silence is the worst outcome |
+| B. SDK defaults | Nothing to build | A hung call can take minutes, candidate sees nothing | Batch jobs |
+| C. Queue and retry later | Survives long outages | Candidate waits with no feedback; more moving parts | Back-office processing |
+
+## Chosen and why
+**A.** The ladder:
+```
+Haiku (llm_timeout_seconds 5) ─fail─► Haiku retry (llm_max_retries 1)
+   ─fail─► llm_fallback_model once ─fail─► "give me a moment" + turn saved for retry + flagged
+```
+- "Fail" means a timeout, an API error, a refusal, a non-`end_turn` stop or output that fails Pydantic validation.
+- This fits [which LLM](llm-choice.md), which says Sonnet takes over after two failed validations: the first try plus one retry are those two.
+- The canned reply ("give me a moment") is in both languages. The turn is saved for retry, so the [state machine](agent-architecture-state-machine.md) stays where it was. Same wording as the [design](../design.md) edge cases and the [technical design](../technical-design.md) failure ladder.
+- The whole ladder runs in the background turn, so it never holds up Twilio ([webhook](twilio-webhook-ack-then-reply.md)).
+
+**Updated after the [agent architecture](agent-architecture-state-machine.md) was agreed (28 Dec):** the ladder runs per call, and the last rung depends on which call failed.
+- Extraction fails all the way: the canned "give me a moment", turn saved for retry and flagged.
+- Extraction worked but the reply call fails all the way: code already knows the next step, so it sends the pre-written wording for that step instead of the canned message.
+- The reply fails an enforced check: one regenerate, then the same pre-written wording ([reply checks](reply-checks-and-allowed-facts.md)).
+
+**Byron's direction in the review (28 Dec), replacing the 5 second timeout:**
+- **Conservative, not tight.** The aim is that nobody waits so long it feels broken, not the exact average. 5 seconds was a guess (no official latency figures exist) and could cut off a healthy answer, since Haiku's thinking counts toward its output budget.
+
+| Setting | Default | Why |
+|---|---|---|
+| `llm_connect_timeout_seconds` | 5 | Connection problems show in a second or two: fail fast and retry |
+| `llm_timeout_seconds` | 30 (was 5) | Room for a slow but healthy answer |
+| `turn_budget_seconds` | 60 | Hard cap on the whole ladder, because 30 s per try times retries and two calls would otherwise reach minutes |
+| `holding_message_after_seconds` | 10 | "Un segundo…" once, so a slow turn never feels like silence |
+
+- **Time every step.** The [turn trace](turn-traces-and-event-log.md) records the time of each step and attempt (extraction, validation, reply, checks, regenerate, fallback, send), with model, attempt and result. The report command shows typical and slow-case times per step, so each timeout is tuned from data.
+- **Retries by kind of failure,** in `llm_retries_by_failure`. The SDK handles network, timeout, 429 and 5xx retries (`max_retries` 1); our code handles the rest, all inside `turn_budget_seconds`.
+
+| Failure | Retry same model | Then |
+|---|---|---|
+| Connection error or connect timeout | 1 (SDK) | Sonnet |
+| Slow answer (timeout) | 1 (SDK) | Sonnet |
+| 429 rate limit | 1, after the wait the API asks for | Sonnet, which has its own limit |
+| 529 overloaded or 5xx | 0 | Sonnet straight away |
+| Bad output (schema or Pydantic) | 1, telling it what was wrong | Sonnet |
+| Ran out of output tokens | 1, with a higher `llm_max_tokens` | Sonnet |
+| Refusal | 0 | Sonnet once, then canned and flagged |
+| 400, 401, 402, 403 | 0, a retry fails the same way | Canned plus an alert, no fallback |
+
+- **Stalled conversations.** A pre-written fallback doesn't stop a chat: the candidate answers and the next turn calls the model again. Only an unrecoverable extraction failure does.
+
+| Setting | Default | When it's used |
+|---|---|---|
+| `stalled_turn_retry_minutes` | 1, 5, 15 | Extraction failed on every attempt. The saved turn is retried on these delays; the agent resumes with "perdona la espera". If all fail, the candidate gets a `system_stalled` flag (not a status) and goes to the portal's "Needs help" queue, with time left in their 24 h window |
+| `stall_suspect_hours` | 2 | The candidate went quiet this long after a fallback. Flagged "suspected", since a stiff reply may have lost them. Normal nudges still run |
+| `outage_stall_threshold` | 3 in an hour | Several stalls at once means a system problem. Portal banner in v1; an admin alert after the gate |
+
+- **Gate fit:** part of gate item 6. Failures, stalls and recoveries are in the traces and in the report command (after the gate, ranked 4). Hosted tracing and alerts are a pilot idea, one tool only: [observability tools](../investigations/observability-tools.md) (Sentry recommended, Byron to decide).
+- **Cold cache on the fallback: accepted (Byron, 28 Dec).** Prompt caches belong to one model, so Sonnet's first fallback call processes the fixed prompt part (tone guide, examples, rules) from scratch: a fraction of a second slower and a fraction of a cent dearer. After that it stays warm for about 5 minutes, so in an outage only the first fallback is cold. Fallbacks are rare, so we build nothing for it. Rejected: warming Sonnet's cache when Haiku first fails (saves under a second, once), keeping it warm all day (costs money to save almost nothing), a 1-hour cache (only worth it if fallbacks are common). What would change it: traces showing fallbacks are frequent, then warm on first failure.
+- **Still to do:** our own latency test (about 60 calls, under $1) once a Claude API sign-in exists on this machine.
+- Every rung is recorded in the [turn trace](turn-traces-and-event-log.md).
+
+## Risks
+- Claude outage or a low rate-limit tier during the demo: top up and test limits early, the canned reply covers the rest. See [risks](../risks.md).

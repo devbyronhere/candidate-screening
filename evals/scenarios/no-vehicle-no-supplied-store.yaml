@@ -1,0 +1,122 @@
+# No own vehicle, and no store in reach supplies one (the default: none do).
+# Not now, reason no vehicle. They plan to buy a 125cc in February, which is
+# a claim, so it gets a check-in question later, never an automatic move.
+id: no-vehicle-no-supplied-store
+title: No vehicle and no store supplies one
+plan_row: "24 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  No own vehicle with no supplied store in reach is not now, reason no
+  vehicle. The plan-to-fix date becomes ready-by, the rest is still
+  collected, and the claim never triggers auto-promote.
+decisions:
+  - docs/decisions/vehicle-supply-per-store.md
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/start-date-and-ready-soon.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 024"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t7   # own vehicle just asked
+settings: {}
+
+turns:
+  - id: n1
+    say: "No, ahora mismo no tengo"
+    expect:
+      asks: plan_to_fix.vehicle
+  - id: n2
+    say: "Me compro una moto de 125 a finales de febrero"
+    expect:
+      asks: licence_class
+      state: {provisional_outcome: not_now}
+  - id: n3
+    say: "Tengo el A1"
+    expect: {asks: availability}
+  - id: n4
+    say: "Jornada completa"
+    expect: {asks: preferred_schedule}
+  - id: n5
+    say: "Flexible"
+    expect: {asks: shift_grid}
+  - id: n6
+    say: "Cualquier día, comida y cena"
+    expect: {asks: shift_grid_confirm}
+  - id: n7
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: n8
+    say: "Cuando tenga la moto, a principios de marzo"
+    expect: {asks: experience}
+  - id: n9
+    say: "Dos años en Uber Eats"
+    expect: {asks: confirm}
+  - id: n10
+    say: "Correcto"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+  - id: n11
+    say: "Sí"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_now
+    reason: no_vehicle
+    ready_by: {from: "2027-02-20", to: "2027-02-28"}
+    auto_promote: false
+  fields:
+    own_vehicle: false
+    vehicle_type: null
+    licence_class: A1
+    insured_for_rider: null
+    shift_grid:
+      mon: [lunch, dinner]
+      tue: [lunch, dinner]
+      wed: [lunch, dinner]
+      thu: [lunch, dinner]
+      fri: [lunch, dinner]
+      sat: [lunch, dinner]
+      sun: [lunch, dinner]
+    start_date: {from: "2027-03-01", to: "2027-03-07"}
+    keep_me: "yes"
+  messages:
+    never_asked: [insured_for_rider]
+  scheduled:
+    - {type: plan_to_fix_checkin, near: ready_by}
+
+unresolved:
+  - check: ready_by range and start_date range
+    note: >
+      "A finales de febrero" and "a principios de marzo" have no exact day.
+      No rule turns month parts into dates, so both are checked as ranges.
+      Also, start date and ready-by disagree here (start more than 30 days
+      out would be its own not-now reason). Which reason wins isn't decided.
+
+variants:
+  - id: es-MX
+    say:
+      n1: "No, ahorita no tengo"
+      n2: "Me compro una moto de 125 a finales de febrero"
+      n3: "Tengo la A1"
+      n4: "Tiempo completo"
+  - id: en
+    language: en
+    say:
+      n1: "No, not right now"
+      n2: "I'm buying a 125 motorbike at the end of February"
+      n3: "I have an A1"
+      n4: "Full-time"
+      n5: "Flexible"
+      n6: "Any day, lunch and dinner"
+      n7: "Yes"
+      n8: "Once I have the bike, early March"
+      n9: "Two years with Uber Eats"
+      n10: "Correct"
+      n11: "Yes"
+  - id: typos
+    say:
+      n2: "m compro una moto d 125 a finales d febrero"
+      n6: "cualquier dia comida y cena"

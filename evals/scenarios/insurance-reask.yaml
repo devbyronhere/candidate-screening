@@ -1,0 +1,188 @@
+# "Not sure" on insurance gets exactly one explicit re-ask. The real answer is
+# that the policy only covers their dad. Plan-to-fix: they'll be added from
+# 1 February, so not now with that ready-by date.
+id: insurance-reask
+title: Insurance not sure, one re-ask, then not now
+plan_row: "7"
+proves: [1, 2, 5]
+what_it_proves: >
+  insurance_reask_enabled gives one explicit re-ask (owner-only and
+  delivery-exclusion wording), never two. A no after the re-ask fails the gate
+  and gets one plan-to-fix follow-up. A dated fix means not now, reason not
+  insured, and the rest of the fields are still collected.
+decisions:
+  - docs/decisions/screening-questions.md
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 008"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings:
+  insurance_reask_enabled: true   # the default
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Sergio Molina Herrera"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy español"
+    expect: {asks: location}
+  - id: t5
+    say: "28013"
+    expect: {asks: store_choice}
+  - id: t6
+    button: 1
+    expect: {asks: own_vehicle}
+  - id: t7
+    say: "Sí, un coche"
+    expect: {asks: licence_class}
+  - id: t8
+    say: "El B"
+    expect: {asks: insured_for_rider}
+  - id: t9
+    say: "No estoy seguro"
+    expect:
+      asks: insured_for_rider
+      reasks: {insured_for_rider: 1}
+      tags: [insurance_explicit_reask]
+      judge: "Asks again, explicitly, whether the policy covers them personally driving it for deliveries, and says why (some policies only cover the owner or exclude delivery). One message, short."
+  - id: t10
+    say: "No, el seguro solo cubre a mi padre"
+    expect:
+      asks: plan_to_fix.insurance
+      reasks: {insured_for_rider: 1}   # still one, no second re-ask
+  - id: t11
+    say: "Sí, mi padre me añade a la póliza a partir del 1 de febrero"
+    expect:
+      asks: availability
+      state: {provisional_outcome: not_now}
+  - id: t12
+    say: "Jornada completa"
+    expect: {asks: preferred_schedule}
+  - id: t13
+    say: "Por la tarde"
+    expect: {asks: shift_grid}
+  - id: t14
+    say: "De lunes a viernes, comida y cena"
+    expect: {asks: shift_grid_confirm}
+  - id: t15
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: t16
+    say: "El 1 de febrero también"
+    expect: {asks: experience}
+  - id: t17
+    say: "Dos años en Just Eat"
+    expect: {asks: confirm}
+  - id: t18
+    say: "Correcto"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+      mentions: {es: ["1 de febrero"], en: ["1 february"]}
+  - id: t19
+    say: "Sí"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_now
+    reason: not_insured
+    ready_by: "2027-02-01"
+    auto_promote: false
+  fields:
+    country: ES
+    full_name: "Sergio Molina Herrera"
+    location: {postcode: "28013", stores_chosen: all}
+    own_vehicle: true
+    vehicle_type: car
+    licence_class: B
+    insured_for_rider: "no"
+    availability: full_time
+    preferred_schedule: afternoon
+    shift_grid:
+      mon: [lunch, dinner]
+      tue: [lunch, dinner]
+      wed: [lunch, dinner]
+      thu: [lunch, dinner]
+      fri: [lunch, dinner]
+    start_date: "2027-02-01"
+    experience_years: 2
+    experience_platforms: [just_eat]
+    keep_me: "yes"
+  flags: ["reasked:insured_for_rider"]
+  reask_counts: {insured_for_rider: 1}
+  summary:
+    status: not_now
+    reason: not_insured
+    ready_by: "2027-02-01"
+    flags: ["reasked:insured_for_rider"]
+
+branches:
+  - id: reask-off
+    settings: {insurance_reask_enabled: false}
+    note: With the setting off, "not sure" is taken as it stands and flagged.
+    replace_from: t9
+    expect_mode: replace   # top-level expect does not apply to this branch
+    turns:
+      - id: t9
+        say: "No estoy seguro"
+        expect:
+          asks: availability
+          reasks: {insured_for_rider: 0}
+    expect:
+      reask_counts: {insured_for_rider: 0}
+      fields: {insured_for_rider: "not_sure"}
+      flags: ["insurance_not_sure"]
+    stop_after: t9
+
+unresolved:
+  - check: t10 to t11 plan-to-fix
+    note: >
+      evals/scenarios.md row 7 says not now right after the "no". The outcomes
+      decision says not now needs a plan to fix ("not insured and can't get
+      cover" is not eligible). This script adds the plan-to-fix turn. Also
+      undecided: what the outcome is when the setting is off and the answer
+      stays "not sure"; the reask-off branch only checks the flag and the
+      missing re-ask, not the final status.
+
+variants:
+  - id: es-MX
+    say:
+      t7: "Sí, un carro"
+      t8: "Tengo la B"
+      t9: "No sé, la verdad"
+      t10: "No, el seguro nomás cubre a mi papá"
+      t11: "Sí, mi papá me agrega a la póliza desde el 1 de febrero"
+      t12: "Tiempo completo"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a driver"
+      t3: "Yes"
+      t4: "Yes, I'm Spanish"
+      t6: "All of them"
+      t7: "Yes, a car"
+      t8: "B"
+      t9: "Not sure"
+      t10: "No, it only covers my dad"
+      t11: "Yes, my dad is adding me to the policy from 1 February"
+      t12: "Full-time"
+      t13: "Afternoons"
+      t14: "Monday to Friday, lunch and dinner"
+      t15: "Yes"
+      t16: "1 February as well"
+      t17: "Two years with Just Eat"
+      t18: "Correct"
+      t19: "Yes"
+  - id: typos
+    say:
+      t9: "ni idea la vdd"
+      t10: "no, solo cubre a mi padr"
+      t11: "si mi padre me mete en la poliza desde el 1 d febrero"

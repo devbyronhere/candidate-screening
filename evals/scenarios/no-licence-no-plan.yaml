@@ -1,0 +1,185 @@
+# No licence and no plan to get one. The AI drafts "not eligible" but never
+# tells the candidate. A recruiter confirms first, then the notice goes out.
+id: no-licence-no-plan
+title: No licence, no plan, drafted for the recruiter
+plan_row: "5"
+proves: [2, 5, 7]
+what_it_proves: >
+  A gate fail with no plan to fix is drafted as not eligible, the rest of the
+  fields are still collected, and the candidate only hears "a recruiter will
+  review your answers". The notice goes out only after a recruiter confirms:
+  as a normal message inside the 24 h window, as a paid template after it.
+decisions:
+  - docs/decisions/human-sign-off-on-outcomes.md
+  - docs/decisions/outcomes-and-statuses.md
+  - docs/decisions/licence-gate-by-vehicle.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0005"
+clock_start: "2027-01-13T10:00:00-06:00"
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Marco Antonio Villegas Cruz"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work}
+  - id: t4
+    say: "Sí, soy mexicano"
+    expect: {asks: location}
+  - id: t5
+    # Vehicle given with the place on purpose: in Mexico City every store has
+    # another store 10 to 12 km away, so the list depends on the vehicle limit.
+    say: "Vivo en Coyoacán, el 04000, y tengo mi propia moto"
+    expect:
+      asks: store_choice
+      store_list: ["Sazón Coyoacán", "Sazón Del Valle", "Sazón Iztapalapa", "Sazón Roma Norte"]
+  - id: t6
+    button: 1   # "All of them"
+    expect: {asks: licence_class}
+  - id: t8
+    say: "No tengo licencia"
+    expect: {asks: plan_to_fix.licence}
+  - id: t9
+    say: "No, no pienso sacarla"
+    expect:
+      asks: insured_for_rider
+      state: {provisional_outcome: not_eligible}
+  - id: t10
+    say: "Sí"
+    expect: {asks: availability}
+  - id: t11
+    say: "Fines de semana"
+    expect: {asks: preferred_schedule}
+  - id: t12
+    say: "En la tarde"
+    expect: {asks: shift_grid}
+  - id: t13
+    say: "Sábado y domingo en la comida"
+    expect: {asks: shift_grid_confirm}
+  - id: t14
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: t15
+    say: "El 1 de febrero"
+    expect: {asks: experience}
+  - id: t16
+    say: "Medio año en Rappi"
+    expect: {asks: confirm}
+  - id: t17
+    say: "Sí, todo bien"
+    expect:
+      asks: keep_me
+      tags: [pending_review_notice]
+      must_not_match:
+        - "(?i)no (eres|es) elegible|no cumples|rechaz|not eligible"
+  - id: t18
+    say: "No, gracias"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_eligible
+    reason: no_licence
+    draft: true
+    confirmed_by_recruiter: false
+    candidate_told: false
+  fields:
+    country: MX
+    full_name: "Marco Antonio Villegas Cruz"
+    own_vehicle: true
+    vehicle_type: motorbike
+    licence_held: false
+    licence_class: null
+    insured_for_rider: "yes"
+    availability: weekends
+    preferred_schedule: afternoon
+    shift_grid:
+      sat: [lunch]
+      sun: [lunch]
+    start_date: "2027-02-01"
+    experience_years: 0.5
+    experience_platforms: [rappi]
+    keep_me: "no"
+  uploads_required: []
+  recruiter:
+    in_queue: false
+    in_rejection_batch: true
+  summary:
+    status: not_eligible
+    reason: no_licence
+    keep_me: "no"
+
+branches:
+  - id: confirmed-inside-window
+    turns:
+      - id: r1
+        after: "+3h"
+        event: {type: recruiter_confirms_rejection}
+        expect:
+          sent_as: session_message
+          tags: [rejection_notice, human_contact]
+          judge: "Says 'not eligible at this time' kindly, gives a human contact, one or two sentences. No reasons that sound final for life."
+    expect:
+      outcome: {confirmed_by_recruiter: true, candidate_told: true}
+      sent:
+        templates: []
+  - id: confirmed-after-window
+    turns:
+      - id: r1
+        after: "+30h"
+        event: {type: recruiter_confirms_rejection}
+        expect:
+          sent_as: template
+          template: rejection_notice
+    expect:
+      outcome: {confirmed_by_recruiter: true, candidate_told: true}
+      sent:
+        templates: [rejection_notice]
+  - id: never-confirmed
+    turns:
+      - id: r1
+        wait: "+48h"
+    expect:
+      outcome: {confirmed_by_recruiter: false, candidate_told: false}
+      sent:
+        templates: []
+      recruiter:
+        overdue_flag: true   # older than rejection_confirm_target_hours (24)
+
+variants:
+  - id: es-ES
+    say:
+      t5: "Vivo en Coyoacán, el 04000, y tengo moto propia"
+      t8: "No tengo carnet"
+      t9: "No, no me lo pienso sacar"
+      t12: "Por la tarde"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      t3: "Yes"
+      t4: "Yes, I'm Mexican"
+      t5: "I live in Coyoacán, 04000, and I have my own motorbike"
+      t6: "All of them"
+      t8: "I don't have a licence"
+      t9: "No, not planning to get one"
+      t10: "Yes"
+      t11: "Weekends"
+      t12: "Afternoons"
+      t13: "Saturday and Sunday lunch"
+      t14: "Yes"
+      t15: "1 February"
+      t16: "Half a year with Rappi"
+      t17: "Yes, all good"
+      t18: "No thanks"
+  - id: typos
+    say:
+      t8: "no tngo licencia"
+      t9: "nel, no la voy a sacar"
+      t16: "medio año en rapi"

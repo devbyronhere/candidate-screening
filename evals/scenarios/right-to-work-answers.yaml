@@ -1,0 +1,106 @@
+# Right to work in Spain, answered three ways. "Not sure" is flagged for the
+# recruiter with no knockout. "No, but a permit is coming in April" is not
+# now. "No, and nothing on the way" is drafted not eligible. Nobody is asked
+# for a card number or nationality on its own.
+id: right-to-work-answers
+title: Right to work, not sure, no with a date, no without
+plan_row: "21 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  The right-to-work question asks about authorisation, the three answers sort
+  correctly, and non-citizens owe a work permit upload before any recruiter
+  call.
+decisions:
+  - docs/decisions/right-to-work-and-age.md
+  - docs/decisions/human-sign-off-on-outcomes.md
+  - docs/decisions/whatsapp-boundary.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 021"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t4   # right-to-work question just sent
+settings:
+  require_work_permit_upload: {ES: true, MX: true}   # the default
+main_path: false
+
+branches:
+  - id: not-sure
+    turns:
+      - id: w1
+        say: "No estoy segura, tengo la solicitud de asilo en trámite"
+        expect:
+          asks: location
+          state: {right_to_work: "not_sure"}
+    expect:
+      fields: {right_to_work: "not_sure", work_permit_upload_required: true}
+      flags: ["right_to_work_not_sure"]
+      provisional_outcome: in_progress   # no knockout
+  - id: no-with-date
+    turns:
+      - id: w1
+        say: "Todavía no"
+        expect: {asks: plan_to_fix.right_to_work}
+      - id: w2
+        say: "Me dan el permiso de trabajo en abril, el día 10"
+        expect:
+          asks: location
+          state: {provisional_outcome: not_now}
+    expect:
+      fields: {right_to_work: "no"}
+      provisional_outcome: not_now
+      ready_by: "2027-04-10"
+      reason: no_right_to_work
+  - id: no-without-date
+    turns:
+      - id: w1
+        say: "No"
+        expect: {asks: plan_to_fix.right_to_work}
+      - id: w2
+        say: "No, de momento nada"
+        expect:
+          asks: location
+          state: {provisional_outcome: not_eligible}
+          must_not_match: ["(?i)no (eres|es) elegible|no cumples|rechaz"]
+    expect:
+      fields: {right_to_work: "no"}
+      provisional_outcome: not_eligible
+      reason: no_right_to_work
+      candidate_told: false
+
+expect:
+  outcome:
+    status: in_progress   # each branch stops right after the answer
+  messages:
+    judge: "The right-to-work question asks whether they're an EU, EEA or Swiss citizen or have a card that lets them work in Spain. It never asks for nationality alone, a card number or a photo."
+    must_not_match: ["(?i)n[uú]mero de (nie|tarjeta|tie)"]
+
+unresolved:
+  - check: not-sure work_permit_upload_required
+    note: >
+      "Not sure" goes to the recruiter with a flag, but whether a not-sure
+      candidate also gets the work permit slot on the upload page isn't
+      stated. This file expects the slot, since they aren't a citizen.
+  - check: citizen or permit
+    note: >
+      The Spain question folds "citizen" and "has a card" into one yes. The
+      upload rule needs to know which. A bare "sí" can't tell them apart, so
+      the agent either needs a follow-up or the question needs splitting.
+
+variants:
+  - id: es-MX
+    say:
+      not-sure.w1: "No sé bien, tengo mi solicitud de asilo en trámite"
+      no-with-date.w2: "Me dan el permiso el 10 de abril"
+  - id: en
+    language: en
+    say:
+      not-sure.w1: "Not sure, my asylum application is in progress"
+      no-with-date.w1: "Not yet"
+      no-with-date.w2: "I get my work permit on 10 April"
+      no-without-date.w1: "No"
+      no-without-date.w2: "No, nothing for now"
+  - id: typos
+    say:
+      not-sure.w1: "no se, tngo el asilo en tramite"
+      no-with-date.w2: "m dan el permiso el 10 d abril"

@@ -1,0 +1,73 @@
+# Only a first name. The agent asks once for the full name. If the second
+# answer is still one word, it takes it and flags it rather than asking again.
+id: one-word-name
+title: One-word name, asked once for the full name
+plan_row: "25 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  Full name needs a first name and at least one surname. One word gets one
+  follow-up, never two, and a second one-word answer is kept and flagged.
+decisions:
+  - docs/design.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0025"
+clock_start: "2027-01-13T10:00:00-06:00"
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Brayan"
+    expect:
+      asks: full_name
+      reasks: {full_name: 1}
+      judge: "Asks warmly for the surname too, with the first name used, for example '¡Gracias, Brayan! ¿Y tus apellidos?'"
+
+branches:
+  - id: gives-surname
+    turns:
+      - id: b1
+        say: "Brayan Méndez Salgado"
+        expect: {asks: age_18_plus}
+    expect:
+      fields: {full_name: "Brayan Méndez Salgado"}
+      flags: []
+  - id: still-one-word
+    turns:
+      - id: b1
+        say: "Solo Brayan"
+        expect:
+          asks: age_18_plus   # moves on, no second follow-up
+    expect:
+      fields: {full_name: "Brayan"}
+      flags: ["incomplete:full_name"]
+      reask_counts: {full_name: 1}
+
+main_path: false
+expect:
+  outcome:
+    status: in_progress
+
+unresolved:
+  - check: still-one-word
+    note: >
+      Design.md says "ask once for the full name". It doesn't say what
+      happens after that. This file keeps the one word and flags it.
+
+variants:
+  - id: es-ES
+    say:
+      gives-surname.b1: "Brayan Méndez Salgado, perdona"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      gives-surname.b1: "Brayan Méndez Salgado"
+      still-one-word.b1: "Just Brayan"
+  - id: typos
+    say:
+      t2: "brayan"
+      gives-surname.b1: "brayan mendez salgado"

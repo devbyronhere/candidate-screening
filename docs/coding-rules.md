@@ -1,0 +1,31 @@
+# Coding rules
+
+**Status: stub.** Finished before the build starts (it's on the "Before we build" list in [open questions](open-questions.md)). Every rule comes from an agreed decision, says how it's enforced, and links its source. When the code exists, CLAUDE.md points here.
+
+**TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
+
+## Portability: database and framework
+| Rule | How it's enforced | Source |
+|---|---|---|
+| Migrations from day one with Alembic. No `create_all()` outside tests | CI fails if models and migrations differ (`alembic check`) | [database](decisions/database-sqlite-sqlmodel.md) |
+| No SQLite-only habits: every column typed with a length, SQLAlchemy types not raw SQLite SQL, timezone-aware UTC times, SQLAlchemy's JSON type, a real primary key on every table | Code review; the Postgres test run below | [database](decisions/database-sqlite-sqlmodel.md) |
+| Tests take the database URL from a setting, so the suite can run on Postgres. One CI job on Postgres before the pilot at the latest | CI job | [database](decisions/database-sqlite-sqlmodel.md) |
+| `agent/` and `llm/` never import FastAPI, SQLModel or `models.py`; they work on Pydantic objects | ruff banned-imports rule, or a test that fails on the import | [agent logic](decisions/agent-logic-independent-of-framework.md) |
+| Only `store/` touches SQLModel | Same check | [agent logic](decisions/agent-logic-independent-of-framework.md) |
+| Scheduled jobs are plain functions that take a row id, keep no in-memory state, and mark the row done in the same transaction as the send, so a rerun sends nothing. Due items live in the database, never only in APScheduler | A test that runs each job twice and checks one send | [scheduler](decisions/scheduler-in-app-due-items.md) |
+| Every upload read, write and delete goes through one storage module, never direct file paths, so moving photos from the volume to a bucket is swapping one module. This move blocks the pilot worker | Code review; a test that the module is the only code touching the uploads folder | [uploads](decisions/document-upload-storage.md) |
+| The background turn is a plain function on a stored message id, so it can become a queue task later | Code review | [webhook](decisions/twilio-webhook-ack-then-reply.md) |
+
+## To collect before the build (from other agreed decisions)
+Listed here so nothing is missed when the stub is finished:
+- Every tunable value is a setting in config/, with its default, reason and decision link. No magic numbers in src/ ([settings](decisions/settings-in-config-admin-panel-after-gate.md)).
+- Settings come only from `config/*.yaml`: no database overrides, and environment variables hold secrets only, never settings. Nothing in the app writes to config-owned data; the admin shows it read-only ([settings as YAML](decisions/settings-yaml-pydantic.md)).
+- One CSRF layer on every form: portal, admin and upload page ([portal login](decisions/portal-login-password-session.md)).
+- Passwords stored only as argon2 hashes; the session cookie is signed, Secure, HttpOnly and SameSite=Lax; the signing key and demo passwords come from Railway variables, never the repo. A route test checks every portal page, admin page and upload file needs a session ([portal login](decisions/portal-login-password-session.md)).
+- Inbound handling keyed on `MessageSid`, so retries and the catch-up job never process a message twice ([webhook](decisions/twilio-webhook-ack-then-reply.md)).
+- No message bodies or phone numbers in logs; candidate text wrapped as untrusted data in prompts ([logging and privacy](decisions/logging-security-privacy.md)).
+- Buttons, lists and links built by code, never by the model ([reply checks](decisions/reply-checks-and-allowed-facts.md)).
+- No ID numbers or document photos in WhatsApp ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
+- Pin SQLAdmin, since it's still 0.x ([web framework](decisions/web-framework-fastapi.md)).
+- Synthetic data only.
+- Time comes from the `Clock`, never `datetime.now()` or `time.time()` outside the clock module; in-turn timers use a monotonic stopwatch. Enforce with ruff's banned-API rule ([test clock](decisions/sender-interface-and-simulated-templates.md)).

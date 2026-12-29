@@ -1,0 +1,114 @@
+---
+title: Settings live in config, admin panel comes after the gate
+status: agreed
+date: 2026-12-26
+basis: Judgment
+backed_by: [../investigations/sqladmin-vs-django-admin.md]
+settings: all, listed below
+---
+# Settings live in config, admin panel comes after the gate
+
+## At a glance
+- **Decision:** The core reads every setting from `config/*.yaml`, validated with Pydantic ([settings as YAML](settings-yaml-pydantic.md)). There's no settings UI until the gate passes.
+- **Why:** A real admin panel is needed in the end, but it isn't on the gate. Config keeps the behaviour switchable now without the UI cost.
+- **Basis:** Judgment.
+- **What would change it:** The gate passing early.
+
+**Updated 28 Dec (Byron):** `config/defaults.py` became `config/*.yaml`. Settings are **never edited in the app**: no database overrides, no live tuning. A change is an edit to the YAML and a push, so the repo is always the truth. After the gate, the admin panel may *show* settings with their reasons, read-only. Detail and reasons: [settings as YAML](settings-yaml-pydantic.md).
+
+## Decision
+
+**Rule:** where a choice rests on an assumption, or on how recruiters and candidates will really behave, it's a setting with a sensible default, not hard-coded. That way the client can tune it, and A/B tests or real use can inform it later.
+
+Every setting named so far:
+
+| Setting | Default | Basis | What it does |
+|---|---|---|---|
+| `bicycles_allowed` | Off | Judgment | Bicycles pass the vehicle gate |
+| `insurance_reask_enabled` | On | Judgment | Explicit re-ask on insurance cover |
+| `require_licence_upload` | On | Judgment | Licence photo needed before recruiter contact |
+| `require_insurance_upload` | Off | Judgment | Insurance proof needed before recruiter contact |
+| `require_registration_upload` | Off | Judgment | Registration needed before recruiter contact |
+| `require_dgt_proof_upload` | Off | Judgment | Spain DGT proof needed before recruiter contact |
+| `upload_reminder_hours` | 24, 72 | Judgment | When upload reminders go |
+| `retention_months` | 12 | Assumption | Talent pool keep period, set by the client's DPO |
+| `verification_score_weight` | To be set | Judgment | Score boost for uploads |
+| `verified_first_default` | On | Judgment | Queue toggle starts on |
+| `in_window_nudges` | After 60 min of silence; 2 h before the window closes | Judgment | List of free nudges inside the 24 h window, each "after X of silence" or "X before close" ([journey](journey-order-booking-and-reprompts.md)) |
+| `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
+| `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
+| `call_slots` | 30 min, 10:00 to 18:00, per team | Assumption | Recruiter call slots offered for booking |
+| `call_reminder_enabled` | On | Judgment | One reminder before the booked call |
+| `shift_length_hours` | 3.5 | Assumption | Used to check preferred hours against the availability grid |
+| `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
+| `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
+| `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
+| `llm_fallback_model` | Claude Sonnet 5.6 | Judgment | Used after two failed validations |
+| `start_date_max_days` | 30 | Assumption | A start date later than this means not now |
+| `stores` | 16 synthetic stores at real neighbourhoods in Madrid and Mexico City | Assumption | Store list used for matching ([store matching](store-matching-by-distance.md)). Each store has name, city, postcode, coordinates, open or closed, and `vehicle_supplied`. Editable in the admin panel: add, close or move a store without code |
+| `vehicle_supplied` (per store) | Not supplied | Assumption | Supplied or not supplied in v1. "Mixed" is in the data model for v2 but not built ([vehicle supply](vehicle-supply-per-store.md)) |
+| `supplied_vehicle_max_distance_km` | 5 | Assumption | Distance limit to a store that supplies the vehicle, since the rider only has to get there. Default from [comparable chains](../investigations/comparable-chains-rider-ops.md) |
+| `max_distance_km_by_vehicle` | Moped 10, motorbike 10, car 12. Bicycle and e-bike 4, used only if `bicycles_allowed` is switched on. Defaults from [comparable chains](../investigations/comparable-chains-rider-ops.md) | Assumption | Straight-line distance limit from candidate to store |
+| `max_stores_shown` | No limit | Judgment | How many matching stores to list |
+| `location_pin_allowed` | On | Judgment | Accept a WhatsApp location pin |
+| `offer_commute_when_none_nearby` | On | Judgment | Ask about commuting to the nearest store when none are in reach |
+| `country_from_phone_prefix` | On | Judgment | Starting country from the number's country code |
+| `prefix_country_map` | +34 Spain, +52 Mexico, other Europe Spain, Latin America and +1 Mexico | Assumption | How country codes map to a country |
+| `default_country` | Spain | Judgment | Used when the code doesn't map |
+| `start_date_auto_promote` | On | Judgment | Move not-now candidates back to qualified near their start date |
+| `shift_slots` | Lunch, dinner | Evidence | Slots in the availability grid ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
+| `min_age` | 18, per country | Judgment (Spain), Evidence (Mexico) | Age knockout ([right to work and age](right-to-work-and-age.md)) |
+| `require_work_permit_upload` | On in both countries, non-citizens only | Judgment | Proof of work authorisation before recruiter contact |
+| `send_rejection_notices` | On | Judgment | Confirmed not-eligible candidates get a notice. Off means no notice is sent |
+| `rejection_confirm_target_hours` | 24 | Judgment | Not-eligible drafts older than this get flagged in the recruiter reminder |
+| `recruiter_nudges` | Daily review 09:00 local; call reminder 15 min before; overdue alert past `rejection_confirm_target_hours` | Judgment | List of recruiter WhatsApp nudges, each with type, time and on or off. Counts and links only ([recruiter portal](recruiter-portal-and-whatsapp.md)) |
+| `recruiter_nudge_recipients` | All recruiters (multi-select), each can mute | Judgment | Who gets recruiter nudges |
+| `default_language` | Spanish | Judgment | Used when the first message doesn't show a language |
+| `sim_model` | Claude Haiku 5.5 (v1), then a non-Claude model | Judgment | Model that plays the simulated candidate in evals |
+| `llm_connect_timeout_seconds` | 5 | Judgment | Connection problems fail fast and retry (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_timeout_seconds` | 30 | Judgment | Time per try; conservative so a slow healthy answer isn't cut off (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `turn_budget_seconds` | 60 | Judgment | Cap on the whole fallback ladder for one turn (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `holding_message_after_seconds` | 10 | Judgment | Send "Un segundo…" once if a reply is slow (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner (proposed, [timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
+| `memory_max_items` | 20 | Judgment | Free-form memory items sent to the model, newest kept; never-drop items sit outside it ([agent architecture](agent-architecture-state-machine.md)) |
+| `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
+| `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
+| `reply_max_chars_by_step` | Read-back 600, store list 500, outcome 500, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts only the model's text ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs. Shadow: step words, language, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `llm_max_tokens` | 1,024 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it (proposed, [Claude calls](claude-calls-json-outputs-two-step.md)) |
+| `send_min_interval_seconds` | 3 | Evidence | Gap between outbound messages; the sandbox sends at most one every 3 s (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `inbound_reconcile_minutes` | 5 | Judgment | How often the catch-up job lists inbound messages from Twilio to find any missed while our server was down; also runs on start-up (proposed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `twilio_webhook_overrides` | Retry up to 3 times on connect failure, timeout or 5xx, within 15 s | Evidence + Judgment | Twilio's webhook retry settings, set on the URL; defaults retry only a connect failure, once ([inbound delivery](../investigations/twilio-inbound-delivery.md)) |
+| `twilio_send_retry_schedule` | 10 s, 1 min, 5 min, 30 min, 2 h | Judgment | Staggered retries for a Twilio 429 or 5xx on send, to ride out an outage; never past the 24 hour window; flagged for a recruiter after the 5 min retry fails (agreed, [webhook](twilio-webhook-ack-then-reply.md)) |
+| `simulated_templates` | On while on the sandbox | Evidence | Templates after the window are logged and marked sent, not delivered (proposed, [sender interface](sender-interface-and-simulated-templates.md)) |
+| `test_clock_enabled` | On in evals and the demo, off in production | Judgment | Lets the 24 h window and nudges be fast-forwarded; shows the admin Test clock panel in the portal (agreed, [sender interface](sender-interface-and-simulated-templates.md)) |
+| `test_clock_presets` | +1 h, +24 h, +25 h | Judgment | Preset jump buttons on the Test clock panel, beside Next event and a custom amount ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `test_clock_max_jump_hours` | 168 | Judgment | Largest custom jump allowed, so a typo can't jump months and trigger the retention purge on demo data ([sender interface](sender-interface-and-simulated-templates.md)) |
+| `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails (proposed, [buttons and lists](interactive-messages-with-text-fallback.md)) |
+| `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders (proposed, [scheduler](scheduler-in-app-due-items.md)) |
+| `upload_max_mb` | 10 | Judgment | Largest upload accepted per file (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
+| `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
+| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (proposed, [portal login](portal-login-password-session.md)) |
+| `sim_evals_enabled` | Off | Judgment | Runs the simulated-candidate evals (proposed, [eval runner](evals-pytest-yaml-scenarios.md)) |
+| `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
+| `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
+| `trace_enabled` | On | Judgment | Record a trace of every turn in the database ([turn traces](turn-traces-and-event-log.md)) |
+| `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |
+| `report_default_days` | 7 | Judgment | Date range for the report command when none is given ([turn traces](turn-traces-and-event-log.md)) |
+| `aggregate_retention` | Keep | Judgment | Anonymised totals survive candidate deletion; personal rows don't ([turn traces](turn-traces-and-event-log.md)) |
+| `log_message_bodies` | Off | Judgment | Message text in logs at info level; the transcript lives in the database (proposed, [logging and privacy](logging-security-privacy.md)) |
+
+## Why
+- Settings in one file are easy to test and easy to show in the video.
+- The admin panel, with an AI-readable change log, is on [the ideas list](../ideas.md).
+
+## What would change it
+- Time left after the gate. The panel is a strong extra for the demo.

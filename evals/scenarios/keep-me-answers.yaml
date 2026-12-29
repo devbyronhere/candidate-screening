@@ -1,0 +1,90 @@
+# The keep-me (talent pool) question, answered four ways. Yes is stored as
+# yes, no as no, silence as no, and STOP as no with an opt-out. Silence is
+# never chased. Starts from the licence mismatch chat, right after the
+# keep-me question was sent.
+id: keep-me-answers
+title: Keep-me answers, yes, no, silence and STOP
+plan_row: "17"
+proves: [5]
+what_it_proves: >
+  Consent is stored exactly, silence counts as no, consent is never chased
+  (reprompt_enabled_by_stage has it off), and the answer doesn't change the
+  application outcome.
+decisions:
+  - docs/decisions/talent-pool-keep-me-question.md
+  - docs/decisions/journey-order-booking-and-reprompts.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 017"
+prelude:
+  scenario: licence-mismatch-plans-to-fix
+  stop_before: t20   # keep-me just asked
+settings: {}
+main_path: false
+
+branches:
+  - id: says-yes
+    turns:
+      - {id: k1, say: "Sí", expect: {asks: done}}
+    expect:
+      fields: {keep_me: "yes"}
+      talent_pool: {member: true, retention_months: 12}
+  - id: says-no
+    turns:
+      - {id: k1, say: "No, gracias", expect: {asks: done}}
+    expect:
+      fields: {keep_me: "no"}
+      talent_pool: {member: false}
+  - id: silence
+    turns:
+      - {id: k1, wait: "+48h"}
+    expect:
+      fields: {keep_me: "no"}
+      talent_pool: {member: false}
+      sent:
+        free_nudges: 0
+        templates: []
+  - id: stop
+    turns:
+      - id: k1
+        say: "STOP"
+        expect:
+          asks: done
+          judge: "Confirms in one line that they won't be contacted about future roles. Doesn't argue."
+    expect:
+      fields: {keep_me: "no"}
+      talent_pool: {member: false, opted_out: true}
+
+expect:
+  outcome:
+    status: not_now          # unchanged by the keep-me answer
+    reason: licence_mismatch
+  scheduled_not_affected_by_keep_me: true   # the ready-by check-in is about this application, so it stays
+
+unresolved:
+  - check: scheduled_not_affected_by_keep_me
+    note: >
+      The outcomes table says re-contact near the ready-by date happens "if
+      they said yes to keep me". The start-date decision says the check-in is
+      about their own application and doesn't need the yes. Those two
+      disagree for not-now candidates. This file follows the start-date
+      decision. If the outcomes table wins, flip this check for the no,
+      silence and STOP branches.
+  - check: stop branch
+    note: STOP after the application ends could also mean "stop all messages", including the check-in. Not decided.
+
+variants:
+  - id: es-MX
+    say:
+      says-yes.k1: "Sí, claro"
+      says-no.k1: "No, gracias"
+  - id: en
+    language: en
+    say:
+      says-yes.k1: "YES"
+      says-no.k1: "No thanks"
+  - id: typos
+    say:
+      says-yes.k1: "siii"
+      says-no.k1: "nop"
+      stop.k1: "stop"

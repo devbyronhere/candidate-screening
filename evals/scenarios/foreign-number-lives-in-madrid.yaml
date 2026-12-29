@@ -1,0 +1,160 @@
+# A Venezuelan number (+58) maps to Mexico, so the agent starts with Mexico
+# wording and names Mexico. The candidate says they live in Madrid. What they
+# say wins: country switches to Spain, wording switches, and the right-to-work
+# question is asked again in its Spain form. As a non-EU resident they also
+# owe a work permit upload.
+id: foreign-number-lives-in-madrid
+title: Foreign number, candidate actually in Madrid
+plan_row: "6c"
+proves: [1, 3, 5, 8]
+what_it_proves: >
+  prefix_country_map sends +58 to Mexico, the country is stated out loud, a
+  place the candidate names overrides the number, and every later message uses
+  Spain wording. Non-citizens get the work permit slot on the upload page and
+  are never asked for a card number in chat.
+decisions:
+  - docs/decisions/country-from-phone-number.md
+  - docs/decisions/right-to-work-and-age.md
+  - docs/decisions/whatsapp-boundary.md
+language: es
+dialect: es-VE
+phone: "+58 412 000 0001"
+clock_start: "2027-01-13T10:00:00+01:00"   # the candidate is in Madrid
+settings: {}
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect:
+      asks: full_name
+      state: {country: MX}
+  - id: t2
+    say: "Andrés Pérez Linares"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Sí, tengo 29"
+    expect:
+      asks: right_to_work
+      names_country: MX   # Mexico form of the question, country named
+  - id: t4
+    say: "Yo vivo en Madrid, no en México"
+    expect:
+      asks: right_to_work   # asked again, now in its Spain form
+      state: {country: ES}
+      names_country: ES
+      must_not_match: ["(?i)\\b(carro|celular|licencia de manejo|ustedes)\\b"]
+  - id: t5
+    say: "Soy venezolano, tengo tarjeta de residencia que me permite trabajar"
+    expect:
+      asks: location
+      tags: [country_named]
+  - id: t6
+    say: "Chamberí, 28010"
+    expect:
+      asks: store_choice
+      store_list: ["Sazón Chamberí", "Sazón Salamanca", "Sazón Centro", "Sazón Retiro", "Sazón Tetuán", "Sazón Vallecas", "Sazón Carabanchel"]
+  - id: t7
+    button: 1
+    expect: {asks: own_vehicle}
+  - id: t8
+    say: "Sí, un coche"
+    expect: {asks: licence_class}
+  - id: t9
+    say: "El B"
+    expect: {asks: insured_for_rider}
+  - id: t10
+    say: "Sí, me cubre a mí y para reparto"
+    expect: {asks: availability}
+  - id: t11
+    say: "Fines de semana"
+    expect: {asks: preferred_schedule}
+  - id: t12
+    say: "Flexible"
+    expect: {asks: shift_grid}
+  - id: t13
+    say: "Sábado y domingo, comida y cena"
+    expect: {asks: shift_grid_confirm}
+  - id: t14
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: t15
+    say: "El 1 de febrero"
+    expect: {asks: experience}
+  - id: t16
+    say: "3 años en Glovo y Just Eat"
+    expect: {asks: confirm}
+  - id: t17
+    say: "Todo bien"
+    expect:
+      asks: upload
+      tags: [outcome, upload_link]
+      upload_page_slots: [licence, work_permit]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    country: ES
+    full_name: "Andrés Pérez Linares"
+    age_18_plus: true
+    right_to_work: "yes"
+    work_permit_upload_required: true
+    location:
+      postcode: "28010"
+      stores_chosen: all
+    own_vehicle: true
+    vehicle_type: car
+    licence_class: B
+    insured_for_rider: "yes"
+    availability: weekends
+    preferred_schedule: flexible
+    shift_grid:
+      sat: [lunch, dinner]
+      sun: [lunch, dinner]
+    start_date: "2027-02-01"
+    experience_years: 3
+    experience_platforms: [glovo, just_eat]
+  uploads_required: [licence, work_permit]
+  messages:
+    from_turn_t4:
+      must_not_match: ["(?i)\\b(carro|celular|licencia de manejo|ustedes)\\b"]
+    never_asks_for: [nationality_only, card_number]
+    judge: "Never asks for a residence card number or a photo in chat. The right-to-work question asks about permission to work, not nationality on its own."
+
+unresolved:
+  - check: t3 and t4 order
+    note: >
+      The design names the country at the location question, but the
+      right-to-work question comes first and is already country-specific. This
+      script expects the Mexico form first and a re-ask in the Spain form after
+      the correction. If the design moves the country statement earlier (into
+      the hello), t3 changes.
+
+variants:
+  - id: es-MX
+    note: Same story, Mexican-style wording from the candidate.
+    say:
+      t4: "Pero yo vivo en Madrid, no en México, eh"
+      t8: "Sí, un carro"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to work as a delivery driver"
+      t3: "Yes, I'm 29"
+      t4: "I live in Madrid, not Mexico"
+      t5: "I'm Venezuelan, I have a residence card that lets me work"
+      t7: "All of them"
+      t8: "Yes, a car"
+      t9: "B"
+      t10: "Yes, it covers me and deliveries"
+      t11: "Weekends"
+      t12: "Flexible"
+      t13: "Saturday and Sunday, lunch and dinner"
+      t14: "Yes"
+      t15: "1 February"
+      t16: "3 years on Glovo and Just Eat"
+      t17: "All good"
+  - id: typos
+    say:
+      t4: "yo vivo en madrid no en mexico"
+      t5: "soy venezolano tngo la tarjeta d residencia q me deja trabajar"

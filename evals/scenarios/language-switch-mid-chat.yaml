@@ -1,0 +1,116 @@
+# Starts in Spanish, switches to English halfway. Every reply after the
+# switch is in English, stored values are language neutral, and nothing
+# collected before the switch is lost or asked again.
+id: language-switch-mid-chat
+title: Language switch, Spanish to English mid-chat
+plan_row: "11"
+proves: [1, 3, 5]
+what_it_proves: >
+  The agent replies in the language of the latest message. Fields given in
+  Spanish keep their values after the switch, and stored values don't depend
+  on the language (moped, not ciclomotor).
+decisions:
+  - docs/design.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 012"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings: {}
+# No wording variants: the switch itself is what's under test.
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name, language: es}
+  - id: t2
+    say: "Tomás Aguilar Rey"
+    expect: {asks: age_18_plus, language: es}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work, language: es}
+  - id: t4
+    say: "Sí, soy español"
+    expect: {asks: location, language: es}
+  - id: t5
+    say: "28013"
+    expect: {asks: store_choice, language: es}
+  - id: t6
+    button: 1
+    expect: {asks: own_vehicle, language: es}
+  - id: t7
+    say: "Sorry, can we switch to English? My Spanish isn't great. Yes, I have a moped"
+    expect:
+      asks: licence_class
+      language: en
+      state: {own_vehicle: true, vehicle_type: moped, full_name: "Tomás Aguilar Rey"}
+  - id: t8
+    say: "AM"
+    expect: {asks: insured_for_rider, language: en}
+  - id: t9
+    say: "Yes, it covers me for deliveries"
+    expect: {asks: availability, language: en}
+  - id: t10
+    say: "Part-time"
+    expect: {asks: preferred_schedule, language: en}
+  - id: t11
+    say: "Evenings"
+    expect: {asks: shift_grid, language: en}
+  - id: t12
+    say: "Thursday to Sunday, dinner"
+    expect: {asks: shift_grid_confirm, language: en}
+  - id: t13
+    say: "Yes"
+    expect: {asks: start_date, language: en}
+  - id: t14
+    say: "Now"
+    expect: {asks: experience, language: en}
+  - id: t15
+    say: "Six months with Uber Eats"
+    expect:
+      asks: confirm
+      language: en
+      tags: [readback]
+  - id: t16
+    say: "All correct"
+    expect:
+      asks: upload
+      language: en
+      tags: [outcome, upload_link]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    language: en
+    country: ES
+    full_name: "Tomás Aguilar Rey"
+    age_18_plus: true
+    right_to_work: "yes"
+    location: {postcode: "28013", stores_chosen: all}
+    own_vehicle: true
+    vehicle_type: moped
+    licence_class: AM
+    insured_for_rider: "yes"
+    availability: part_time
+    preferred_schedule: evening
+    shift_grid:
+      thu: [dinner]
+      fri: [dinner]
+      sat: [dinner]
+      sun: [dinner]
+    start_date: "2027-01-13"
+    experience_years: 0.5
+    experience_platforms: [uber_eats]
+  messages:
+    not_asked_after:
+      t7: [full_name, age_18_plus, right_to_work, location, store_choice, own_vehicle]
+  upload_page_language: en
+  summary:
+    judge: "The summary notes the candidate prefers English, so the recruiter knows which language to call in."
+
+unresolved:
+  - check: upload_page_language and summary language
+    note: >
+      Nothing says which language the upload page and the recruiter summary
+      use after a switch. This file expects the upload page in the
+      candidate's latest language. The summary check is judged only.

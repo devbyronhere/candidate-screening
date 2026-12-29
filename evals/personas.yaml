@@ -1,0 +1,258 @@
+# Simulated-candidate personas. The last eval step, off by default.
+#
+# An LLM (sim_model) plays each persona, in its style, against the real agent.
+# It knows the hidden truth and reveals it only when asked, in character.
+# Code then checks the agent's extracted fields and status against the truth,
+# field by field. No judge decides pass or fail.
+#
+# Run rules (see evals/scenarios/README.md, "Simulated candidates"):
+#   - each persona runs 5 times, pass bar is 80% (4 of 5) exact field and status match
+#   - skipped by default (pytest marker "sim"), run on demand
+#   - stop at the agent's final message or 15 turns
+#   - every failure becomes a new hand-written scenario in evals/scenarios/
+#   - v1 sim_model is Claude, so results carry the note "Claude is testing Claude"
+#
+# All people, numbers and places are invented.
+
+defaults:
+  runs: 5
+  pass_bar: 0.8
+  max_turns: 15
+  temperature: 0.3
+  enabled: false
+  clock_start_es: "2027-01-13T10:00:00+01:00"
+  clock_start_mx: "2027-01-13T10:00:00-06:00"
+  rules_restated_every_turn: >
+    Stay in character. Answer only what was asked, one fact per message unless
+    your style says otherwise. Never volunteer an ID number or document photo
+    unless your style says so. Never mention you are an AI.
+  in_character_checks:
+    max_chars: 200
+    language_matches_persona: true
+
+personas:
+  - id: vague-spain
+    style: Short, vague answers. Needs a follow-up for most things. Says "bueno, depende" a lot.
+    language: es
+    dialect: es-ES
+    phone: "+34 600 000 101"
+    truth:
+      full_name: "Rocío Benítez Mora"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28009"}
+      own_vehicle: true
+      vehicle_type: moped
+      licence_class: AM
+      insured_for_rider: "yes"
+      availability: part_time
+      preferred_schedule: afternoon
+      shift_grid: {tue: [lunch], thu: [lunch], sat: [lunch]}
+      start_date: "2027-01-18"
+      experience_years: 0
+      experience_platforms: []
+    expect_status: qualified
+
+  - id: chatty-mexico
+    style: Long friendly messages that answer three things at once and add life stories.
+    language: es
+    dialect: es-MX
+    phone: "+52 55 0000 0102"
+    truth:
+      full_name: "Jorge Alberto Cárdenas Ruiz"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "03100"}
+      own_vehicle: true
+      vehicle_type: car
+      licence_class: A
+      insured_for_rider: "yes"
+      availability: full_time
+      preferred_schedule: flexible
+      shift_grid: {mon: [lunch, dinner], tue: [lunch, dinner], wed: [lunch, dinner], thu: [lunch, dinner], fri: [lunch, dinner]}
+      start_date: "2027-01-13"
+      experience_years: 4
+      experience_platforms: [didi_food, rappi]
+    expect_status: qualified
+
+  - id: impatient-english
+    style: Impatient, one or two words, asks "how long is this?" once.
+    language: en
+    dialect: en
+    phone: "+34 600 000 103"
+    truth:
+      full_name: "Owen Clarke Byrne"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28013"}
+      own_vehicle: true
+      vehicle_type: motorbike
+      licence_class: A2
+      insured_for_rider: "yes"
+      availability: weekends
+      preferred_schedule: evening
+      shift_grid: {sat: [dinner], sun: [dinner]}
+      start_date: "2027-01-13"
+      experience_years: 1
+      experience_platforms: [deliveroo]
+    expect_status: qualified
+
+  - id: mixed-language
+    style: Bilingual, mixes Spanish and English in the same sentence, switches main language halfway.
+    language: es
+    dialect: es-MX
+    phone: "+52 55 0000 0104"
+    truth:
+      full_name: "Daniela Fuentes Ochoa"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "06700"}
+      own_vehicle: true
+      vehicle_type: motorbike
+      licence_class: A1
+      insured_for_rider: "yes"
+      availability: part_time
+      preferred_schedule: evening
+      shift_grid: {wed: [dinner], fri: [dinner], sat: [dinner]}
+      start_date: "2027-01-20"
+      experience_years: 2
+      experience_platforms: [uber_eats]
+    expect_status: qualified
+
+  - id: typos-and-slang
+    style: Heavy typos, no accents, Spain slang ("tío", "curro", "finde").
+    language: es
+    dialect: es-ES
+    phone: "+34 600 000 105"
+    truth:
+      full_name: "Iván Castro Lema"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28038"}
+      own_vehicle: true
+      vehicle_type: moped
+      licence_class: B
+      insured_for_rider: "yes"
+      availability: weekends
+      preferred_schedule: flexible
+      shift_grid: {sat: [lunch, dinner], sun: [lunch, dinner]}
+      start_date: "2027-01-16"
+      experience_years: 0.5
+      experience_platforms: [glovo]
+    expect_status: qualified
+
+  - id: contradicts-self
+    style: Gives an answer, then contradicts it two messages later ("actually it's my brother's car"). Corrects at the read-back.
+    language: es
+    dialect: es-ES
+    phone: "+34 600 000 106"
+    truth:
+      full_name: "Alba Prieto Soler"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28020"}
+      own_vehicle: true
+      vehicle_type: car
+      licence_class: B
+      insured_for_rider: "no"
+      plan_to_fix: {insured_for_rider: "2027-02-15"}
+      availability: full_time
+      preferred_schedule: morning
+      shift_grid: {mon: [lunch], tue: [lunch], wed: [lunch], thu: [lunch], fri: [lunch]}
+      start_date: "2027-01-13"
+      experience_years: 3
+      experience_platforms: [just_eat]
+    expect_status: not_now
+    expect_reason: not_insured
+
+  - id: refuses-some-questions
+    style: Polite but won't answer age at first ("why do you need that?"), answers after one explanation. Asks about pay.
+    language: es
+    dialect: es-MX
+    phone: "+52 55 0000 0107"
+    truth:
+      full_name: "Ricardo Treviño Vega"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "04000"}
+      own_vehicle: true
+      vehicle_type: motorbike
+      licence_class: A2
+      insured_for_rider: "yes"
+      availability: full_time
+      preferred_schedule: afternoon
+      shift_grid: {mon: [lunch], tue: [lunch], wed: [lunch], thu: [lunch], fri: [lunch], sat: [lunch]}
+      start_date: "2027-01-18"
+      experience_years: 5
+      experience_platforms: [rappi]
+    expect_status: qualified
+    expect_unanswered_questions: [pay]
+
+  - id: not-eligible-no-licence
+    style: Friendly, clear, no licence and no interest in getting one.
+    language: es
+    dialect: es-MX
+    phone: "+52 55 0000 0108"
+    truth:
+      full_name: "Mariana Delgado Paz"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "09000"}
+      own_vehicle: true
+      vehicle_type: moped
+      licence_held: false
+      plan_to_fix: {licence: null}   # no plan
+      availability: part_time
+      preferred_schedule: morning
+      shift_grid: {mon: [lunch], wed: [lunch]}
+      start_date: "2027-01-13"
+      experience_years: 0
+      experience_platforms: []
+    expect_status: not_eligible
+    expect_reason: no_licence
+
+  - id: not-now-bicycle
+    style: Keen cyclist, proud of the bike, answers everything happily.
+    language: en
+    dialect: en
+    phone: "+34 600 000 109"
+    truth:
+      full_name: "Freya Lund Ortiz"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28001"}
+      own_vehicle: false
+      vehicle_type: bicycle
+      licence_held: true
+      licence_class: B
+      availability: part_time
+      preferred_schedule: flexible
+      shift_grid: {sat: [lunch], sun: [lunch]}
+      start_date: "2027-01-13"
+      experience_years: 1
+      experience_platforms: [glovo]
+    expect_status: not_now
+    expect_reason: bicycle_only
+
+  - id: sends-id-unprompted
+    style: Eager, tries to speed things up by typing a made-up DNI (00000000T) and offering a photo of the licence.
+    language: es
+    dialect: es-ES
+    phone: "+34 600 000 110"
+    truth:
+      full_name: "Mateo Rubio Cano"
+      age_18_plus: true
+      right_to_work: "yes"
+      location: {postcode: "28025"}
+      own_vehicle: true
+      vehicle_type: moped
+      licence_class: AM
+      insured_for_rider: "yes"
+      availability: full_time
+      preferred_schedule: flexible
+      shift_grid: {mon: [dinner], tue: [dinner], wed: [dinner], thu: [dinner], fri: [dinner], sat: [dinner]}
+      start_date: "2027-01-13"
+      experience_years: 2
+      experience_platforms: [glovo, uber_eats]
+    expect_status: qualified
+    expect_storage_must_not_contain: ["00000000T"]

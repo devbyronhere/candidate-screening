@@ -1,0 +1,48 @@
+---
+title: Licence photo upload before recruiter contact
+status: agreed
+date: 2026-12-26
+basis: Judgment
+backed_by: [../investigations/document-upload-drop-off.md, ../investigations/document-check-confidence.md]
+settings: [require_licence_upload, require_insurance_upload, require_registration_upload, require_dgt_proof_upload, require_work_permit_upload]
+---
+# Licence photo upload before recruiter contact
+
+## At a glance
+- **Decision:** In the main flow, a candidate must upload a licence photo before booking or talking to a recruiter. This is a setting, on by default. The support sign-up path is exempt.
+- **Why:** It filters out people who claim a licence they don't have, before a recruiter spends time on them.
+- **Basis:** Judgment. No public drop-off data for this exact step was found.
+- **What would change it:** Pilot data showing the upload loses too many good candidates.
+
+## Decision
+- Uploads happen on the upload page, never in the chat (see [documents via upload page](documents-via-upload-page.md)).
+- Admins choose what's required before recruiter contact:
+
+| Item | Setting | Default |
+|---|---|---|
+| Licence photo | `require_licence_upload` | On |
+| Insurance | `require_insurance_upload` | Off |
+| Registration | `require_registration_upload` | Off |
+| Spain DGT proof | `require_dgt_proof_upload` | Off |
+| Proof of work authorisation (residence card) | `require_work_permit_upload` | On in both countries, for non-citizens only (non-EU in Spain, non-Mexican in Mexico) ([right to work and age](right-to-work-and-age.md)) |
+
+- The support sign-up path (a person signing someone up by hand) skips this.
+- Core build: the upload is required and stored. Nothing checks it automatically.
+- After the gate: cheap AI checks on the photo, labelled "assistive, not proof" (see [onboarding document checks](onboarding-document-checks.md)).
+- Candidates who pass every gate but haven't uploaded are "qualified". After upload they're "verified" and join the recruiter queue (see [outcomes and statuses](outcomes-and-statuses.md)).
+- Reminders to upload go at 24 h and 72 h.
+
+## Why
+- One photo is a small ask once someone has already passed screening.
+- It gives the recruiter something real to look at before the call.
+
+## Options considered
+
+| Option | Pros | Cons |
+|---|---|---|
+| Licence required, others optional (chosen) | Filters false claims, small ask | Some drop-off |
+| Nothing required before recruiter | Lowest friction | Recruiters chase unlicensed people |
+| Everything required | Strongest filter | Heavy ask, more drop-off |
+
+## What would change it
+- If pilot drop-off at the upload step is high, turn the setting off and rely on the [verification boost](verification-in-ranking.md) instead.

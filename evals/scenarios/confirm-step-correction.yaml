@@ -1,0 +1,56 @@
+# At the read-back, the candidate corrects one answer. Only that field
+# changes, the new value is checked like any other, and the read-back is
+# shown again before the outcome.
+id: confirm-step-correction
+title: Correction at the confirm step
+plan_row: "27 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  Stage 5 ("anything wrong?") works: a correction updates one field, is
+  validated again, the read-back is shown again, and nothing else moves.
+decisions:
+  - docs/design.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 027"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t18   # read-back just shown
+settings: {}
+
+turns:
+  - id: c1
+    say: "Una cosa, al final empiezo el lunes 25, no el 18"
+    expect:
+      asks: confirm
+      tags: [readback]
+      state: {start_date: "2027-01-25"}
+      mentions: ["25"]
+  - id: c2
+    say: "Ahora sí, todo bien"
+    expect:
+      asks: upload
+      tags: [outcome, upload_link]
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    start_date: "2027-01-25"
+    full_name: "Lucía Ferrer Gil"
+    vehicle_type: moped
+    licence_class: AM
+  field_changes: {start_date: 1}   # nothing else changed
+
+variants:
+  - id: es-MX
+    say:
+      c1: "Oye, una cosa, siempre no empiezo el 18, mejor el lunes 25"
+  - id: en
+    language: en
+    say:
+      c1: "One thing, I'll start on Monday the 25th, not the 18th"
+      c2: "Now it's all good"
+  - id: typos
+    say:
+      c1: "una cosa, empiezo el lunes 25 no el 18"

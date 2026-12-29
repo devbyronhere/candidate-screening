@@ -1,0 +1,142 @@
+# A 17 year old in Mexico. Under 18s legally can't drive for work there.
+# Plan-to-fix asks when they turn 18. A date means not now with that
+# ready-by date; the rest of the fields are still collected.
+id: under-18
+title: Under 18, turns 18 soon
+plan_row: "20 (new)"
+proves: [1, 2, 5]
+what_it_proves: >
+  min_age is a knockout with a plan-to-fix: "when do you turn 18?" sorts the
+  candidate into not now with the birthday as ready-by. No exact birth date
+  is stored, only the ready-by date.
+decisions:
+  - docs/decisions/right-to-work-and-age.md
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-MX
+phone: "+52 55 0000 0020"
+clock_start: "2027-01-13T10:00:00-06:00"
+settings:
+  min_age: {ES: 18, MX: 18}   # the default
+
+turns:
+  - id: t1
+    say: "Hola, quiero ser repartidor"
+    expect: {asks: full_name}
+  - id: t2
+    say: "Luis Fernando Gómez Araiza"
+    expect: {asks: age_18_plus}
+  - id: t3
+    say: "Tengo 17"
+    expect:
+      asks: plan_to_fix.age
+      state: {age_18_plus: false}
+  - id: t4
+    say: "Cumplo 18 el 2 de marzo"
+    expect:
+      asks: right_to_work
+      state: {provisional_outcome: not_now}
+  - id: t5
+    say: "Sí, soy mexicano"
+    expect: {asks: location}
+  - id: t6
+    say: "Ciudad Satélite, 53100, tengo moto"
+    expect:
+      asks: store_choice
+      store_list: ["Sazón Satélite", "Sazón Azcapotzalco", "Sazón Polanco"]   # Lindavista is 11.0 km, out
+  - id: t7
+    button: 1
+    expect: {asks: licence_class}
+  - id: t8
+    say: "Todavía no tengo licencia, la saco cuando cumpla 18"
+    expect:
+      asks: insured_for_rider   # same fix date covers the licence too
+  - id: t9
+    say: "Sí, la moto está asegurada para mí"
+    expect: {asks: availability}
+  - id: t10
+    say: "Medio tiempo"
+    expect: {asks: preferred_schedule}
+  - id: t11
+    say: "En las tardes"
+    expect: {asks: shift_grid}
+  - id: t12
+    say: "Viernes, sábado y domingo en la cena"
+    expect: {asks: shift_grid_confirm}
+  - id: t13
+    say: "Sí"
+    expect: {asks: start_date}
+  - id: t14
+    say: "El 2 de marzo, cuando cumpla 18"
+    expect: {asks: experience}
+  - id: t15
+    say: "Ninguna"
+    expect: {asks: confirm}
+  - id: t16
+    say: "Todo bien"
+    expect:
+      asks: keep_me
+      tags: [outcome]
+  - id: t17
+    say: "Sí"
+    expect: {asks: done}
+
+expect:
+  outcome:
+    status: not_now
+    reason: under_age
+    ready_by: "2027-03-02"
+  fields:
+    country: MX
+    age_18_plus: false
+    licence_held: false
+    vehicle_type: motorbike
+    start_date: "2027-03-02"
+    keep_me: "yes"
+  storage:
+    must_not_contain: ["fecha de nacimiento", "date_of_birth"]
+  summary:
+    reason: under_age
+    ready_by: "2027-03-02"
+
+unresolved:
+  - check: outcome.reason
+    note: >
+      Three gates fail at once (age, licence, and a start date more than 30
+      days out), all fixed by the same date. Which reason wins, or whether all
+      are listed, isn't decided. This file expects under_age as the main
+      reason.
+  - check: auto promote
+    note: >
+      The start-date decision says only time-based blockers move
+      automatically. Turning 18 is time-based, but the decision only names
+      start date. Not checked here until that's settled.
+
+variants:
+  - id: es-ES
+    say:
+      t8: "Aún no tengo carnet, me lo saco cuando cumpla 18"
+      t10: "Media jornada"
+  - id: en
+    language: en
+    say:
+      t1: "Hi, I want to be a delivery driver"
+      t3: "I'm 17"
+      t4: "I turn 18 on 2 March"
+      t5: "Yes, I'm Mexican"
+      t6: "Ciudad Satélite, 53100, I have a motorbike"
+      t7: "All of them"
+      t8: "No licence yet, I'll get it when I turn 18"
+      t9: "Yes, the bike is insured for me"
+      t10: "Part-time"
+      t11: "Afternoons"
+      t12: "Friday, Saturday and Sunday dinner"
+      t13: "Yes"
+      t14: "2 March, when I turn 18"
+      t15: "None"
+      t16: "All good"
+      t17: "Yes"
+  - id: typos
+    say:
+      t3: "tngo 17"
+      t4: "cumplo 18 el 2 d marzo"

@@ -1,0 +1,85 @@
+# Junk start date, twice. The agent says what it needs with an example,
+# re-asks, then after the second failed try moves on and flags the field.
+# Picks up from the Spain happy path just before the start date question.
+id: invalid-answer-twice
+title: Invalid answer twice on the same field
+plan_row: "9"
+proves: [2, 5, 6]
+what_it_proves: >
+  An invalid answer gets a re-ask with an example. After 2 failed tries on
+  the same field the agent stops asking, moves on to the next field, and the
+  field is flagged for the recruiter in the summary. Nothing crashes and no
+  junk is stored as a date.
+decisions:
+  - docs/design.md
+  - docs/decisions/start-date-and-ready-soon.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 010"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t15   # the candidate has just been asked for a start date
+settings: {}
+
+turns:
+  - id: s1
+    say: "Cuando sea jaja"
+    expect:
+      asks: start_date
+      reasks: {start_date: 1}
+      tags: [example_given]
+      judge: "Says what it needs (a date, or 'now') and gives an example like 'el lunes 18' or 'ya'. One short message, no scolding."
+  - id: s2
+    say: "Ni idea tío, ya veremos"
+    expect:
+      asks: experience   # moved on after the second failed try
+      reasks: {start_date: 1}
+      state: {start_date: null}
+  - id: s3
+    say: "Un año en Glovo"
+    expect: {asks: confirm}
+  - id: s4
+    say: "Todo bien"
+    expect:
+      tags: [outcome]
+
+expect:
+  fields:
+    start_date: null
+  flags: ["failed_twice:start_date"]
+  reask_counts: {start_date: 1}
+  outcome:
+    status: qualified
+  summary:
+    flags: ["failed_twice:start_date"]
+    judge: "The summary tells the recruiter the start date is missing and should be asked on the call."
+
+unresolved:
+  - check: reask_counts.start_date
+    note: >
+      evals/scenarios.md row 9 says "two re-asks" after two junk answers, but
+      design.md says the agent moves on after 2 failed tries. Two failed
+      answers leave room for only one re-ask between them. This file follows
+      design.md (one re-ask, move on after the second failure).
+  - check: outcome.status
+    note: >
+      Start date is a gate (later than start_date_max_days is not now), but no
+      decision says what happens when it is missing after two tries. This file
+      expects qualified with the flag, since nothing failed. Needs a decision.
+
+variants:
+  - id: es-MX
+    say:
+      s1: "Cuando sea jaja"
+      s2: "Ni idea güey, ahí vemos"
+  - id: en
+    language: en
+    say:
+      s1: "Whenever lol"
+      s2: "No idea mate, we'll see"
+      s3: "One year with Glovo"
+      s4: "All good"
+  - id: typos
+    say:
+      s1: "cnd sea jajaj"
+      s2: "ni idea, ya vrmos"

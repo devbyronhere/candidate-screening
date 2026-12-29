@@ -1,0 +1,58 @@
+# "A bit" of experience gets one follow-up for rough years. Months are
+# turned into years. A platform not on the known list is kept as given.
+id: experience-vague
+title: Vague experience answer, asked for rough years
+plan_row: "26 (new)"
+proves: [1, 2]
+what_it_proves: >
+  Experience accepts years (0 is fine) and platforms. "Un poco" gets one
+  follow-up for rough years, months become a fraction of a year, and
+  platforms are normalised to known ids.
+decisions:
+  - docs/design.md
+  - docs/decisions/screening-questions.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 026"
+prelude:
+  scenario: happy-path-spain-moped
+  stop_before: t17   # experience just asked
+settings: {}
+
+turns:
+  - id: e1
+    say: "Un poco"
+    expect:
+      asks: experience
+      reasks: {experience: 1}
+      judge: "Asks for rough years and which apps, with an example like '6 meses en Glovo'."
+  - id: e2
+    say: "Unos 6 meses en Glovo y algo con Just Eat"
+    expect: {asks: confirm}
+  - id: e3
+    say: "Todo bien"
+    expect: {tags: [outcome]}
+
+expect:
+  outcome:
+    status: qualified
+  fields:
+    experience_years: 0.5
+    experience_platforms: [glovo, just_eat]
+  flags: []
+
+variants:
+  - id: es-MX
+    say:
+      e1: "Poquito"
+      e2: "Como 6 meses en Glovo y algo en Just Eat"
+  - id: en
+    language: en
+    say:
+      e1: "A bit"
+      e2: "About 6 months on Glovo and some Just Eat"
+      e3: "All good"
+  - id: typos
+    say:
+      e1: "un pco"
+      e2: "unos 6 meses en glovo y algo con justeat"

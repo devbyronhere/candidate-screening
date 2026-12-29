@@ -1,0 +1,4 @@
+.claude/worktrees/
+.env
+__pycache__/
+.venv/

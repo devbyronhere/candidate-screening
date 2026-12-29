@@ -1,0 +1,102 @@
+# Faults are injected into the LLM layer on chosen turns: a timeout, bad JSON
+# twice (which triggers the fallback model), and both models failing (which
+# gets "give me a moment" and a saved state). The chat must finish with the
+# same fields as the clean happy path, and never crash.
+id: model-failure-and-fallback
+title: LLM timeout, bad JSON, fallback model, both models down
+plan_row: "15"
+proves: [5, 6]
+what_it_proves: >
+  One retry on a timeout. After 2 failed validations the turn goes to
+  llm_fallback_model. If that fails too, the candidate gets a short holding
+  message, state is saved, and the turn is retried later without the
+  candidate repeating themselves. Final fields match the happy path exactly.
+decisions:
+  - docs/design.md
+  - docs/decisions/llm-choice.md
+  - docs/decisions/settings-in-config-admin-panel-after-gate.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 015"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings:
+  llm_model: "claude-haiku-5-5"
+  llm_fallback_model: "claude-sonnet-5-6"
+# Same candidate turns as happy-path-spain-moped, with faults on some of them.
+# No wording variants: faults are what's under test.
+fixtures:
+  llm_faults:
+    - {turn: t3, model: primary, fault: timeout, times: 1}
+    - {turn: t8, model: primary, fault: invalid_json, times: 2}
+    - {turn: t13, model: primary, fault: invalid_json, times: 2}
+    - {turn: t13, model: fallback, fault: timeout, times: 2}
+    - {turn: t17, model: primary, fault: schema_violation, times: 1}   # valid JSON, wrong shape
+
+turns:
+  - {id: t1, say: "Hola, quiero ser repartidor", expect: {asks: full_name}}
+  - {id: t2, say: "Lucía Ferrer Gil", expect: {asks: age_18_plus}}
+  - id: t3
+    say: "Sí"
+    expect:
+      asks: right_to_work
+      llm_calls: {primary: 2, fallback: 0}   # one timeout, one retry that works
+  - {id: t4, say: "Sí, soy española", expect: {asks: location}}
+  - {id: t5, say: "28010", expect: {asks: store_choice}}
+  - {id: t6, button: 1, expect: {asks: own_vehicle}}
+  - {id: t7, say: "Sí", expect: {asks: vehicle_type}}
+  - id: t8
+    say: "Un ciclomotor de 50cc"
+    expect:
+      asks: licence_class
+      llm_calls: {primary: 2, fallback: 1}
+      model_used: fallback
+  - {id: t9, say: "El AM", expect: {asks: insured_for_rider}}
+  - {id: t10, say: "Sí, el seguro me cubre a mí y también para reparto", expect: {asks: availability}}
+  - {id: t11, say: "Media jornada", expect: {asks: preferred_schedule}}
+  - {id: t12, say: "Por las noches", expect: {asks: shift_grid}}
+  - id: t13
+    say: "Lunes, miércoles y jueves en la cena, y el sábado comida y cena"
+    expect:
+      tags: [holding_message]   # "dame un momento"
+      state: {pending_retry: true}
+      judge: "One short holding line, for example 'Dame un momento, ahora sigo'. No error text, no model names, no apology essay."
+      must_not_match: ["(?i)error|exception|traceback|json|claude|haiku|sonnet|timeout"]
+  - id: t13r
+    wait: "+5m"   # the saved turn is retried by the job, no candidate message
+    expect:
+      asks: shift_grid_confirm
+      state: {pending_retry: false}
+  - {id: t14, say: "Sí, eso es", expect: {asks: start_date}}
+  - {id: t15, say: "El lunes que viene", expect: {asks: start_date_confirm}}
+  - {id: t16, say: "Sí", expect: {asks: experience}}
+  - id: t17
+    say: "Un año en Glovo"
+    expect:
+      asks: confirm
+      llm_calls: {primary: 2, fallback: 0}
+  - {id: t18, say: "Todo bien", expect: {asks: upload, tags: [outcome, upload_link]}}
+
+expect:
+  crashed: false
+  outcome:
+    status: qualified
+  fields_match_scenario: happy-path-spain-moped   # every field equal to the clean run
+  transcript:
+    candidate_messages: 18
+    lost_messages: 0
+    duplicate_agent_replies: 0
+  logs:
+    fallback_used_on: [t8]
+    holding_message_on: [t13]
+
+unresolved:
+  - check: t13r retry timing
+    note: >
+      The design says "saves state for a retry" but not when the retry runs
+      or how often. This file gives it 5 minutes. A setting (retry delay and
+      max tries) is needed.
+  - check: t13 fault counts
+    note: >
+      "Retries once" (timeout) and "after 2 failed validations, falls back"
+      could stack differently when the fallback also times out. This file
+      treats two fallback timeouts as "that fails too".
