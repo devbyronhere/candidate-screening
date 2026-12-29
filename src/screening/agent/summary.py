@@ -147,8 +147,8 @@ _ACT_ON = {
     "no_free_call_time": "There was no free call time to offer. Write to them to arrange the call.",
     "call_change_wanted": "They can't make the call at the time booked. Write to them to find "
     "another. The booking stays until you do.",
-    "uploads_done_failed": "Their photos are in, but we couldn't send the next message. "
-    "Write to them to arrange the call.",
+    "uploads_done_failed": "Their photos are in, but we didn't send the next message. "
+    "Read the chat, then write to them to arrange the call.",
     "may_have_changed_an_answer": "Something they wrote after their outcome may change an answer. "
     "Read the chat.",
     "message_not_read": "We couldn't read one of their messages, and it may ask us to stop. Read "
@@ -169,8 +169,9 @@ def _to_do(state: CandidateState) -> list[str]:
         lines.append(f"Long commute: they'd travel {store.km:g} km to {store.name}")
     if OTHER_COUNTRY_FLAG in state.flags:
         lines.append(
-            f'Once verified, they named the other country: "{state.progress.other_country_said}". '
-            "Nothing was changed. Check where they'll work."
+            "After their outcome, they named the other country: "
+            f'"{state.progress.other_country_said}". Nothing was changed. '
+            "Check where they'll work."
         )
     return lines + [text for flag, text in _ACT_ON.items() if flag in state.flags]
 

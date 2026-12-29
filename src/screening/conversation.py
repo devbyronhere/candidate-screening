@@ -245,7 +245,7 @@ async def _run_locked(
 
         with session_scope(engine) as session:
             link = uploads.link_for(session, loaded.candidate_id, settings, clock)
-            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id)
+            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id, loaded.state.country)
         link_url = uploads.link_url(link, settings) if link else None
         result = await run_turn(
             loaded.state,

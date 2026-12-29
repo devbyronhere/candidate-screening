@@ -220,6 +220,10 @@ async def _run(
     )
     if new_state.progress.opted_out:  # whatever the unread ones say, it can't ask for more
         _forget_unread(new_state)
+        # A recruiter was to write to them about the call, and now nobody should.
+        new_state.set_flag(booking.UPLOADS_DONE_FAILED_FLAG, False)
+    if new_state.country != state.country:  # the photos we have are for the one they've left
+        uploaded = ()
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
     unbooked = booking.settle(new_state, state, inbound, extraction, applied, desk, settings,

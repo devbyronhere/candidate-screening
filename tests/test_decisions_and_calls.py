@@ -19,6 +19,7 @@ from fakes import FakeGateway
 from screening.agent.documents import required_documents
 from screening.agent.extraction import CallAnswer
 from screening.agent.machine import Inbound, finalise_outcome, next_step
+from screening.agent.reach import refresh_reach
 from screening.agent.state import CandidateState
 from screening.conversation import handle_inbound, store_inbound
 from screening.db import session_scope
@@ -27,8 +28,9 @@ from screening.scheduler import make_senders, run_tick
 from screening.sending import Outbound, RecordingSender, SendResult
 from screening.store import bookings, due, uploads
 from screening.store import candidates as store
+from screening.store.outcome_changes import held_gates
 from screening.upload_token import UPLOAD_PATH
-from screening.vocab import Status
+from screening.vocab import DocumentKind, Status
 from screening.web.labels import local_time
 from test_samples import Phone
 from test_sign_off import NOTE, PHONE, T0, Desk, log_in
@@ -416,6 +418,212 @@ def test_photos_already_in_still_count_when_they_qualify_again(settings):
     assert (again.id, again.upload_link) == ("booking", False)
     finalise_outcome(state, settings, TODAY, needed)
     assert state.status is Status.VERIFIED
+
+
+# --- Answers against the documents we hold ------------------------------------------------------
+
+
+def undecided(journey: Journey, basis: str = "permit", country: str = "ES") -> None:
+    """Qualified by their answers alone, with the upload link sent and no recruiter involved."""
+    with session_scope(journey.engine) as session:
+        row = store.get_candidate(session, journey.id)
+        state = CandidateState.model_validate(row.state)
+        state.country = "ES" if country == "ES" else "MX"
+        for name, value in {
+            "right_to_work": "yes", "right_to_work_basis": basis, "licence_held": True,
+            "licence_class": "A1", "licence_years_held": 3.0, "availability": "full_time",
+            "preferred_schedule": "flexible", "shift_grid": {"mon": ["dinner"]},
+            "start_date": TODAY, "experience_years": 1.0, "experience_platforms": [],
+            "postcode": "28004" if country == "ES" else "06700",
+        }.items():  # fmt: skip
+            setattr(state.fields, name, value)
+        refresh_reach(state, journey.settings)
+        state.fields.stores_chosen = "all"
+        state.progress.plans, state.progress.keep_me_pending = {}, False
+        state.progress.confirmed = ["readback", "shift_grid", "start_date", "store_choice"]
+        finalise_outcome(state, journey.settings, TODAY)
+        assert state.status is Status.QUALIFIED
+        state.last_step, state.flags = "upload", []
+        store.save_state(session, row, state, journey.settings, journey.clock)
+
+
+def send_photo(journey: Journey, kind: DocumentKind) -> str:
+    path = journey.get_link()
+    with portal_client(journey.app) as browser:
+        assert send(browser, path, photo(), kind).status_code == 303
+    return path
+
+
+@pytest.mark.parametrize(
+    ("country", "text", "place", "kind", "basis"),
+    [
+        ("ES", "Ahora vivo en México y tengo la A2", "México", "licence", "permit"),
+        ("ES", "Me he mudado a Monterrey", "Monterrey", "licence", "permit"),
+        ("MX", "Ahora vivo en España y tengo la A2", "España", "work_permit", "permit"),
+        ("MX", "Me mudé a Barcelona", "Barcelona", "work_permit", "permit"),
+    ],
+)
+def test_someone_with_one_photo_in_stays_where_it_was_sent_for(
+    journey, country, text, place, kind, basis
+):
+    undecided(journey, basis, country)
+    send_photo(journey, kind)
+    before = journey.state()
+    assert (before.status, before.country) == ("qualified", country)
+    reply = journey.says(text, location_text=place, licence_class="A2")
+    after = journey.state()
+    assert (after.status, after.country, after.fields) == ("qualified", country, before.fields)
+    assert after.flags == ["named_other_country"]
+    assert "Un reclutador lo" in reply
+    assert journey.booking() is None
+    assert not journey.waiting()  # nobody has decided on them, so a flag only
+
+
+@pytest.mark.parametrize("then", ["turned-down", "moved-back-to-qualified"])
+def test_someone_a_recruiter_decided_on_stays_in_their_country(journey, then):
+    journey.up_to_the_times()
+    journey.says("2")
+    journey.turn_down()
+    before = journey.state()
+    journey.says("Ahora vivo en México", location_text="México")
+    if then == "moved-back-to-qualified":
+        journey.move_to_qualified()
+        journey.says("Ahora vivo en México", location_text="México")
+    after = journey.state()
+    assert (after.country, after.fields) == ("ES", before.fields)
+    assert "named_other_country" in after.flags
+    assert journey.waiting()
+    booked = journey.booking()
+    assert booked is not None
+    assert booked.country == "ES"
+
+
+def reopened(journey: Journey) -> None:
+    """The licence photo is in, and an address near other stores opened the chat again."""
+    undecided(journey)
+    send_photo(journey, "licence")
+    journey.says("Ahora vivo en 28045", location_text="28045")
+    state = journey.state()
+    assert (state.status, state.flags) == ("in_progress", [])
+
+
+@pytest.mark.parametrize("text", ["Ahora vivo en Monterrey", "Vivo en Monterrey, ¿vale?"])
+def test_the_photo_keeps_them_in_their_country_while_the_chat_is_open_again(journey, text):
+    reopened(journey)
+    before = journey.state()
+    reply = journey.says(text, location_text="Monterrey")
+    after = journey.state()
+    assert (after.country, after.fields) == ("ES", before.fields)
+    assert after.flags == ["named_other_country"]
+    assert "Un reclutador lo" in reply
+    assert after.last_step == before.last_step
+
+
+def test_a_photo_counts_only_for_the_country_it_was_sent_for(journey):
+    undecided(journey, basis="citizen")
+    path = send_photo(journey, "licence")  # everything a citizen needs, so they're verified
+    assert journey.state().status == "verified"
+    undecided(journey, basis="citizen", country="MX")  # moved before photos held them in place
+    with Session(journey.engine) as session:
+        assert uploads.uploaded_kinds(session, journey.id, "ES") == {"licence"}
+        assert uploads.uploaded_kinds(session, journey.id, "MX") == set()
+        assert held_gates(session, store.get_candidate(session, journey.id)) == frozenset()
+    new_path = send_photo(journey, "licence")  # so they're asked for the Mexican one
+    assert new_path != path
+    assert journey.state().status == "verified"
+    with Session(journey.engine) as session:
+        assert uploads.uploaded_kinds(session, journey.id, "MX") == {"licence"}
+
+
+def test_no_licence_against_the_photo_we_hold_is_flagged_with_the_chat_open_again(journey):
+    reopened(journey)
+    journey.says("Al final no tengo carnet", licence_held=False)
+    assert "answers_changed_after_outcome" in journey.state().flags
+    journey.says("Perdona, sí que lo tengo, el A1", licence_class="A1")
+    assert "answers_changed_after_outcome" not in journey.state().flags  # put right
+    journey.says("No, no tengo carnet", licence_held=False)
+    journey.says("no", plan_has_plan=False, confirmation="no")
+    journey.says("todas", store_choice="all")
+    assert journey.state().status == "not_eligible"
+    assert "answers_changed_after_outcome" in journey.state().flags
+    assert "Changed their answers" in journey.page()
+
+
+def test_stop_keeps_the_flag_about_the_photo(journey):
+    reopened(journey)
+    journey.says("Al final no tengo carnet", licence_held=False)
+    journey.says("STOP")
+    assert journey.state().status == "qualified"
+    assert "answers_changed_after_outcome" in journey.state().flags
+
+
+# --- The last photo, with a message nobody could read ---------------------------------------------
+
+UNREAD = "Mejor dejadlo, no quiero que me mandéis nada"
+
+
+@pytest.mark.parametrize("hours", [0, 25], ids=["in-the-window", "after-it"])
+@pytest.mark.parametrize("given_up", [True, False], ids=["given-up", "retry-pending"])
+def test_the_last_photo_sends_nothing_while_an_opt_out_may_be_unread(journey, given_up, hours):
+    undecided(journey, basis="citizen")
+    path = journey.get_link()
+    journey.writes(UNREAD, FakeGateway(extractions=[None]))
+    if given_up:
+        for n in range(journey.settings.missed_message_max_tries):
+            journey.writes(f"hola {n}", FakeGateway(extractions=[ex(), None], replies=[None]))
+        assert journey.state().progress.wait_for_them
+    journey.clock.advance(timedelta(hours=hours))
+    before = journey.everything_sent()
+    journey.upload_everything(path)
+    assert journey.state().status == "verified"  # the photos count
+    assert "uploads_done_failed" in journey.state().flags
+    assert journey.everything_sent() == before
+    assert journey.booking() is None
+
+
+@pytest.mark.parametrize("stops", [True, False])
+def test_once_that_message_is_read_the_chat_carries_on_or_ends(journey, stops):
+    undecided(journey, basis="citizen")
+    path = journey.get_link()
+    journey.writes(UNREAD, FakeGateway(extractions=[None]))
+    journey.upload_everything(path)
+    journey.clock.advance(timedelta(minutes=2))
+    journey.tick(FakeGateway(extractions=[ex(opt_out=stops)], replies=[None]))
+    state = journey.state()
+    assert state.progress.opted_out is stops
+    assert "uploads_done_failed" not in state.flags  # nobody should write to them, or needs to
+    assert (state.last_step == "booking") is not stops
+
+
+# --- After turning the call times down ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("means", ["none_fit", "any_fits", "pick", "unclear"])
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_a_plain_yes_or_no_answers_our_question_and_not_the_old_list(journey, means, answer):
+    """Whatever the booking reading says, since the whole message is an answer to what we asked."""
+    journey.up_to_the_times()
+    journey.says("ninguna", booking=CallAnswer(means="none_fit", row=None))
+    assert journey.state().last_step == "optional.vehicle_in_own_name"
+    wrong: dict[str, Any] = {"booking": CallAnswer(means=means, row=1 if means == "pick" else None)}
+    text = "sí" if answer == "yes" else "no"
+    journey.says(text, confirmation=answer, **wrong)
+    assert journey.state().fields.vehicle_in_own_name is (answer == "yes")
+    assert journey.state().last_step == "optional.hours_per_week"
+    journey.says("no", confirmation="no", **wrong)  # not hours, and it's never asked twice
+    assert journey.state().last_step == "keep_me"
+    journey.says("no gracias" if answer == "no" else "claro que sí", keep_me=None, **wrong)
+    state = journey.state()
+    assert (state.fields.keep_me, state.last_step) == (answer, "done")
+    assert not state.progress.keep_me_pending
+    assert journey.booking() is None
+
+
+def test_they_can_still_change_their_mind_about_the_list(journey):
+    journey.up_to_the_times()
+    journey.says("ninguna", booking=CallAnswer(means="none_fit", row=None))
+    journey.says("bueno, la 3 sí puedo", booking=CallAnswer(means="pick", row=3))
+    assert journey.booking() is not None
 
 
 def test_stop_silences_uploads_booking_reminders_and_the_notice(journey):

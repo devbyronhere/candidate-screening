@@ -32,7 +32,7 @@ def held_gates(session: Session, row: Candidate) -> frozenset[Gate]:
     assert row.id is not None
     if row.status == Status.VERIFIED or sign_offs.has_decided(session, row.id):
         return frozenset(GATES)
-    on_file = uploads.uploaded_kinds(session, row.id)
+    on_file = uploads.uploaded_kinds(session, row.id, row.country)
     return frozenset(gate for kind, gate in _PROVES.items() if kind in on_file)
 
 
