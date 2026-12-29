@@ -28,7 +28,7 @@ from screening.agent.dates import ResolvedDate, resolve_date
 from screening.agent.documents import missing_documents
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.geo import Gazetteer, LocationLookup
-from screening.agent.nationality import only_the_other_nationality
+from screening.agent.nationality import claimed_nationality
 from screening.agent.optional import (
     only_side_notes,
     optional_answered,
@@ -272,7 +272,7 @@ def apply_extraction(
             state.set_flag("incomplete:full_name", False)
     if ex.age_18_plus is not None:
         _set(state, applied, "age_18_plus", ex.age_18_plus)
-    ex = _without_other_nationality(state, ex, inbound, applied, settings, held)
+    ex = _without_other_nationality(state, ex, inbound, asked, applied, settings, held)
     if ex.right_to_work is not None:
         _set(state, applied, "right_to_work", ex.right_to_work)
     if ex.right_to_work_basis is not None:
@@ -841,19 +841,33 @@ def _without_other_nationality(
     state: CandidateState,
     ex: Extraction,
     inbound: Inbound,
+    asked: str | None,
     applied: Applied,
     settings: Settings,
     held: frozenset[Gate],
 ) -> Extraction:
-    """Drop a "citizen" that rests only on a nationality from the other country: "soy mexicano" in
-    Spain (docs/decisions/right-to-work-and-age.md). A permit they've told us about stays, and so
-    does a no or a "not sure". A plain yes is asked again, once: after that, only a citizenship that
-    counts here gets them out of the permit photo (``work_permit_upload_required``)."""
-    if ex.right_to_work_basis != "citizen" or not only_the_other_nationality(
-        inbound.text, state.country, settings
-    ):
+    """Drop a yes that rests only on a nationality from the other country: "soy mexicano" in Spain
+    (docs/decisions/right-to-work-and-age.md). A permit they've told us about stays, and so does a
+    no or a "not sure". A saved yes is asked again, once: after that, only a citizenship they name
+    that counts here gets them out of the permit photo (``work_permit_upload_required``)."""
+    basis = ex.right_to_work_basis
+    if basis == "permit" or (basis is None and ex.right_to_work != "yes"):
         return ex
     f, p = state.fields, state.progress
+    claimed = claimed_nationality(
+        inbound.text,
+        state.country,
+        settings,
+        names=(ex.full_name, f.full_name),
+        answering=p.other_nationality_said and asked == "right_to_work",
+    )
+    if claimed == "here":
+        return ex
+    if claimed is None:
+        # "Sí, tengo" after they told us the other one. The model reads it as citizen, because of
+        # what's in the chat, so the yes counts and what it rests on doesn't.
+        unknown = {"right_to_work_basis": None}
+        return ex.model_copy(update=unknown) if p.other_nationality_said else ex
     dropped: dict[str, None] = {"right_to_work_basis": None}
     if ex.right_to_work == "yes":
         dropped["right_to_work"] = None
