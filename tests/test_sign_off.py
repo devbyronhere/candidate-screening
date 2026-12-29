@@ -41,7 +41,7 @@ from screening.sending import (
 from screening.settings import REPO_ROOT, Settings, load_settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
-from screening.vocab import Country, Language, Reason, Status
+from screening.vocab import Country, Language, Reason, Status, VehicleType
 from screening.web.app import create_app
 from screening.web.labels import NOTICE_LABELS, waiting_label
 from test_web import (  # noqa: F401
@@ -1300,27 +1300,27 @@ def test_any_other_reason_stays_out_and_the_recruiter_is_told(desk, reasons):
 
 
 @pytest.mark.parametrize("fix", [None, "licence", "vehicle", "insurance"])
-@pytest.mark.parametrize("name", [None, "Marco Villegas Cruz"])
+@pytest.mark.parametrize("vehicle", ["moped", "motorbike"])  # the two longest
+@pytest.mark.parametrize("name", [None, "Maximiliano Villegas Cruz"])
 @pytest.mark.parametrize(
     ("language", "country", "says"),
-    [("es", "ES", "ha revisado"), ("es", "MX", "revisó"), ("en", "ES", "at this time"),
+    [("es", "ES", "or ahora"), ("es", "MX", "or ahora"), ("en", "ES", "at this time"),
      ("en", "MX", "at this time")],
 )  # fmt: skip
 def test_the_notice_is_short_in_their_language_and_names_a_person_to_write_to(
-    settings, language: Language, country: Country, says, name, fix
+    settings, language: Language, country: Country, says, name, vehicle: VehicleType, fix
 ):
     state = CandidateState(phone=PHONE, country=country, language=language)
     state.fields.full_name = name
-    state.fields.own_vehicle, state.fields.vehicle_type = True, "moped"  # the longest one
+    state.fields.own_vehicle, state.fields.vehicle_type = True, vehicle
     text = rejection_notice(state, settings, fix)
     assert says in text
     assert settings.rejection_contact_email in text
     assert ("a second look" if language == "en" else "una segunda revisión") in text
-    # "About 300": the four licence classes and the address take it a little over.
-    assert len(text) <= settings.reply_max_chars * 1.05
+    assert len(text) <= settings.reply_max_chars
     assert "{" not in text
     assert "?" not in text
-    assert ("Marco" in text) == (name is not None)
+    assert ("Maximiliano" in text) == (name is not None)
 
 
 def test_every_notice_outcome_has_words():

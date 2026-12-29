@@ -3,13 +3,16 @@ decided, or it isn't clear what they were told (docs/decisions/human-sign-off-on
 
 from __future__ import annotations
 
+import asyncio
 import html
 from datetime import timedelta
+from email.utils import format_datetime
 from typing import Any
 
 import httpx
 import pytest
 
+from screening import sign_off
 from screening.agent.state import CandidateState
 from screening.agent.wording import rejection_notice
 from screening.clock import SystemClock
@@ -258,6 +261,51 @@ def test_a_restart_before_the_send_was_logged_says_we_do_not_know(cut_off):  # n
     assert "We don't know if the first message arrived" in check(cut_off)
     cut_off.post("retry-notice", check_form(cut_off))
     assert cut_off.decision().notice == "recorded"
+
+
+def in_twilio_s_log(body: str, status: str) -> dict[str, Any]:
+    """One message as Twilio's docs show it in the reply to "read multiple Message resources"."""
+    made = format_datetime(SystemClock().now())
+    return {
+        "account_sid": "ACtest", "api_version": "2010-04-01", "body": body, "date_created": made,
+        "date_sent": None if status == "queued" else made, "date_updated": made,
+        "direction": "outbound-api", "error_code": None, "error_message": None,
+        "from": "whatsapp:+14155238886", "messaging_service_sid": None, "num_media": "0",
+        "num_segments": "1", "price": None, "price_unit": "USD", "sid": "SMlogged",
+        "status": status, "subresource_uris": {}, "to": "whatsapp:+34600000001",
+        "uri": f"{MESSAGES_PATH[:-5]}/SMlogged.json",
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("status", "arrival", "sends"),
+    [("delivered", "arrived", False), ("read", "arrived", False), ("queued", "on_its_way", False),
+     ("undelivered", "did_not_arrive", True), (None, "not_there", True)],
+)  # fmt: skip
+def test_the_lookup_reads_twilio_s_own_reply(cut_off, status, arrival, sends):  # noqa: F811
+    """Through the real client, with the notice on the second page: Twilio sorts by when a message
+    went, and one still queued has no such date."""
+    notice = cut_off.text.sent[0].text
+    first = [in_twilio_s_log("Mensaje de antes", "read")]
+    first[0]["date_created"] = "Wed, 13 May 2026 10:00:00 +0000"
+    second = [in_twilio_s_log(notice, status)] if status else []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        more = "PageToken" not in request.url.params
+        following = f"{MESSAGES_PATH}?Page=1&PageToken=PAMMc2" if more else None
+        page = {"page_size": 1, "messages": first if more else second, "next_page_uri": following}
+        return httpx.Response(200, json=page)
+
+    twilio = FakeTwilio(routes={("GET", MESSAGES_PATH): reply})
+    cut_off.senders.log = twilio.client(cut_off.settings)
+    decided = cut_off.decision().id
+    found = asyncio.run(
+        sign_off.find_arrival(
+            cut_off.engine, cut_off.id, decided, cut_off.senders, cut_off.settings
+        )
+    )
+    assert found == arrival
+    assert ("Yes, I checked and it didn't arrive" in check(cut_off)) is sends
 
 
 def test_an_earlier_try_that_arrived_stops_the_next_one(cut_off):  # noqa: F811

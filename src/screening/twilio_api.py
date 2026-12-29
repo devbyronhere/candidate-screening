@@ -176,38 +176,37 @@ class TwilioClient:
 
     async def list_inbound(self, to: str, since: datetime) -> AsyncIterator[TwilioMessage]:
         """Inbound messages to our number sent at or after ``since``, following every page."""
-        params: dict[str, str | int] | None = {
-            "To": to,
-            "DateSent>": since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "PageSize": self._page_size,
-        }
+        after = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        async for item in self._list_messages({"To": to, "DateSent>": after}):
+            if item.get("direction") != "inbound":
+                continue
+            message = _listed_message(item)
+            if message.sent_at is None or message.sent_at >= since:
+                yield message
+
+    async def _list_messages(self, filters: dict[str, str]) -> AsyncIterator[dict[str, Any]]:
+        """Every message in Twilio's log that matches, page after page."""
+        params: dict[str, str | int] | None = {**filters, "PageSize": self._page_size}
         url: str | None = f"{self._account}/Messages.json"
         while url is not None:
-            response = await self._request("GET", url, params=params)
-            data = response.json()
-            for item in data.get("messages", []):
-                if item.get("direction") != "inbound":
-                    continue
-                message = _listed_message(item)
-                if message.sent_at is None or message.sent_at >= since:
-                    yield message
+            data = (await self._request("GET", url, params=params)).json()
+            for item in data["messages"]:
+                yield item
             next_uri = data.get("next_page_uri")
             url = f"{API_BASE}{next_uri}" if next_uri else None
             params = None  # the next page's URI carries its own query
 
     async def sent_to(self, to: str) -> list[LoggedMessage]:
-        """The latest messages we sent to one number, with Twilio's delivery status. One page is
-        plenty for one person. Not filtered by date, since a message still queued has no
-        ``date_sent`` yet."""
-        params: dict[str, str | int] = {"To": to, "PageSize": self._page_size}
-        response = await self._request("GET", f"{self._account}/Messages.json", params=params)
+        """The messages we sent to one number, with Twilio's delivery status. Not filtered by
+        date, and read to the last page: a message still queued has no ``date_sent`` yet, which is
+        what Twilio filters and sorts by."""
         return [
             LoggedMessage(
                 body=str(item.get("body") or ""),
                 status=str(item["status"]),
                 created_at=parsedate_to_datetime(item["date_created"]).astimezone(UTC),
             )
-            for item in response.json()["messages"]
+            async for item in self._list_messages({"To": to})
             if item.get("direction") != "inbound"
         ]
 
