@@ -92,6 +92,7 @@ class _Ready:
     in_window: bool
     safe_text: str
     is_sample: bool
+    channel: str
 
 
 def _prepare(
@@ -135,7 +136,7 @@ def _prepare(
         else:  # the times would be old by the time they answer, so they get them then
             outbound = Outbound(to=phone, text=nudge_text(f"template.{TEMPLATE}", state),
                                 template=TEMPLATE, category=UTILITY)  # fmt: skip
-        ready = _Ready(outbound, in_window, safe_text(state), row.is_sample)
+        ready = _Ready(outbound, in_window, safe_text(state), row.is_sample, row.channel)
         state.progress.asked_after_message = store.newest_message_id(session, candidate_id)
         mark_asked(state, step)
         store.save_state(session, row, state, settings, clock)
@@ -149,7 +150,7 @@ def _prepare(
 async def _send(
     engine: Engine, item_id: int, candidate_id: int, ready: _Ready, senders: Senders, clock: Clock
 ) -> str:
-    sender = senders.pick(ready.outbound, ready.in_window)
+    sender = senders.pick(ready.outbound, ready.in_window, ready.channel)
     assert sender is not None, "a template always has a sender"
     delivery = await send_safely(sender, ready.outbound, is_sample=ready.is_sample,
                                  safe_text=ready.safe_text)  # fmt: skip

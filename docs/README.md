@@ -1,6 +1,6 @@
 # Docs: where to find what
 
-**TL;DR:** read [features](features.md) first. It covers the whole product without any code. Everything else here is the detail behind it.
+**TL;DR:** candidates in Spain and Mexico apply on WhatsApp, an app nearly everyone online there already has, with nothing to install and no form. That chat feeds a real recruitment platform. Read [features](features.md) first: it covers the whole product without any code. Everything else here is the detail behind it.
 
 | If you want to know | Read | Minutes |
 |---|---|---|

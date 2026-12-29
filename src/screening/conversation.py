@@ -87,6 +87,7 @@ class InboundResult:
 class _Loaded:
     candidate_id: int
     phone: str
+    channel: str
     is_sample: bool
     inbound: Inbound
     state: CandidateState
@@ -280,7 +281,7 @@ async def _run_locked(
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text,
                                 buttons=step_buttons(result.step, result.buttons))  # fmt: skip
-            sender = senders.pick(outbound, window_open=True)
+            sender = senders.pick(outbound, window_open=True, channel=loaded.channel)
             assert sender is not None, "a free-text reply inside the window always has a sender"
             sent = await send_safely(sender, outbound, is_sample=loaded.is_sample,
                                      safe_text=safe_text(result.state))  # fmt: skip
@@ -382,6 +383,7 @@ def _load(
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
+            channel=row.channel,
             is_sample=row.is_sample,
             inbound=inbound,
             state=state,
@@ -442,8 +444,11 @@ async def _send_and_record(
         return
     outbound = Outbound(to=phone, text=text)
     with session_scope(engine) as session:
-        is_sample = store.get_candidate(session, candidate_id).is_sample
-    sent = await send_safely(senders.text, outbound, is_sample=is_sample,
+        row = store.get_candidate(session, candidate_id)
+        channel, is_sample = row.channel, row.is_sample
+    sender = senders.pick(outbound, window_open=True, channel=channel)
+    assert sender is not None, "they've just written, so the window is open"
+    sent = await send_safely(sender, outbound, is_sample=is_sample,
                              safe_text=safe_text(state))  # fmt: skip
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)

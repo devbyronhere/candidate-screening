@@ -11,7 +11,7 @@
 {% if status == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told.
       {%- elif status == "blocked" %}<span class="badge failed">Not sent</span> The message had a gap in it that our app should have filled in, so it was held back. They haven't been told.
       {%- elif status == "sending" %}<span class="badge unknown">Not known</span> We don't know if this message arrived, because the send was cut off halfway. The transcript here can't show it either way. Check before you contact them or send it again, so they aren't rejected twice.
-      {%- else %}{{ status | notice_label }}
+      {%- else %}{{ status | notice_label(candidate.channel) }}
       {%- endif %}
 {%- endmacro %}
 {% macro decision_details(item) -%}
@@ -33,7 +33,7 @@
     <dd>{% if item.sending %}Sending now. Reload the page in a moment to see how it went.{% else %}{{ notice_result(made.notice) }}{% endif %}</dd>
     {% for t in item.tries %}
     <dt>{{ {"contacted": "Told them", "arrived": "Found it arrived"}.get(t.status, "Sent again") }}</dt>
-    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed{% elif t.status == "sending" %}{{ ", sending now" if item.sending and loop.last else ", cut off too" }}{% elif t.status not in ("contacted", "arrived") %}. {{ t.status | notice_label }}{% endif %}</dd>
+    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed{% elif t.status == "sending" %}{{ ", sending now" if item.sending and loop.last else ", cut off too" }}{% elif t.status not in ("contacted", "arrived") %}. {{ t.status | notice_label(candidate.channel) }}{% endif %}</dd>
     {% endfor %}
   </dl>
 {%- endmacro %}

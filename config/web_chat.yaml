@@ -1,0 +1,17 @@
+# The demo web chat at /chat, standing in for WhatsApp behind the portal login.
+# Each setting has a value, a one-line reason and the decision it comes from.
+
+web_chats_per_day:
+  value: 50
+  reason: New web chats allowed in any 24 hours, since each one costs Claude credit; plenty for filming and a reviewer's tries, and 0 stops new ones.
+  decision: docs/decisions/web-chat-for-the-demo.md
+
+web_chat_message_max_chars:
+  value: 4096
+  reason: The longest message the web chat takes, the same as WhatsApp's own limit.
+  decision: docs/decisions/web-chat-for-the-demo.md
+
+web_chat_poll_seconds:
+  value: 1.5
+  reason: How often an open chat page looks for new messages; quick enough to feel live, and each look is one small read.
+  decision: docs/decisions/web-chat-for-the-demo.md

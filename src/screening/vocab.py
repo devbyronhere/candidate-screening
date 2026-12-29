@@ -30,6 +30,10 @@ DocumentKind = Literal["licence", "work_permit", "insurance", "registration", "d
 # ``template_cost_usd``.
 UTILITY = "utility"
 
+# How a candidate talks to us, stored on them: every message to them goes the same way.
+WHATSAPP = "whatsapp"
+WEB_CHAT = "web"
+
 WEEKDAYS: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 

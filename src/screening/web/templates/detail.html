@@ -38,7 +38,7 @@
   <article>
     <header><strong>Details</strong></header>
     <dl class="key-data">
-      <dt>Phone</dt><dd><a href="tel:{{ phone }}">{{ phone }}</a></dd>
+      <dt>Phone</dt><dd>{% if web_chat_url %}<a href="{{ web_chat_url }}">Web chat</a>{% else %}<a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}</dd>
       <dt>Country</dt><dd>{{ COUNTRY_LABELS.get(candidate.country, candidate.country) }}</dd>
       <dt>Language</dt><dd>{{ LANGUAGE_LABELS.get(candidate.language, candidate.language) }}</dd>
       {% if call %}<dt>Call booked</dt><dd><strong>{{ call }}</strong></dd>{% endif %}
@@ -97,6 +97,8 @@
           · <span class="badge simulated">{{ "Simulated" if m.status == "simulated" else "Template" }}: {{ m.template | humanise }}</span>
           {% if m.cost_usd is not none %}· ${{ "%.2f" % m.cost_usd }}{% endif %}
           {% endif %}
+        {% elif web_chat_url %}
+          · Web chat
         {% endif %}
       </div>
       <div class="body">{{ item.body }}</div>

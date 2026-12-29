@@ -19,7 +19,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
       {% endif %}
       <p class="muted">
         {%- if notice.route == "message" %}
-        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
+        Goes as a normal {{ "web chat" if candidate.channel == "web" else "WhatsApp" }} message. Their 24 hour window is open until {{ review.window_closes }}.
         {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
         {%- elif notice.route == "template" %}
         <span class="badge simulated">Simulated template</span>

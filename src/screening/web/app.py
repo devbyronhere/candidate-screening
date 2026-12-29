@@ -13,9 +13,10 @@ Run it with ``uv run screening-serve`` (screening/run.py), which applies migrati
 
 ``main`` reads the session signing key from ``SESSION_SECRET`` and the phone hashing key from
 ``PHONE_HASH_KEY``, and refuses to start without them. The Twilio account comes from
-``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``. With neither set, only the portal runs: the
-webhook answers 503, replies are only recorded, and a warning says so at start-up. With just one
-set it refuses to start, since that's a mistake.
+``TWILIO_ACCOUNT_SID`` and ``TWILIO_AUTH_TOKEN``. With neither set, the portal, the scheduler and
+the demo web chat (web/chat.py) run and WhatsApp is off: the webhook answers 503, replies to
+WhatsApp candidates are only recorded, and a warning says so at start-up. With just one set it
+refuses to start, since that's a mistake.
 Secrets come from the environment, settings from config/ (settings-yaml-pydantic.md).
 """
 
@@ -47,7 +48,7 @@ from screening.settings import Settings, load_settings, with_public_base_url
 from screening.store.candidates import phone_hash_key
 from screening.store.clock_offset import database_clock
 from screening.twilio_api import ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, TwilioClient, TwilioCredentials
-from screening.web import clock_routes, pages, review, uploads, webhook
+from screening.web import chat, clock_routes, pages, review, uploads, webhook
 from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
@@ -79,15 +80,16 @@ def create_app(
     lifespan_hooks: Sequence[LifespanHook] = (),
     session_clock: Clock | None = None,
     whatsapp: Webhook | None = None,
+    web_chat: InboundProcessor | None = None,
     senders: Senders | None = None,
 ) -> FastAPI:
     """Build the portal. ``clock_panel`` drives the admin Test clock panel (None hides it);
     ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
     login sessions and lockouts (default ``clock``); the app passes real time, so a test clock
     jump doesn't log everyone out or end a lockout. ``whatsapp`` turns the Twilio webhook on
-    (None answers it with 503). ``senders`` take what a recruiter sends from the portal (None only
-    records it), and let the upload page write to a candidate as soon as their photos are in (None
-    leaves it to the scheduler)."""
+    (None answers it with 503), and ``web_chat`` the demo chat page. ``senders`` take what a
+    recruiter sends from the portal (None only records it), and let the upload page write to a
+    candidate as soon as their photos are in (None leaves it to the scheduler)."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -126,7 +128,9 @@ def create_app(
         senders=senders or make_senders(settings, allow_recording=True),
     )
     app.state.webhook = whatsapp
+    app.state.web_chat = web_chat
     app.include_router(pages.router)
+    app.include_router(chat.router)
     app.include_router(review.router)
     app.include_router(clock_routes.router)
     app.include_router(webhook.router)
@@ -179,13 +183,13 @@ def session_secret_from_env() -> str:
 
 
 def twilio_credentials_from_env() -> TwilioCredentials | None:
-    """The Twilio account, or None for a run with only the portal."""
+    """The Twilio account, or None for a run without WhatsApp."""
     credentials = TwilioCredentials.from_env()
     if credentials is not None:
         return credentials
     if os.environ.get(ACCOUNT_SID_ENV) or os.environ.get(AUTH_TOKEN_ENV):
         raise RuntimeError(f"Set both {ACCOUNT_SID_ENV} and {AUTH_TOKEN_ENV}, or neither.")
-    log.warning("no Twilio account set: the WhatsApp webhook is off, replies are only recorded")
+    log.warning("no Twilio account set: the WhatsApp webhook is off, the web chat still works")
     return None
 
 
@@ -202,15 +206,17 @@ def main() -> FastAPI:
     client = TwilioClient(credentials, settings) if credentials else None
     # Shared, so turns, the tick and the panel send the same way.
     senders = make_senders(settings, client, allow_recording=client is None)
-    # The model is called only when WhatsApp is set up; without it stalled-turn retries wait.
-    gateway = ClaudeGateway(settings) if credentials is not None else None
-    hooks: list[LifespanHook] = [scheduler_lifespan(engine, settings, clock, senders, gateway)]
-    whatsapp: Webhook | None = None
-    if credentials is not None and client is not None and gateway is not None:
-        processor = InboundProcessor(engine, settings, clock, gateway, senders, client)
-        whatsapp = Webhook(credentials.auth_token, processor, settings.public_base_url)
+    gateway = ClaudeGateway(settings)
+    # One for both channels: the web chat works without a WhatsApp account.
+    processor = InboundProcessor(engine, settings, clock, gateway, senders, client)
+    hooks: list[LifespanHook] = [
         # First in, so last out: the scheduler and the catch-up have stopped when it waits.
-        hooks.insert(0, processor.lifespan)
+        processor.lifespan,
+        scheduler_lifespan(engine, settings, clock, senders, gateway),
+    ]
+    whatsapp: Webhook | None = None
+    if credentials is not None and client is not None:
+        whatsapp = Webhook(credentials.auth_token, processor, settings.public_base_url)
         if settings.inbound_reconcile_enabled:
             hooks.append(catch_up_lifespan(processor, client))
     return create_app(
@@ -222,5 +228,6 @@ def main() -> FastAPI:
         lifespan_hooks=hooks,
         session_clock=SystemClock(),
         whatsapp=whatsapp,
+        web_chat=processor,
         senders=senders,
     )

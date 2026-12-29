@@ -65,7 +65,7 @@
 ## 2. Why WhatsApp (0:20)
 **Show:** the README's architecture diagram, which starts at "Candidate on WhatsApp" and ends at the portal.
 
-> "So I turned it around, and this is the heart of what I built: candidates apply on WhatsApp. In Spain and Mexico, over nine in ten people online already use it. No app to install, no website to find, no form. They save a number, say hello, and they're applying.
+> "So I turned it around, and this is the heart of what I built: candidates apply on WhatsApp. In Spain and Mexico, over nine in ten people online already use it. No app to install, no website to find, no form. They open our number, say hello, and they're applying.
 >
 > That chat feeds a real recruitment platform, so recruiters only spend time on people who can do the job."
 
@@ -120,7 +120,7 @@ Soy Diego Ramírez Soto, vivo en la Roma Norte, Ciudad de México, tengo carro y
 >
 > That also means a small, cheap model is enough: under two cents a screening.
 >
-> Every choice is written down, more than forty, with the options, the reason, and what would change my mind. This one is why a person signs off every rejection."
+> Every choice is written down, more than forty, with the reason and what would change my mind. This one is why a person signs off every rejection."
 
 ## 7. How I know it works (3:55)
 **Show:** the scorecard.

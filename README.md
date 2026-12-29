@@ -1,6 +1,10 @@
 # candidate-screening
 
-**TL;DR:** candidates apply on WhatsApp, an app they already have. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Qualified people send a licence photo on a secure page and book a call. Recruiters get a portal with each person's summary and transcript, and confirm every rejection. Code makes every decision. Claude only reads messages and words replies. For the demo, a [web chat](docs/decisions/web-chat-for-the-demo.md) stands in for WhatsApp.
+**TL;DR:** candidates apply on WhatsApp, and that chat feeds a real recruitment platform.
+- **For candidates:** no app to install, no website, no form. About [91 to 95% of people online](docs/investigations/channels-whatsapp-vs-sms.md) in Spain and Mexico already use WhatsApp. An AI agent screens them in Spanish or English. If they qualify, they send a licence photo on a secure page and book a call.
+- **For recruiters:** a portal with everyone in one list, each with a summary and the whole chat. They confirm every rejection.
+- **Under the hood:** code makes every decision. Claude only reads messages and words replies.
+- **For the demo,** a [web chat](docs/decisions/web-chat-for-the-demo.md) stands in for WhatsApp.
 
 **New here?** Start with the [features](docs/features.md): what each part does, why, and what's left out. The [docs guide](docs/README.md) points to everything else.
 

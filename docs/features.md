@@ -1,6 +1,11 @@
 # Features: what it does, why, and what's left out
 
-**TL;DR:** candidates apply on WhatsApp, an app they already have (a web chat stands in for the demo). An AI agent screens them in Spanish or English, checks the rules for their country, and books a call for the ones who qualify. Recruiters get a portal with everyone in one list, and a person signs off every "not eligible". Claude reads messages and words replies. Code makes every decision.
+**TL;DR:** candidates apply on WhatsApp, and that chat feeds a real recruitment platform.
+- **For candidates:** no app to install, no website, no form. About [91 to 95% of people online](investigations/channels-whatsapp-vs-sms.md) in Spain and Mexico already use WhatsApp. We assume drivers do too.
+- **The chat:** an AI agent screens them in Spanish or English, checks the rules for their country, and books a call for the ones who qualify.
+- **For recruiters:** a portal with everyone in one list. A person signs off every "not eligible".
+- **Who decides:** code. Claude only reads messages and words replies.
+- **For the demo,** a [web chat](#13-web-chat-and-whatsapp) stands in for WhatsApp.
 
 ```
 Candidate says hello ─► screening chat ─► outcome ─┬─► qualified ─► licence photo ─► call booked
@@ -113,7 +118,7 @@ Candidate says hello ─► screening chat ─► outcome ─┬─► qualified
 **What it does:** lets you play the candidate in a browser. It stands in for WhatsApp, which is the channel this is built for.
 - **How it works:** pick Spain or Mexico and start. Each start is a new candidate. A web message goes through the same agent, checks, nudges and summary as a WhatsApp one. Only the way in and out differs.
 - **Why this way:** on our own number, messages arrived and the app answered, but [WhatsApp blocked the replies](decisions/web-chat-for-the-demo.md) and gave no reason. Our best guess is that the business is made up.
-- **See it:** **Demo chat** in the portal menu. `web/chat.py` for the page, [`web/webhook.py`](../src/screening/web/webhook.py) and [`twilio_api.py`](../src/screening/twilio_api.py) for WhatsApp.
+- **See it:** **Demo chat** in the portal menu. [`web/chat.py`](../src/screening/web/chat.py) for the page, [`web/webhook.py`](../src/screening/web/webhook.py) and [`twilio_api.py`](../src/screening/twilio_api.py) for WhatsApp.
 - **Not in it yet:** WhatsApp switched on. It needs [a real, verified business](decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs).
 
 ## 14. Settings

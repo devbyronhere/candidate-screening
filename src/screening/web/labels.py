@@ -8,7 +8,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from screening.settings import Settings
-from screening.vocab import Status
+from screening.vocab import WEB_CHAT, WHATSAPP, Status
 
 STATUS_LABELS: dict[str, str] = {
     Status.IN_PROGRESS: "In progress",
@@ -22,6 +22,7 @@ COUNTRY_LABELS: dict[str, str] = {"ES": "Spain", "MX": "Mexico"}
 
 SENT_VIA_LABELS: dict[str, str] = {
     "twilio": "WhatsApp",
+    "web": "Web chat",
     "recorded": "Recorded",
     "simulated_template": "Simulated template",
     "sample": "Sample, not sent",
@@ -247,7 +248,9 @@ def status_label(status: str) -> str:
     return STATUS_LABELS.get(status, humanise(status))
 
 
-def notice_label(notice: str) -> str:
+def notice_label(notice: str, channel: str = WHATSAPP) -> str:
+    if notice == "sent" and channel == WEB_CHAT:
+        return "Sent in the web chat"
     return NOTICE_LABELS.get(notice, humanise(notice))
 
 
@@ -257,12 +260,18 @@ def sent_via_label(sent_via: str | None) -> str:
 
 def local_time(moment: datetime | None, country: str, settings: Settings) -> str:
     """A time in the candidate's country, since that is the day they were talking about."""
-    if moment is None:
-        return ""
+    return _local(moment, country, settings).strftime("%d %b %Y, %H:%M %Z") if moment else ""
+
+
+def chat_time(moment: datetime, country: str, settings: Settings) -> str:
+    """The same, short enough to sit under a message."""
+    return _local(moment, country, settings).strftime("%d %b, %H:%M")
+
+
+def _local(moment: datetime, country: str, settings: Settings) -> datetime:
     # Ignored: the column is a plain str, and one that's no country just finds nothing.
     tz = settings.country_timezones.get(country)  # type: ignore[call-overload]
-    local = moment.astimezone(ZoneInfo(tz)) if tz else moment
-    return local.strftime("%d %b %Y, %H:%M %Z")
+    return moment.astimezone(ZoneInfo(tz)) if tz else moment
 
 
 def opted_out_label(moment: datetime | None, country: str, settings: Settings) -> str:

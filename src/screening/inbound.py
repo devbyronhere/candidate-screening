@@ -3,8 +3,11 @@ store once per MessageSid, then run the turn in the background
 (docs/decisions/twilio-webhook-ack-then-reply.md).
 
     webhook ─┐                                  ┌─► delete any photos or voice notes from Twilio
-             ├─► store_inbound ─► message id ───┤
-    catch-up ┘   (a repeat SID stops here)       └─► run_stored_turn (lock, model, reply)
+    catch-up ├─► store_inbound ─► message id ───┤
+    web chat ┘   (a repeat SID stops here)       └─► run_stored_turn (lock, model, reply)
+
+The demo web chat (screening.web.chat) takes the same path, with its own random address and
+message ids in place of Twilio's.
 
 The catch-up job lists recent inbound messages from Twilio and feeds any SID we haven't stored
 through the same path, so messages that arrived while we were down still get an answer. Its loop
@@ -15,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -105,6 +108,11 @@ class InboundProcessor:
     senders: Senders
     client: TwilioClient | None = None
     _tasks: set[asyncio.Task[None]] = field(default_factory=set)
+    _answering: set[int] = field(default_factory=set)  # ids of messages whose turn is running
+
+    def is_answering(self, message_ids: Iterable[int | None]) -> bool:
+        """Whether a turn is running for any of these, for the web chat's typing dots."""
+        return not self._answering.isdisjoint(message_ids)
 
     def store(self, parsed: ParsedInbound, sent_at: datetime | None = None) -> int | None:
         """Store the message; None if this SID was stored before (a retry or a duplicate).
@@ -117,6 +125,7 @@ class InboundProcessor:
     def start(self, message_id: int, parsed: ParsedInbound) -> None:
         """Run the turn, and delete any media, without waiting for either."""
         if self._window_open(message_id):
+            self._answering.add(message_id)
             self._spawn(self._turn(message_id))
         else:
             # Found too late to answer: free text can't go any more. The retry path knows what
@@ -167,6 +176,8 @@ class InboundProcessor:
             delays = self.settings.stalled_turn_retry_minutes
             if delays:
                 self._queue_retry(message_id, self.clock.now() + timedelta(minutes=delays[0]))
+        finally:
+            self._answering.discard(message_id)
 
     def _window_open(self, message_id: int) -> bool:
         with session_scope(self.engine) as session:
