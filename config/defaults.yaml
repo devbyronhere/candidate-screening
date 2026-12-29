@@ -87,7 +87,7 @@ llm_price_usd_per_million_tokens:
 
 max_cost_per_screening_usd:
   value: 1.0
-  reason: Byron's call. A screening measures about 1.5 cents, so $1 only catches runaway retry loops. Over it, evals fail and a live chat is flagged for a recruiter, never stopped.
+  reason: Byron's call. A screening measures about 1.6 cents, so $1 only catches runaway retry loops. Over it, evals fail and a live chat is flagged for a recruiter, never stopped.
   decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 # --- Language and country -----------------------------------------------------------------------

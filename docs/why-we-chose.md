@@ -326,7 +326,7 @@
 - **Because:**
   - Every rule becomes plain, testable code.
   - The model never sets a status. An answer it can't produce properly is asked again. If it misreads one, the read-back lets the candidate fix it, and a recruiter checks every "not eligible".
-  - Five add-ons help the one weak spot, wording: the recent chat goes to the reply call, a candidate memory, side remarks answered, a tone guide, and a check on every reply. The sixth, a tone judge, is **not built yet**. It still costs about 1.6 cents per conversation on Haiku FINAL-RUN.
+  - Five add-ons help the one weak spot, wording: the recent chat goes to the reply call, a candidate memory, side remarks answered, a tone guide, and a check on every reply. The sixth, a tone judge, is **not built yet**. It still costs about 1.6 cents per conversation on Haiku.
 - **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
 - **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
 - **Would change if:** evals show replies still feel scripted after the add-ons.
@@ -337,14 +337,14 @@
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
-  - It's cheap: about 1.6 cents a screening on Haiku FINAL-RUN, measured in live runs.
+  - It's cheap: about 1.6 cents a screening on Haiku, measured in live runs.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
 - **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
-  - **Not Sonnet for every extraction:** it works, but it's about 20 times the cost (32 cents a screening instead of 1.6) FINAL-RUN and slower.
+  - **Not Sonnet for every extraction:** it works, but it's about 20 times the cost (32 cents a screening instead of 1.6) and slower.
   - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
 - **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay about 20 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
 - **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
-- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.6 cents FINAL-RUN, so $1 never touches a normal chat and only catches runaway retry loops.
+- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.6 cents, so $1 never touches a normal chat and only catches runaway retry loops.
   - Evals fail a run over the limit and every scorecard shows its spend.
   - A live chat over it carries on, logs `cost_limit_reached` and flags the candidate for a recruiter, once. **Not** stopping the chat: a candidate must never hit a dead end because of our costs.
   - Spend comes from each call's input, output and cache tokens at list prices, which are settings.

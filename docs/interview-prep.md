@@ -248,8 +248,9 @@ ad link ─► WhatsApp chat (24 h window open)
 **"How do you test an LLM conversation?"**
 - Unit tests for the licence table, status rules, settings and parsing. No LLM needed.
 - 33 scripted scenarios, one YAML file each, most in several wordings (Spain Spanish, Mexico Spanish, English, typos and slang). 29 can run today, 4 wait for features or runner support.
-- Latest full live round: 121 of 125 runs passed FINAL-RUN ([scorecard](eval-scorecard.md)). The first round was 39 of 122.
-- Booking a call: 96 ways of answering, each read live 3 times. 282 of 288 did what we wanted, the other 6 were asked again, and no wrong time was booked.
+- Latest full live round: 143 of 144 runs passed ([scorecard](eval-scorecard.md)). The first round was 39 of 122. The one failure asked two questions in one message, about the right to work.
+- Booking a call: 96 ways of answering, each read live 3 times. 278 of 288 did what we wanted, 7 were asked again and 3 were misread. No wrong time was booked.
+- **If pushed on the misreads:** "al final cualquiera" and "la 3 no puedo" are sometimes taken the wrong way. I know about both and left them, because nobody gets a wrong call and a recruiter is already flagged.
 - Planned, not built: a simulated candidate, where an LLM plays 6 to 10 personas, each with a hidden true profile, so fields would still be checked exactly. 5 runs each, 80% pass bar.
 - A scorecard line per run: fields right, outcome right, turns, longest message, pre-written replies and spend. Re-asks and language are checked too, a wrong one fails the run.
 - **Alternative:** an off-the-shelf eval tool. **Why not:** built for single prompts, not stateful multi-turn flows.
@@ -354,7 +355,7 @@ These come from the technical review and [technical-design.md](technical-design.
 **"Which LLM and why?"**
 - Claude Haiku 5.5 on the direct API for the demo, with synthetic data. Fast and cheap for short chats. Fallback Sonnet 5.6.
 - Production is undecided on purpose: it's gated on a signed DPA, retention terms, EU hosting and our eval. Shortlist: Haiku on Bedrock EU or Vertex eu, GPT-6 Luna on Azure EU Data Zone, Gemini 3.5 Flash-Lite on Vertex eu. No client preference means Haiku on Bedrock EU.
-- Cost doesn't decide it: we measured about 1.6 cents a screening on Haiku FINAL-RUN, so about USD 160 a week at 10K candidates FINAL-RUN. The vendor comparison was done earlier on smaller token estimates.
+- Cost doesn't decide it: we measured about 1.6 cents a screening on Haiku, so about USD 160 a week at 10K candidates. The vendor comparison was done earlier on smaller token estimates.
 - My first pass leaned towards Anthropic, so I redid it as a neutral comparison with the same questions per vendor.
 - Links: [LLM choice](decisions/llm-choice.md), research: [neutral comparison](investigations/llm-neutral-comparison.md), [first pass, superseded](investigations/llm-choice-first-pass.md).
 
@@ -404,7 +405,7 @@ These come from the technical review and [technical-design.md](technical-design.
 **TL;DR:** the LLM is the cheap part. WhatsApp fees and templates matter more, and they're still small.
 
 **"What does one screening cost?"**
-- LLM: about 1.6 cents a screening on Haiku FINAL-RUN, measured in live runs. On Sonnet it would be about 32 cents. The early estimate was $0.008, before the schema went into the prompt ([how we call Claude](decisions/claude-calls-json-outputs-two-step.md)).
+- LLM: about 1.6 cents a screening on Haiku, measured in live runs. On Sonnet it would be about 32 cents. The early estimate was $0.008, before the schema went into the prompt ([how we call Claude](decisions/claude-calls-json-outputs-two-step.md)).
 - Twilio adds $0.005 per message. My arithmetic, not a doc figure: 20 outbound replies is about $0.10, so Twilio, not the LLM, is the bigger per-chat cost. Our notes don't say whether inbound messages are charged too.
 - Meta: since 1 Oct 2026, service messages in the window carry no Meta fee up to 1,000 a month per number, then a small fee our notes don't pin down. Utility templates are paid even inside the window, about USD 0.02 in Spain, 0.01 in Mexico.
 - Links: research: [Claude API](investigations/claude-api-for-extraction.md), [Twilio sandbox](investigations/twilio-sandbox-limits.md), [24 h window](decisions/whatsapp-first-24h-window.md).
@@ -452,7 +453,7 @@ These come from the technical review and [technical-design.md](technical-design.
 - Honest bit: no real conversations yet, and we wrote the scripts ourselves, which flatters the agent. The numbers we do have are on the [eval scorecard](eval-scorecard.md), from scripted chats. The first pilot week should sample real transcripts against recruiter judgement.
 
 **"What happens at 10x volume, 10K candidates a week?"**
-- LLM: still cheap. About USD 160 a week FINAL-RUN, from the measured 1.6 cents a screening FINAL-RUN.
+- LLM: still cheap. About USD 160 a week, from the measured 1.6 cents a screening.
 - Rate limits: the Start tier gives 4,000 requests a minute per model. My arithmetic: 10K chats × 20 turns × 2 calls is about 400K calls a week, roughly 40 a minute on average. Peaks could be many times that, so test it.
 - WhatsApp: 1,000 free service messages a month per number goes fast, so in-window messages start carrying a Meta fee. Our notes don't have that per-message rate.
 - Architecture: SQLite, one machine and the in-app scheduler are single-instance. The pilot path is Postgres, a queue and worker, object storage. The state machine and settings don't change.
@@ -521,8 +522,8 @@ These come from the technical review and [technical-design.md](technical-design.
 - 60% don't answer calls. 80% of recruiter time goes on unqualified candidates.
 
 **LLM** ([Claude API](investigations/claude-api-for-extraction.md), [neutral comparison](investigations/llm-neutral-comparison.md), [simulated candidates](investigations/simulated-candidate-evals.md))
-- Measured: about 1.6 cents a screening on Haiku 5.5 FINAL-RUN, about 32 cents if Sonnet 5.6 did every extraction.
-- About USD 160 a week at 10K candidates FINAL-RUN. Claude on Bedrock or Vertex EU about 10% extra.
+- Measured: about 1.6 cents a screening on Haiku 5.5, about 32 cents if Sonnet 5.6 did every extraction.
+- About USD 160 a week at 10K candidates. Claude on Bedrock or Vertex EU about 10% extra.
 - SDK default 10 minute timeout and 2 retries. Start tier 4,000 requests a minute per model. $5 minimum top-up.
 - Cache: 512 token minimum, reads at 0.1x on Haiku, 5 minute lifetime.
 - Haiku 5.5 scores 98.1% of English on Global-MMLU in Spanish. Retirement no sooner than 7 Oct 2027.
@@ -559,8 +560,8 @@ These come from the technical review and [technical-design.md](technical-design.
 
 **Evals** ([scorecard](eval-scorecard.md), [evals](decisions/evals-with-claude-as-baseline.md), [scenarios](../evals/scenarios.md))
 - 33 scenarios, 29 can run. 173 runs written, 144 can run.
-- Live: 121 of 125 passed, for $1.36 FINAL-RUN. All 112 that should reach an outcome reached the right one FINAL-RUN.
-- Replay in CI, free and with no key: 139 recorded runs FINAL-RUN.
+- Live: 143 of 144 passed, for $1.66. All 131 with an outcome to check reached the right one.
+- Replay in CI, free and with no key: 144 recorded runs, every one that can run.
 - Not built: the simulated candidate (planned as 6 to 10 personas, 5 runs each, 80% pass bar).
 
 **Other** ([Flows](investigations/whatsapp-flows-reliability.md), [queue](investigations/queue-and-callbacks.md), [hosting](investigations/hosting.md), [design](design.md))

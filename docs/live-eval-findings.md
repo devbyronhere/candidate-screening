@@ -102,8 +102,8 @@ Six small probe calls on Haiku 5.5, each with the user message "Hola, soy Ana".
 ## Cost of a full live round
 **Basis: Evidence** (measured 29 Dec, once the extraction fix was in).
 
-- **Per full chat.** About $0.016 FINAL-RUN, priced from the tokens each call reports (Haiku 5.5 at $0.10 in and $0.50 out per million).
-- **Full round.** The last one, 125 runs, cost $1.36 ([scorecard](eval-scorecard.md)). Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
+- **Per full chat.** About $0.016, priced from the tokens each call reports (Haiku 5.5 at $0.10 in and $0.50 out per million).
+- **Full round.** The last one, 144 runs, cost $1.66 ([scorecard](eval-scorecard.md)). Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
 - **Before it was measured** we guessed $0.022 a run and $3.50 a round, on purpose a bit high.
 
 ## Cost

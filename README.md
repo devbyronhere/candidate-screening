@@ -22,7 +22,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **Recruiter portal** | Login, list with call times, filters, name search, summary, uploaded photos, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily WhatsApp nudge to recruiters |
 | **Evals** | 33 scripted scenarios in several wordings, exact checks, replay with no key. 29 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
 
-**Eval result: 121 of 125 live runs passed** (29 Dec) FINAL-RUN. The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
+**Eval result: 143 of 144 live runs passed** (29 Dec), and all 131 outcomes checked were right. The one failure and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
 ## Run it locally
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
@@ -93,7 +93,7 @@ More in the [technical design](docs/technical-design.md).
 
 ## Why Haiku 5.5, with Sonnet 5.6 behind it
 - **The job is small:** read a short message into fields, word a short reply. Code does the reasoning, so a fast, cheap model is enough.
-- **Cost:** about 1.6 cents a screening FINAL-RUN, measured on live eval runs. Reading every message with Sonnet would make it about 32 cents, some 20 times more FINAL-RUN.
+- **Cost:** about 1.6 cents a screening, measured on live eval runs. Reading every message with Sonnet would make it about 32 cents, some 20 times more.
 - **Sonnet is the safety net.** It steps in when Haiku times out, is overloaded, refuses or returns bad JSON.
 - **The catch:** our extraction schema is too big for Haiku to enforce, so it goes in the prompt and code validates the answer. Sonnet gets it enforced ([how we call Claude](docs/decisions/claude-calls-json-outputs-two-step.md)).
 - The model is one config line. Production depends on the client's cloud and data terms ([which LLM](docs/decisions/llm-choice.md)).
@@ -126,7 +126,7 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 
 ## Scaling to 10K candidates a week
 - **Load is modest.** 10K chats x about 18 messages x 2 Claude calls is around 36 calls a minute on average. Peaks will be much higher, so I'd load test.
-- **Claude is the small bill:** about $160 a week FINAL-RUN. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
+- **Claude is the small bill:** about $160 a week. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
 - **What breaks first is the single process.** SQLite, the in-app scheduler and the in-memory lock per candidate all assume one server.
 - **The fix, in order:** Postgres, photos in a bucket, then a queue with workers that keeps each candidate's messages in order. The agent code doesn't change.
 - **People are the real limit.** 13 recruiters need several calls bookable at once, a ranked queue and quick sign-offs more than they need faster servers.

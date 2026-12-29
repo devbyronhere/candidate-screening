@@ -34,7 +34,7 @@ Confidence is High, Medium or Low. Status is Open until someone on site confirms
 | Recruiter call length | About 6 minutes | Typical for a short phone screen | Low | Measure in the pilot | Open |
 | Queue ETA formula ([not built yet](roadmap.md)) | About k × 6 min ÷ c (k people ahead, c recruiters) | Simple and good enough to set expectations | Medium | Measure in the pilot | Open |
 | Callback delay ([not built yet](roadmap.md)) | 30 seconds | 43% of callers abandon by about 60 seconds | Medium | Measure in the pilot | Open |
-| Cost per screening | About $0.016 in Claude calls FINAL-RUN | Measured on live eval runs, 29 Dec ([live findings](live-eval-findings.md#cost-of-a-full-live-round)). Real candidates may write more or less than our scripts | High | Compare with the first real chats | Measured |
+| Cost per screening | About $0.016 in Claude calls | Measured on live eval runs, 29 Dec ([live findings](live-eval-findings.md#cost-of-a-full-live-round)). Real candidates may write more or less than our scripts | High | Compare with the first real chats | Measured |
 | Lead score weights ([not built yet](roadmap.md)) | Placeholder weights, labelled Judgment | No data yet on what predicts show-up | Low | Tune on pilot outcomes | Open |
 | Verification score boost ([not built yet](roadmap.md)) | Placeholder weight (`verification_score_weight`) | Should nudge, not dominate | Low | Tune on pilot outcomes | Open |
 | Mexico consent is express | Ask an explicit YES for the talent pool | Safer reading of the 2025 LFPDPPP | Medium | Mexican privacy lawyer | Open |
