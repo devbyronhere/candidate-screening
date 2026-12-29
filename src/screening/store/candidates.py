@@ -35,6 +35,7 @@ from screening.models import (
 from screening.sending import Delivery
 from screening.settings import Settings
 from screening.text import fold
+from screening.upload_token import hide_upload_links
 from screening.vocab import Attachment
 
 # The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
@@ -172,7 +173,7 @@ def record_inbound(
 
     ``sent_at`` is for a message found late: the 24 h window runs from when it was sent."""
     assert row.id is not None
-    body = redact(body)
+    body = hide_upload_links(redact(body))
     if twilio_sid is not None and sid_stored(session, twilio_sid):
         return None
     now = clock.now()
@@ -214,7 +215,10 @@ def record_outbound(
     template: str | None = None,
     cost_usd: float | None = None,
 ) -> Message:
+    """Store a message we sent. An upload link is left out: recruiters and the model read these,
+    and whoever has the link can use it."""
     assert row.id is not None
+    body = hide_upload_links(body)
     message = Message(candidate_id=row.id, direction="out", body=body, status=status,
                       sent_via=sent_via, template=template, cost_usd=cost_usd,
                       created_at=clock.now())  # fmt: skip

@@ -14,6 +14,7 @@ from screening.models import DueItem
 
 NUDGE = "nudge"
 STALL_RETRY = "stall_retry"
+UPLOADS_DONE = "uploads_done"  # their photos are in, so the chat moves on to booking the call
 
 
 def replace_nudges(
@@ -60,16 +61,18 @@ def add_stall_retry(
                         payload=payload))  # fmt: skip
 
 
+def add_uploads_done(session: Session, candidate_id: int, now: datetime) -> None:
+    """Due at once. The upload page runs it straight after answering the browser; if the app stops
+    in between, the next tick does."""
+    session.add(DueItem(kind=UPLOADS_DONE, candidate_id=candidate_id, due_at=now, payload={}))
+
+
 def pending_stall_retries(session: Session, candidate_id: int) -> list[DueItem]:
-    return list(
-        session.exec(
-            select(DueItem).where(
-                DueItem.candidate_id == candidate_id,
-                DueItem.kind == STALL_RETRY,
-                col(DueItem.done_at).is_(None),
-            )
-        ).all()
-    )
+    return [i for i in pending_for(session, candidate_id) if i.kind == STALL_RETRY]
+
+
+def pending_uploads_done(session: Session, candidate_id: int) -> list[DueItem]:
+    return [i for i in pending_for(session, candidate_id) if i.kind == UPLOADS_DONE]
 
 
 def get(session: Session, item_id: int) -> DueItem:

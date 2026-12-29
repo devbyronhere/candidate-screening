@@ -1,0 +1,74 @@
+# The document upload page: which photos are needed, what's accepted and how long a link lives.
+# Each setting has a value, a one-line reason and the decision it comes from.
+# The page needs a public address: `public_base_url` in twilio.yaml, or the PUBLIC_BASE_URL
+# environment variable. Without one, candidates are told a recruiter will send the link.
+
+require_licence_upload:
+  value: true
+  reason: A licence photo filters out people who say they have one and don't, before a recruiter spends time on them.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_insurance_upload:
+  value: false
+  reason: Off, since every extra document loses candidates; the recruiter can ask for it on the call.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_registration_upload:
+  value: false
+  reason: Off for the same reason as insurance. Only asked of people who bring their own vehicle.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_dgt_proof_upload:
+  value: false
+  reason: Off. Proof from Spain's traffic authority (DGT) that the licence is valid, so it's only ever asked in Spain.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+uploads_dir:
+  value: data/uploads
+  reason: On the data volume beside the database, outside the static folder, so nothing serves these files except the route behind the login.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_mb:
+  value: 10
+  reason: The largest file accepted; a phone photo is 2 to 8 MB.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_allowed_types:
+  value: [JPEG, PNG]
+  reason: What the file really is, not what its name says. Every photo is re-encoded, which HEIC and PDF would need another library for; an iPhone turns HEIC into JPEG by itself when a page asks for JPEG.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_megapixels:
+  value: 50
+  reason: A small file can unpack into a huge picture and fill the memory, so its size is checked before it's opened. The biggest iPhone photo is 48 megapixels.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_photo_max_side_px:
+  value: 2400
+  reason: Photos are saved no larger than this, which is still easy to read when zoomed in and keeps the volume small.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_jpeg_quality:
+  value: 85
+  reason: Pillow's quality for the saved copy; small print stays sharp at a fraction of the size.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_parallel:
+  value: 2
+  reason: Opening a large photo takes up to 150 MB of memory, so only this many are opened at once and the rest wait.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_link_valid_days:
+  value: 7
+  reason: Long enough to cover the 24 and 72 hour reminders, short enough that an old link is no use to anyone.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_link_single_use:
+  value: true
+  reason: The link closes once every required photo is in. Until then it reopens with progress saved.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_reminder_hours:
+  value: [24, 72]
+  reason: When to remind someone who qualified and hasn't uploaded, counted from their last message.
+  decision: docs/decisions/documents-via-upload-page.md

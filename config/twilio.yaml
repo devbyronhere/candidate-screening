@@ -14,8 +14,8 @@ twilio_whatsapp_from:
 
 public_base_url:
   value: null
-  reason: Twilio signs the exact URL it called; null rebuilds it from the proxy's forwarded headers, set it only if a proxy rewrites the host.
-  decision: docs/decisions/logging-security-privacy.md
+  reason: This deployment's own https address, for upload links; set it per host with the PUBLIC_BASE_URL environment variable. Null sends no upload links and checks Twilio's signature against the proxy's forwarded headers.
+  decision: docs/decisions/document-upload-storage.md
 
 send_min_interval_seconds:
   value: 3
