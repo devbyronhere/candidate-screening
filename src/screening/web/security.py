@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
-from starlette.responses import PlainTextResponse
+from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from screening.web.assets import CDN_ORIGIN
@@ -69,6 +69,18 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+# A page to show instead of a line of plain English, given the status and the request; None for an
+# address that has none.
+RefusalPage = Callable[[int, Scope], Response | None]
+
+
+async def refusal_page(
+    page: RefusalPage | None, scope: Scope, status_code: int, plain: str
+) -> Response:
+    shown = await run_in_threadpool(page, status_code, scope) if page is not None else None
+    return shown or PlainTextResponse(plain, status_code)
+
+
 class BodyLimitMiddleware:
     """Answers 413 to a body over ``max_bytes``. It counts the bytes that arrive, so a missing or
     false ``Content-Length`` doesn't get round it, and stops reading at the limit. A body within
@@ -78,11 +90,17 @@ class BodyLimitMiddleware:
     before anything is read, so it can say no to someone who isn't allowed to send that much."""
 
     def __init__(
-        self, app: ASGIApp, *, max_bytes: int, larger: Callable[[str], int | None] | None = None
+        self,
+        app: ASGIApp,
+        *,
+        max_bytes: int,
+        larger: Callable[[str], int | None] | None = None,
+        refusal: RefusalPage | None = None,
     ) -> None:
         self.app = app
         self.max_bytes = max_bytes
         self.larger = larger
+        self.refusal = refusal
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -100,7 +118,8 @@ class BodyLimitMiddleware:
             body += message.get("body", b"")
             more = message.get("more_body", False)
             if len(body) > limit:
-                await PlainTextResponse("Request too large.", 413)(scope, receive, send)
+                response = await refusal_page(self.refusal, scope, 413, "Request too large.")
+                await response(scope, receive, send)
                 return
         await self.app(scope, replay_body(bytes(body), receive), send)
 

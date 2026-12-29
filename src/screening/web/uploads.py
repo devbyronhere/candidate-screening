@@ -17,19 +17,22 @@ from typing import Any, cast
 
 from fastapi import APIRouter, BackgroundTasks, Request
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import UploadFile
+from starlette.datastructures import FormData, UploadFile
 from starlette.responses import RedirectResponse, Response
+from starlette.status import HTTP_413_CONTENT_TOO_LARGE
+from starlette.types import Scope
 
 from screening import storage
 from screening.after_upload import carry_on_soon
+from screening.agent.state import CandidateState
 from screening.agent.wording import Wording
 from screening.db import session_scope
 from screening.photos import PhotoProblem, PhotoRefused, clean_photo, max_upload_bytes
 from screening.sending import Senders
-from screening.settings import CONFIG_DIR
+from screening.settings import CONFIG_DIR, Settings
 from screening.store import uploads as store
 from screening.upload_token import UPLOAD_PATH
-from screening.vocab import Country, DocumentKind, Language
+from screening.vocab import DocumentKind, Language
 from screening.web.context import Portal, get_portal
 from screening.web.csrf import csrf_token
 
@@ -67,6 +70,29 @@ def body_limit(portal: Portal, path: str) -> int | None:
     return max_upload_bytes(portal.settings) + portal.settings.max_request_body_bytes
 
 
+def refusal(portal: Portal, status_code: int, scope: Scope) -> Response | None:
+    """A page in the candidate's language for an upload stopped before it got to this module: too
+    much sent (413), or a form from an old session (403). None for any other address."""
+    path: str = scope["path"]
+    if not path.startswith(UPLOAD_PATH):
+        return None
+    token = path.removeprefix(UPLOAD_PATH).partition("/")[0]
+    request = Request(scope)
+    with session_scope(portal.engine) as session:
+        upload = store.open_upload(session, token, portal.settings, portal.clock)
+    if upload is None or upload.closed:
+        return _page(request, portal, token, upload, status_code=status_code)
+    key = "problem.too_big" if status_code == HTTP_413_CONTENT_TOO_LARGE else "problem.not_sent"
+    language, country = upload.state.language, upload.state.country
+    context = {
+        "language": language,
+        "t": _texts(upload.state),
+        "problem": _wording().text(key, language, country, max_mb=_max_mb(portal.settings)),
+        "back": UPLOAD_PATH + token,
+    }
+    return _render(request, portal, "upload_refused.html", context, status_code)
+
+
 @router.get(UPLOAD_PATH + "{token}", include_in_schema=False)
 def upload_page(request: Request, token: str) -> Response:
     portal = get_portal(request)
@@ -88,9 +114,10 @@ async def upload_photo(
         return _page(request, portal, token, upload)
     wanted = cast("DocumentKind", kind)  # it's in the list above
 
-    data = await _photo_bytes(request, max_upload_bytes(settings))
+    form = await request.form()
     try:
-        async with desk.photo_slots:
+        async with desk.photo_slots:  # read inside it too, so waiting photos stay on disk
+            data = await _photo_bytes(form, max_upload_bytes(settings))
             jpeg = await run_in_threadpool(clean_photo, data, settings)
     except PhotoRefused as refused:
         return _page(request, portal, token, upload, problem=(kind, refused.problem))
@@ -121,9 +148,8 @@ async def upload_photo(
                             background=background)  # fmt: skip
 
 
-async def _photo_bytes(request: Request, limit: int) -> bytes:
+async def _photo_bytes(form: FormData, limit: int) -> bytes:
     """The photo from whichever button they used. The other one sends an empty file."""
-    form = await request.form()
     for file in form.getlist("photo"):
         if isinstance(file, UploadFile) and file.size:
             return await file.read(limit + 1)  # one over is enough to see it's too big
@@ -136,17 +162,28 @@ def _page(
     token: str,
     upload: store.OpenUpload | None,
     problem: tuple[str, PhotoProblem] | None = None,
+    status_code: int | None = None,
 ) -> Response:
     settings = portal.settings
+    w = _wording()
     whatsapp = settings.twilio_whatsapp_from.removeprefix("whatsapp:+")
     context: dict[str, Any] = {"whatsapp_url": f"https://wa.me/{whatsapp}"}
     if upload is None:
         # We don't know who this is, so it's in both languages.
-        context |= {"languages": [("es", _texts("es", "ES")), ("en", _texts("en", "ES"))]}
-        return _render(request, portal, "upload_not_valid.html", context, status_code=404)
+        both: tuple[Language, ...] = ("es", "en")
+        context["languages"] = [
+            (
+                language,
+                {name: w.text(f"not_valid.{name}", language, "ES") for name in ("title", "text")},
+            )
+            for language in both
+        ]
+        return _render(request, portal, "upload_not_valid.html", context, status_code or 404)
     language, country = upload.state.language, upload.state.country
-    w = _wording()
-    max_mb = f"{settings.upload_max_mb:g}"
+    context |= {"language": language, "t": _texts(upload.state)}
+    if upload.closed:
+        return _render(request, portal, "upload_done.html", context, status_code or 200)
+    max_mb = _max_mb(settings)
     slots = [
         {
             "kind": kind,
@@ -161,8 +198,6 @@ def _page(
     ]
     done = sum(1 for slot in slots if slot["received"])
     context |= {
-        "language": language,
-        "t": _texts(language, country),
         "slots": slots,
         "progress": w.text("progress", language, country, done=done, total=len(slots)),
         "action": UPLOAD_PATH + token,
@@ -171,8 +206,7 @@ def _page(
         "too_big": w.text("problem.too_big", language, country, max_mb=max_mb),
         "csrf_token": csrf_token(request),
     }
-    template = "upload_done.html" if upload.closed else "upload.html"
-    return _render(request, portal, template, context, status_code=422 if problem else 200)
+    return _render(request, portal, "upload.html", context, status_code=422 if problem else 200)
 
 
 def _render(
@@ -188,10 +222,19 @@ def _wording() -> Wording:
 
 
 _PAGE_TEXTS = ("title", "intro", "tips", "privacy", "take_photo", "choose_photo", "send", "sending",
-               "received", "replace_photo", "done.title", "done.text", "done.back",
-               "not_valid.title", "not_valid.text")  # fmt: skip
+               "received", "replace_photo", "back", "done.title", "done.text",
+               "done.back")  # fmt: skip
 
 
-def _texts(language: Language, country: Country) -> dict[str, str]:
+def _texts(state: CandidateState) -> dict[str, str]:
     w = _wording()
-    return {key.replace(".", "_"): w.text(key, language, country) for key in _PAGE_TEXTS}
+    texts = {
+        key.replace(".", "_"): w.text(key, state.language, state.country) for key in _PAGE_TEXTS
+    }
+    if state.progress.opted_out:  # they won't hear from us, so the page doesn't say they will
+        texts["done_text"] = w.text("done.text_stopped", state.language, state.country)
+    return texts
+
+
+def _max_mb(settings: Settings) -> str:
+    return f"{settings.upload_max_mb:g}"

@@ -30,14 +30,19 @@ def _path(settings: Settings, name: str) -> Path:
 
 
 def save_photo(settings: Settings, jpeg: bytes) -> str:
-    """Write a new file, readable only by the app's own user, and return its name."""
+    """Write a new file, readable only by the app's own user, and return its name. A write that
+    fails half way, such as on a full disk, leaves nothing behind."""
     folder = _folder(settings)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     name = f"{secrets.token_hex(_NAME_BYTES)}.jpg"
     # O_EXCL: never overwrites a file, and never follows a link someone left in its place.
     descriptor = os.open(_path(settings, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "wb") as file:
-        file.write(jpeg)
+    try:
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(jpeg)
+    except Exception:
+        delete_photo(settings, name)
+        raise
     return name
 
 

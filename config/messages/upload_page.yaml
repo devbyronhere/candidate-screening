@@ -8,7 +8,7 @@ intro:
   es: "Último paso antes de tu llamada con un reclutador."
   en: "The last step before your call with a recruiter."
 progress:
-  es: "{done} de {total} listo"
+  es: "{done} de {total} listos"
   en: "{done} of {total} done"
 tips:
   es: "Haz la foto con buena luz, sin reflejos, y que se lea todo."
@@ -42,6 +42,19 @@ problem.too_big:
   es: "Esa foto pesa demasiado. El máximo son {max_mb} MB. Prueba a hacer una nueva."
   es-MX: "Esa foto pesa demasiado. El máximo son {max_mb} MB. Intenta tomar una nueva."
   en: "That photo is too big. The limit is {max_mb} MB. Try taking a new one."
+problem.too_many_pixels:
+  es: "Esa foto tiene demasiada resolución. Haz una nueva con la cámara del móvil."
+  es-MX: "Esa foto tiene demasiada resolución. Toma una nueva con la cámara del celular."
+  en: "That photo's resolution is too high. Take a new one with your phone's camera."
+# The form came from an old session, so nothing was saved.
+problem.not_sent:
+  es: "Esa foto no se ha guardado. Vuelve a la página y prueba otra vez."
+  es-MX: "Esa foto no se guardó. Regresa a la página e intenta otra vez."
+  en: "That photo wasn't saved. Go back to the page and try again."
+back:
+  es: "Volver a la página"
+  es-MX: "Regresar a la página"
+  en: "Back to the page"
 problem.not_a_photo:
   es: "No hemos podido abrir ese archivo. Tiene que ser una foto (JPG o PNG)."
   es-MX: "No pudimos abrir ese archivo. Tiene que ser una foto (JPG o PNG)."
@@ -55,8 +68,12 @@ done.title:
   es: "¡Listo!"
   en: "All done!"
 done.text:
-  es: "Ya tenemos todo. Vuelve a WhatsApp: te escribimos por ahí para acordar tu llamada."
-  en: "We have everything. Go back to WhatsApp: we'll message you there to arrange your call."
+  es: "Ya tenemos todo. Vuelve a WhatsApp: seguimos por ahí."
+  en: "We have everything. Go back to WhatsApp: we'll carry on there."
+# For someone who said STOP: nothing here may say we'll write.
+done.text_stopped:
+  es: "Ya tenemos todo, gracias. Nos pediste que no te escribamos, así que no te enviaremos más mensajes."
+  en: "We have everything, thank you. You asked us not to message you, so we won't."
 done.back:
   es: "Volver a WhatsApp"
   en: "Back to WhatsApp"
@@ -65,8 +82,8 @@ not_valid.title:
   es: "Este enlace ya no funciona"
   en: "This link no longer works"
 not_valid.text:
-  es: "Escríbenos por WhatsApp y te mandamos uno nuevo."
-  en: "Message us on WhatsApp and we'll send you a new one."
+  es: "Si aún te falta enviar una foto, escríbenos por WhatsApp y te mandamos uno nuevo."
+  en: "If you still have a photo to send, message us on WhatsApp and we'll give you a new one."
 
 documents:
   licence: {es: "Carnet de conducir", es-MX: "Licencia de manejo", en: "Driving licence"}

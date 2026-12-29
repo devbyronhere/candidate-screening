@@ -1,11 +1,11 @@
 {% extends "upload_base.html" %}
-{% block title %}{{ languages[0][1].not_valid_title }}{% endblock %}
+{% block title %}{{ languages[0][1].title }}{% endblock %}
 {% block content %}
 <div class="finished">
   {% for code, t in languages %}
   <div lang="{{ code }}">
-    <h1>{{ t.not_valid_title }}</h1>
-    <p>{{ t.not_valid_text }}</p>
+    <h1>{{ t.title }}</h1>
+    <p>{{ t.text }}</p>
   </div>
   {% endfor %}
   <a class="button" href="{{ whatsapp_url }}">WhatsApp</a>

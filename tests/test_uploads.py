@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import stat
 import struct
@@ -243,11 +244,14 @@ def test_someone_who_said_stop_gets_no_message(engine, upload_settings, clock, s
     assert send(phone, path, photo()).status_code == 303
     assert senders.text.sent == []
     assert candidate(engine).status == "verified"
+    done = phone.get(path).text
+    assert "no te enviaremos más mensajes" in done
+    assert "seguimos por ahí" not in done
 
 
 def test_two_documents_are_saved_one_at_a_time(engine, upload_settings, clock, phone):
     path = qualified(engine, upload_settings, clock, right_to_work_basis="permit")
-    assert "0 de 2" in phone.get(path).text
+    assert "0 de 2 listos" in phone.get(path).text
     send(phone, path, photo())
     page = phone.get(path).text
     assert "1 de 2" in page
@@ -334,6 +338,92 @@ def test_a_finished_link_takes_nothing_more(engine, upload_settings, clock, phon
     assert stored_files(upload_settings) == files
     with Session(engine) as session:
         assert len(session.exec(select(DueItem).where(DueItem.kind == "uploads_done")).all()) == 1
+
+
+def test_sending_the_link_again_does_not_reopen_one_that_was_just_finished(
+    engine, upload_settings, clock, phone
+):
+    """A turn picks the link, the last photo arrives while the model thinks, then the turn sends."""
+    path = qualified(engine, upload_settings, clock)
+    with session_scope(engine) as session:
+        picked = uploads.link_for(session, 1, upload_settings, clock)
+    assert picked is not None
+    send(phone, path, photo())
+    clock.advance(timedelta(minutes=1))
+    with session_scope(engine) as session:
+        uploads.keep_link(session, picked, upload_settings, clock)
+    with Session(engine) as session:
+        link = session.exec(select(UploadLink)).one()
+    assert link.completed_at == T0
+    assert link.expires_at == clock.now() + timedelta(days=upload_settings.upload_link_valid_days)
+    assert "¡Listo!" in phone.get(path).text
+
+
+def test_the_days_start_again_each_time_the_link_is_sent(engine, upload_settings, clock, senders):
+    """The 72 hour reminder sends a link that then lives its full time from there."""
+    from screening.agent.nudges import plan_nudges
+    from screening.store import due
+
+    path = qualified(engine, upload_settings, clock)
+    with session_scope(engine) as session:
+        state = store.load_state(session, 1)
+        due.replace_nudges(session, 1, plan_nudges(state, T0, upload_settings), T0)
+    clock.advance(timedelta(hours=72))
+    asyncio.run(run_tick(engine, upload_settings, clock, senders))
+    clock.advance(timedelta(days=upload_settings.upload_link_valid_days, seconds=-1))
+    app = create_app(upload_settings, engine, clock, session_secret=SECRET)
+    with portal_client(app) as browser:
+        assert browser.get(path).status_code == 200
+
+
+@pytest.mark.parametrize("broken", ["the link closed meanwhile", "the database failed"])
+def test_a_photo_we_could_not_record_is_not_kept(
+    engine, upload_settings, clock, app, monkeypatch, broken
+):
+    path = qualified(engine, upload_settings, clock)
+
+    def while_opening(data: bytes, settings: Settings) -> bytes:
+        clean = clean_photo(data, settings)
+        if broken == "the link closed meanwhile":
+            clock.advance(timedelta(days=settings.upload_link_valid_days))
+        else:
+            monkeypatch.setattr(uploads, "add_document", fail)
+        return clean
+
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("screening.web.uploads.clean_photo", while_opening)
+    with TestClient(app, base_url="https://testserver", raise_server_exceptions=False) as browser:
+        send(browser, path, photo())
+    assert stored_files(upload_settings) == []
+    with Session(engine) as session:
+        assert session.exec(select(Document)).all() == []
+
+
+def test_a_photo_that_only_half_reached_the_disk_is_deleted(upload_settings, monkeypatch):
+    real = os.fdopen
+
+    def half(descriptor: int, mode: str):
+        file = real(descriptor, mode)
+
+        class Full:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                file.close()
+
+            def write(self, data: bytes) -> None:
+                file.write(data[:10])
+                raise OSError("no space left on device")
+
+        return Full()
+
+    monkeypatch.setattr(storage.os, "fdopen", half)
+    with pytest.raises(OSError, match="no space"):
+        storage.save_photo(upload_settings, photo())
+    assert stored_files(upload_settings) == []
 
 
 def test_a_link_can_stay_open_for_a_better_photo(engine, upload_settings, clock, senders):
@@ -432,10 +522,61 @@ def test_a_picture_that_unpacks_into_gigabytes_is_never_opened(upload_settings):
     assert len(bomb) < 5000
     with pytest.raises(PhotoRefused) as refused:
         clean_photo(bomb, upload_settings)
-    assert refused.value.problem == "too_big"
+    assert refused.value.problem == "too_many_pixels"
     small = upload_settings.model_copy(update={"upload_max_megapixels": 0.2})
-    with pytest.raises(PhotoRefused, match="too_big"):
+    with pytest.raises(PhotoRefused, match="too_many_pixels"):
         clean_photo(photo((640, 400)), small)
+
+
+def flat(size: tuple[int, int], form: str = "JPEG", **save) -> bytes:
+    """One colour, so a huge picture is a small file and quick to make."""
+    out = BytesIO()
+    Image.new("RGB", size, "grey").save(out, form, **save)
+    return out.getvalue()
+
+
+def one_colour_per_scan(size: tuple[int, int]) -> bytes:
+    """A plain JPEG that says its picture comes in several scans, which makes the decoder keep
+    all of it in memory just like a progressive one."""
+    data = bytearray(flat(size))
+    data[data.index(b"\xff\xda") + 4] = 1
+    return bytes(data)
+
+
+def test_a_picture_that_has_to_be_opened_whole_may_have_fewer_pixels(upload_settings):
+    """A plain JPEG is opened at a reduced size. A PNG or a progressive JPEG isn't, so a 200 KB
+    one could take 700 MB of memory."""
+    most = upload_settings.upload_max_megapixels_whole
+    side = int((most * 1_000_000) ** 0.5) + 1
+    for data in (
+        flat((side, side), "PNG"),
+        flat((side, side), progressive=True),
+        one_colour_per_scan((side, side)),
+    ):
+        assert len(data) < 1_000_000
+        with pytest.raises(PhotoRefused, match="too_many_pixels"):
+            clean_photo(data, upload_settings)
+    assert clean_photo(flat((side - 100, side - 100), "PNG"), upload_settings)
+    assert clean_photo(flat((side - 100, side - 100), progressive=True), upload_settings)
+
+
+@pytest.mark.parametrize(
+    "size", [(4032, 3024), (4656, 3492), (5712, 4284), (8064, 6048), (7071, 7071), (12000, 3000)]
+)
+def test_a_normal_phone_photo_up_to_50_megapixels_works(upload_settings, size):
+    exif = Image.Exif()
+    exif[0x0112] = 6  # held upright
+    with Image.open(BytesIO(clean_photo(flat(size, exif=exif), upload_settings))) as image:
+        assert max(image.size) <= upload_settings.upload_photo_max_side_px
+        assert image.width <= image.height
+
+
+def test_too_many_pixels_is_not_called_too_many_megabytes(engine, upload_settings, clock, phone):
+    path = qualified(engine, upload_settings, clock)
+    answer = send(phone, path, png_bomb())
+    assert answer.status_code == 422
+    assert "resolución" in answer.text
+    assert 'role="alert">Esa foto pesa' not in answer.text
 
 
 def test_a_png_with_a_packed_text_bomb_is_refused(upload_settings):
@@ -471,7 +612,34 @@ def test_only_a_working_link_may_send_a_big_file(engine, upload_settings, clock,
     for closed in (UPLOAD_PATH + "A" * 43 + "/licence", "/login", "/logout", "/twilio/whatsapp"):
         assert phone.post(closed, content=big).status_code == 413
     send(phone, path, photo())
-    assert phone.post(f"{path}/licence", content=big).status_code == 413  # finished
+    finished = phone.post(f"{path}/licence", content=big)
+    assert finished.status_code == 413
+    assert "¡Listo!" in finished.text
+
+
+def test_a_refused_upload_is_explained_on_a_page_in_their_language(
+    engine, upload_settings, clock, phone
+):
+    """The two checks that answer before the page does: too much sent, and an old form."""
+    path = qualified(engine, upload_settings, clock)
+    huge = b"\xff" * int(upload_settings.upload_max_mb * 1024 * 1024 * 2)
+    too_big = send(phone, path, huge)
+    assert too_big.status_code == 413
+    assert "El máximo son 10 MB" in too_big.text
+    old_form = phone.post(f"{path}/licence", data={"csrf_token": "x"},
+                          files={"photo": ("a.jpg", photo(), "image/jpeg")})  # fmt: skip
+    assert old_form.status_code == 403
+    for page in (too_big, old_form):
+        assert f'href="{path}"' in page.text  # back to the form
+        assert 'lang="es"' in page.text
+        assert "Request too large" not in page.text
+        assert "CSRF" not in page.text
+        assert page.headers["cache-control"] == "no-store"
+    # The link ran out while the page was open.
+    clock.advance(timedelta(days=upload_settings.upload_link_valid_days))
+    expired = phone.post(f"{path}/licence", content=huge)
+    assert expired.status_code == 413
+    assert "Este enlace ya no funciona" in expired.text
 
 
 # --- What is kept -------------------------------------------------------------------------------

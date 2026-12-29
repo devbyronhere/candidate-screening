@@ -58,9 +58,13 @@ def link_url(link: UploadLink, settings: Settings) -> str:
 
 
 def keep_link(session: Session, link: UploadLink, settings: Settings, clock: Clock) -> None:
-    """Store the link just before it's sent. Its days count from the last time we sent it."""
-    link.expires_at = clock.now() + timedelta(days=settings.upload_link_valid_days)
-    session.merge(link)
+    """Store the link just before it's sent. Its days count from the last time we sent it.
+
+    ``link`` was read before the model wrote the reply, so only the days are changed on the row as
+    it is now: the last photo may have closed it meanwhile."""
+    current = link if link.id is None else session.get_one(UploadLink, link.id)
+    current.expires_at = clock.now() + timedelta(days=settings.upload_link_valid_days)
+    session.add(current)
 
 
 @dataclass(frozen=True)

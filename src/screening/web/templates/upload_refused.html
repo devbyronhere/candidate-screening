@@ -1,0 +1,7 @@
+{% extends "upload_base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block content %}
+<h1>{{ t.title }}</h1>
+<p class="problem" role="alert">{{ problem }}</p>
+<a class="button" href="{{ back }}">{{ t.back }}</a>
+{% endblock %}

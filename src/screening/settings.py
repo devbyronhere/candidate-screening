@@ -250,6 +250,7 @@ class Settings(_Frozen):
     upload_max_mb: float = Field(gt=0)
     upload_allowed_types: tuple[Literal["JPEG", "PNG"], ...] = Field(min_length=1)
     upload_max_megapixels: float = Field(gt=0)
+    upload_max_megapixels_whole: float = Field(gt=0)
     upload_photo_max_side_px: int = Field(gt=0)
     upload_jpeg_quality: int = Field(ge=1, le=95)
     upload_max_parallel: int = Field(gt=0)

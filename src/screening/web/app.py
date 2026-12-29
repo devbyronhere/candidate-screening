@@ -142,7 +142,8 @@ def create_app(
         return render(request, portal, "error.html", context, status_code=exc.status_code)
 
     # add_middleware wraps what is already there, so the last one added runs first.
-    app.add_middleware(CSRFMiddleware, exempt_prefixes=(WEBHOOK_PATH,))
+    refusal = partial(uploads.refusal, app.state.portal)
+    app.add_middleware(CSRFMiddleware, exempt_prefixes=(WEBHOOK_PATH,), refusal=refusal)
     app.add_middleware(LoginRequiredMiddleware, authenticator=authenticator, sessions=sessions)
     app.add_middleware(
         SessionMiddleware,
@@ -156,6 +157,7 @@ def create_app(
         BodyLimitMiddleware,
         max_bytes=settings.max_request_body_bytes,
         larger=partial(uploads.body_limit, app.state.portal),
+        refusal=refusal,
     )
     app.add_middleware(
         SecurityHeadersMiddleware,

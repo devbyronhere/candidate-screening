@@ -35,12 +35,17 @@ upload_max_mb:
 
 upload_allowed_types:
   value: [JPEG, PNG]
-  reason: What the file really is, not what its name says. Every photo is re-encoded, which HEIC and PDF would need another library for; an iPhone turns HEIC into JPEG by itself when a page asks for JPEG.
+  reason: What the file really is, not what its name says. Every photo is re-encoded, which HEIC and PDF would need another library for; we assume an iPhone turns HEIC into JPEG by itself when a page asks for JPEG (docs/assumptions.md).
   decision: docs/decisions/document-upload-storage.md
 
 upload_max_megapixels:
   value: 50
   reason: A small file can unpack into a huge picture and fill the memory, so its size is checked before it's opened. The biggest iPhone photo is 48 megapixels.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_megapixels_whole:
+  value: 16
+  reason: The lower limit for a picture that can't be shrunk while it's opened (a PNG or a progressive JPEG). At 50 megapixels one took 670 MB of memory; at 16 it takes 215 at most (measured 29 Dec).
   decision: docs/decisions/document-upload-storage.md
 
 upload_photo_max_side_px:
@@ -54,8 +59,8 @@ upload_jpeg_quality:
   decision: docs/decisions/document-upload-storage.md
 
 upload_max_parallel:
-  value: 2
-  reason: Opening a large photo takes up to 150 MB of memory, so only this many are opened at once and the rest wait.
+  value: 1
+  reason: Opening a photo takes about 95 MB of memory for a phone's own and 215 MB for the worst file let through (measured 29 Dec), so they're opened one at a time and the rest wait, well under a second each.
   decision: docs/decisions/document-upload-storage.md
 
 upload_link_valid_days:
