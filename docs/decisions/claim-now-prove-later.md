@@ -3,7 +3,7 @@ title: Claim now, prove later
 status: agreed
 date: 2026-12-26
 basis: Judgment
-backed_by: [../investigations/document-upload-drop-off.md, ../investigations/whatsapp-id-document-policy.md]
+backed_by: [../investigations/document-upload-drop-off.md, ../investigations/whatsapp-id-document-policy.md, ../investigations/document-check-confidence.md, ../investigations/vehicle-and-licence-rules.md]
 settings: none
 ---
 # Claim now, prove later

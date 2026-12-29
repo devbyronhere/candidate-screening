@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar]
+settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 
@@ -26,7 +26,7 @@ Status: agreed by Byron on 28 Dec 2026, as pytest scenarios now with Langfuse pl
 - Keep the scenarios and their exact checks as they are; Langfuse adds reports, not the checks.
 - Send each eval run's scorecard to Langfuse as scores on a dataset run, so prompt versions compare side by side.
 - In the pilot, trace live turns with content capture off (reason codes and timings only, as in our own `turn_trace`), and score a sample with the naturalness judge.
-- Decide then whether it replaces or joins the error tracker ([ideas](../ideas.md), pilot rows).
+- Decide then whether it replaces or joins the error tracker ([roadmap](../roadmap.md), production ready).
 
 The what of the evals (three layers, our own expected answers, Claude as baseline) is already agreed in [evals with Claude as the baseline](evals-with-claude-as-baseline.md). This decision covers only how they run.
 
@@ -46,6 +46,21 @@ The what of the evals (three layers, our own expected answers, Claude as baselin
 - Model calls can be recorded once and replayed, so CI runs without an API key.
 - Passing runs export sample conversations to `samples/`.
 - Scenarios move time with the same [test clock](sender-interface-and-simulated-templates.md) as the demo: a step like `advance: 25h` or `advance: next_event`, then checks on what was sent and through which sender. Scenarios cover the in-window nudge (real sender), the window closing (simulated template), a reply reopening the window, and a jump during a live turn not cutting it short.
+
+## What a pass is allowed to mean
+**Agreed 29 Dec 2026** (Byron is reviewing it on the decisions review page and may change it): recorded answers are never edited by hand, and hand-written ones are labelled.
+
+- **Cassettes:** a changed prompt or scenario means recording again. Editing a recorded answer would make the eval test our guess about the model, not the model.
+- **Hand-written cassettes** are fine for testing the harness or a rule before a recording exists. The scorecard says `(hand-written cassette)`, so nobody reads it as a model result.
+- **A floor on coverage:** the suite fails if fewer than `eval_min_replayed_runs` runs have a cassette. Otherwise the replay suite could skip everything and still be green.
+- **Every message is checked,** not only the turns a file mentions: length, one question, emoji, AI notice, country wording, ID boundary, internals, unfilled placeholders, language. The language check reads the words sent, not the language the agent stored.
+- **What it asks is read from the words** (29 Dec, default taken, Byron to review). The agent saying it asked about the licence isn't enough: the message needs one of that step's words. Of 125 recorded runs replayed with nonsense in place of the model's mid-chat replies, 55 passed before and 1 does now.
+- **Pre-written replies are counted** (29 Dec, default taken, Byron to review). They're on the scorecard line, and a live or recorded run with more than `eval_max_fallback_replies` (1) fails. With every reply call failing, 111 of the 125 used to pass on the pre-written wording alone, and 1 does now (it's a single turn).
+- **A script out of step is a failed check, not a crash.** If there's no button to tap, the run stops there and the turns so far are still scored.
+- **One question means one, plus what the design allows:** "If so, when?" or "Yes or No?" straight after it. A question asked twice still fails.
+- **Gaps are named.** The scorecard line ends with what wasn't checked.
+- **Model faults** (`llm_faults`) are injected below our own retry and fallback code, so a run goes through the real ladder.
+- **How we got here:** the only cassette was written by hand and its pass looked like a model result. The code review flagged it, so the rule and the label came in together. Since the final round on 29 Dec, every committed cassette is a real recording ([scorecard](../eval-scorecard.md)).
 
 ## Risks
 - Model misreads fields: wording variants in scenarios catch it early. See [risks](../risks.md).

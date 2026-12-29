@@ -6,7 +6,7 @@ uses SQLAlchemy's JSON type, every table has a real primary key, and Alembic own
 
 The candidate's full ``CandidateState`` is stored as JSON and is the agent's source of truth.
 The columns beside it are copies kept for the portal's lists and filters, written on every save.
-Only ``screening.store`` imports this module.
+Only ``screening.store`` queries these tables; other code gets rows from it.
 """
 
 from __future__ import annotations
@@ -47,6 +47,10 @@ def _json(*, nullable: bool = False) -> Any:
     return Field(sa_column=sa.Column(sa.JSON(), nullable=nullable))
 
 
+# Longer than the name itself, since folding can add letters ("ß" becomes "ss").
+NAME_SEARCH_MAX_LENGTH = 240
+
+
 class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     phone: str = Field(max_length=32, unique=True)  # the WhatsApp address we reply to
@@ -58,6 +62,9 @@ class Candidate(SQLModel, table=True):
     ready_by: date | None = Field(default=None)
     keep_me: str | None = Field(default=None, max_length=3)
     full_name: str | None = Field(default=None, max_length=120)
+    # The name in lower case without accents, for the portal's search: SQLite and Postgres both
+    # treat "Álvaro" and "alvaro" as different words. Written on every save.
+    full_name_search: str | None = Field(default=None, max_length=NAME_SEARCH_MAX_LENGTH)
     postcode: str | None = Field(default=None, max_length=10)
     vehicle_type: str | None = Field(default=None, max_length=16)
     last_step: str | None = Field(default=None, max_length=48)
@@ -77,12 +84,21 @@ class Message(SQLModel, table=True):
     direction: str = Field(max_length=8)  # "in" or "out"
     body: str = Field(sa_column=sa.Column(sa.Text(), nullable=False))
     button_id: str | None = Field(default=None, max_length=BUTTON_ID_MAX_LENGTH)
-    # A shared location pin, so a turn can run again from the stored message alone.
+    # What came with it: "pin", "voice", "document" or "other". Kept when the pin itself is gone.
+    attachment: str | None = Field(default=None, max_length=16)
+    # A shared location pin, so a turn can run again from the stored message alone. Cleared once
+    # the turn has turned it into a postcode: we don't keep where people are.
     latitude: float | None = Field(default=None)
     longitude: float | None = Field(default=None)
     # How many photos or voice notes came with it. Never their links or contents: anything sent
     # in chat could be an ID photo (docs/decisions/whatsapp-boundary.md).
     media_count: int = Field(default=0)
+    # When Twilio's copy of them was deleted. Empty means it's still there, and the catch-up loop
+    # tries again.
+    media_deleted_at: datetime | None = _time(nullable=True)
+    # Only for a message the catch-up job found late: when it was sent. Its id is newer than it
+    # should be, so this is what says which question it could be answering.
+    sent_at: datetime | None = _time(nullable=True)
     # Unique, so a retried Twilio webhook is stored once
     # (docs/decisions/twilio-webhook-ack-then-reply.md).
     twilio_sid: str | None = Field(default=None, max_length=64, unique=True)

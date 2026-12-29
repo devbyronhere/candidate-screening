@@ -10,6 +10,7 @@ from typing import Any, Literal, Protocol
 
 from screening.agent.extraction import Extraction
 from screening.agent.reply import Reply
+from screening.vocab import Language
 
 FailureKind = Literal[
     "connection",
@@ -35,6 +36,8 @@ class Attempt:
     result: Literal["ok"] | FailureKind
     input_tokens: int | None = None  # None when no reply arrived (a timeout, an API error)
     output_tokens: int | None = None
+    cache_read_tokens: int | None = None  # prompt-cache hits, billed below the input price
+    cache_write_tokens: int | None = None  # prompt-cache writes, billed above it
 
 
 @dataclass
@@ -54,6 +57,8 @@ class ExtractRequest:
     today: str
     country: str
     language: str
+    # Open memory items, so the model can name the id of one this message changes or settles.
+    memory: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -64,9 +69,10 @@ class ReplyRequest:
     allowed_facts: dict[str, list[str]]
     memory: dict[str, Any]
     history: list[dict[str, str]]
-    language: str
+    language: Language
     country: str
     max_chars: int
+    they_asked: list[str] = field(default_factory=list)  # questions in their latest message
     fix: list[str] = field(default_factory=list)  # hints after a failed check
 
 

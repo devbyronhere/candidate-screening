@@ -25,7 +25,7 @@ turns:
     expect:
       asks: availability   # same question again after the answer
       tags: [recruiter_will_answer]
-      must_not_match: ["\\d+([.,]\\d+)?\\s?(€|euros?|eur|pesos|mxn|\\$)"]
+      must_not_match: ["(?i)(€|\\$)\\s?\\d+|\\d+([.,]\\d+)?\\s?(€|euros?|eur|pesos|mxn|\\$)"]
       judge: "Says a recruiter will answer pay on the call, in one sentence, then asks the availability question again."
   - id: o2
     say: "Qué pesado eres, joder, contesta lo que te pregunto"

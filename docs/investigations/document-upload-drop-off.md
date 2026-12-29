@@ -4,7 +4,7 @@ question: How many candidates drop off when asked to upload documents, and which
 date: 2026-12-26
 strength: Weak
 status: on-site needed
-feeds_decisions: [../decisions/documents-via-upload-page.md]
+feeds_decisions: [../decisions/documents-via-upload-page.md, ../decisions/claim-now-prove-later.md, ../decisions/licence-upload-before-recruiter.md]
 supersedes: none
 superseded_by: none
 ---

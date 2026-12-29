@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from functools import cache
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ import yaml
 
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.settings import CONFIG_DIR
+from screening.settings import CONFIG_DIR, Settings
 from screening.vocab import WEEKDAYS, Country, Language
 
 FALLBACKS_PATH = CONFIG_DIR / "messages" / "fallbacks.yaml"
@@ -63,19 +64,41 @@ class Wording:
         return self.label("options", option_id, language, country)
 
 
-def format_date(value: date, language: Language) -> str:
-    month = _MONTHS[language][value.month - 1]
-    return f"{value.day} de {month}" if language == "es" else f"{value.day} {month}"
+def format_date(value: date, language: Language, today: date | None = None) -> str:
+    """With its year when that isn't this year: someone who turns 18 in March 2028 shouldn't read
+    "1 March" and come back in seven weeks."""
+    of = " de " if language == "es" else " "
+    text = f"{value.day}{of}{_MONTHS[language][value.month - 1]}"
+    return f"{text}{of}{value.year}" if today and value.year != today.year else text
+
+
+def format_experience(years: float, language: Language, country: Country) -> str:
+    """ "6 meses" rather than "0.5 años", and never more than one decimal."""
+
+    def unit(name: str) -> str:
+        return Wording.default().label("readback", name, language, country)
+
+    if 0 < years < 1:
+        months = max(1, round(years * 12))
+        return f"{months} {unit('month' if months == 1 else 'months')}"
+    shown = f"{round(years, 1):g}"
+    return f"{shown} {unit('year' if shown == '1' else 'years')}"
 
 
 def format_grid(grid: dict[str, list[str]], language: Language, country: Country) -> str:
+    """The days and shifts in words. Three or more days in a row with the same shifts are said as
+    a range ("lunes a viernes comida y cena"): a full week is too long for a message otherwise."""
     w = Wording.default()
-    joiner = " y " if language == "es" else " and "
+    joiner = f" {w.label('joiners', 'and', language, country)} "
     parts = []
-    for day in WEEKDAYS:
-        if day in grid:
-            slots = joiner.join(w.label("slots", s, language, country) for s in grid[day])
-            parts.append(f"{w.label('days', day, language, country)} {slots}")
+    for slots, run in groupby(WEEKDAYS, key=grid.get):
+        if slots is None:
+            continue
+        names = [w.label("days", day, language, country) for day in run]
+        if len(names) >= 3:
+            names = [f"{names[0]} {w.label('joiners', 'to', language, country)} {names[-1]}"]
+        shifts = joiner.join(w.label("slots", s, language, country) for s in slots)
+        parts += [f"{name} {shifts}" for name in names]
     return ", ".join(parts)
 
 
@@ -83,36 +106,42 @@ def format_store_list(stores: list[dict[str, Any]]) -> str:
     return "\n".join(f"{i}. {s['name']} ({s['km']:g} km)" for i, s in enumerate(stores, 1))
 
 
-def format_readback(facts: dict[str, Any], state: CandidateState) -> str:
+def format_readback(facts: dict[str, Any], state: CandidateState, today: date | None = None) -> str:
     """The read-back as short lines, built from stored values only."""
     w = Wording.default()
     lang, country = state.language, state.country
-    es = lang == "es"
+
+    def label(item: str) -> str:
+        return w.label("readback", item, lang, country)
+
     lines = [f"• {facts['full_name']}" if facts.get("full_name") else None]
     if facts.get("postcode"):
-        lines.append(f"• {'CP' if es else 'Postcode'} {facts['postcode']}")
+        lines.append(f"• {label('postcode')} {facts['postcode']}")
     if facts.get("stores"):
         lines.append(f"• {', '.join(facts['stores'])}")
     vehicle = facts.get("vehicle")
     if vehicle == "store_vehicle":
-        lines.append("• " + ("Vehículo de la tienda" if es else "Store vehicle"))
+        lines.append(f"• {label('store_vehicle')}")
     elif vehicle:
-        licence = f", {facts['licence_class']}" if facts.get("licence_class") else ""
+        held = facts.get("licence_class")
+        licence = f", {w.option(held, lang, country)}" if held else ""
         lines.append(f"• {w.option(vehicle, lang, country)}{licence}")
     if facts.get("availability"):
         avail = w.option(facts["availability"], lang, country)
         sched = facts.get("preferred_schedule")
-        lines.append(f"• {avail}" + (f", {w.option(sched, lang, country)}" if sched else ""))
+        hours = label(sched) if sched == "flexible" else sched and w.option(sched, lang, country)
+        lines.append(f"• {avail}" + (f", {hours}" if hours else ""))
     if facts.get("shift_grid"):
         lines.append(f"• {format_grid(facts['shift_grid'], lang, country)}")
     if facts.get("start_date"):
-        start = format_date(date.fromisoformat(facts["start_date"]), lang)
-        lines.append(f"• {'Empiezas' if es else 'Start'}: {start}")
+        start = format_date(date.fromisoformat(facts["start_date"]), lang, today)
+        lines.append(f"• {label('start')}: {start}")
     years = facts.get("experience_years")
     if years is not None:
-        apps = ", ".join(facts.get("experience_platforms") or [])
-        exp = f"{years:g} {'años' if es else 'years'}" + (f" ({apps})" if apps else "")
-        lines.append(f"• {'Experiencia' if es else 'Experience'}: {exp}")
+        platforms = facts.get("experience_platforms") or []
+        apps = ", ".join(w.label("platforms", p, lang, country) for p in platforms)
+        exp = format_experience(years, lang, country) + (f" ({apps})" if apps else "")
+        lines.append(f"• {label('experience')}: {exp}")
     return "\n".join(line for line in lines if line)
 
 
@@ -120,13 +149,28 @@ def first_name(state: CandidateState) -> str:
     return state.memory.preferred_name or (state.fields.full_name or "").split(" ")[0]
 
 
-def nudge_text(key: str, state: CandidateState) -> str:
-    """A nudge or template, pre-written so it can never invent anything. ``key`` is
-    ``nudge.<rule id>`` or ``template.<template name>``."""
+def _name_part(state: CandidateState) -> str:
+    """The name as the templates take it: ", Lucía", or nothing when we don't have one."""
     name = first_name(state)
-    return Wording.default().text(
-        key, state.language, state.country, name=f", {name}" if name else ""
-    )
+    return f", {name}" if name else ""
+
+
+def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> str:
+    """A nudge or template, pre-written so it can never invent anything. ``key`` is
+    ``nudge.<rule id>`` or ``template.<template name>``. ``pending`` is the question they left
+    unanswered, for a nudge that asks it again; without it, that nudge's open version goes."""
+    w = Wording.default()
+    values = {"name": _name_part(state)}
+    if pending is not None:
+        values["question"] = question_text(pending, state)
+    elif w.has(f"{key}.open"):
+        key = f"{key}.open"
+    return w.text(key, state.language, state.country, **values)
+
+
+def safe_text(state: CandidateState) -> str:
+    """What goes out instead of a message that still has an unfilled placeholder in it."""
+    return Wording.default().text("send_guard", state.language, state.country)
 
 
 def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
@@ -134,10 +178,11 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     w = Wording.default()
     lang, country = state.language, state.country
     f = step.facts
-    parts: dict[str, str] = {
-        "name": first_name(state),
-        "country_name": w.label("countries", country, lang, country),
-    }
+    today = date.fromisoformat(f["today"]) if "today" in f else None
+    joiner = f" {w.label('joiners', 'or', lang, country)} "
+    parts: dict[str, str] = {"name": first_name(state)}
+    if step.name_country or step.id == "right_to_work":  # anywhere else, the model repeats it
+        parts["country_name"] = w.label("countries", country, lang, country)
     if "min_age" in f:
         parts["min_age"] = str(f["min_age"])
     if "stores" in f:
@@ -151,27 +196,84 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     if "grid" in f:
         parts["grid"] = format_grid(f["grid"], lang, country)
     if "start_date" in f:
-        parts["start_date"] = format_date(date.fromisoformat(f["start_date"]), lang)
+        parts["start_date"] = format_date(date.fromisoformat(f["start_date"]), lang, today)
     if "readback" in f:
-        parts["readback"] = format_readback(f["readback"], state)
+        parts["readback"] = format_readback(f["readback"], state, today)
     if f.get("ready_by"):
-        parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang)
+        parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang, today)
+    if f.get("needed_licences"):
+        *most, last = [w.option(c, lang, country) for c in f["needed_licences"]]
+        parts["needed"] = joiner.join([", ".join(most), last] if most else [last])
+    if "retention_months" in f:
+        months = parts["retention_months"] = str(f["retention_months"])
+        parts["keep_me"] = w.text("keep_me", lang, country, retention_months=months)
+    if step.kind == "outcome" and f.get("reason"):
+        parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
     if step.options:
-        parts["options"] = ", ".join(w.option(o, lang, country) for o in step.options)
+        labels = [w.option(o, lang, country) for o in step.options]
+        parts["options"] = ", ".join(labels)
+        if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
+            parts["options"] = joiner.join(label.lower() for label in labels)
     return parts
 
 
-def fallback_text(step: Step, state: CandidateState) -> str:
-    """The pre-written message for a step, with a link placeholder left for code to fill."""
-    w = Wording.default()
-    lang, country = state.language, state.country
+# WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
+WHATSAPP_MAX_BUTTONS = 3
+
+
+def button_labels(step: Step, state: CandidateState, settings: Settings) -> list[str]:
+    """The labels sent as buttons, or nothing when the choices have to be in the text."""
+    if not settings.interactive_messages_enabled or len(step.options) > WHATSAPP_MAX_BUTTONS:
+        return []
+    return [Wording.default().option(o, state.language, state.country) for o in step.options]
+
+
+def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[str, str]:
+    """``code_parts`` as the reply call gets them. Choices that go out as buttons are left out, or
+    the model types them into the message as well. A clarify question still has to say which two
+    things it's asking about."""
     parts = code_parts(step, state)
+    if step.kind != "clarify" and button_labels(step, state, settings):
+        parts.pop("options", None)
+    return parts
+
+
+def question_text(step: Step, state: CandidateState) -> str:
+    """The pre-written question or message for a step on its own, with nothing opening it."""
+    w = Wording.default()
+    parts = code_parts(step, state) | {"name": _name_part(state)}
     parts.setdefault("upload_link", "{upload_link}")
+    key = step.id
     if step.kind == "outcome" and step.outcome is not None:
-        return w.text(f"outcome.{step.outcome.value}", lang, country, **parts)
-    if step.kind == "clarify":
-        return w.text("clarify", lang, country, **parts)
-    body = w.text(step.id, lang, country, **parts)
-    if step.kind == "reask":
-        return f"{w.text('reask_prefix', lang, country)} {body}"
-    return body
+        key = f"outcome.{step.outcome.value}"
+        if "ready_by" in parts and w.has(f"{key}.ready_by"):
+            key = f"{key}.ready_by"
+    elif step.kind == "clarify":
+        key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
+    elif step.reask_reason is not None:
+        key = f"{step.id}.{step.reask_reason}"
+    elif step.name_country:
+        key = f"{step.id}.name_country"
+    elif step.facts.get("variant"):
+        key = f"{step.id}.{step.facts['variant']}"
+    if not step.upload_link and w.has(f"{key}.no_link"):
+        key = f"{key}.no_link"
+    return w.text(key, state.language, state.country, **parts)
+
+
+def fallback_text(step: Step, state: CandidateState, they_asked: bool = False) -> str:
+    """The pre-written message for a step, with a link placeholder left for code to fill. When
+    they asked something it says a recruiter will answer, since pre-written words can't."""
+    w = Wording.default()
+    opening: list[str] = []
+    if state.last_step is None and step.kind != "waiting":
+        opening.append("ai_notice")
+    if they_asked and step.kind not in ("outcome", "waiting") and step.id != "done":
+        opening.append("question_prefix")
+    elif state.last_step is not None and step.kind == "reask" and step.reask_reason is None:
+        # With a reason, their answer was understood: the question itself says why we ask again.
+        opening.append("reask_prefix")
+    if step.kind == "plan":
+        opening.append("plan_lead")
+    lines = [w.text(key, state.language, state.country) for key in opening]
+    return " ".join([*lines, question_text(step, state)])

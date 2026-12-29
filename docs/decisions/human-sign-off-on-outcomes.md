@@ -16,7 +16,7 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_nud
 
 ## Decision
 - **First message.** Says plainly that the candidate is chatting with an AI assistant for Grupo Sazón, and that a person reviews decisions.
-- **Not eligible.** The AI drafts the outcome. A recruiter confirms. Only then is the candidate told: "not eligible at this time", plus a human contact for questions.
+- **Not eligible.** The AI drafts the outcome. A recruiter confirms. Only then is the candidate told: "not eligible at this time", plus a human contact for questions. Until then they get one fixed message, "a recruiter will review your application", which the model never rewords (29 Dec, build default, Byron to review). No other message may say "we can't go ahead" either, except a not now.
 - **Not now.** Recruiters review these in a batch. The candidate is told what's missing and asked the plan-to-fix question.
 - **Qualified and verified.** No sign-off needed to move forward, a person meets them at interview.
 - The AI never rejects on its own.

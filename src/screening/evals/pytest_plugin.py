@@ -8,6 +8,8 @@ pyproject.toml, so the options exist however pytest is started.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from screening.evals.checks import Scorecard
@@ -33,6 +35,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     config.stash[SCORECARDS] = []
+    # The app refuses to run without this key. Tests and evals only hash made-up numbers.
+    os.environ.setdefault("PHONE_HASH_KEY", "tests-only")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

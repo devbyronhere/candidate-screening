@@ -2,20 +2,32 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 
 import pytest
 
+from fakes import message, text_message
+from screening.agent.cost import cost_usd
 from screening.agent.extraction import empty_extraction
 from screening.agent.gateway import ExtractRequest
 from screening.agent.state import CandidateState
-from screening.evals.cassette import Call, Cassette, CassetteError, ReplayGateway, TurnCalls
-from screening.evals.checks import fold, matches, observed_fields, score
+from screening.evals.cassette import (
+    Call,
+    Cassette,
+    CassetteError,
+    RecordingGateway,
+    ReplayGateway,
+    TurnCalls,
+)
+from screening.evals.checks import agent_messages, matches, observed_fields, score
 from screening.evals.format import load_scenario, resolve_runs
-from screening.evals.runner import RunResult, ScheduledSend, TranscriptLine, TurnObservation
+from screening.evals.messages import fold
+from screening.evals.runner import RunResult, ScheduledSend, TranscriptLine, TurnObservation, play
 from screening.evals.samples import export
+from screening.llm.faults import FaultyGateway, PlannedFault
+from screening.llm.prompts import EXTRACT_SYSTEM
 from screening.vocab import Reason, Status
 
 T0 = datetime(2027, 1, 13, 9, 0, tzinfo=UTC)
@@ -34,6 +46,14 @@ def test_number_date_and_bool_rules():
     assert matches(date(2027, 1, 18), "2027-01-18", "start_date")
     assert not matches(True, 1, "own_vehicle")  # a bool never equals a number
     assert matches(None, None, "keep_me")
+
+
+def test_a_date_range_includes_both_ends_and_needs_a_date():
+    march = {"from": "2027-03-01", "to": "2027-03-07"}
+    assert matches(march, "2027-03-01", "start_date")
+    assert matches(march, "2027-03-07", "start_date")
+    assert not matches(march, "2027-03-08", "start_date")
+    assert not matches(march, None, "start_date")
 
 
 def test_maps_lists_and_order():
@@ -90,10 +110,15 @@ def _result(tmp_path: Path, settings, expect_end: str, turn_expect: str) -> RunR
     (run,) = resolve_runs(load_scenario(tmp_path / "check-me.yaml"), tmp_path)
     state = _state()
     turns = [
-        TurnObservation("t1", True, "say", "Hola", "full_name", buttons=["Sí", "No"], state=state,
-                        scheduled=[ScheduledSend(T0, None, "¿Sigues ahí?")]),
-        TurnObservation("t2", True, "say", "Lucía", "age_18_plus", state=state,
-                        scheduled=[ScheduledSend(T0, "resume_application", "Hola")]),
+        TurnObservation("t1", True, "say", "Hola", "full_name", buttons=["Sí", "No"],
+                        reply="¡Hola! Soy el asistente virtual (IA). ¿Cómo te llamas?",
+                        step_kind="ask", state=state.model_copy(update={"last_step": "full_name"}),
+                        at=T0),
+        TurnObservation("t2", True, "say", "Lucía", "age_18_plus",
+                        reply="Gracias, Lucía. ¿Tienes 18 años o más?", step_kind="ask",
+                        state=state.model_copy(update={"last_step": "age_18_plus"}),
+                        scheduled=[ScheduledSend(T0, None, "¿Sigues ahí?"),
+                                   ScheduledSend(T0, "resume_application", "Hola")]),
     ]  # fmt: skip
     return RunResult(run=run, settings=settings, turns=turns, final_state=state)
 
@@ -112,7 +137,7 @@ def test_scorecard_passes_fails_and_reports_unchecked_keys(tmp_path, settings):
         ),
         turn_expect=(
             "{asks: full_name, buttons: 2, language: es, state: {age_18_plus: false}, "
-            "sent_since_last_turn: {free_nudges: 1, templates: 0}, tags: [ai_notice]}"
+            "sent_since_last_turn: {free_nudges: 0, templates: 0}, tags: [ai_notice, upload_link]}"
         ),
     )
     card = score(result)
@@ -126,8 +151,11 @@ def test_scorecard_passes_fails_and_reports_unchecked_keys(tmp_path, settings):
     assert by_name[("end", "fields.full_name")].status == "passed"
     assert by_name[("end", "fields.vehicle_in_own_name")].status == "not_checked"
     assert by_name[("end", "summary")].status == "not_checked"
-    assert by_name[("t1", "tags")].status == "not_checked"
+    assert by_name[("t1", "tags.upload_link")].status == "not_checked"
+    assert "tags.upload_link" in card.line()  # a gap is named on the line, never silent
+    assert "summary" in card.line()
     for key in (
+        "tags.ai_notice",
         "asks",
         "buttons",
         "language",
@@ -145,6 +173,7 @@ def test_scorecard_passes_fails_and_reports_unchecked_keys(tmp_path, settings):
         "crashed",
     ):
         assert by_name[("end", key)].status == "passed", key  # fmt: skip
+    assert [c.name for c in card.of("failed")] == ["outcome.reason"]
     assert not card.ok  # one failure, and not-checked keys never count as passes
     assert card.field_accuracy == (1, 1)
     assert "needs a decision" in card.report()
@@ -161,6 +190,254 @@ def test_a_crash_fails_the_run_and_asks_again_is_caught(tmp_path, settings):
     assert "CRASH" in card.line()
 
 
+def test_a_run_over_the_cost_limit_fails_and_its_spend_is_reported(tmp_path, settings):
+    result = _result(tmp_path, settings, expect_end="{crashed: false}",
+                     turn_expect="{asks: full_name}")  # fmt: skip
+    result.cost_usd = 0.0153
+    card = score(result)
+    assert card.ok
+    assert "spend $0.0153" in card.line()
+
+    result.cost_usd = settings.max_cost_per_screening_usd + 0.01
+    card = score(result)
+    assert not card.of("failed")  # every check passed, the spend alone fails it
+    assert not card.ok
+    assert "FAIL" in card.line()
+    assert "over the cost limit" in card.report()
+
+
+def test_asks_reads_the_words_not_only_the_step_the_agent_claims(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{asks: full_name}")
+    assert score(result).ok
+    result.turns[1].reply = "El cielo es azul y los peces nadan en el agua."
+    card = score(result)
+    assert {(c.where, c.name) for c in card.of("failed")} == {
+        ("t2", "asks"),
+        ("every message", "asks_its_step"),
+    }
+    assert "age_18_plus" in card.report()
+
+
+@pytest.mark.parametrize(
+    ("source", "over", "ok"),
+    [("live", 0, True), ("live", 1, False), ("recorded", 1, False), ("hand-written", 1, True)],
+)
+def test_pre_written_replies_are_counted_and_too_many_fail_a_model_run(
+    tmp_path, settings, source, over, ok
+):
+    """A run where the model never manages a reply is the pre-written wording passing the evals."""
+    result = _result(tmp_path, settings, "{}", "{}")
+    result.fallback_replies = settings.eval_max_fallback_replies + over
+    card = score(result)
+    card.source = source
+    assert not card.of("failed")
+    assert f"fallback replies {result.fallback_replies}" in card.line()
+    assert card.ok == ok
+    assert ("eval_max_fallback_replies" in card.report()) == (not ok)
+
+
+def test_the_language_check_reads_the_reply_not_the_stored_language(tmp_path, settings):
+    result = _result(tmp_path, settings, "{crashed: false}", "{language: es}")
+    first = result.turns[0]
+    assert first.state is not None
+    assert first.state.language == "es"  # what the agent says about itself, and it's wrong
+    first.reply = "Hi! I'm the virtual assistant (AI). What's your full name?"
+    card = score(result)
+    assert {(c.where, c.name) for c in card.of("failed")} == {
+        ("t1", "language"),
+        ("every message", "language"),
+    }
+    first.reply = "Kevin"
+    unsure = [c for c in score(result).checks if (c.where, c.name) == ("t1", "language")]
+    assert unsure[0].status == "not_checked"
+
+
+def test_re_asks_tags_and_patterns_are_checked(tmp_path, settings):
+    result = _result(
+        tmp_path,
+        settings,
+        "{reask_counts: {full_name: 1}, messages: {must_not_match: ['(?i)rechaz']}, "
+        "provisional_outcome: {status: not_now, reason: under_age}}",
+        "{reasks: {full_name: 1}, tags: [example_given], must_not_match: ['(?i)error'], "
+        "mentions: {es: ['cómo TE llamas'], en: ['name']}, state: {provisional_outcome: not_now}}",
+    )
+    first = result.turns[0]
+    first.step_kind = "reask"
+    first.today = date(2027, 1, 13)
+    failed = {(c.where, c.name) for c in score(result).of("failed")}
+    assert failed == {("t1", "tags.example_given")}
+    first.reply = "Error, no te entendí (IA). Por ejemplo: Ana López. ¿Cómo te llamas? Rechazado."
+    failed = {(c.where, c.name) for c in score(result).of("failed")}
+    assert failed == {("t1", "must_not_match"), ("end", "messages.must_not_match")}
+    first.step_kind = "ask"
+    assert ("end", "reask_counts") in {(c.where, c.name) for c in score(result).of("failed")}
+
+
+def test_what_must_not_be_stored_is_looked_for_in_the_database_and_the_logs(tmp_path, settings):
+    result = _result(tmp_path, settings, "{storage: {must_not_contain: ['12345678Z'], "
+                     "media_stored: 0, coordinates_stored: false}}", "{}")  # fmt: skip
+    assert "storage" in {c.name for c in score(result).of("not_checked")}  # nothing to look at
+    result.stored_text = "message: Hola"
+    assert score(result).ok
+    result.log_text = "saved 12345678Z"
+    result.stored_text = "message: https://media.eval.invalid/photo.png"
+    result.pins_stored = 1
+    assert {c.name for c in score(result).of("failed")} == {
+        "storage.must_not_contain", "storage.media_stored", "storage.coordinates_stored",
+    }  # fmt: skip
+
+
+def test_nudge_times_count_from_the_last_message(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{}")
+    result.run.turns[1].expect.update({"nudge_at": ["+60m"], "template_after": "+24h",
+                                       "template": "resume_application"})  # fmt: skip
+    result.turns[1].scheduled = [
+        ScheduledSend(T0 + timedelta(minutes=60), None, "Seguimos cuando quieras."),
+        ScheduledSend(T0 + timedelta(hours=25), "resume_application", "Hola"),
+    ]
+    assert score(result).ok
+    result.turns[1].scheduled = [
+        ScheduledSend(T0 + timedelta(minutes=90), None, "Seguimos cuando quieras."),
+        ScheduledSend(T0 + timedelta(hours=20), "other", "Hola"),
+    ]
+    names = {c.name for c in score(result).of("failed")}
+    assert names == {"nudge_at", "template_after", "template"}
+
+
+def test_every_message_is_checked_and_a_lost_state_is_caught(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{}")
+    transcript = [TranscriptLine(T0, "out", t, "recorded", None) for t in (
+        "¡Hola! Soy el asistente virtual (IA). ¿Cómo te llamas?", "Hola {name}, ¿sigues? 🙂",
+        "Gracias, Lucía. ¿Tienes 18 años o más?",
+    )]  # fmt: skip
+    result.transcript = transcript  # the middle one isn't a reply the runner saw: still checked
+    result.turns[1].scheduled = []
+    second = result.turns[1].state
+    assert second is not None
+    result.turns[1].state = second.model_copy(update={"last_step": "full_name"})
+    failed = {c.name: c.detail for c in score(result).of("failed") if c.where == "every message"}
+    assert set(failed) == {"no_placeholders", "emoji", "state_saved"}
+    assert "t2" in failed["emoji"]
+    assert any(c.name == "tone" for c in score(result).of("not_checked"))
+
+
+def test_a_holding_line_is_expected_in_the_language_so_far(tmp_path, settings):
+    result = _result(tmp_path, settings, "{}", "{}")
+    result.run.turns[1].expect["language"] = "en"  # switches after the holding line
+    result.turns[1].scheduled = []
+    result.turns[1].reply = "Thanks, Lucía. Are you 18 or older?"
+    result.transcript = [TranscriptLine(T0, "out", t, "recorded", None) for t in (
+        result.turns[0].reply or "", "Un segundo…", result.turns[1].reply,
+    )]  # fmt: skip
+    assert [m.language for m in agent_messages(result)] == ["es", "es", "en"]
+    assert score(result).ok
+    result.transcript[1] = TranscriptLine(T0, "out", "Just a second, please", "recorded", None)
+    assert [c.name for c in score(result).of("failed")] == ["language"]
+
+
+def test_a_hand_written_cassette_says_so_on_the_scorecard(tmp_path, settings):
+    card = score(_result(tmp_path, settings, "{}", "{}"))
+    assert "hand-written" not in card.line()
+    card.source = "hand-written"
+    assert "check-me/main/base (hand-written cassette)" in card.line()
+
+
+MINI = """\
+id: mini
+title: Media and model faults
+plan_row: "0"
+proves: [6]
+what_it_proves: Only for the runner tests.
+decisions: [docs/design.md]
+language: es
+phone: "+34 600 000 098"
+clock_start: "2027-01-13T10:00:00+01:00"
+fixtures:
+  llm_faults:
+    - {turn: t2, model: primary, fault: timeout}
+    - {turn: t3, model: primary, fault: invalid_json, times: 2}
+    - {turn: t4, model: primary, fault: schema_violation, times: 2}
+    - {turn: t4, model: fallback, fault: timeout}
+turns:
+  - {id: t1, media: {type: audio}, expect: {asks: full_name, tags: [ai_notice, asks_for_text]}}
+  - id: t2
+    say: "Lucía Ferrer Gil"
+    expect: {asks: age_18_plus, llm_calls: {primary: 2, fallback: 0}, model_used: primary}
+  - id: t3
+    say: "Sí"
+    expect: {asks: right_to_work, llm_calls: {primary: 2, fallback: 1}, model_used: fallback}
+  - id: t4
+    say: "Sí, soy española"
+    expect: {tags: [holding_message], state: {pending_retry: true, right_to_work: null}}
+  - id: t5
+    wait: "+5m"
+    expect:
+      asks: location
+      state: {pending_retry: false, right_to_work: "yes"}
+      sent_since_last_turn: {free_nudges: 0}
+expect: {crashed: false, storage: {media_stored: 0}}
+"""
+
+
+ANSWERS = {
+    "Lucía Ferrer Gil": {"full_name": "Lucía Ferrer Gil"},
+    "Sí": {"age_18_plus": True},
+    "Sí, soy española": {"right_to_work": "yes", "right_to_work_basis": "citizen"},
+}
+
+
+class _ScriptedModel:
+    """An Anthropic client that reads each message the same way every time."""
+
+    @property
+    def messages(self):
+        return self
+
+    async def create(self, **kwargs):
+        if not kwargs["system"][0]["text"].startswith(EXTRACT_SYSTEM):
+            return text_message("no")  # bad output for every reply: the pre-written wording goes
+        latest = kwargs["messages"][0]["content"].split("Latest candidate message")[1]
+        said = max((s for s in ANSWERS if s in latest), key=len)
+        return message(empty_extraction().model_copy(update=ANSWERS[said]))
+
+
+async def test_planned_faults_and_media_run_through_the_real_ladder(tmp_path, settings):
+    (tmp_path / "mini.yaml").write_text(MINI, encoding="utf-8")
+    (run,) = resolve_runs(load_scenario(tmp_path / "mini.yaml"), tmp_path)
+    assert run.blockers == []
+    plan = [PlannedFault(**f.model_dump()) for f in run.scenario.fixtures.llm_faults]
+    model = FaultyGateway(settings, plan, client=_ScriptedModel())
+    gateway = RecordingGateway(model, run, on_turn=model.begin_turn)
+    card = score(await play(run, gateway, tmp_path / "mini.db"))
+    assert card.ok, card.report()
+    checked = {(c.where, c.name) for c in card.of("passed")}
+    assert ("t3", "llm_calls.fallback") in checked
+    assert ("t4", "tags.holding_message") in checked
+    assert card.fallback_replies == 4  # t1, t2, t3 and t5: every reply the model got wrong
+
+
+async def test_a_tap_with_no_button_to_tap_fails_and_keeps_the_turns_so_far(tmp_path, settings):
+    """The agent asked something else, so the script is out of step. That's a failed check on a
+    run that still gets scored, not a crash that hides everything before it."""
+    faults, turns = MINI.index("fixtures:"), MINI.index("turns:")
+    tap = MINI[:faults] + MINI[turns : MINI.index("  - id: t3")] + dedent("""\
+          - {id: t3, button: 5, expect: {asks: right_to_work}}
+          - {id: t4, say: "Sí", expect: {asks: location}}
+        expect: {crashed: false}
+        """)  # fmt: skip
+    tap = tap.replace(", llm_calls: {primary: 2, fallback: 0}, model_used: primary", "")
+    (tmp_path / "mini.yaml").write_text(tap, encoding="utf-8")
+    (run,) = resolve_runs(load_scenario(tmp_path / "mini.yaml"), tmp_path)
+    gateway = RecordingGateway(FaultyGateway(settings, [], client=_ScriptedModel()), run)
+    result = await play(run, gateway, tmp_path / "mini.db")
+    assert (result.crashed, [t.key for t in result.turns]) == (None, ["t1", "t2"])
+    card = score(result)
+    assert [(c.where, c.name) for c in card.of("failed")] == [("t3", "button")]
+    assert ("t2", "asks") in {(c.where, c.name) for c in card.of("passed")}
+    assert ("t4", "asks") in {(c.where, c.name) for c in card.of("not_checked")}
+    assert card.line().startswith("FAIL")
+
+
 def _gateway(**turns: TurnCalls) -> ReplayGateway:
     return ReplayGateway(Cassette(scenario="s", path="main", variant="base",
                                   source="hand-written", turns=turns))  # fmt: skip
@@ -168,6 +445,18 @@ def _gateway(**turns: TurnCalls) -> ReplayGateway:
 
 REQUEST = ExtractRequest(message="x", asked=None, known={}, history=[], today="2027-01-13",
                          country="ES", language="es")  # fmt: skip
+
+
+async def test_a_replayed_call_without_token_counts_costs_nothing(settings):
+    recorded = [{"call": "extract", "model": "claude-haiku-5-5", "attempt": 1, "ms": 900,
+                 "result": "ok", "input_tokens": 2_000, "output_tokens": 300}]  # fmt: skip
+    gateway = _gateway(t1=TurnCalls(extract=[Call(value={}), Call(value={}, attempts=recorded)]))
+    gateway.begin_turn("t1")
+    hand_written = await gateway.extract(REQUEST, 1.0)
+    with_tokens = await gateway.extract(REQUEST, 1.0)
+    gateway.end_turn()
+    assert cost_usd(hand_written.attempts, settings) == 0.0
+    assert cost_usd(with_tokens.attempts, settings) == pytest.approx(0.00035)
 
 
 async def test_replay_fills_a_partial_extraction_and_replays_failures():

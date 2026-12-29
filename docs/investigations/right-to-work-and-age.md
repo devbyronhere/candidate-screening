@@ -4,7 +4,7 @@ question: Should right to work and age be screening questions in each country, h
 date: 2026-12-27
 strength: Moderate
 status: on-site needed
-feeds_decisions: [../decisions/right-to-work-and-age.md]
+feeds_decisions: [../decisions/right-to-work-and-age.md, ../decisions/journey-order-booking-and-reprompts.md]
 supersedes: none
 superseded_by: none
 ---

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated, Any, get_args
 from urllib.parse import urlencode
@@ -16,6 +17,7 @@ from screening.store import portal as portal_store
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
 from screening.web.context import Portal, get_portal, render
+from screening.web.labels import detail_rows
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -78,14 +80,21 @@ def login_page(request: Request, portal: PortalDep) -> Response:
     return render(request, portal, "login.html", {"error": None, "username": ""})
 
 
-@router.post(LOGIN_PATH)
+async def _login_slot(portal: PortalDep) -> AsyncIterator[None]:
+    """Hold one of the few password-check places. The wait is here, on the event loop, so waiting
+    logins take no thread from the rest of the portal."""
+    async with portal.password_checks:
+        yield
+
+
+@router.post(LOGIN_PATH, dependencies=[Depends(_login_slot, scope="function")])
 def login(
     request: Request,
     portal: PortalDep,
     username: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
 ) -> Response:
-    if portal.throttle.locked(username):
+    if not portal.throttle.try_attempt(username):
         # Refused before the password is checked, so guessing stops working entirely.
         with session_scope(portal.engine) as session:
             portal_store.log_portal_event(session, portal.clock, "anonymous", "login_locked")
@@ -98,7 +107,6 @@ def login(
         return render(request, portal, "login.html", context, status_code=429)
     recruiter = portal.authenticator.check(username, password)
     if recruiter is None:
-        portal.throttle.failed(username)
         known = portal.authenticator.recruiter(username) is not None
         with session_scope(portal.engine) as session:
             portal_store.log_portal_event(session, portal.clock, "anonymous", "login_failed",
@@ -197,7 +205,11 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
             for link in portal_store.candidate_stores(session, candidate_id)
         ]
         messages = [
-            {"message": m, "time": portal.local_time(m.created_at, row.country)}
+            {
+                "message": m,
+                "body": store.shown(m),
+                "time": portal.local_time(m.created_at, row.country),
+            }
             for m in store.transcript(session, candidate_id)
         ]
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
@@ -205,7 +217,7 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
         "candidate": row,
         "phone": row.phone.removeprefix("whatsapp:"),
         "summary": summary,
-        "key_data": {k: v for k, v in fields.items() if v not in (None, "", [])},
+        "details": detail_rows(fields, names),
         "questions": (summary.data.get("questions_for_recruiter", []) if summary else []),
         "stores": stores,
         "messages": messages,

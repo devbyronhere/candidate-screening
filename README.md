@@ -1,118 +1,135 @@
 # candidate-screening
 
-A WhatsApp screening agent and a recruiter tool for Grupo Sazón, a (fictional) restaurant chain hiring about 1,000 delivery drivers a week across Spain and Mexico.
+**TL;DR:** candidates message Grupo Sazón on WhatsApp. An AI agent screens them in Spanish or English and sorts them into qualified, not now or not eligible. Recruiters get a portal with each person's summary and transcript. Code makes every decision. Claude only reads messages and words replies.
 
-**Status:** core agent, scheduler, recruiter portal, eval runner and the Twilio webhook built and tested offline. Next: a live test on the Twilio WhatsApp sandbox ([setup checklist](docs/setup-twilio-and-deploy.md)).
+**The problem** ([brief](docs/brief.md), fictional client): about 1,000 applications a week, 60% of candidates don't answer calls, and 80% of recruiter time goes to people who don't qualify. So the candidate starts the chat, and the screening happens before a recruiter spends a minute.
 
-## The problem in one line
-60% of candidates don't answer recruiters' calls, and 80% of recruiter time goes on people who were never going to qualify.
+## Read these 3 things in 10 minutes
+1. [Process design at a glance](docs/design.md#process-design-at-a-glance): the conversation, the rules and the edge cases (4 min)
+2. [Sample conversations](samples/README.md): six chats, start with the first two (3 min)
+3. [`agent/turn.py`](src/screening/agent/turn.py) and [`agent/gates.py`](src/screening/agent/gates.py): one turn from message to reply, and how an outcome is decided (3 min)
 
-## The approach in one line
-The candidate messages first on WhatsApp, the agent collects everything inside the free 24-hour window, and only qualified candidates reach a recruiter, ranked, with a summary.
+Got longer? [Requirements map](docs/requirements.md) shows where each brief item is built and tested. [Why we chose it](docs/why-we-chose.md) has every decision with its reason.
 
-## Built to extend
-The aim is to meet the client's need as fast as possible with a small, sound core, then add the rest on top without rebuilding it.
-- **The core** is what the [9-point gate](docs/decisions/core-first-gate.md) checks: screening on WhatsApp, the three outcomes, nudges, the recruiter portal and evals.
-- **The seams are built in from day one**, so later features plug in rather than force a rewrite: every tunable value is a setting, every turn is traced, there's one sender interface, the store and vehicle data model already allows mixed fleets, and hosted observability can be added on top of the traces.
-- **Everything else is on the [ideas list](docs/ideas.md)**, sorted by when (after the gate, v2, pilot), each with the client problem it solves and the decision it builds on.
+## What's built
+| Part | Works today | Designed, not built |
+|---|---|---|
+| **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches | Matching against each store's real shifts |
+| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, the candidate isn't told) | Licence upload page, "verified", call booking |
+| **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
+| **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
+| **Recruiter portal** | Login, list, filters, name search, summary, transcript | Sign-off button for drafts, ranked queue |
+| **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
-## Where to look
-| You want | Go to |
-|---|---|
-| The assignment | [docs/brief.md](docs/brief.md) |
-| How the conversation works | [docs/design.md](docs/design.md) (Phase 1 design) |
-| How the system is built | [docs/technical-design.md](docs/technical-design.md) (architecture, flows, data model) |
-| What could go wrong, and the fallback | [docs/risks.md](docs/risks.md) |
-| Why we chose what we chose | [docs/decisions/](docs/decisions/README.md) |
-| The research behind it | [docs/investigations/](docs/investigations/README.md) |
-| What we assumed, and how to check it | [docs/assumptions.md](docs/assumptions.md), [docs/on-site-checks.md](docs/on-site-checks.md) |
-| What's parked for later | [docs/ideas.md](docs/ideas.md) |
-| Which requirement is built where | [docs/requirements.md](docs/requirements.md) |
-| Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
-| Run it on WhatsApp: Twilio sandbox, tunnel or Railway | [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md) |
-
-## Setup
-Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
-
-```bash
-uv sync                      # install
-uv run pytest                # tests (no network, the model is faked)
-uv run ruff check . && uv run ruff format --check .
-uv run pyright               # type check
-uv run alembic upgrade head  # create or update data/screening.db
-```
-
-Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Nothing in the tests uses them.
-
-## Run the evals
-**TL;DR:** the scenario files in `evals/scenarios/` replay through the real agent inside `uv run pytest`. Replay is the default and needs no key.
-
-| You want | Command |
-|---|---|
-| Replay every scenario that has a cassette (offline, free) | `uv run pytest evals` |
-| One scenario | `uv run pytest evals -k under-18` |
-| Live run against Claude (real calls, **costs money**) | `uv run pytest evals --live -k <scenario>` |
-| Live run that also records cassettes for replay | `uv run pytest evals --live --record-cassettes -k <scenario>` |
-| Write passing conversations to `samples/` | add `--export-samples` |
-
-- Live runs need `ant auth login` or `ANTHROPIC_API_KEY`. Keep them narrow with `-k`: the full suite is about 160 runs.
-- A cassette holds the model's recorded outputs for one scenario, path and wording, in `evals/cassettes/<scenario>/<path>--<variant>.json`. A run with no cassette, or one using something the runner can't drive yet, is skipped with the reason.
-- After each run pytest prints a scorecard: checks passed, failed and not checked yet. A check the runner can't do yet is listed, never counted as a pass.
+**Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
 
 ## Run it locally
-**TL;DR:** `uv run screening-serve` applies migrations, then starts the portal, the WhatsApp webhook, the scheduler and the inbound catch-up in one process, on port 8000.
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
 
 ```bash
-# Portal only, no Twilio: replies are recorded, not sent
-PORTAL_LOCAL_DEV=1 uv run screening-serve
+uv sync                  # install
+uv run pytest            # unit tests and eval replay: no key, no network
+uv run pytest evals      # just the evals, with a scorecard
 
-# The whole thing, talking to Twilio: set the variables below first
-uv run screening-serve
+# Six made-up candidates, so the portal has something to show
+PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-seed
+
+# The portal, with throwaway keys. Open http://localhost:8000
+SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-serve
 ```
 
-Then open http://localhost:8000 and log in as `demo`. The demo password is given separately, in the hand-in notes, never in the repo.
+- **Log in as `demo`.** The password comes with the hand-in notes, never in the repo. Use Chrome or Firefox: Safari may refuse the secure cookie on plain `http://localhost`.
+- **The six candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
+- **To chat with it yourself** you need Twilio and Claude: follow the [setup checklist](docs/setup-twilio-and-deploy.md) (about 15 minutes).
 
-To talk to it on WhatsApp, follow the [Twilio and deploy checklist](docs/setup-twilio-and-deploy.md): join the sandbox, start a tunnel (or deploy to Railway), paste the webhook URL.
-
-| Variable | What it does |
+| Variable | What it's for |
 |---|---|
-| `SESSION_SECRET` | Signs the session cookie. Required: the app refuses to start without it (32 characters at least) |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account: checks the webhook signature, sends replies, lists missed messages. Required unless `PORTAL_LOCAL_DEV=1` |
-| `ANTHROPIC_API_KEY` | Claude, for the turns the webhook runs |
-| `PHONE_HASH_KEY` | Key for hashing phone numbers in logs and traces. Any long random value |
-| `PORT` | Set by Railway; wins over `server_port` (8000) |
-| `PORTAL_LOCAL_DEV=1` | Local runs only: a throwaway session key, and with no Twilio account the webhook is off and replies are only recorded |
+| `SESSION_SECRET` | Signs the login cookie. Required, 32 characters or more |
+| `PHONE_HASH_KEY` | Hashes phone numbers in logs and traces. Required |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | WhatsApp. Set both, or neither for the portal only |
+| `ANTHROPIC_API_KEY` | Claude, for live chats and live evals |
 
-Run only one copy against a Twilio account at a time: each copy's catch-up job would answer messages the other one got.
-
-## Try the portal
-The recruiter portal lists candidates, filters them by status, country and name, and opens one candidate's summary and full transcript. Start it as in [Run it locally](#run-it-locally).
-
-- The cookie is Secure, so use HTTPS in any deploy. Chrome and Firefox accept it on plain `http://localhost`; Safari may not, so use one of those locally.
-- The `demo` account is an admin, so it also sees the **Test clock panel** while `test_clock_enabled` is on.
-- To add a recruiter: `uv run python -m screening.web.hash_password`, then paste the hash into `recruiters` in `config/portal.yaml`.
-- Login is demo-grade (password plus signed cookie). SSO is the upgrade for a real client ([portal login](docs/decisions/portal-login-password-session.md)).
+Live evals make real calls and cost money, so keep them narrow: `uv run pytest evals --live -k <scenario>`. More in the [scenario README](evals/scenarios/README.md).
 
 ## Architecture
-**TL;DR:** code runs the conversation; Claude reads each message and words each reply.
+One FastAPI service: webhook, agent, scheduler and portal in one process, with SQLite.
 
-```
-message ─► extract (Claude, JSON) ─► apply + decide (code) ─► reply (Claude, JSON) ─► checks ─► send
-              │ fails                                            │ fails         │ fail twice
-              ▼                                                  ▼               ▼
-        "give me a moment"                               pre-written wording for the step
+```mermaid
+flowchart LR
+  C[Candidate on WhatsApp] <--> T[Twilio]
+  T --> W[Webhook<br>check signature, store, 200]
+  W --> E[Claude reads<br>message to JSON]
+  E --> S[Code decides<br>fields, gates, next step]
+  S --> R[Claude words<br>the reply]
+  R --> K[Code checks<br>the reply]
+  K --> T
+  S <--> DB[(SQLite)]
+  N[Scheduler<br>nudges, retries] --> T
+  N <--> DB
+  P[Recruiter portal] <--> DB
 ```
 
-| Folder | What's in it |
+- **Store first, answer later.** Twilio gets its 200 at once. The turn runs in the background, so a slow model never loses a message.
+- **Two Claude calls per turn, code in between.** The model never picks the next step or sets a status.
+- **A failure ladder.** Haiku, one retry, then Sonnet, then pre-written wording. If neither model can read the message, it's retried later, then flagged for a recruiter.
+- **`agent/` has no web or database code** ([src/screening](src/screening/)), and a test enforces it.
+- **Every tunable value sits in [config/](config/)** with a reason and a link to its decision.
+
+More in the [technical design](docs/technical-design.md).
+
+## The 6 decisions that matter most
+1. [A state machine, not a free-running agent](docs/decisions/agent-architecture-state-machine.md): a bad model answer can cause a re-ask, never a rejection.
+2. [The candidate messages first](docs/decisions/whatsapp-first-24h-window.md): that opens WhatsApp's 24 hour window, so there are no cold calls and no templates to start.
+3. [A person signs off every "not eligible"](docs/decisions/human-sign-off-on-outcomes.md): the agent only drafts it, because of GDPR and basic fairness.
+4. [No ID numbers or document photos in the chat](docs/decisions/whatsapp-boundary.md): typed ID numbers are removed before they're stored or sent to Claude.
+5. [Code checks every reply before it goes out](docs/decisions/reply-checks-and-allowed-facts.md): invented pay, dates or links get blocked.
+6. [Fixable fails become "not now"](docs/decisions/outcomes-and-statuses.md): "I'll have my licence in March" is a future rider, not a no.
+
+## Why Haiku 5.5, with Sonnet 5.6 behind it
+- **The job is small:** read a short message into fields, word a short reply. Code does the reasoning, so a fast, cheap model is enough.
+- **Cost:** about 1.5 cents a screening, measured on live eval runs. Reading every message with Sonnet would be about 23 times that.
+- **Sonnet is the safety net.** It steps in when Haiku times out, is overloaded, refuses or returns bad JSON.
+- **The catch:** our extraction schema is too big for Haiku to enforce, so it goes in the prompt and code validates the answer. Sonnet gets it enforced ([how we call Claude](docs/decisions/claude-calls-json-outputs-two-step.md)).
+- The model is one config line. Production depends on the client's cloud and data terms ([which LLM](docs/decisions/llm-choice.md)).
+
+## Bonus features
+| Done | Where |
 |---|---|
-| `src/screening/agent/` | State machine, gates and outcomes, reply checks, wording, the turn. No web or database code |
-| `src/screening/llm/` | Prompts, the call ladder (retry, Sonnet fallback, budget), the real gateway |
-| `src/screening/store/`, `models.py`, `db.py` | The only code that touches the database |
-| `config/` | Every setting, with its reason and decision link; pre-written messages |
-| `migrations/` | Alembic migrations |
-| `tests/` | Unit tests, with a fake model |
+| Multi-language and code-switching | [design](docs/design.md#4-edge-cases) |
+| Guardrails and data privacy | [reply checks](docs/decisions/reply-checks-and-allowed-facts.md), [WhatsApp boundary](docs/decisions/whatsapp-boundary.md) |
+| Re-engagement | [nudges](docs/decisions/journey-order-booking-and-reprompts.md) |
+| Tests and evals | [tests/](tests/), [scenarios](evals/scenarios/README.md) |
+| ATS integration, design only | [Fountain through an outbox](docs/decisions/ats-integration.md) |
+| Deployment design | [hosting](docs/decisions/hosting-railway-always-on.md), [path to a pilot](docs/technical-design.md#pilot-upgrade-path) |
 
-More in [docs/technical-design.md](docs/technical-design.md).
+**Parked on purpose:**
+- **Voice:** a second channel doubles the testing before chat is proven.
+- **RAG:** no FAQ was provided, and inventing job facts is what the guardrails block.
+- **Analytics:** every turn is traced already, but a report needs real traffic to mean anything.
+- **Interview scheduling:** designed, but it sits behind the upload page.
+- **Sentiment analysis:** rude messages get one polite redirect. Spotting frustration is on the roadmap.
 
-## Potential improvements
-See [docs/ideas.md](docs/ideas.md).
+## Top 5 improvements
+From the [roadmap](docs/roadmap.md), in the order I'd do them:
+1. **Sign-off in the portal,** so a recruiter can confirm or overturn a draft and the candidate hears back.
+2. **Upload page, then call booking,** which completes the journey for qualified people.
+3. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
+4. **A real WhatsApp number** with approved templates, plus retries for failed sends.
+5. **Postgres, a worker and monitoring,** in that order.
+
+## Scaling to 10K candidates a week
+- **Load is modest.** 10K chats x about 18 messages x 2 Claude calls is around 36 calls a minute on average. Peaks will be much higher, so I'd load test.
+- **Claude is the small bill:** about $150 a week. Twilio at $0.005 a message is about $900 for the replies alone, before Meta's own fees.
+- **What breaks first is the single process.** SQLite, the in-app scheduler and the in-memory lock per candidate all assume one server.
+- **The fix, in order:** Postgres, photos in a bucket, then a queue with workers that keeps each candidate's messages in order. The agent code doesn't change.
+- **People are the real limit.** 13 recruiters need the ranked queue, self-booked calls and batch sign-off more than they need faster servers.
+
+## Known limitations
+- **"Qualified" is where the journey stops today.** The agent says a recruiter will send a secure upload link, and nothing in the portal sends one yet.
+- **Not eligible drafts can be seen in the portal but not confirmed there.**
+- **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
+- **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
+- **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".
+- **Data isn't deleted automatically yet,** so use synthetic data only.
+- **Neighbourhoods and stores cover the Madrid and Mexico City areas only,** where the made-up stores are. Someone in Barcelona is told how far the nearest store is and asked if they'd travel. If not, the result is not now, outside the area. From a number we read as Mexican, "Barcelona" gets asked again instead, until they say they're in Spain.
+- **Login is demo-grade.** Single sign-on is the upgrade for a real client.

@@ -12,7 +12,7 @@ llm_model:
 
 llm_fallback_model:
   value: claude-sonnet-5-6
-  reason: Used once after the main model fails twice; a different failure profile.
+  reason: Gets one try after the main model has failed; a different failure profile.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_effort:
@@ -21,8 +21,8 @@ llm_effort:
   decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 llm_max_tokens:
-  value: 1024
-  reason: Haiku 5.5 thinking counts toward the output budget, so leave room beyond the short answer.
+  value: 2048
+  reason: Thinking counts toward the output budget. At 1024, about 1 in 18 recorded extraction tries was cut off, and the longest good one used 1573.
   decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 llm_connect_timeout_seconds:
@@ -37,7 +37,7 @@ llm_timeout_seconds:
 
 llm_max_retries:
   value: 1
-  reason: One SDK retry for network, timeout, 429 and 5xx errors before the fallback model.
+  reason: One more try on the main model after a network error, a timeout or a 429 (after the wait it asks for). Done in our code, never by the SDK, so it stays inside the turn's budget. A 5xx goes straight to the fallback model.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_bad_output_retries:
@@ -46,8 +46,13 @@ llm_bad_output_retries:
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_retry_max_tokens:
-  value: 2048
-  reason: When a call runs out of output tokens, the one retry gets this larger budget, since thinking counts toward it.
+  value: 4096
+  reason: When a call runs out of output tokens, the one retry gets this larger budget, twice the normal one. The fallback model's single try starts with it.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_fallback_budget_share:
+  value: 0.5
+  reason: The part of the time left that each main-model try keeps back for the fallback model. Without it, two slow 30 second tries spend the whole 60 seconds and the fallback never runs.
   decision: docs/decisions/model-timeouts-and-fallback.md
 
 llm_schema_in_prompt_calls:
@@ -64,6 +69,26 @@ holding_message_after_seconds:
   value: 10
   reason: Send one short holding message if a reply is slow, so it never feels like silence.
   decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_price_usd_per_million_tokens:
+  value:
+    claude-haiku-5-5:
+      input: 0.10
+      output: 0.50
+      cache_read: 0.01
+      cache_write: 0.125
+    claude-sonnet-5-6:
+      input: 2.00
+      output: 10.00
+      cache_read: 0.20
+      cache_write: 2.50
+  reason: Claude API list prices as of Dec 2026, used to turn each call's token counts into dollars. Cache reads are 0.1 times the input price and five-minute cache writes 1.25 times. A model missing here is charged at the dearest price listed.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
+max_cost_per_screening_usd:
+  value: 1.0
+  reason: Byron's call. A screening measures about 1.5 cents, so $1 only catches runaway retry loops. Over it, evals fail and a live chat is flagged for a recruiter, never stopped.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
 
 # --- Language and country -----------------------------------------------------------------------
 
@@ -116,6 +141,11 @@ require_work_permit_upload:
   reason: Non-citizens upload proof of work authorisation before a recruiter calls; citizens never see the step.
   decision: docs/decisions/right-to-work-and-age.md
 
+retention_months:
+  value: 12
+  reason: How long the keep-me question says we keep their details. Assumption, for the client's data protection officer to set. It's only the wording; nothing deletes by it yet.
+  decision: docs/decisions/talent-pool-keep-me-question.md
+
 bicycles_allowed:
   value: false
   reason: Bicycles are out by default; a bicycle-only rider goes to not now and the talent pool.
@@ -131,9 +161,22 @@ start_date_max_days:
   reason: A start date later than this means not now, with a ready-by date.
   decision: docs/decisions/start-date-and-ready-soon.md
 
+month_part_days:
+  value:
+    start: 1
+    middle: 15
+    end: 25
+  reason: The day a month with no day stands for. "En marzo" and "early March" are the 1st, "end of February" the 25th. Early in each part, so a ready-by date isn't later than they meant; a start date is said back to confirm.
+  decision: docs/decisions/start-date-and-ready-soon.md
+
 max_field_attempts:
   value: 2
   reason: After this many failed tries on the same field, move on and flag it for the recruiter.
+  decision: docs/design.md
+
+max_redirects_per_field:
+  value: 1
+  reason: Off-topic or rude input gets one polite redirect that isn't a failed try. After that it counts, so the chat never loops on one question.
   decision: docs/design.md
 
 # --- Stores and distance -----------------------------------------------------------------------
@@ -158,6 +201,11 @@ max_stores_shown:
   reason: No limit; the store list goes in a plain text message, so there is no 10-row cap.
   decision: docs/decisions/store-matching-by-distance.md
 
+location_fuzzy_cutoff:
+  value: 0.88
+  reason: How alike a misspelt neighbourhood must be to a known one, 1 being identical. High enough that one wrong letter passes and a different place doesn't.
+  decision: docs/decisions/store-matching-by-distance.md
+
 location_pin_allowed:
   value: true
   reason: Accept a WhatsApp location pin; it is converted to the nearest postcode and dropped.
@@ -176,8 +224,14 @@ shift_slots:
   decision: docs/decisions/screening-questions.md
 
 experience_platforms:
-  value: [glovo, uber_eats, just_eat, rappi, didi_food, deliveroo]
-  reason: Platform ids the experience answer is mapped to; anything else is kept as "other".
+  value:
+    glovo: [glovo]
+    uber_eats: [uber eats, uber]
+    just_eat: [just eat]
+    rappi: [rappi]
+    didi_food: [didi food, didi]
+    deliveroo: [deliveroo]
+  reason: Platform ids and the names candidates use for them, matched ignoring case, accents, spaces and hyphens. Anything else is kept as "other".
   decision: docs/decisions/screening-questions.md
 
 # --- Conversation and replies ------------------------------------------------------------------
@@ -192,6 +246,11 @@ memory_max_items:
   reason: Free-form memory items sent to the model, newest kept; never-drop items sit outside the cap.
   decision: docs/decisions/agent-architecture-state-machine.md
 
+memory_note_max_chars:
+  value: 300
+  reason: Where one stored note, question or memory item is cut. A sentence or two fits, and a pasted wall of text can't fill every later model call.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
 max_questions_per_message:
   value: 1
   reason: One question per message for v1; pairing two short questions is an A/B test for later.
@@ -204,10 +263,10 @@ reply_max_chars:
 
 reply_max_chars_by_step:
   value:
-    confirm: 600
+    confirm: 500
     store_choice: 500
-    outcome: 500
-  reason: The read-back, the store list and outcome messages are naturally longer; counts only the model's text.
+    store_choice_numbers: 500
+  reason: The read-back and the store lists are naturally longer. The limit is for the whole message as they get it, lists included, links not. Until 29 Dec only the model's words counted and outcomes had 500, and the evals caught messages well over the design's limits.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 reply_checks:
@@ -222,10 +281,27 @@ reply_checks:
     invented_times: enforce
     invented_dates: enforce
     invented_urls: enforce
+    upload_link: enforce
+    country_named: enforce
     step_words: shadow
-    language: shadow
+    language: enforce
     other_numbers: shadow
-  reason: Enforce only the checks that protect against real harm; shadow logs without blocking.
+  reason: Enforce only the checks that protect against real harm; shadow logs without blocking. Language moved to enforce on 29 Dec after recorded chats sent Spanish questions to an English candidate.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_chars:
+  value: 40
+  reason: The language check counts common Spanish and English words. In a shorter message there are too few to tell, so it's left alone.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_words:
+  value: 3
+  reason: A reply needs at least this many common words of the other language to be called wrong, so "OK, thanks" in a Spanish message passes.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+language_check_min_ratio:
+  value: 2
+  reason: And more than this many times the words of the right language, so a mixed message with a quoted answer or a store name passes.
   decision: docs/decisions/reply-checks-and-allowed-facts.md
 
 public_job_facts:
@@ -240,20 +316,10 @@ interactive_messages_enabled:
 
 # --- Traces and logs ----------------------------------------------------------------------------
 
-trace_enabled:
-  value: true
-  reason: Record a trace of every turn, so any conversation can be explained and replayed.
-  decision: docs/decisions/turn-traces-and-event-log.md
-
 trace_store_allowed_facts:
   value: true
   reason: Save the allowed facts with each trace, for exact replay of a blocked reply.
   decision: docs/decisions/turn-traces-and-event-log.md
-
-log_message_bodies:
-  value: false
-  reason: No message text in logs; the transcript lives in the database.
-  decision: docs/decisions/logging-security-privacy.md
 
 # --- Storage --------------------------------------------------------------------------------------
 

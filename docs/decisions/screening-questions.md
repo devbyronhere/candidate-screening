@@ -3,7 +3,7 @@ title: What the screening asks
 status: agreed
 date: 2026-12-26
 basis: Evidence + Judgment
-backed_by: [../investigations/vehicle-and-licence-rules.md, ../investigations/schedule-fit-claim-check.md, ../investigations/lead-scoring-and-city-supply.md]
+backed_by: [../investigations/vehicle-and-licence-rules.md, ../investigations/schedule-fit-claim-check.md, ../investigations/lead-scoring-and-city-supply.md, ../investigations/comparable-chains-rider-ops.md]
 settings: [insurance_reask_enabled, bicycles_allowed]
 ---
 # What the screening asks
@@ -26,13 +26,23 @@ Questions, roughly in order:
 | Years held | Only when a Spain B holder says motorbike (125cc needs B held 3+ years) | Gate, only in that case |
 | Is the vehicle in your name? | Context for the recruiter. Skipped when only vehicle supplied stores are in play | Recorded, not a gate |
 | Is it insured for you to drive? | Uninsured or wrong cover blocks the first shift. Skipped for vehicle supplied stores, whose vehicle carries the store's insurance | Gate, own vehicle stores only |
-| Concrete days and hours, on top of the brief's availability and schedule categories | Matched against real shifts | Gate if no overlap |
+| Concrete days and hours, on top of the brief's availability and schedule categories | Read back to confirm, and shown to the recruiter | Recorded today. Gate if no overlap once it's built, see below |
+
+**The shift overlap gate isn't built.** Status: Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+- We collect and confirm the days and shifts, but nothing compares them with a store's real shifts. Nobody is turned away over shifts today.
+- **Why:** there's no store shift data. The client is fictional, and invented shifts would reject people for made-up reasons.
+- **How we got here:** the design listed it as a gate, and the code review found nothing testing it, because there's no shift data to test with. We marked it as not built and moved it to the [roadmap](../roadmap.md#2-next-features).
 
 Details:
 - **Insurance re-ask.** If they say no or aren't sure, ask once more, explicitly: "Some policies only cover the owner, or don't cover delivery work. Does your policy cover you, personally, driving it for deliveries?" Controlled by `insurance_reask_enabled`, on by default.
 - **Availability: free text into a days-by-shifts grid, read back to confirm.** "Which days and shifts can you usually work? For example 'Mon and Wed dinner, Sat lunch'." The agent builds a 7-day grid of shift slots (`shift_slots`, default lunch and dinner, from [comparable chains](../investigations/comparable-chains-rider-ops.md)), reads it back ("Got it: dinner on Mon, Wed and Thu, plus lunch on Sat and Sun. Right?"), then, in the optional tier, asks "Roughly how many hours a week would you like? A number or a range is fine, like 20 or 12 to 20." It's stored as a minimum and maximum (one number means min equals max, "as many as possible" means no maximum), checked against the grid (shifts ticked times `shift_length_hours`), and matched to `contract_sizes_by_country`. The recruiter sees one line: "Wants 12 to 20 h. Grid allows about 14 h. Fits a 12 h contract." No separate extra-hours question: the range covers it, and extra hours are a contract matter after hiring. The brief's availability and schedule fields are worked out from the grid. Vague answers ("whenever") get one follow-up: "Any days or times you can't do?".
   - Ruled out: the brief's categories alone (too coarse to match shifts), hours only (says nothing about when), a button per day or shift (7 to 14 taps).
-  - Future ideas: a WhatsApp Flow tap form, and asking against each store's real shift needs ([ideas](../ideas.md)).
+  - Future ideas: a WhatsApp Flow tap form, and asking against each store's real shift needs ([roadmap](../roadmap.md#2-next-features)).
+- **Availability that fits two options gets a choice question.** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+  - "Part-time, solo los weekends" is both part time and weekends. The agent asks "which suits you best: part time or weekends?", with two buttons, instead of picking one.
+  - The first choice question is free. Still unclear after two more tries: move on and flag it, like any other field.
+  - **The read-back at the end is the confirmation.** No separate "is that right?" for availability, since it isn't a gate and one more question costs drop-off (Judgment).
+  - **How we got here:** design.md said "mapped, then confirmed" and the code did neither. The model quietly picked one, and the code-switching scenario failed on it in a live run (Evidence, our eval runs).
 - **No vehicle photo.** It proves little and adds an upload.
 - **Plan-to-fix follow-up.** One follow-up per failed fixable item, for example: "Are you planning to get the A1 licence, or a vehicle that matches your licence? Roughly when?" The answer sorts them into "not now" (with a ready-by date) or "not eligible". The ready-by date drives re-engagement later.
 - **Own vehicle is decided per store,** not assumed. Location comes first, so we know which stores in reach supply a vehicle. No own vehicle and no vehicle supplied store in reach means "not now", reason "no vehicle". See [vehicle supply per store](vehicle-supply-per-store.md).

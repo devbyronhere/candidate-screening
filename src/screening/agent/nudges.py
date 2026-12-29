@@ -55,9 +55,16 @@ def stage(state: CandidateState) -> str | None:
 
 
 def plan_nudges(
-    state: CandidateState, last_inbound_at: datetime, settings: Settings
+    state: CandidateState,
+    last_inbound_at: datetime,
+    settings: Settings,
+    replied_at: datetime | None = None,
 ) -> list[PlannedNudge]:
-    """Every nudge to send if the candidate says nothing more, in time order."""
+    """Every nudge to send if the candidate says nothing more, in time order.
+
+    A message can reach us hours late (the catch-up job). A silence nudge that would already be
+    due when we reply is counted from ``replied_at`` instead, or it would land right behind the
+    reply."""
     current = stage(state)
     rules = settings.reprompt_enabled_by_stage.get(current) if current else None
     if rules is None:
@@ -67,11 +74,14 @@ def plan_nudges(
     if rules.in_window:
         for rule in settings.in_window_nudges:
             if rule.after_silence_minutes is not None:
-                due = last_inbound_at + timedelta(minutes=rule.after_silence_minutes)
+                silence = timedelta(minutes=rule.after_silence_minutes)
+                due = last_inbound_at + silence
+                if replied_at is not None and due <= replied_at:
+                    due = replied_at + silence
             else:
                 assert rule.before_close_minutes is not None
                 due = closes - timedelta(minutes=rule.before_close_minutes)
-            if last_inbound_at < due < closes:
+            if max(last_inbound_at, replied_at or last_inbound_at) < due < closes:
                 planned.append(PlannedNudge(rule.id, "in_window", due))
     if rules.outside_window:
         for rule in settings.outside_window_nudges:

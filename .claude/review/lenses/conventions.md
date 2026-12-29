@@ -15,7 +15,7 @@ The working rules in `CLAUDE.md` that nothing in CI enforces. They're kept by di
 - **No silent decisions.** If the code makes a choice no file in `docs/decisions/` records (a new gate rule, a new retry, a new status, a new message shown to candidates), it should be an open question in [docs/open-questions.md](../../../docs/open-questions.md), not decided in code. Code that hard-codes something the docs mark as open is a finding.
 - **Docs move with the code.** If the PR changes what an agreed decision says, check in the same PR: the decision file's status and date, its "How we got here", the [decisions index](../../../docs/decisions/README.md), and its block in [why-we-chose.md](../../../docs/why-we-chose.md). A new decision or investigation file without its folder README updated is a finding.
 - **Assumptions are labelled.** A new claim or default resting on no evidence goes in [docs/assumptions.md](../../../docs/assumptions.md), and the doc says Evidence, Judgment or Assumption.
-- **Core first.** Nothing from [docs/ideas.md](../../../docs/ideas.md) is built until every gate item passes. A PR building an idea from that list is a finding unless the gate is done.
+- **Core first.** Nothing from the [roadmap](../../../docs/roadmap.md)'s next features or later sections is built until every gate item passes. A PR building one of those is a finding unless the gate is done.
 - **No em or en dashes** in docs, config comments, messages or code comments. The brief, quoted word for word, is the only exception.
 - **Names and comments never lean on ticket numbers.** No file, function, test, branch or heading named after an issue number. A comment must still make sense with the number deleted.
 - **Relative links only** between repo files, never Notion.

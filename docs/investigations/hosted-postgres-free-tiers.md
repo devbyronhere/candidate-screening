@@ -4,7 +4,7 @@ question: If we use hosted Postgres for the hand-in, which free tier stays up fo
 date: 2026-12-28
 strength: Moderate
 status: settled
-feeds_decisions: [../decisions/database-sqlite-sqlmodel.md, ../decisions/hosting-railway-always-on.md]
+feeds_decisions: [../decisions/database-sqlite-sqlmodel.md, ../decisions/hosting-railway-always-on.md, ../decisions/document-upload-storage.md]
 supersedes: none
 superseded_by: none
 ---

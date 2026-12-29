@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.engine import Engine
-from sqlmodel import Session
 
 from screening.db import session_scope
 from screening.scheduler import TickOutcome, run_tick
@@ -55,7 +54,7 @@ async def jump_to_next_event(engine: Engine, settings: Settings, senders: Sender
     already due, the clock stays put and the tick sends it."""
     _require_enabled(settings)
     clock = database_clock(engine)
-    with Session(engine) as session:
+    with session_scope(engine) as session:
         item = next_due(session)
     if item is None:
         raise TestClockError("nothing is due")
@@ -91,7 +90,7 @@ async def _tick(
 ) -> ClockMove:
     clock = database_clock(engine)
     outcomes = await run_tick(engine, settings, clock, senders)
-    with Session(engine) as session:
+    with session_scope(engine) as session:
         after = get_offset(session)
     return ClockMove(before, after, clock.now(), outcomes)
 

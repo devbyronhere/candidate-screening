@@ -13,6 +13,7 @@ when it no longer applies:
     stale          the candidate wrote since it was planned; their message made a new plan
     not_wanted     they reached an outcome or opted out
     window_closed  a free nudge whose window has closed; free text can't go any more
+    overtaken      a later free nudge is due too (the app was down), so only that one goes
 
 A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
 model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
@@ -30,17 +31,16 @@ from datetime import datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.engine import Engine
-from sqlmodel import Session
 
 from screening import stall_retry
 from screening.agent.gateway import ModelGateway
+from screening.agent.machine import pending_step
 from screening.agent.nudges import Phase, still_wanted, window_open
 from screening.agent.state import CandidateState
-from screening.agent.wording import nudge_text
-from screening.clock import Clock, SystemClock
+from screening.agent.wording import nudge_text, safe_text
+from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock, run_stored_turn
-from screening.db import session_scope
-from screening.models import DueItem
+from screening.db import Session, session_scope
 from screening.sending import (
     Outbound,
     RecordingSender,
@@ -84,7 +84,7 @@ async def run_tick(
     """Send everything due now. Each row is handled in its own transaction."""
     async with _tick_lock:
         now = clock.now()
-        with Session(engine) as session:
+        with session_scope(engine) as session:
             ids = [item.id for item in due.due_now(session, now) if item.id is not None]
         outcomes: list[TickOutcome] = []
         for item_id in ids:
@@ -104,9 +104,9 @@ async def _run_item(
     gateway: ModelGateway | None,
 ) -> TickOutcome | None:
     try:
-        with Session(engine) as session:
-            item = session.get(DueItem, item_id)
-            if item is None or item.done_at is not None:
+        with session_scope(engine) as session:
+            item = due.get_open(session, item_id)
+            if item is None:
                 return None
             kind, candidate_id = item.kind, item.candidate_id
             phone = _phone(session, candidate_id)
@@ -120,10 +120,10 @@ async def _run_item(
             return await _retry_turn(engine, item_id, settings, clock, senders, gateway)
         async with phone_lock(phone):
             return await _send_nudge(engine, item_id, settings, clock, senders, now)
-    except Exception:
-        # Mark it done so a broken row can't fail every minute; the error goes to the log
-        # by type and row id only.
-        log.exception("due item %s failed", item_id)
+    except Exception as exc:
+        # Mark it done so a broken row can't fail every minute. The type and the row id only: an
+        # error's text can quote the message it was sending.
+        log.error("due item %s failed: %s", item_id, type(exc).__name__)
         return _finish(engine, item_id, clock, now, "error")
 
 
@@ -136,8 +136,8 @@ async def _send_nudge(
     now: datetime,
 ) -> TickOutcome | None:
     with session_scope(engine) as session:
-        item = session.get(DueItem, item_id)
-        if item is None or item.done_at is not None:
+        item = due.get_open(session, item_id)
+        if item is None:
             return None  # done by a turn or another tick while we waited for the lock
         assert item.candidate_id is not None
         row = store.get_candidate(session, item.candidate_id)
@@ -157,21 +157,36 @@ async def _send_nudge(
             return skip("stale")
         if not still_wanted(state, phase, settings):
             return skip("not_wanted")
+        still_open = window_open(row.last_inbound_at, now, settings)
+        if (
+            phase == "in_window"
+            and still_open
+            and any(
+                other.kind == due.NUDGE
+                and other.payload["phase"] == "in_window"
+                and other.payload.get("based_on") == last_inbound
+                and item.due_at < other.due_at <= now
+                for other in due.pending_for(session, item.candidate_id)
+            )
+        ):
+            return skip("overtaken")
 
+        today = local_date(clock, settings.country_timezones[state.country])
+        pending = pending_step(state, settings, today)
         if phase == "in_window":
-            outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state))
+            outbound = Outbound(to=row.phone, text=nudge_text(f"nudge.{rule_id}", state, pending))
         else:
             template = payload["template"]
-            outbound = Outbound(to=row.phone, text=nudge_text(f"template.{template}", state),
-                                template=template, category=payload["category"])  # fmt: skip
-        sender = senders.pick(outbound, window_open(row.last_inbound_at, now, settings))
+            text = nudge_text(f"template.{template}", state, pending)
+            outbound = Outbound(to=row.phone, text=text, template=template,
+                                category=payload["category"])  # fmt: skip
+        sender = senders.pick(outbound, still_open)
         if sender is None:
             return skip("window_closed")
 
-        sent = await send_safely(sender, outbound)
-        store.record_outbound(session, row, outbound.text, clock, sent_via=sent.sent_via,
-                              status=sent.status, template=outbound.template,
-                              cost_usd=sent.cost_usd)  # fmt: skip
+        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        store.record_delivery(session, row, delivery, clock, outbound.template)
+        sent = delivery.result
         detail = {"rule_id": rule_id, "phase": phase, "status": sent.status}
         store.log_event(session, clock, "scheduler", "nudge_sent", row.id, detail)
         outcome = "failed" if sent.status == "failed" else "sent"
@@ -190,20 +205,17 @@ async def _retry_turn(
 ) -> TickOutcome | None:
     """Run a stall_retry row's message again. The turn takes the phone lock and closes the row
     in its own save transaction."""
-    with Session(engine) as session:
-        item = session.get(DueItem, item_id)
-        assert item is not None
-        message_id = int(item.payload["message_id"])
+    with session_scope(engine) as session:
+        message_id = int(due.get(session, item_id).payload["message_id"])
     sent = await run_stored_turn(engine, message_id, gateway=gateway, senders=senders,
                                  settings=settings, clock=clock,
                                  retry_item_id=item_id)  # fmt: skip
-    with Session(engine) as session:
-        item = session.get(DueItem, item_id)
-        assert item is not None
-        if item.done_at is None:
-            # Every path through the turn closes the row; this guards a tick that would
-            # otherwise find it due again straight away.
-            return _finish(engine, item_id, clock, clock.now(), "not_run")
+    # Every path through the turn closes the row; this guards a tick that would otherwise find it
+    # due again straight away.
+    if (left_open := _finish(engine, item_id, clock, clock.now(), "not_run")) is not None:
+        return left_open
+    with session_scope(engine) as session:
+        item = due.get(session, item_id)
         outcome = str(item.payload.get("outcome"))
     return TickOutcome(item_id, item.kind, item.candidate_id, outcome,
                        sent_via=sent.send.sent_via if sent else None)  # fmt: skip
@@ -223,8 +235,8 @@ def _finish(
 ) -> TickOutcome | None:
     """Mark a row done without sending anything, and log why."""
     with session_scope(engine) as session:
-        item = session.get(DueItem, item_id)
-        if item is None or item.done_at is not None:
+        item = due.get_open(session, item_id)
+        if item is None:
             return None
         due.mark_done(session, item, now, outcome)
         detail = {"item_id": item_id, "kind": item.kind, "outcome": outcome}
@@ -289,7 +301,9 @@ def scheduler_lifespan(
     senders: Senders,
     gateway: ModelGateway | None = None,
 ) -> Callable[[], AbstractAsyncContextManager[None]]:
-    """A start-up and shutdown hook for the web app: the tick runs while the app does."""
+    """A start-up and shutdown hook for the web app: the tick runs while the app does. Shutdown
+    gives a running tick ``shutdown_drain_seconds``, so a retry or nudge that went out is saved
+    too and isn't sent again at the next start. New turns finish during the same wait."""
 
     @asynccontextmanager
     async def lifespan() -> AsyncIterator[None]:
@@ -297,6 +311,12 @@ def scheduler_lifespan(
         try:
             yield
         finally:
+            scheduler.pause()  # no new tick, but the running one carries on
+            try:
+                async with asyncio.timeout(settings.shutdown_drain_seconds), _tick_lock:
+                    pass
+            except TimeoutError:
+                log.warning("shut down with a tick still running; its rows run again next start")
             scheduler.shutdown(wait=False)
 
     return lifespan

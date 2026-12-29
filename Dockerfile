@@ -19,4 +19,6 @@ RUN uv sync --frozen --no-dev
 
 # The SQLite file lives in /app/data (database_url in config/defaults.yaml): mount the volume
 # there. Migrations run on every start, then the app listens on $PORT.
+# No USER line on purpose: Railway mounts volumes as root, so another user couldn't write the
+# database. The decision file above has the source and the cleaner fix for the pilot.
 CMD ["uv", "run", "--no-sync", "screening-serve"]

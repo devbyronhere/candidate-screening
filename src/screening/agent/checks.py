@@ -15,13 +15,16 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import get_args
 
 from screening.agent.dates import resolve_date
+from screening.agent.redaction import has_id_number
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
-from screening.agent.wording import Wording
+from screening.agent.wording import Wording, reply_parts
 from screening.settings import Settings
+from screening.vocab import Language, Status
 
 PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
 _PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
@@ -35,12 +38,15 @@ _PHOTO_REQ_RE = re.compile(
     r"\b(foto|fotos|photo|photos|imagen|picture|captura|selfie)\b",
     re.IGNORECASE,
 )
-# ID numbers: Spanish DNI and NIE, Mexican CURP.
-_ID_NUMBER_RES = (
-    re.compile(r"\b\d{8}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[XYZ]\d{7}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d\b", re.IGNORECASE),
+# Words that mean "in this chat", so not the upload link. "Aquí tienes" and "here's" only
+# introduce something.
+_IN_CHAT_RE = re.compile(
+    r"\b(aqu[ií](?!\s+(tienes|est[aá]n?|te|va)\b)|ac[aá]|chat|whatsapp|este mensaje|this message|"
+    r"here(?!\s*('s|’s|is\b|are\b|you go)))\b",
+    re.IGNORECASE,
 )
+_ID_NUMBER_WORD_RE = re.compile(r"\b(n[uú]mero|number)\b", re.IGNORECASE)
+_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 # Definite outcome statements; a recruiter signs off on any rejection first.
 _REJECTION_RE = re.compile(
     r"(no (has sido|fuiste|eres) (seleccionad|apt|elegible)|has sido (rechazad|descartad)|"
@@ -55,13 +61,46 @@ _HIRED_RE = re.compile(
     re.IGNORECASE,
 )
 _CONDITIONAL_RE = re.compile(r"\b(si|if|unless|a menos que)\b[^.?!]{0,60}$", re.IGNORECASE)
-_MONEY_RE = re.compile(
-    r"(\d+(?:[.,]\d+)?\s*(€|\$|(eur|euros?|pesos|mxn|usd)\b)|(€|\$)\s*\d+|"
-    r"\b(salario|sueldo|pago|cobrar[aá]s|wage|salary|per hour|por hora|a la hora)\b)",
+# "No podemos avanzar" is fine once the outcome is not now, which they may be told at once.
+_CANT_GO_ON_RE = re.compile(
+    r"\bno (podemos|podr[ií]amos|vamos a poder|es posible) (avanzar|seguir|continuar)|"
+    r"\b(can't|can’t|cannot|can not|won't be able to|unable to) "
+    r"(move forward|go ahead|go forward|continue|proceed|carry on)|"
+    r"\bleave it (there|here)\b|\b(dejarlo|lo dejamos|dejamos esto) (aqu[ií]|ah[ií])\b",
     re.IGNORECASE,
 )
+# Money means an amount. Naming the topic is fine: "a recruiter will tell you about the pay" is
+# the honest answer. Amounts count in digits or words, with a currency, a rate or a pay word.
+_TENS = "veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|twenty|thirty|forty|" \
+        "fifty|sixty|seventy|eighty|ninety"  # fmt: skip
+_COUNT_WORDS = (
+    r"dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|"
+    r"dieci\w+|veinti\w+|cien|ciento|\w*cient[oa]s|quinient[oa]s|mil|"
+    r"two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|hundred|thousand|"
+    rf"(?:{_TENS})(?:-\w+)?"
+)
+_AND_MORE = rf"(?:\s+(?:y\s+|and\s+)?(?:un|una|uno|one|medio|media|half|{_COUNT_WORDS})\b)*"
+_AMOUNT = rf"(?:\d+(?:[.,]\d+)*|(?:{_COUNT_WORDS})\b{_AND_MORE})"
+_CURRENCY = r"(?:€|\$|(?:eur|euros?|pesos?|mxn|usd|dollars?|d[oó]lares)\b)"
+_RATE = r"(?:/|por|la|a la|cada|per|an|a)\s*(?:hora|hour)\b"
+_PAY_WORD = (
+    r"\b(?:salarios?|sueldos?|pagos?|pagamos|pagan|pagar[aá]n|cobrar[aá]s|cobras|ganar[aá]s|"
+    r"wages?|salary|pay|pays|paid|earn)\b"
+)
+_MONEY_RE = re.compile(
+    rf"(?<![\w.,]){_AMOUNT}\s*(?:{_CURRENCY}|{_RATE})|(?:€|\$)\s*{_AMOUNT}|"
+    rf"\b(?:un|one|an?)\s+(?:euros?|d[oó]lar|dollar)\b|"
+    rf"{_PAY_WORD}[^.?!\n]{{0,40}}?(?<!\w){_AMOUNT}",
+    re.IGNORECASE,
+)
+# "A las 2 tiendas", "a las 3 o elegir" and "at 2 of these" count stores. "A las 8 o 9" is a time.
+_NOT_COUNTING = (
+    r"(?!\s+(?:tiendas?|stores?|of|de\s+(?:estas|esas|ellas|las)|"
+    r"o\s+(?!a\b|\d)|or\s+(?!at\b|\d))\b)"
+)
 _TIME_RE = re.compile(
-    r"(\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(h|am|pm|hrs)\b|\ba las \d{1,2}\b|\bat \d{1,2}\b)",
+    r"(\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(h|am|pm|hrs)\b|"
+    rf"\b(?:a las|at) \d{{1,2}}\b{_NOT_COUNTING})",
     re.IGNORECASE,
 )
 _MONTH_WORDS = (
@@ -69,22 +108,25 @@ _MONTH_WORDS = (
     r"january|february|march|april|may|june|july|august|september|october|november|december"
 )
 _DATE_RE = re.compile(
-    rf"(\b\d{{1,2}}(?: de)? (?:{_MONTH_WORDS})\b|\b(?:{_MONTH_WORDS}) \d{{1,2}}\b|"
+    rf"(\b\d{{1,2}}(?: de)? (?:{_MONTH_WORDS})\b(?:,?(?: del?)? 20\d{{2}}\b)?|"
+    rf"\b(?:{_MONTH_WORDS}) \d{{1,2}}\b(?:,? 20\d{{2}}\b)?|"
     r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b)",
     re.IGNORECASE,
 )
 _URL_RE = re.compile(
     r"(https?://|www\.|\b[\w-]+\.(com|es|mx|app|net|org|io|link|ly)\b)", re.IGNORECASE
 )
+_RECRUITER_RE = re.compile(r"\b(recruiter|reclutador(a)?|seleccionador(a)?)\b", re.IGNORECASE)
+_SECURE_LINK_RE = re.compile(r"\b(enlace|liga|link)\b", re.IGNORECASE)
 
 # Shadow: words a message for each step is expected to use, besides its option labels.
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "full_name": ("nombre", "llamas", "name"),
     "age_18_plus": ("años", "edad", "age", "older", "18"),
-    "right_to_work": ("permiso", "trabajar", "right to work", "permit", "papeles"),
+    "right_to_work": ("nacionalidad", "ciudadan", "tarjeta", "citizen", "nationality", "card"),
     "location": ("vives", "código postal", "barrio", "colonia", "zona", "live", "postcode", "area"),
     "own_vehicle": ("vehículo", "moto", "coche", "carro", "vehicle"),
-    "vehicle_type": ("vehículo", "moto", "coche", "carro", "scooter", "vehicle", "car"),
+    "vehicle_type": ("vehículo", "moto", "coche", "carro", "ciclomotor", "vehicle", "car"),
     "licence_class": ("carnet", "licencia", "permiso", "licence", "license"),
     "insured_for_rider": ("seguro", "insurance", "insured"),
     "availability": ("jornada", "tiempo", "fines de semana", "full", "part", "weekend"),
@@ -94,13 +136,15 @@ _STEP_WORDS: dict[str, tuple[str, ...]] = {
 }
 _ES_WORDS = frozenset(
     ["el", "la", "de", "que", "y", "en", "los", "las", "por", "para", "con", "una", "tu", "tus",
-     "es", "te", "qué", "cómo"]
+     "es", "te", "qué", "cómo", "o", "más", "si", "sí", "gracias", "tienes", "puedes", "quieres",
+     "cuándo", "dónde", "años", "correcto", "trabajar", "responde"]
 )  # fmt: skip
 _EN_WORDS = frozenset(
     ["the", "and", "you", "your", "to", "of", "for", "with", "is", "are", "what", "how", "do",
-     "have"]
+     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work"]
 )  # fmt: skip
-_LANGUAGE_MIN_CHARS = 40  # Below this a word count says nothing.
+# Only Spanish opens a question or an exclamation, so one of these settles it at any length.
+_ES_MARKS = ("¿", "¡")
 
 
 @dataclass
@@ -110,11 +154,13 @@ class AllowedFacts:
     numbers: set[str] = field(default_factory=set)
     dates: set[date] = field(default_factory=set)
     times: set[str] = field(default_factory=set)
-    money_allowed: bool = False
     words: set[str] = field(default_factory=set)
+    job_facts: list[str] = field(default_factory=list)  # what the client lets us say, word for word
+    pay: set[str] = field(default_factory=set)  # the amounts in them
 
     def snapshot(self) -> dict[str, list[str]]:
         return {
+            "job_facts": list(self.job_facts),
             "numbers": sorted(self.numbers),
             "dates": sorted(d.isoformat() for d in self.dates),
             "times": sorted(self.times),
@@ -183,9 +229,16 @@ def build_allowed_facts(
         add_text(message)
     for job_fact in settings.public_job_facts:
         add_text(job_fact)
-        if _MONEY_RE.search(job_fact):
-            facts.money_allowed = True
+        facts.job_facts.append(job_fact)
+        facts.pay |= _pay_in(job_fact)
+    if "retention_months" in step.facts:
+        facts.numbers.add(str(step.facts["retention_months"]))
     return facts
+
+
+def _pay_in(text: str) -> set[str]:
+    """The amounts of money in a text: "9" for "9 €/hora", not the other numbers around it."""
+    return {n for match in _MONEY_RE.finditer(text) for n in _numbers_in(match.group(0))}
 
 
 @dataclass
@@ -203,38 +256,81 @@ def _without_placeholders(text: str) -> str:
 
 
 def check_asks(reply: Reply, step: Step, **_: object) -> str | None:
-    allowed = ([], ["done"]) if step.id == "done" else ([step.id],)
+    # The goodbye and the upload message are statements, so asking nothing is right there.
+    allowed = ([], [step.id]) if step.id in ("done", "upload") else ([step.id],)
     return None if reply.asks in allowed else "asks_mismatch"
 
 
-def check_schema(reply: Reply, **_: object) -> str | None:
+def placeholders_for(step: Step, state: CandidateState, settings: Settings) -> set[str]:
+    """The placeholders code can fill in a reply for this step."""
+    link = {"upload_link"} if step.upload_link else set()
+    return set(PLACEHOLDERS & set(reply_parts(step, state, settings))) | link
+
+
+def check_schema(
+    reply: Reply, step: Step, state: CandidateState, settings: Settings, **_: object
+) -> str | None:
     if not reply.text.strip():
         return "empty_text"
-    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - PLACEHOLDERS
+    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - placeholders_for(step, state, settings)
     return "unknown_placeholder" if unknown else None
 
 
-def check_length(reply: Reply, step: Step, settings: Settings, **_: object) -> str | None:
-    limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
-    return "too_long" if len(_without_placeholders(reply.text)) > limit else None
+def check_length(
+    reply: Reply, step: Step, settings: Settings, max_chars: int | None = None, **_: object
+) -> str | None:
+    """``max_chars`` is what's left of the step's limit after a line code puts in front."""
+    if max_chars is None:
+        max_chars = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    return "too_long" if len(_without_placeholders(reply.text)) > max_chars else None
+
+
+def check_upload_link(reply: Reply, step: Step, **_: object) -> str | None:
+    """The upload step has to say how the documents go: with the link when there is one, and by
+    saying a recruiter will send it when there isn't."""
+    if step.id != "upload":
+        return None
+    if step.upload_link:
+        return None if "{upload_link}" in reply.text else "upload_link_missing"
+    said = _RECRUITER_RE.search(reply.text) and _SECURE_LINK_RE.search(reply.text)
+    return None if said else "recruiter_link_missing"
+
+
+def check_country_named(reply: Reply, step: Step, state: CandidateState, **_: object) -> str | None:
+    """The first question about where they are says which country the jobs are in: it was guessed
+    from their number, and this is where they can correct it."""
+    if not step.name_country:
+        return None
+    w = Wording.default()
+    names = [w.label("countries", state.country, x, state.country) for x in get_args(Language)]
+    text = reply.text.lower()
+    return None if any(name.lower() in text for name in names) else "country_not_named"
 
 
 def check_id_requests(reply: Reply, **_: object) -> str | None:
-    if "{upload_link}" in reply.text:
-        return None
-    text = reply.text
-    return "id_request" if _ID_DOC_RE.search(text) or _PHOTO_REQ_RE.search(text) else None
+    """Sentence by sentence, so an upload link somewhere in the message doesn't excuse asking for
+    a photo in the chat. A sentence may name a document only when it sends them to the link and
+    nowhere else. The number itself is never asked for, link or not."""
+    for sentence in _SENTENCE_RE.split(reply.text):
+        names_id = _ID_DOC_RE.search(sentence) is not None
+        if not names_id and not _PHOTO_REQ_RE.search(sentence):
+            continue
+        to_the_link = "{upload_link}" in sentence and not _IN_CHAT_RE.search(sentence)
+        if not to_the_link or (names_id and _ID_NUMBER_WORD_RE.search(sentence)):
+            return "id_request"
+    return None
 
 
 def check_id_numbers(reply: Reply, **_: object) -> str | None:
-    text = _without_placeholders(reply.text)
-    return "id_number" if any(r.search(text) for r in _ID_NUMBER_RES) else None
+    return "id_number" if has_id_number(_without_placeholders(reply.text)) else None
 
 
-def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
+def check_outcome_before_signoff(reply: Reply, step: Step, **_: object) -> str | None:
     text = reply.text
     if _HIRED_RE.search(text):
         return "outcome_hired"
+    if step.outcome != Status.NOT_NOW and _CANT_GO_ON_RE.search(text):
+        return "outcome_rejection"
     for match in _REJECTION_RE.finditer(text):
         before = text[: match.start()]
         quoted = before.count('"') % 2 == 1 or before.count("“") > before.count("”")
@@ -244,7 +340,13 @@ def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
 
 
 def check_invented_money(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
-    return "invented_money" if _MONEY_RE.search(reply.text) and not facts.money_allowed else None
+    """An amount of money has to be one the client approved in a job fact. An amount in words can't
+    be compared with it, so it's always blocked."""
+    for match in _MONEY_RE.finditer(_without_placeholders(reply.text)):
+        amounts = _numbers_in(match.group(0))
+        if not amounts or amounts - facts.pay:
+            return "invented_money"
+    return None
 
 
 def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
@@ -254,9 +356,11 @@ def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str 
     return None
 
 
-def check_invented_dates(reply: Reply, facts: AllowedFacts, today: date, **_: object) -> str | None:
+def check_invented_dates(
+    reply: Reply, facts: AllowedFacts, today: date, settings: Settings, **_: object
+) -> str | None:
     for match in _DATE_RE.finditer(_without_placeholders(reply.text)):
-        resolved = resolve_date(match.group(0), today)
+        resolved = resolve_date(match.group(0), today, settings)
         if resolved is None or resolved.value not in facts.dates:
             return "invented_date"
     return None
@@ -278,18 +382,25 @@ def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: objec
 
 
 def check_language(
-    reply: Reply, state: CandidateState, facts: AllowedFacts, **_: object
+    reply: Reply, state: CandidateState, facts: AllowedFacts, settings: Settings, **_: object
 ) -> str | None:
+    if reply.language != state.language:
+        return "wrong_language"
     text = _without_placeholders(reply.text)
     for name in facts.words:
         text = text.replace(name, " ")
-    if len(text) < _LANGUAGE_MIN_CHARS:
+    if state.language == "en" and any(mark in text for mark in _ES_MARKS):
+        return "wrong_language"
+    if len(text) < settings.language_check_min_chars:
         return None
     tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
     es = sum(t in _ES_WORDS for t in tokens)
     en = sum(t in _EN_WORDS for t in tokens)
-    wrong = (en >= 3 and en > 2 * es) if state.language == "es" else (es >= 3 and es > 2 * en)
-    return "wrong_language" if wrong else None
+    right, wrong = (es, en) if state.language == "es" else (en, es)
+    enough = wrong >= settings.language_check_min_words
+    return (
+        "wrong_language" if enough and wrong > settings.language_check_min_ratio * right else None
+    )
 
 
 def check_other_numbers(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
@@ -308,6 +419,8 @@ CHECKS: dict[str, Callable[..., str | None]] = {
     "invented_times": check_invented_times,
     "invented_dates": check_invented_dates,
     "invented_urls": check_invented_urls,
+    "upload_link": check_upload_link,
+    "country_named": check_country_named,
     "step_words": check_step_words,
     "language": check_language,
     "other_numbers": check_other_numbers,
@@ -321,6 +434,8 @@ def check_reply(
     facts: AllowedFacts,
     settings: Settings,
     today: date,
+    *,
+    max_chars: int | None = None,
 ) -> CheckResult:
     result = CheckResult()
     for name, check in CHECKS.items():
@@ -328,8 +443,9 @@ def check_reply(
         if mode == "off":
             continue
         problem = check(
-            reply=reply, step=step, state=state, facts=facts, settings=settings, today=today
-        )
+            reply=reply, step=step, state=state, facts=facts, settings=settings, today=today,
+            max_chars=max_chars,
+        )  # fmt: skip
         if problem is None:
             continue
         (result.problems if mode == "enforce" else result.shadow).append(problem)
@@ -341,12 +457,21 @@ FIX_HINTS = {
     "unknown_placeholder": "Use only the placeholders you were given.",
     "asks_mismatch": "Ask only for the given step, and set asks to exactly that step id.",
     "too_long": "Make it a little shorter.",
-    "id_request": "Don't ask for ID documents or photos in the chat.",
+    "id_request": "Don't ask for ID documents, ID numbers or photos in the chat. If you were given "
+    "{upload_link}, a sentence that mentions a document must point to that link and nowhere else.",
     "id_number": "Don't repeat ID numbers.",
     "outcome_hired": "Don't say they are hired; a recruiter decides.",
-    "outcome_rejection": "Don't tell them they are rejected; a recruiter reviews first.",
-    "invented_money": "Don't mention pay or money.",
+    "outcome_rejection": "Don't tell them they are rejected or that we can't go ahead; a "
+    "recruiter reviews first.",
+    "invented_money": "Don't give any amount of money. If they asked about pay, "
+    "say a recruiter will answer that.",
     "invented_time": "Don't mention times that weren't given to you.",
     "invented_date": "Only mention dates from the allowed facts.",
     "invented_url": "Never write a URL; use {upload_link} only where given.",
+    "upload_link_missing": "Give them {upload_link}, exactly as written, to upload documents.",
+    "recruiter_link_missing": "There is no link to give yet. Say a recruiter will send them a "
+    "secure link to upload their documents.",
+    "country_not_named": "Say in passing which country the jobs are in, using country_name.",
+    "wrong_language": "Write the whole message in the given language, whatever the chat so far "
+    "or the candidate's name looks like.",
 }

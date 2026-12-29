@@ -11,6 +11,7 @@ import itertools
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from conftest import ex, make_settings
@@ -25,7 +26,7 @@ from screening.clock_control import (
     jump_to_next_event,
     reset,
 )
-from screening.conversation import InboundResult, handle_inbound
+from screening.conversation import InboundResult, handle_inbound, run_stored_turn, store_inbound
 from screening.db import session_scope
 from screening.models import DueItem, Event, Message, TurnTrace
 from screening.scheduler import (
@@ -140,6 +141,8 @@ async def test_back_within_the_window_gets_one_nudge_and_a_recap(engine, setting
     outcomes = await world.wait(timedelta(hours=3))
     assert _sent(outcomes, "in_window") == ["silence"]
     assert _sent(outcomes, "outside_window") == []
+    # It asks the pending question again, so a bare "sí" back is the answer to it.
+    assert world.outbound()[-1].body == "Seguimos cuando quieras, Lucía. ¿Tienes 18 años o más?"
 
     await world.say("Perdona, se me fue el santo al cielo", age_18_plus=True)
     assert world.gateway.reply_requests[-1].step["returning"] is True
@@ -211,6 +214,59 @@ async def test_free_nudges_skip_once_the_window_has_closed(engine, settings):
     ]  # fmt: skip
 
 
+async def test_two_overdue_nudges_send_only_the_later_one(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sent_before = len(world.outbound())
+    world.advance(timedelta(hours=23))  # the app was down for both
+    outcomes = await world.tick()
+    assert [(o.rule_id, o.outcome) for o in outcomes] == [
+        ("silence", "overtaken"), ("before_close", "sent"),
+    ]  # fmt: skip
+    assert len(world.outbound()) == sent_before + 1
+
+
+async def test_a_message_sent_before_the_question_is_not_its_answer(engine, settings):
+    """ "Sí" and "sí, todo bien" sent together: the second arrives before our next question."""
+    world = World(engine, settings)
+    await world.start()  # asked their age
+    ids = [
+        store_inbound(engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=sid,
+                      settings=settings, clock=world.clock)
+        for text, sid in (("Sí", "SM-a"), ("Sí, claro", "SM-b"))
+    ]  # fmt: skip
+    world.gateway.extractions += [ex(age_18_plus=True), ex(right_to_work="yes")]
+    for message_id in ids:
+        assert message_id is not None
+        await run_stored_turn(engine, message_id, gateway=world.gateway, senders=world.senders,
+                              settings=settings, clock=world.clock)  # fmt: skip
+    asked = [r.asked and r.asked["id"] for r in world.gateway.extract_requests[-2:]]
+    assert asked == ["age_18_plus", None]
+
+
+async def test_a_late_tap_on_an_older_button_changes_nothing(engine, settings):
+    world = World(engine, settings)
+    await world.start()
+    sender = world.text_sender
+    assert [b.id for b in sender.sent[-1].buttons] == ["age_18_plus:yes", "age_18_plus:no"]
+
+    async def tap(sid: str) -> InboundResult:
+        result = await handle_inbound(
+            engine, phone=PHONE, inbound=Inbound(text="Sí", button_id="age_18_plus:yes"),
+            twilio_sid=sid, gateway=world.gateway, senders=world.senders, settings=settings,
+            clock=world.clock,
+        )  # fmt: skip
+        assert result is not None
+        return result
+
+    assert (await tap("SM-1st")).step_id == "right_to_work"
+    calls = len(world.gateway.extract_requests)
+    assert (await tap("SM-2nd")).step_id == "right_to_work"
+    assert len(world.gateway.extract_requests) == calls
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.right_to_work is None
+
+
 async def test_a_candidate_with_an_outcome_is_not_nudged(engine, settings):
     world = World(engine, settings)
     await world.start()
@@ -218,7 +274,7 @@ async def test_a_candidate_with_an_outcome_is_not_nudged(engine, settings):
         row = store.get_candidate(session, world.candidate_id)
         state = store.load_state(session, world.candidate_id)
         state.status = Status.NOT_NOW
-        store.save_state(session, row, state, world.clock)
+        store.save_state(session, row, state, settings, world.clock)
     outcomes = await world.wait(timedelta(hours=2))
     assert [(o.rule_id, o.outcome) for o in outcomes] == [("silence", "not_wanted")]
 
@@ -311,12 +367,13 @@ async def test_a_slow_turn_sends_and_stores_the_holding_message(engine):
             return await super().extract(request, budget_seconds)
 
     world = World(engine, settings)
+    await world.say("hola")
     world.gateway = SlowGateway()
-    result = await world.say("hola")
+    result = await world.say("eh")
     assert result.holding_sent
     holding = Wording.default().text("holding", "es", "ES")
-    assert [m.text for m in world.text_sender.sent] == [holding, result.reply]
-    assert [m.body for m in world.outbound()] == [holding, result.reply]
+    assert [m.text for m in world.text_sender.sent][1:] == [holding, result.reply]
+    assert [m.body for m in world.outbound()][1:] == [holding, result.reply]
 
 
 async def test_buttons_come_back_with_the_reply(engine, settings):
@@ -346,6 +403,19 @@ async def test_start_scheduler_adds_one_interval_job(engine, settings):
         assert (job.max_instances, job.coalesce) == (1, True)
     finally:
         scheduler.shutdown(wait=False)
+
+
+async def test_starting_the_scheduler_queues_a_message_a_restart_cut_off(engine, settings):
+    world = World(engine, settings)
+    await world.say("hola")
+    message_id = store_inbound(engine, phone=PHONE, inbound=Inbound(text=NAME),
+                               twilio_sid="SM-cut", settings=settings,
+                               clock=world.clock)  # fmt: skip
+    scheduler = start_scheduler(engine, settings, world.clock, world.senders)
+    scheduler.shutdown(wait=False)  # before its first tick: only what start-up queued is there
+    assert [n.payload["message_id"] for n in world.pending() if n.kind == "stall_retry"] == [
+        message_id
+    ]
 
 
 # The test clock
@@ -418,6 +488,86 @@ async def test_clock_panel_reports_nothing_due_instead_of_raising(engine, settin
 
 
 async def test_scheduler_lifespan_runs_the_tick_while_the_app_runs(engine, settings):
-    hook = scheduler_lifespan(engine, settings, FixedClock(T0), make_senders(settings))
+    world = World(engine, settings)
+    await world.start()
+    clock = FixedClock(T0 + timedelta(hours=settings.whatsapp_window_hours + 2))
+    hook = scheduler_lifespan(engine, settings, clock, world.senders)
+    assert world.pending()
     async with hook():
-        pass
+        for _ in range(100):  # the first tick runs at once, in the background
+            if not world.pending():
+                break
+            await asyncio.sleep(0.02)
+        assert world.pending() == []
+    assert world.outbound()[-1].template is not None  # and it did send
+
+
+async def test_a_due_row_that_breaks_is_closed_and_its_text_stays_out_of_the_logs(
+    engine, settings, monkeypatch, caplog
+):
+    """The error quotes the nudge, as a database error can: with its values, and a name in it."""
+    world = World(engine, settings)
+    await world.start()
+
+    def broken(_session, _row, delivery, _clock, _template=None):
+        raise RuntimeError(f"could not save {delivery.text}")
+
+    monkeypatch.setattr(store, "record_delivery", broken)
+    outcomes = await world.wait(timedelta(hours=settings.whatsapp_window_hours + 2))
+    assert outcomes
+    assert "error" in {o.outcome for o in outcomes}
+    assert world.pending() == []  # closed, so it can't fail again every minute
+    assert "RuntimeError" in caplog.text
+    assert NAME.split()[0] not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+def test_database_errors_leave_the_values_out(engine):
+    with pytest.raises(IntegrityError) as error, session_scope(engine) as session:
+        session.add(Message(candidate_id=999, direction="out", body=f"Hola, {NAME}",
+                            status="sent", created_at=T0))  # fmt: skip
+    assert NAME not in str(error.value)
+
+
+async def test_an_answer_sent_while_we_repeat_the_question_still_counts(engine, settings):
+    world = World(engine, settings)
+    await world.start()  # asked their age
+    ids = [
+        store_inbound(engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=sid,
+                      settings=settings, clock=world.clock)
+        for text, sid in (("¿Cuánto pagan?", "SM-a"), ("Sí", "SM-b"), ("Sí", "SM-c"))
+    ]  # fmt: skip
+    world.gateway.extractions += [ex(questions=["¿Cuánto pagan?"]), ex(age_18_plus=True), ex()]
+    for message_id in ids:
+        assert message_id is not None
+        await run_stored_turn(engine, message_id, gateway=world.gateway, senders=world.senders,
+                              settings=settings, clock=world.clock)  # fmt: skip
+    asked = [r.asked and r.asked["id"] for r in world.gateway.extract_requests[-3:]]
+    assert asked == ["age_18_plus", "age_18_plus", None]  # the last one: a different question
+    with Session(engine) as session:
+        assert store.load_state(session, world.candidate_id).fields.age_18_plus is True
+
+
+async def test_shutdown_lets_a_running_retry_save_what_it_sent(engine, settings, monkeypatch):
+    monkeypatch.setattr("screening.scheduler._tick_lock", asyncio.Lock())  # this test's loop
+    world = World(engine, settings)
+    store_inbound(engine, phone=PHONE, inbound=Inbound(text="hola"), twilio_sid="SM-cut",
+                  settings=settings, clock=world.clock)  # fmt: skip
+    sending = asyncio.Event()
+    send = world.text_sender.send
+
+    async def slow_send(message):
+        result = await send(message)
+        sending.set()
+        await asyncio.sleep(0.1)  # sent, not saved yet
+        return result
+
+    monkeypatch.setattr(world.text_sender, "send", slow_send)
+    hook = scheduler_lifespan(engine, settings, world.clock, world.senders, world.gateway)
+    async with hook():
+        await asyncio.wait_for(sending.wait(), timeout=5)
+    with Session(engine) as session:
+        assert [m.direction for m in session.exec(select(Message)).all()] == ["in", "out"]
+    async with hook():  # the next start has nothing left to send
+        await asyncio.sleep(0.1)
+    assert len(world.text_sender.sent) == 1

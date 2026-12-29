@@ -1,5 +1,5 @@
 # "A bit" of experience gets one follow-up for rough years. Months are
-# turned into years. A platform not on the known list is kept as given.
+# turned into years. A platform not on the known list is stored as "other".
 id: experience-vague
 title: Vague experience answer, asked for rough years
 plan_row: "26 (new)"
@@ -39,7 +39,7 @@ expect:
   fields:
     experience_years: 0.5
     experience_platforms: [glovo, just_eat]
-  flags: []
+  flags: ["reasked:experience_years"]   # design.md section 5: re-asked fields are flagged
 
 variants:
   - id: es-MX

@@ -29,7 +29,9 @@ your phone ──WhatsApp──► Twilio sandbox ──POST──► https://<h
 | `TWILIO_AUTH_TOKEN` | Console home, Account Info |
 | `ANTHROPIC_API_KEY` | platform.claude.com, API keys. Every message costs a little |
 | `SESSION_SECRET` | Make one: `openssl rand -hex 32` |
-| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32` |
+| `PHONE_HASH_KEY` | Make one: `openssl rand -hex 32`. Keep the same one for a database: a new key gives the same phone a different hash |
+
+The app refuses to start if `SESSION_SECRET` or `PHONE_HASH_KEY` is missing, or if only one of the two Twilio ones is set. With neither Twilio one it starts with the webhook off and logs a warning, so check both are there.
 
 - Locally: put them in `.env` (git ignores it) and `set -a; source .env; set +a` in the terminal you start the app from.
 - On Railway: the service's **Variables** tab.
@@ -46,13 +48,15 @@ your phone ──WhatsApp──► Twilio sandbox ──POST──► https://<h
 - If every message gets a 403 in the app's log, the tunnel is rewriting the host. Set `public_base_url` in [config/twilio.yaml](../config/twilio.yaml) to `https://<tunnel address>` and restart.
 
 ## 4b. Option B: Railway (for the hand-in)
-1. railway.com > **New Project** > **Deploy from GitHub repo** > pick `candidate-screening` and the branch to deploy. It builds from the `Dockerfile` ([railway.json](../railway.json) says so).
-2. Service **Settings**:
+1. railway.com > **New Project** > **Deploy from GitHub repo** > pick `candidate-screening` and the branch to deploy. It finds the `Dockerfile` and builds from it. The first deploy fails until the variables below are in, that's fine.
+2. Service **Settings** (all by hand, Railway doesn't read them from the repo, [why](decisions/hosting-railway-always-on.md)):
    - **Region:** EU West (Amsterdam)
    - **Serverless / App sleeping:** off (the scheduler must keep running)
    - **Replicas:** 1
-3. **Volume:** right-click the service > **Attach volume**, mount path `/app/data`. The SQLite file lives there.
-4. **Variables:** add the five from step 3.
+   - **Healthcheck path:** `/healthz`, timeout 60 seconds
+   - **Restart policy:** On Failure, 5 retries
+3. **Volume:** right-click the service > **Attach volume**, mount path `/app/data`. The SQLite file lives there, so without it every redeploy wipes the data.
+4. **Variables:** add the five from step 3, plus `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` = `30`. Railway's default is 0, which kills a running turn on every redeploy, and its reply could be sent twice.
 5. **Networking** > **Generate Domain**. Copy the `https://<name>.up.railway.app` address.
 6. Wait for the deploy to go green (the health check is `/healthz`), then go to step 5 with `https://<name>.up.railway.app/twilio/whatsapp`.
 - Stop the local copy first. Two copies on one Twilio account would both answer missed messages.

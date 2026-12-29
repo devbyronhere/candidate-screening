@@ -9,8 +9,8 @@ Three short transactions, so SQLite is never locked while the model thinks:
     (b) turn  ──► read the state and the history before this message, then run_turn
                   with no transaction open; a slow turn sends the holding message and
                   stores it in its own transaction
-    (c) save  ──► send the reply, then store the state, the reply, the trace and
-                  a fresh nudge plan                                                  commit
+    (c) save  ──► send the reply, then store the state, the reply, the trace, the
+                  spend check and a fresh nudge plan                                  commit
 
 Turns for one phone run one at a time (``phone_lock``), so two quick messages can't both
 read the same state and overwrite each other. The scheduler takes the same lock before it
@@ -21,8 +21,10 @@ has a trace) is skipped, so running the same stored id twice sends nothing twice
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import cast
 from weakref import WeakValueDictionary
 
 from sqlalchemy.engine import Engine
@@ -32,14 +34,19 @@ from screening.agent.gateway import ModelGateway
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState
+from screening.agent.steps import CONFIRM_STEPS
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
+from screening.agent.wording import safe_text
 from screening.clock import Clock
 from screening.db import session_scope
 from screening.llm.prompts import PROMPT_VERSION
-from screening.sending import Button, Outbound, Senders, SendResult, send_safely
+from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
+from screening.vocab import MediaKind
+
+log = logging.getLogger(__name__)
 
 # One lock per phone, dropped once nobody holds or waits on it. In-process only: the app runs
 # as a single instance (docs/decisions/scheduler-in-app-due-items.md), and the webhook
@@ -64,6 +71,8 @@ class InboundResult:
     # their ids as buttons.
     buttons: list[str] = field(default_factory=list)
     step_id: str | None = None
+    step_kind: str | None = None
+    reask_reason: str | None = None
     stalled: bool = False
     holding_sent: bool = False
 
@@ -109,14 +118,17 @@ def store_inbound(
     twilio_sid: str | None,
     settings: Settings,
     clock: Clock,
+    sent_at: datetime | None = None,
 ) -> int | None:
     """Store a message once per Twilio SID and return its id; None if it was already stored.
+    ``sent_at`` is when a message the catch-up job found was really sent.
     Synchronous with no awaits, so two webhook calls in one event loop can't interleave here."""
     with session_scope(engine) as session:
         row, _ = store.get_or_create(session, phone, settings, clock)
         message = store.record_inbound(
             session, row, inbound.text, clock, twilio_sid=twilio_sid,
             button_id=inbound.button_id, pin=inbound.pin, media_count=inbound.media_count,
+            attachment=inbound.attachment, sent_at=sent_at,
         )  # fmt: skip
         if message is None:
             return None
@@ -139,7 +151,54 @@ async def run_stored_turn(
     task later. None means its turn already ran.
 
     ``retry_item_id`` is a stall_retry row (see ``screening.stall_retry``): no holding message,
-    the reply opens with "perdona la espera", and a retry that stalls again sends nothing."""
+    the reply opens with "perdona la espera", and a retry that stalls again sends nothing, except
+    one "a recruiter will message you" line when it was the last.
+
+    A turn that raises is retried like a stalled one, then the error carries on to the caller."""
+    try:
+        return await _run_locked(
+            engine, message_id, gateway=gateway, senders=senders, settings=settings, clock=clock,
+            retry_item_id=retry_item_id,
+        )  # fmt: skip
+    except Exception:
+        await _retry_later(engine, message_id, senders, settings, clock, retry_item_id)
+        raise
+
+
+async def _retry_later(
+    engine: Engine,
+    message_id: int,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+    retry_item_id: int | None,
+) -> None:
+    try:
+        with session_scope(engine) as session:
+            message = store.get_message(session, message_id)
+            tell = stall_retry.after_crash(session, message_id, retry_item_id, settings, clock)
+            row = store.get_candidate(session, message.candidate_id)
+            assert row.id is not None
+            candidate_id, phone = row.id, row.phone
+            state = CandidateState.model_validate(row.state)
+        if tell:
+            text = stall_retry.gave_up_text(state)
+            await _send_and_record(engine, candidate_id, phone, state, text, senders, clock)
+    except Exception as exc:
+        # The database itself may be what's broken. The caller raises the first error.
+        log.error("could not queue a retry for message %s: %s", message_id, type(exc).__name__)
+
+
+async def _run_locked(
+    engine: Engine,
+    message_id: int,
+    *,
+    gateway: ModelGateway,
+    senders: Senders,
+    settings: Settings,
+    clock: Clock,
+    retry_item_id: int | None,
+) -> InboundResult | None:
     with session_scope(engine) as session:
         message = store.get_message(session, message_id)
         phone = store.get_candidate(session, message.candidate_id).phone
@@ -152,7 +211,8 @@ async def run_stored_turn(
         async def on_slow(text: str) -> None:
             nonlocal holding_sent
             holding_sent = True
-            await _send_and_record(engine, loaded.candidate_id, phone, text, senders, clock)
+            await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, text, senders,
+                                   clock)  # fmt: skip
 
         result = await run_turn(
             loaded.state,
@@ -168,43 +228,56 @@ async def run_stored_turn(
         text = result.text
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
-        sent: SendResult | None = None
+        sent: Delivery | None = None
         if retry_item_id is None or not result.stalled:
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
             sender = senders.pick(outbound, window_open=True)
             assert sender is not None, "a free-text reply inside the window always has a sender"
-            sent = await send_safely(sender, outbound)
+            sent = await send_safely(sender, outbound, safe_text=safe_text(result.state))
 
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
-            stall_retry.before_save(session, row, result, message_id=message_id,
-                                    retry_item_id=retry_item_id,
-                                    send_status=sent.status if sent else None,
-                                    settings=settings, clock=clock)  # fmt: skip
+            message = store.get_message(session, message_id)
+            tell_we_gave_up = stall_retry.before_save(
+                session, row, result, message_id=message_id, retry_item_id=retry_item_id,
+                send_status=sent.result.status if sent else None, settings=settings, clock=clock,
+            )  # fmt: skip
             if not result.stalled:
-                store.save_state(session, row, result.state, clock)
+                if not _same_question(loaded.state, result):
+                    # Anything stored by now was written before they could read this question.
+                    stored = store.transcript(session, loaded.candidate_id)
+                    result.state.progress.asked_after_message = max(m.id or 0 for m in stored)
+                store.save_state(session, row, result.state, settings, clock)
+                store.forget_pins(session, message)
             if sent is not None:
-                store.record_outbound(session, row, text, clock,
-                                      sent_via=sent.sent_via, status=sent.status)  # fmt: skip
+                store.record_delivery(session, row, sent, clock)
             store.save_trace(session, row, result, step_before=loaded.state.last_step,
                              prompt_version=PROMPT_VERSION, message_id=message_id,
                              clock=clock)  # fmt: skip
+            # Over the spend limit: flag it for a recruiter once, and carry on talking.
+            store.check_cost_limit(session, row, settings, clock)
             # Every message opens a new window, so the plan starts again. A stalled turn gets
             # none: the candidate is waiting on us, and its retries answer them.
             assert row.last_inbound_at is not None
             plan = [] if result.stalled else plan_nudges(result.state, row.last_inbound_at,
-                                                         settings)  # fmt: skip
+                                                         settings, clock.now())  # fmt: skip
             due.replace_nudges(session, loaded.candidate_id, plan, row.last_inbound_at)
 
+        if tell_we_gave_up:  # after the commit, so it can be lost in a crash but never doubled
+            gave_up = stall_retry.gave_up_text(loaded.state)
+            await _send_and_record(engine, loaded.candidate_id, phone, loaded.state, gave_up,
+                                   senders, clock)  # fmt: skip
         if sent is None:
             return None
         return InboundResult(
             candidate_id=loaded.candidate_id,
-            reply=text,
-            send=sent,
-            buttons=result.buttons,
+            reply=sent.text,
+            send=sent.result,
+            buttons=[] if sent.blocked else result.buttons,
             step_id=result.step.id if result.step else None,
+            step_kind=result.step.kind if result.step else None,
+            reask_reason=result.step.reask_reason if result.step else None,
             stalled=result.stalled,
             holding_sent=holding_sent,
         )
@@ -229,34 +302,67 @@ def _load(
             if message.latitude is not None and message.longitude is not None
             else None
         )
+        media_kind = message.attachment if message.media_count else None
+        state = CandidateState.model_validate(row.state)
+        early = store.sent_before_question(
+            session, message, state.progress.asked_after_message or 0
+        )
         inbound = Inbound(text=message.body, button_id=message.button_id, pin=pin,
-                          media_count=message.media_count)  # fmt: skip
+                          media_count=message.media_count,
+                          media_kind=cast("MediaKind | None", media_kind),
+                          before_question=early)  # fmt: skip
         return _Loaded(
             candidate_id=row.id,
             phone=row.phone,
             inbound=inbound,
-            state=CandidateState.model_validate(row.state),
+            state=state,
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
         )
 
 
+def _same_question(before: CandidateState, result: TurnResult) -> bool:
+    """Whether we only repeated the question they already had ("¿cuánto pagan?" got an answer and
+    the question again), so a "sí" already on its way still answers it. Not when the message
+    changed anything, since the same step can then mean something else (the right to work in
+    another country, a read-back with a new value)."""
+    step, applied = result.step, result.applied
+    return (
+        step is not None
+        and applied is not None
+        and step.id == before.last_step
+        and step.id not in CONFIRM_STEPS
+        and step.kind != "clarify"
+        and step.reask_reason is None
+        and not applied.learned
+        and not applied.country_changed
+    )
+
+
 def _buttons(result: TurnResult) -> tuple[Button, ...]:
-    """Pair each label with its option id, which comes back as the tap's ButtonPayload."""
+    """Pair each label with its step and option id ("confirm:yes"), which comes back as the tap's
+    ButtonPayload. The step is there because old buttons stay on screen: a late tap on one mustn't
+    answer whatever we asked since."""
     if not result.buttons or result.step is None:
         return ()
     options = result.step.options
     if len(options) != len(result.buttons):
         return ()
     pairs = zip(options, result.buttons, strict=True)
-    return tuple(Button(id=option, label=label) for option, label in pairs)
+    return tuple(Button(id=f"{result.step.id}:{option}", label=label) for option, label in pairs)
 
 
 async def _send_and_record(
-    engine: Engine, candidate_id: int, phone: str, text: str, senders: Senders, clock: Clock
+    engine: Engine,
+    candidate_id: int,
+    phone: str,
+    state: CandidateState,
+    text: str,
+    senders: Senders,
+    clock: Clock,
 ) -> None:
-    sent = await send_safely(senders.text, Outbound(to=phone, text=text))
+    outbound = Outbound(to=phone, text=text)
+    sent = await send_safely(senders.text, outbound, safe_text=safe_text(state))
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
-        store.record_outbound(session, row, text, clock, sent_via=sent.sent_via,
-                              status=sent.status)  # fmt: skip
+        store.record_delivery(session, row, sent, clock)

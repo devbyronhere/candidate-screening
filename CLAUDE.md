@@ -11,7 +11,7 @@ WhatsApp screening agent plus a recruiter tool for Grupo Sazón (fictional clien
 Don't read docs/investigations/ unless a task needs the evidence behind a decision. Start from its README.
 
 ## Working rules
-- **Core first.** Nothing from [docs/ideas.md](docs/ideas.md) gets built until every gate item below passes. New ideas go on that list, not into the code.
+- **Core first.** Nothing from the [roadmap](docs/roadmap.md)'s next features or later sections gets built until every gate item below passes. New ideas go on the roadmap, not into the code.
 - **Decisions live in docs/decisions/.** If the code needs a choice that isn't recorded, stop and ask. Don't decide silently.
 - **When Byron agrees or changes a decision** (in chat or on the review page, whose picks are in its `reviews` collection), in the same change: set the decision file's status and date, record the reason and any "How we got here" turning points, update the [decisions index](docs/decisions/README.md), and update its block in [why we chose it](docs/why-we-chose.md). The sheet is what he revises from before being questioned, so every block says "I chose X because Y".
 - **Every tunable value is a setting** in config/, with its default, a one-line reason and a link to its decision. No magic numbers in src/. Where a choice rests on an assumption or on how people will really behave, make it a setting rather than hard-coding it.
@@ -30,13 +30,13 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 6. No crash on junk input, LLM timeout or bad model output
 7. Recruiter tool: list, filter, open a candidate, see summary and transcript
 8. Messages short and on tone
-9. About 15 eval scenarios pass, sample conversations exported
+9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 121 of 125 runs ([scorecard](docs/eval-scorecard.md))
 
 ## Statuses
 in progress, qualified, verified, not now, not eligible. Defined in [docs/decisions/outcomes-and-statuses.md](docs/decisions/outcomes-and-statuses.md).
 
 ## Layout
-- docs/: brief, design, requirements map, decisions, investigations, assumptions, ideas, on-site checks
+- docs/: brief, design, requirements map, decisions, investigations, assumptions, roadmap, on-site checks
 - config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
 - src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
 - migrations/: Alembic. tests/: unit tests with a fake model
@@ -50,6 +50,7 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 - Migrations: `uv run alembic upgrade head`, `uv run alembic check`; new one with `uv run alembic revision --autogenerate -m "<what>"`
 - Evals (replay, offline): `uv run pytest evals`; one file with `-k <scenario>`
 - Evals live (real Claude calls, costs money, never in CI): `uv run pytest evals --live -k <scenario>`; add `--record-cassettes` to save them for replay, `--export-samples` to write samples/
-- Run: `uv run screening-serve` (migrations, then the portal, webhook, scheduler and catch-up on port 8000). `PORTAL_LOCAL_DEV=1` for a portal-only run with no Twilio. Sandbox and Railway setup: [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md)
+- Sample data: `uv run screening-seed` (six made-up candidates, empty database only, needs `PHONE_HASH_KEY`)
+- Run: `uv run screening-serve` (migrations, then the portal, webhook, scheduler and catch-up on port 8000). Needs `SESSION_SECRET` and `PHONE_HASH_KEY` (any long random values locally); with no Twilio account it's a portal-only run. Sandbox and Railway setup: [docs/setup-twilio-and-deploy.md](docs/setup-twilio-and-deploy.md)
 
 Coding rules and how each is checked: [docs/coding-rules.md](docs/coding-rules.md).

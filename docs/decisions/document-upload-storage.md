@@ -3,7 +3,7 @@ title: Store document uploads on our own volume, behind login
 status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
-backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
+backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md, ../investigations/hosting-fly-vs-vercel.md]
 settings: [upload_max_mb, upload_allowed_types, upload_link_valid_days, upload_link_single_use]
 ---
 # Store document uploads on our own volume, behind login

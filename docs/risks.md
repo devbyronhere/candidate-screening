@@ -1,8 +1,8 @@
 # Risks
 
-**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. Five unknowns about the sandbox, Claude limits and Fly get settled by quick tests on day one (list at the bottom).
+**TL;DR:** the risks that could sink the demo are a slow model call against Twilio's 15 s limit, the model misreading fields, and running out of time. Each has a fallback already in the design. Five unknowns about the sandbox, Claude limits and Railway get settled by quick tests once it's deployed (list at the bottom).
 
-Status: proposed, pending Byron's review. Likelihood and impact are Judgment. The basis column says what the risk itself rests on. The design they protect is in [technical-design.md](technical-design.md).
+Likelihood and impact are Judgment. The basis column says what the risk itself rests on. The design they protect is in [technical-design.md](technical-design.md).
 
 ## Risk list
 
@@ -22,12 +22,12 @@ Status: proposed, pending Byron's review. Likelihood and impact are Judgment. Th
 | Cost notes assume in-window messages are free; Meta changed this on 1 Oct 2026 | Certain | Low | Correct the cost notes in the design and assumptions | [Sender](decisions/sender-interface-and-simulated-templates.md) | Evidence, [Twilio sandbox](investigations/twilio-sandbox-limits.md) |
 | Server asleep or restarted | Low | High | Always-on Railway service (Hobby, sleeping off); messages stored before processing; restart-safe scheduler; catch-up job for messages missed while down | [Hosting](decisions/hosting-railway-always-on.md) | Evidence, [hosting](investigations/hosting.md) |
 | Restart mid-turn kills the background task | Low | Low | Message is already stored; replay unanswered messages on start-up | [Webhook](decisions/twilio-webhook-ack-then-reply.md) | Judgment |
-| Single volume is lost | Low | Low | Only synthetic test data lives there; production moves the database to managed Postgres and photos to a bucket, off the volume (Byron, 28 Dec). Railway's volume backups are on anyway, and reseeding restores the demo | [Database](decisions/database-sqlite-sqlmodel.md) | Evidence, [hosting](investigations/hosting.md) |
+| Single volume is lost | Low | Low | Only synthetic test data lives there; production moves the database to managed Postgres and photos to a bucket, off the volume (Byron, 28 Dec). Turn on Railway's volume backups if the plan has them. `uv run screening-seed` brings back six sample candidates, but real demo chats would need running again | [Database](decisions/database-sqlite-sqlmodel.md) | Evidence, [hosting](investigations/hosting.md) |
 | Railway platform outage during review (8 h on 19 May 2026) | Low | Medium | Twilio stores messages and the catch-up job processes them; Fly.io as a straight swap | [Hosting](decisions/hosting-railway-always-on.md) | Evidence (third-party), [Railway vs Fly](investigations/hosting-railway-vs-fly.md) |
 | Phone camera capture varies; some browsers ignore `capture` | Medium | Low | Falls back to the file picker; test on a real iPhone and Android | [Uploads](decisions/document-upload-storage.md) | Evidence, [portal stack](investigations/portal-stack.md) |
 | Licence photos leak (most sensitive data we hold) | Low | High | Single-use links, behind login, EXIF stripped, outside static, purge at retention end | [Uploads](decisions/document-upload-storage.md) | Judgment |
 | Portal looks plain to a reviewer | Medium | Medium | Design pass on the queue and candidate card | [Portal UI](decisions/portal-ui-htmx.md) | Judgment |
-| Running out of time before hand-in | Medium | High | Core-first gate; ideas list stays parked | [Architecture](decisions/agent-architecture-state-machine.md), [core first](decisions/core-first-gate.md) | Judgment |
+| Running out of time before hand-in | Medium | High | Core-first gate; the [roadmap](roadmap.md) stays parked | [Architecture](decisions/agent-architecture-state-machine.md), [core first](decisions/core-first-gate.md) | Judgment |
 | Demo video runs long or a live step fails on camera | Medium | Medium | Script it to about 5 min, record against the test clock, keep a backup recording | [Sender](decisions/sender-interface-and-simulated-templates.md) | Judgment |
 
 ## Day-one checks

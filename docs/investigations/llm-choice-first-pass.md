@@ -4,7 +4,7 @@ question: Which LLM should run the screening agent?
 date: 2026-12-26
 strength: Weak
 status: superseded
-feeds_decisions: []
+feeds_decisions: [../decisions/llm-choice.md]
 supersedes: none
 superseded_by: llm-neutral-comparison.md
 ---

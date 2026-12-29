@@ -3,7 +3,11 @@
     say       ──► Inbound(text)                         ──► handle_inbound ─┐
     button N  ──► Inbound(label N, button_id option N)  ──► handle_inbound ─┤ observation per turn
     location  ──► Inbound(pin)                          ──► handle_inbound ─┤ (step asked, state,
-    wait      ──► FixedClock forward, run_tick at every due time            ─┘  reply, nudges sent)
+    media     ──► Twilio's fields ──► parse_webhook     ──► handle_inbound ─┤  reply, nudges sent)
+    wait      ──► FixedClock forward, run_tick at every due time            ─┘
+
+At the end it also keeps everything the run stored and logged, as text, so a check can prove
+that something was never kept.
 
 Each run gets its own SQLite file, a FixedClock from ``clock_start`` and recording senders, so
 nothing is really sent. Before each candidate turn the clock moves by ``after`` (default
@@ -16,23 +20,35 @@ ButtonPayload), so the model still reads it and code reads the id.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy.engine import Engine
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, col, select
 
-import screening.models  # noqa: F401  (registers the tables for create_all)
-from screening.agent.gateway import ModelGateway
+from screening.agent.extraction import Extraction
+from screening.agent.gateway import (
+    Attempt,
+    CallResult,
+    ExtractRequest,
+    ModelGateway,
+    ReplyRequest,
+)
 from screening.agent.machine import Inbound, next_step
+from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.clock import FixedClock, local_date
 from screening.conversation import handle_inbound
 from screening.db import make_engine
 from screening.evals.cassette import CassetteError
 from screening.evals.format import Run, RunTurn, ScenarioError, parse_offset, parse_wait
+from screening.inbound import parse_webhook
+from screening.models import Message, TurnTrace
 from screening.scheduler import run_tick
 from screening.sending import (
     Outbound,
@@ -43,7 +59,17 @@ from screening.sending import (
 )
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
-from screening.store.due import next_due
+from screening.store.due import NUDGE, STALL_RETRY, next_due, pending_stall_retries
+
+# What Twilio says a file is, per scenario media type, and where it says the file lives. The app
+# must keep neither, so the checks look for this address in everything stored and logged.
+MEDIA_TYPES = {"audio": "audio/ogg", "image": "image/jpeg", "sticker": "image/webp"}
+MEDIA_URL = "https://media.eval.invalid"
+
+
+class OffScript(Exception):
+    """The agent did something the script can't follow, such as sending no buttons before a tap.
+    The run stops there and is scored as far as it got."""
 
 
 class EvalGateway(ModelGateway, Protocol):
@@ -56,11 +82,17 @@ class EvalGateway(ModelGateway, Protocol):
 
 @dataclass(frozen=True)
 class ScheduledSend:
-    """A message the scheduler sent while time passed: a free nudge or a template."""
+    """A message the scheduler sent while time passed: a free nudge, a template, or the late
+    answer to a turn that stalled (``kind`` "stall_retry")."""
 
     at: datetime
     template: str | None
     text: str
+    kind: str = NUDGE
+
+    @property
+    def is_free_nudge(self) -> bool:
+        return self.kind == NUDGE and self.template is None
 
 
 @dataclass
@@ -76,6 +108,12 @@ class TurnObservation:
     holding_sent: bool = False
     state: CandidateState | None = None
     scheduled: list[ScheduledSend] = field(default_factory=list)  # since the previous turn
+    step_kind: str | None = None
+    reask_reason: str | None = None
+    at: datetime | None = None  # when the candidate's message arrived, None for a wait
+    today: date | None = None  # the candidate's date after the turn
+    extract_attempts: list[Attempt] = field(default_factory=list)
+    pending_retry: bool = False  # the turn stalled and is still waiting for its retry
 
 
 @dataclass(frozen=True)
@@ -95,6 +133,12 @@ class RunResult:
     final_state: CandidateState | None = None
     transcript: list[TranscriptLine] = field(default_factory=list)
     crashed: str | None = None  # exception type and message, if the agent raised
+    off_script: tuple[str, str] | None = None  # the turn that couldn't be played, and why
+    fallback_replies: int = 0  # replies the model failed at, so pre-written wording went out
+    cost_usd: float = 0.0  # every model call's cost; replayed calls without tokens count zero
+    stored_text: str | None = None  # every row of every table, as text
+    log_text: str = ""  # everything logged during the run, at every level
+    pins_stored: int = 0  # messages still holding coordinates at the end
 
 
 def run_settings(run: Run) -> Settings:
@@ -103,7 +147,8 @@ def run_settings(run: Run) -> Settings:
 
 async def play(run: Run, gateway: EvalGateway, db_path: Path) -> RunResult:
     """Play every turn of a run. Raises ScenarioError for a run that can't be driven and
-    CassetteError when the recording doesn't fit; an agent exception is recorded as a crash."""
+    CassetteError when the recording doesn't fit. An agent exception is recorded as a crash, and
+    a tap with no button to tap as ``off_script``."""
     if run.blockers:
         raise ScenarioError(f"{run.id} can't run yet: {'; '.join(run.blockers)}")
     settings = run_settings(run)
@@ -111,9 +156,57 @@ async def play(run: Run, gateway: EvalGateway, db_path: Path) -> RunResult:
     SQLModel.metadata.create_all(engine)  # eval harness only; the app uses Alembic
     try:
         player = _Player(run, settings, engine, gateway)
-        return await player.play()
+        with _captured_logs() as lines:
+            result = await player.play()
+        result.log_text = "\n".join(lines)
+        return result
     finally:
         engine.dispose()
+
+
+@contextmanager
+def _captured_logs() -> Iterator[list[str]]:
+    """Every line the app logs, debug level included, whatever the logging setup."""
+    lines: list[str] = []
+
+    class Keep(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            lines.append(self.format(record))
+
+    app, handler = logging.getLogger("screening"), Keep()
+    level = app.level
+    app.setLevel(logging.DEBUG)
+    logging.getLogger().addHandler(handler)
+    try:
+        yield lines
+    finally:
+        logging.getLogger().removeHandler(handler)
+        app.setLevel(level)
+
+
+class _Watched:
+    """Passes model calls through, keeping the extract call's tries for the current turn."""
+
+    def __init__(self, inner: EvalGateway) -> None:
+        self._inner = inner
+        self.extract_attempts: list[Attempt] = []
+
+    def begin_turn(self, key: str) -> None:
+        self.extract_attempts = []
+        self._inner.begin_turn(key)
+
+    def end_turn(self) -> None:
+        self._inner.end_turn()
+
+    async def extract(
+        self, request: ExtractRequest, budget_seconds: float
+    ) -> CallResult[Extraction]:
+        result = await self._inner.extract(request, budget_seconds)
+        self.extract_attempts += result.attempts
+        return result
+
+    async def reply(self, request: ReplyRequest, budget_seconds: float) -> CallResult[Reply]:
+        return await self._inner.reply(request, budget_seconds)
 
 
 class _TappedSender:
@@ -140,7 +233,7 @@ class _Player:
         self.run = run
         self.settings = settings
         self.engine = engine
-        self.gateway = gateway
+        self.gateway = _Watched(gateway)
         self.clock = FixedClock(run.clock_start)
         self.phone = "whatsapp:" + "".join(run.phone.split())
         self.senders = Senders(
@@ -160,6 +253,9 @@ class _Player:
                 previous = await self._turn(run_turn, previous)
             except CassetteError, ScenarioError:
                 raise
+            except OffScript as exc:
+                self.result.off_script = (run_turn.key, str(exc))
+                break
             except Exception as exc:
                 self.result.crashed = f"turn {run_turn.key}: {type(exc).__name__}: {exc}"
                 break
@@ -183,7 +279,9 @@ class _Player:
             return TurnObservation(
                 key=run_turn.key, own=run_turn.own, action="wait", inbound=None,
                 asks=state.last_step if state else None, state=state,
-                scheduled=list(self.scheduled),
+                scheduled=list(self.scheduled), today=self._today(state),
+                extract_attempts=self.gateway.extract_attempts,
+                pending_retry=self._pending_retry(),
             )  # fmt: skip
 
         gap = (parse_offset(turn.after) if turn.after is not None
@@ -198,12 +296,39 @@ class _Player:
         self.gateway.end_turn()
         assert result is not None, "every eval turn has a fresh message id"
         self.candidate_id = result.candidate_id
+        state = self._state()
         return TurnObservation(
             key=run_turn.key, own=run_turn.own, action=turn.action, inbound=inbound.text,
             asks=result.step_id, buttons=list(result.buttons), reply=result.reply,
-            stalled=result.stalled, holding_sent=result.holding_sent, state=self._state(),
-            scheduled=scheduled,
+            stalled=result.stalled, holding_sent=result.holding_sent, state=state,
+            scheduled=scheduled, step_kind=result.step_kind, reask_reason=result.reask_reason,
+            at=self.clock.now(), today=self._today(state),
+            extract_attempts=self.gateway.extract_attempts, pending_retry=self._pending_retry(),
         )  # fmt: skip
+
+    def _today(self, state: CandidateState | None) -> date | None:
+        if state is None:
+            return None
+        return local_date(self.clock, self.settings.country_timezones[state.country])
+
+    def _pending_retry(self) -> bool:
+        if self.candidate_id is None:
+            return False
+        with Session(self.engine) as session:
+            return bool(pending_stall_retries(session, self.candidate_id))
+
+    def _media(self, key: str, media: dict[str, object]) -> Inbound:
+        """The file as Twilio reports it, read by the real webhook parser."""
+        kind = str(media.get("type"))
+        if kind not in MEDIA_TYPES:
+            raise ScenarioError(f"turn {key}: unknown media type {kind!r}")
+        parsed = parse_webhook({
+            "MessageSid": f"MMeval{key}", "From": self.phone, "Body": str(media.get("caption", "")),
+            "NumMedia": "1", "MediaContentType0": MEDIA_TYPES[kind],
+            "MediaUrl0": f"{MEDIA_URL}/{media.get('fixture', kind)}",
+        })  # fmt: skip
+        assert parsed is not None
+        return parsed.inbound
 
     def _inbound(self, run_turn: RunTurn, previous: TurnObservation | None) -> Inbound:
         turn = run_turn.turn
@@ -211,6 +336,8 @@ class _Player:
             return Inbound(text=turn.say)
         if turn.location is not None:
             return Inbound(text="", pin=(float(turn.location["lat"]), float(turn.location["lon"])))
+        if turn.media is not None:
+            return self._media(run_turn.key, turn.media)
         if turn.button is not None:
             return self._tap(run_turn, turn.button, previous)
         raise ScenarioError(f"turn {run_turn.key}: {turn.action!r} turns aren't driven yet")
@@ -218,12 +345,11 @@ class _Player:
     def _tap(self, run_turn: RunTurn, number: int, previous: TurnObservation | None) -> Inbound:
         """The Nth reply button of the message the agent just sent."""
         state = self._state()
-        if previous is None or state is None or not previous.buttons:
-            raise ScenarioError(f"turn {run_turn.key}: button {number}, but the last agent "
-                                "message had no buttons")  # fmt: skip
+        if previous is None or state is None:
+            raise ScenarioError(f"turn {run_turn.key}: a run can't start with a button")
         if number > len(previous.buttons):
-            raise ScenarioError(f"turn {run_turn.key}: button {number}, but the last agent "
-                                f"message had {len(previous.buttons)}")  # fmt: skip
+            raise OffScript(f"button {number} to tap, but the last agent message had "
+                            f"{len(previous.buttons)}: {previous.reply!r}")  # fmt: skip
         today = local_date(self.clock, self.settings.country_timezones[state.country])
         step = next_step(state, self.settings, today)
         if step.id != state.last_step or len(step.options) != len(previous.buttons):
@@ -240,11 +366,21 @@ class _Player:
         try:
             while (due_at := self._next_due()) is not None and due_at <= target:
                 self.clock.advance(max(due_at - self.clock.now(), timedelta(0)))
-                await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
+                await self._tick()
             self.clock.advance(target - self.clock.now())
-            await run_tick(self.engine, self.settings, self.clock, self.senders, self.gateway)
+            await self._tick()
         finally:
             self.ticking = False
+
+    async def _tick(self) -> None:
+        already = len(self.scheduled)
+        outcomes = await run_tick(self.engine, self.settings, self.clock, self.senders,
+                                  self.gateway)  # fmt: skip
+        if not any(o.kind == NUDGE and o.outcome == "sent" for o in outcomes):
+            # Whatever went out answers a stalled turn, so it isn't a nudge.
+            self.scheduled[already:] = [
+                replace(s, kind=STALL_RETRY) for s in self.scheduled[already:]
+            ]
 
     def _next_due(self) -> datetime | None:
         with Session(self.engine) as session:
@@ -262,7 +398,18 @@ class _Player:
         if self.candidate_id is None:
             return
         with Session(self.engine) as session:
+            tables = SQLModel.metadata.sorted_tables
+            self.result.stored_text = "\n".join(
+                f"{table.name}: {dict(row)}"
+                for table in tables
+                for row in session.connection().execute(table.select()).mappings()
+            )
+            pins = select(Message).where(col(Message.latitude).is_not(None))
+            self.result.pins_stored = len(session.exec(pins).all())
+            fell_back = select(TurnTrace).where(col(TurnTrace.used_fallback).is_(True))
+            self.result.fallback_replies = len(session.exec(fell_back).all())
+            self.result.cost_usd = store.spend_usd(session, self.candidate_id, self.settings)
             self.result.transcript = [
-                TranscriptLine(m.created_at, m.direction, m.body, m.sent_via, m.template)
+                TranscriptLine(m.created_at, m.direction, store.shown(m), m.sent_via, m.template)
                 for m in store.transcript(session, self.candidate_id)
             ]

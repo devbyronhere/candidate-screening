@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-27
 basis: Judgment
 backed_by: none
-settings: [start_date_max_days, start_date_auto_promote]
+settings: [start_date_max_days, start_date_auto_promote, month_part_days]
 ---
 # Start date decides "ready soon", and moves people back automatically
 
@@ -16,6 +16,8 @@ settings: [start_date_max_days, start_date_auto_promote]
 
 ## Decision
 - **Check:** start date within 30 days passes. Later means not now, reason "start date too far".
+- **Reading the date.** Code turns their words into a date, day first ("5/3" is 5 March). A day we worked out ("el lunes que viene", "a finales de febrero") is said back to confirm. "Now" or a named day isn't. A month with no day uses `month_part_days` (assumption, added 29 Dec).
+- **"Now" has to be a real answer** (29 Dec, build default, Byron to review). "Ya" and "whenever suits you" count. A joke, a shrug or a dodge ("whenever lol") is no answer, so it's asked again.
 - **Closing message in the chat** sets expectations without a hard promise:
   ```
   Thanks, Ana! You're on our list for a 15 March start. We'll message you closer to the date to check you're still available.

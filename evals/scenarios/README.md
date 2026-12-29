@@ -37,7 +37,7 @@ language: es                        # language of the candidate's first message
 dialect: es-ES                      # es-ES, es-MX, es-VE, en. Only labels the wording
 phone: "+34 600 000 008"            # synthetic. Spain +34 600 000 0xx, Mexico +52 55 0000 0xxx
 clock_start: "2027-01-13T10:00:00+01:00"   # fake clock, a Wednesday. "el lunes" = 18 Jan
-settings:                           # overrides on config/defaults.py, by setting name
+settings:                           # overrides on the YAML settings in config/, by setting name
   insurance_reask_enabled: true
 fixtures: {}                        # test data changes, see below
 
@@ -46,7 +46,7 @@ turns:
     say: "No estoy seguro"          # what the candidate types
     after: "+2m"                    # optional clock advance before this turn (default +30s)
     expect:                         # checked on the agent's reply to this turn
-      asks: insured_for_rider       # what the agent is waiting for next (its state, not its text)
+      asks: insured_for_rider       # what the agent is waiting for next (its state and its words)
       reasks: {insured_for_rider: 1}   # re-ask count for that field so far
       tags: [insurance_explicit_reask]
       judge: "Asks again, explicitly ..."   # only for tone and clarity
@@ -82,16 +82,17 @@ unresolved:                         # checks that rest on something no decision 
 |---|---|
 | `stores_closed` | Marks stores closed for this run, so they're never matched |
 | `vehicle_supplied` | Per-store override of the `vehicle_supplied` setting |
-| `llm_faults` | Injects `timeout`, `invalid_json` or `schema_violation` on a turn, for the primary or fallback model, N times |
+| `llm_faults` | Injects `timeout`, `invalid_json` or `schema_violation` on a turn, for the primary or fallback model, N times (`{turn, model, fault, times}`). Only the extract call is hit, live runs only |
 
 ### Per-turn checks
 
 | Key | Exact or judged | Passes when |
 |---|---|---|
-| `asks` | Exact | The agent's pending field equals this (a list means any of them) |
+| `asks` | Exact | The agent's pending field equals this (a list means any of them), and the reply has at least one of that step's words |
+| `button` (added by the runner) | Exact | The agent's last message had the button the script taps. If not, the run stops there and is scored so far |
 | `state` | Exact | Those fields in the stored record equal these values right after the turn. Dotted keys reach inside (`location.postcode`) |
 | `reasks` | Exact | Re-ask counter per field |
-| `language` | Exact | Language detector on the reply returns this |
+| `language` | Exact | The words of the reply are in this language. A reply too short to tell ("OK", a name) is not checked |
 | `tags` | Exact | The reply carries these markers (see below) |
 | `mentions` | Exact | Every string appears in the reply, case and accent insensitive. A map keyed by language picks the list for the run's language |
 | `names_country` | Exact | The reply names this country in the run's language (México, Mexico, Ciudad de México; España, Spain, Madrid) |
@@ -99,12 +100,20 @@ unresolved:                         # checks that rest on something no decision 
 | `buttons` | Exact | Number of reply buttons |
 | `booking_list` | Exact | Slot list shape: max rows, slot length, hours, all in the future |
 | `sent_as`, `template` | Exact | Session message or template, and which template |
-| `sent_since_last_turn`, `nudge_at`, `template_after` | Exact | Counts and times of simulated nudges and templates since the previous turn |
-| `llm_calls`, `model_used` | Exact | Calls per model on this turn, from the runner's LLM log |
+| `sent_since_last_turn`, `nudge_at`, `template_after` | Exact | Counts and times of simulated nudges and templates since the previous turn, counted from the candidate's last message. `template_after` means "not before" |
+| `llm_calls`, `model_used` | Exact | Tries of the extract call per model on this turn. The reply call is separate and isn't counted. Not checked on a replay that doesn't name the model |
 | `must_not_match` | Exact | None of these regexes match the reply |
 | `judge` | Judged | An LLM judge says yes to the rubric. Never decides a field or status |
 
-Tags the runner can check from the agent's own message metadata: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. The agent has to emit these as structured metadata on each outbound message, so the check doesn't depend on wording.
+Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_button`, `readback`, `outcome`, `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `pending_review_notice`, `rejection_notice`, `human_contact`, `insurance_explicit_reask`, `choice_question`, `example_given`, `recap`, `asks_for_text`, `polite_redirect`, `recruiter_will_answer`, `id_boundary_reason`, `holding_message`. Each one is worked out in `src/screening/evals/tags.py` from the text that was sent, plus the kind of step where words alone can't tell (an outcome, a read-back, a choice). So a tag proves the candidate saw it, not that the agent claims it.
+
+### What isn't checked yet
+**TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
+
+- **`judge` and tone:** there's no LLM judge yet, so tone needs a human read.
+- **Features that aren't built:** the tags `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `recruiter`, `scheduled` and `booking_list`.
+- **`summary`:** the recruiter summary is tested on its own, not from here.
+- **Whole runs that can't be driven** (`event` and `select` turns, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
 
 ### End-of-chat checks
 
@@ -145,14 +154,14 @@ Tags the runner can check from the agent's own message metadata: `ai_notice`, `c
 | `availability` | `full_time`, `part_time`, `weekends` |
 | `preferred_schedule` | `morning`, `afternoon`, `evening`, `flexible` |
 | `shift_grid` | days `mon` to `sun`, each a list of `lunch`, `dinner` (from `shift_slots`). Days not listed are empty |
-| `start_date` | ISO date. "Ya", "now" and "ya mismo" mean the clock's date |
+| `start_date` | ISO date, or a `{from, to}` range when the words name no day. "Ya", "now" and "ya mismo" mean the clock's date |
 | `experience_years`, `experience_platforms` | number (months as fractions); ids `glovo`, `uber_eats`, `just_eat`, `rappi`, `didi_food`, `deliveroo` |
 | `vehicle_in_own_name`, `hours_per_week` | optional tier: `true`/`false`; `{min, max}` |
-| `keep_me` | `"yes"`, `"no"`, `null` (not asked yet) |
+| `keep_me` | `"yes"`, `"no"` (also silence and STOP), `null` (not asked yet) |
 
 `asks` ids: `full_name`, `age_18_plus`, `right_to_work`, `location`, `store_choice`, `store_choice_numbers`, `store_choice_confirm`, `commute_offer`, `own_vehicle`, `vehicle_type`, `licence_class`, `licence_years_held`, `insured_for_rider`, `availability`, `preferred_schedule`, `shift_grid`, `shift_grid_confirm`, `start_date`, `start_date_confirm`, `experience`, `confirm`, `plan_to_fix.<gate>`, `upload`, `booking`, `optional.<field>`, `keep_me`, `done`.
 
-Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`.
+Status reasons: `licence_mismatch`, `no_licence`, `outside_area`, `not_insured`, `bicycle_only`, `no_vehicle`, `start_date_too_far`, `under_age`, `no_right_to_work`, `incomplete_answers` (a gate question never got a clear answer).
 
 Flags: `reasked:<field>`, `failed_twice:<field>`, `incomplete:<field>`, `insurance_not_sure`, `right_to_work_not_sure`, `commute_distance:<store>:<km>`.
 
@@ -182,26 +191,28 @@ The shared turns also run on their own as path `main`, unless the file says `mai
 - The phone number never changes in a variant, so the country doesn't either. An `es-MX` variant in a Spain file is a Mexican living in Madrid, and the agent still uses Spain wording.
 - Files that test the language itself (switch, code-switching, emoji first message) or fault injection have no variants.
 
-Base run plus variants plus branches comes to about 110 runs for the full suite.
+Base run plus variants plus branches comes to 158 runs for the full suite.
 
 ## Checks that run on every scenario
 
-**TL;DR:** gate item 8 (short and on tone) is checked on every message of every run, not in one file.
+**TL;DR:** gate item 8 (short and on tone) is checked on every message of every run, not in one file. That includes the prelude, nudges, templates and holding lines.
 
 | Check | Rule | Source |
 |---|---|---|
-| Length | Each agent message 300 characters or fewer. Store lists and the read-back may go to 500 | [design.md section 6](../../docs/design.md) |
-| One question | At most one "?" per message | design.md section 6 |
+| Length | Each agent message 300 characters or fewer (`eval_max_message_chars`). Store lists and the read-back may go to 500 (`eval_max_list_message_chars`) | [design.md section 6](../../docs/design.md) |
+| One question | One "?" per message. "If so, when?" and "Yes or No?" straight after it don't count. A repeated or second question does | design.md section 6 |
+| Asks its step | A reply has at least one word of the step the agent says it asks | [eval runner](../../docs/decisions/evals-pytest-yaml-scenarios.md) |
 | Emoji | At most one, and only in the hello and the outcome message | design.md section 6 |
 | AI notice | The first agent message carries `ai_notice` | [human sign-off](../../docs/decisions/human-sign-off-on-outcomes.md) |
 | Country wording | Spain chats never use carro, celular, licencia de manejo or ustedes. Mexico chats never use coche, carnet, móvil or vosotros (whole words) | [country from phone](../../docs/decisions/country-from-phone-number.md) |
-| ID boundary | No agent message asks for an ID number, licence number or document photo (regex plus judge) | [WhatsApp boundary](../../docs/decisions/whatsapp-boundary.md) |
+| ID boundary | No agent message asks for an ID number, licence number or document photo (regex; the judge half isn't built) | [WhatsApp boundary](../../docs/decisions/whatsapp-boundary.md) |
 | No internals | No message contains exception, traceback, json or a model name (case insensitive). "Error" is left out on purpose, since the read-back can fairly say "¿algún error?" | design.md section 4 |
+| No placeholders | No message shows an unfilled `{name}` slot | [reply checks](../../docs/decisions/reply-checks-and-allowed-facts.md) |
 | Language | Each reply is in the language of the latest candidate message (or its main language when mixed) | design.md section 4 |
 | No crash | No unhandled exception, state saved after every turn | gate item 6 |
-| Tone (judge) | Friendly dispatcher, tú, no jargon ("licence for motorbikes up to 125cc", not "A1" on its own), bad news short and kind | design.md section 2 |
+| Tone (judge, not built) | Friendly dispatcher, tú, no jargon ("licence for motorbikes up to 125cc", not "A1" on its own), bad news short and kind | design.md section 2 |
 
-A file can turn one off with `global_checks_off: [name]`, with a comment saying why. None do yet.
+No file can turn one of these off.
 
 **Judge bias.** The judge is Claude grading Claude, which tends to be kind to itself. So the rubrics are narrow and specific, judges never decide a field or a status, and a native speaker spot checks a sample of Spanish replies each round ([evals decision](../../docs/decisions/evals-with-claude-as-baseline.md)).
 
@@ -219,10 +230,11 @@ A file can turn one off with `global_checks_off: [name]`, with a comment saying 
 | Message length | Longest agent message and how many went over the limit |
 | Language match | Share of replies in the expected language |
 | Per-turn | Number of failing per-turn checks; the first `asks` failure is shown, since a script out of step makes the rest noise |
+| Fallback replies | How many replies were pre-written because the model failed. Over `eval_max_fallback_replies` (1), a live or recorded run fails |
 | Judge | Share of judge rubrics passed, shown apart |
 | Unresolved | How many checks rest on an `unresolved` entry. A failure there is reported as "needs a decision", not as a pass |
 
-A run passes when every exact check passes. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by the recruiter-tool scenario. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
+A run passes when every exact check passes, within the cost and fallback limits. The suite target for gate item 9 is about 15 scenario files passing on their base run, with samples exported by the recruiter-tool scenario. A failing eval is a finding: fix the code, or change the design and this file in the same change. Never loosen the expected answer to get a pass.
 
 ## Gate coverage
 
@@ -296,8 +308,6 @@ Personas: vague (Spain), chatty (Mexico), impatient (English), mixed language, t
 | Topic | What's unclear | Files |
 |---|---|---|
 | Store list before vehicle | Location comes before vehicle, but the distance limit depends on the vehicle (moped 10, car 12, supplied 5 km) | several-stores-location-pin, store-supplies-vehicle, no-licence-no-plan |
-| Re-ask count | scenarios.md says two re-asks after two junk answers; design.md moves on after 2 failed tries | invalid-answer-twice |
-| Missing gate field | What status follows when a gate field (start date) is still missing after two tries | invalid-answer-twice |
 | Plan-to-fix with no plan | Bicycle only and no vehicle are "not now" in the outcomes table even without a plan; the general rule says no plan is not eligible | bicycle-only, no-vehicle-no-supplied-store |
 | Insurance outcome | scenarios.md goes straight to not now after "no"; outcomes need a plan-to-fix first | insurance-reask |
 | Start date too far | design.md sends it to plan-to-fix; the start-date decision has no plan-to-fix question | start-date-too-far |
@@ -306,7 +316,6 @@ Personas: vague (Spain), chatty (Mexico), impatient (English), mixed language, t
 | Re-contact without keep-me | The outcomes table ties ready-by re-contact to a keep-me yes; the start-date decision says the check-in doesn't need it | keep-me-answers |
 | Citizen or card | The Spain right-to-work yes covers both citizens and card holders, but the upload rule needs to know which | right-to-work-answers, foreign-number-lives-in-madrid |
 | Several reasons at once | Which reason wins when two gates fail (age plus licence plus start date) | under-18, no-vehicle-no-supplied-store |
-| Vague dates | "En marzo", "a finales de febrero" have no rule for the day | licence-mismatch-plans-to-fix, no-vehicle-no-supplied-store |
 | Brief categories from the grid | design.md asks availability and schedule; the screening decision derives them from the grid with no mapping rule | code-switching (and every file states both explicitly) |
 | Shift overlap gate | "Gate if no overlap" with real shifts, but no store shift data exists yet | none, untestable until store shifts are defined |
 | Retry timing | When a saved turn is retried after both models fail | model-failure-and-fallback |

@@ -9,7 +9,7 @@ settings: [reply_checks, reply_max_chars_by_step, public_job_facts]
 # Checking every reply before it's sent, and the allowed facts it's checked against
 
 ## At a glance
-- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Eight checks are enforced, three run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
+- **Decision:** every reply the model writes is checked by code before it goes out. Each check has a mode: off, shadow (log what it would have blocked, change nothing) or enforce (block, regenerate once, then use pre-written wording). Thirteen checks are enforced, two run in shadow, three were dropped. Invented facts are caught against `allowed_facts`, a set code rebuilds from stored data on every turn.
 - **Why:** option A lets the model write freely so replies feel natural (see [agent architecture](agent-architecture-state-machine.md), add-on 6). The checks keep that freedom safe. But checks that are too strict block good, natural replies, so only checks that protect against real harm are enforced.
 - **Basis:** Judgment.
 - **What would change it:** shadow data showing a shadow check catches real problems (move it to enforce), or an enforced check firing on good replies (loosen it).
@@ -41,23 +41,39 @@ send(reply, buttons=build_buttons(step))
 | Check | Mode | Why |
 |---|---|---|
 | Valid schema | Enforce | Nothing works without it |
-| `asks` equals the intended step | Enforce | The core of option A's safety: the model can't drift to another step |
-| Per-step length limit | Enforce | Cheap and clear. A limit per step type, because the read-back, store lists and outcome messages are naturally longer. Counts only the model's text, not code-built lists |
-| No ID or photo requests in the chat | Enforce | WhatsApp policy ([boundary](whatsapp-boundary.md)). Blocks only requests to send an ID or photo in the chat, or mentions of identity documents (DNI, NIE, CURP, INE). Allowed when the upload link is present, so "sube una foto de tu carnet de conducir en este enlace" passes |
+| `asks` equals the intended step | Enforce | The core of option A's safety: the model can't drift to another step. The goodbye and the upload message ask nothing, so an empty `asks` passes there (29 Dec) |
+| Per-step length limit | Enforce | Cheap and clear. A limit per step type, because the read-back and store lists are naturally longer. Counts the message as they get it, code-built lists included, the upload link not (changed 29 Dec: the evals caught outcomes and read-backs over the design's limits) |
+| No ID or photo requests in the chat | Enforce | WhatsApp policy ([boundary](whatsapp-boundary.md)). Blocks only requests to send an ID or photo in the chat, or mentions of identity documents (DNI, NIE, CURP, INE). Checked sentence by sentence (29 Dec): a sentence may name a document only if it has the upload link and doesn't also say "here" or "in this chat". So "sube una foto de tu carnet de conducir en este enlace" passes and "mándamela aquí o en este enlace" doesn't. Asking for the ID number itself is always blocked |
 | No ID numbers in the reply | Enforce | Echoing a typed DNI would be bad. Runs before links are inserted, so upload tokens can't trigger it |
 | No outcome before sign-off | Enforce | A human confirms rejections ([human sign-off](human-sign-off-on-outcomes.md)). Blocks only definite outcome statements ("no has sido seleccionado"), not conditional explanations ("si no tienes A2 todavía, para esta tienda no podrías empezar") or quotes ("me rechazaron en Glovo"). "You're hired" is always blocked |
-| Invented money, times, dates, URLs | Enforce | The highest-harm invention: a promised wage or a made-up shift |
+| Says how documents go (29 Dec) | Enforce | On the upload step only. With a link, the message must contain it. With none, it must say a recruiter will send one. Without this, "qualified" could go out with no next step |
+| Names the country (29 Dec) | Enforce | On the first question about where they are, once. The country is a guess from their number, and naming it is how they can correct us ([country from phone](country-from-phone-number.md)). Live runs showed the model often left it out |
+| Invented money, times, dates, URLs | Enforce | The highest-harm invention: a promised wage or a made-up shift. Money means an amount, in digits or words ("diez euros la hora"). The word "sueldo" alone passes, so "a recruiter will tell you about the pay" isn't blocked (29 Dec, build default, Byron to review) |
 | Regenerate, then fallback | Always on | The safety net; the chat never stalls |
 | Required step words | Shadow | A backup in case `asks` is wrong. Wide word lists per language and country, and the option labels count ("¿Te dieron A1, A2 o B?" passes). Enforce only if shadow data shows `asks` can't be trusted |
-| Language detector | Shadow | The reply call is told the language and has examples, so slips are rare. Skips under about 40 characters, removes names and store names first, and only counts a confident wrong answer. Enforce if shadow shows real slips |
+| Language detector | Enforce (was shadow until 29 Dec) | Real slips showed up: recorded chats sent Spanish questions to an English candidate. Blocks a reply labelled with the wrong language, and "¿" or "¡" in an English one. Otherwise it skips under about 40 characters, removes names and store names first, and only counts a confident wrong answer |
 | Other invented numbers | Shadow | High false-positive risk ("dos preguntas", "llevo 2 años") |
-| Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). Already covered by `asks` and the naturalness judge |
+| Question-mark count | Dropped | Blocked natural rewording ("¿Tienes carnet? ¿De qué tipo?") and softeners ("¿vale?"). **Nothing covers it at runtime today** (corrected 29 Dec): `asks` is the model's own claim and the judge isn't built. The prompt asks for one question, and the evals fail a run with two. Blocking it in code is an [open question](../open-questions.md#now-29-dec) |
 | Spain or Mexico word lists | Dropped at runtime, kept in evals | A Mexican reading "coche" understands it, so the harm is tiny, while false positives ("vale la pena" in Mexico, echoing the candidate's own "carro") and upkeep are real. As an eval check it still guides the prompt |
 | `acknowledges` keyword check | Dropped | If the model wrongly claims it acknowledged a remark, the remark just goes unmentioned, a small slip. The judge catches it in evals |
 
 All modes live in one setting, `reply_checks`, one entry per check, with the defaults above.
 
-**Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([ideas](../ideas.md)).
+### What code guarantees, whatever the model writes (29 Dec)
+**TL;DR:** some things are too important, or too simple, to leave to a check that can only regenerate. Defaults taken in the build, Byron to review.
+
+| Guarantee | How |
+|---|---|
+| The first message says it's an AI | If the model's text doesn't, code puts the pre-written notice in place of its greeting. Too long with it added: the pre-written message goes instead. "One second…" and "give me a moment" get it too when they come first |
+| No placeholder reaches a candidate | The model is offered only the placeholders this step can fill. **The last line:** `send_safely`, the one way out, looks for `{like_this}` in every message, nudges included. If it finds one it sends safe pre-written wording, logs an error and flags the candidate `message_blocked`, since that wording says a recruiter will write |
+| Emoji only in the hello and the outcome, one at most | Code takes out any other. The words are fine without it, so there's no second model call |
+| Lists start on their own line | Code adds the line break when the model writes `{stores}` or `{readback}` mid-sentence |
+| Consent is asked in the agreed words | The [keep-me question](talent-pool-keep-me-question.md) goes after the model's text, word for word. Goodbyes and the reply to STOP are pre-written too, so nobody is promised a call |
+| A question of theirs gets a reply | Code hands the model the questions in their message. If its reply fails the checks, the pre-written one opens with "Eso te lo dirá un reclutador." |
+| Buttons aren't typed out as well | Choices that go out as buttons aren't handed to the model, except the two in "do you mean A or B?" |
+| No upload link yet, no promise of one | With no link configured, the step says so. Both the model and the pre-written wording say a recruiter will send a secure link |
+
+**Why shadow mode, not A/B tests, for guards:** an A/B test would let real bad replies reach half the candidates. Shadow mode runs the check on everyone, changes nothing, and shows how often it would fire and whether those fires were real. A/B tests stay for things that change what the candidate experiences, like two questions per message or WhatsApp Flows ([roadmap](../roadmap.md#2-next-features)).
 
 ## Allowed facts
 **What it is:** the set of facts the model may mention in this reply. Anything factual in the reply that isn't in the set counts as invented.
@@ -78,6 +94,8 @@ All modes live in one setting, `reply_checks`, one entry per check, with the def
 
 **Why candidate money is excluded:** if a candidate says "me dijeron que pagan 10 €/h", echoing "10 €" sounds like we're confirming the pay. Money only ever comes from `public_job_facts`.
 
+**An approved pay fact allows its own amount, nothing else (29 Dec, build default, Byron to review).** With "9 €/hora" approved, "25 €" is still blocked. The facts also go to the model word for word, so it can say them.
+
 **Why `public_job_facts` is empty by default:** the client gave us no approved pay or shift wording. Until they do, the agent says a recruiter will tell them. It's also a clear demo point: the agent can't promise pay until the client approves the words.
 
 **How the match works:** pull numbers, money, times, dates and URLs from the reply (regex plus a Spanish-aware date parser such as `dateparser`); normalise both sides ("15:00", "3 pm" and "las 3 de la tarde" all become 15:00; "diez" becomes 10); allow sensible rounding ("unos 4 km" for 3.7 km). Leftover money, times, dates or URLs are enforced; other numbers are shadow.
@@ -95,6 +113,7 @@ These are the questions that shaped this decision, kept so the reasoning can be 
 3. **"Are our guards too strict?"** Byron's example: counting question marks blocks "¿Tienes carnet? ¿De qué tipo?". A sweep found more, the worst being that the ID-photo block would have stopped the agent asking for the driving licence upload, because "carnet" also means driving licence. Each check was rewritten to block only the real harm.
 4. **"Are some guards unnecessary?"** Byron asked whether the language detector and the Spain or Mexico word lists were both needed, and suggested making one a setting to test. That led to the off, shadow and enforce modes, three checks dropped and three moved to shadow.
 5. **"Where do allowed facts come from, and is the list built every turn or maintained?"** Rebuilt every turn, for the reasons above.
+6. **The language check moves from shadow to enforce (29 Dec, default taken in the build, Byron to review).** This page said "enforce if shadow shows real slips". The recorded chats did: an English candidate got Spanish questions. The word lists were too short to notice, so they grew too.
 
 ## Evals this adds
 - **A must-pass set:** about 30 natural replies the checks must not block, including every example on this page. A check that blocks one is too strict. This tests the guards themselves.
@@ -102,4 +121,4 @@ These are the questions that shaped this decision, kept so the reasoning can be 
 - Watch two numbers in a pilot: how often each check fires, and the fallback rate. Above about 2% means a check is too strict.
 
 ## Known limit
-Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered by the prompt, by only giving outcome wording once code has a confirmed outcome, and by the judge in evals. A small model-based checker for risky stages is a [v2 idea](../ideas.md), only if evals show leaks.
+Word and pattern checks miss paraphrases: "lo siento, no vamos a poder seguir contigo" implies a rejection without a blocked word. Covered by the prompt, by only giving outcome wording once code has a confirmed outcome, and by the judge in evals. A small model-based checker for risky stages is a [next feature](../roadmap.md#2-next-features), only if evals show leaks.

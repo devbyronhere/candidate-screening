@@ -1,10 +1,26 @@
 # Live eval findings (28 Dec)
 
+**This is the history of the early rounds.** The final result, 121 of 125, is on the [eval scorecard](eval-scorecard.md).
+
 **TL;DR:** the first live run stopped at turn one. The Claude API refuses the extraction schema: it has 28 nullable fields at the top level and the limit is 16. So every real extract call fails with a 400, the agent falls back to its holding message, and no scenario can pass live. Reply calls work. Total spent: under $0.01. No cassettes were kept, so the replay suite is unchanged. The fix is small and sits in `agent/extraction.py` or `llm/`; it's below with how we'd know it worked.
 
 **What we built (28 Dec, Byron's call):** not option A below. Haiku now gets the extraction schema in its prompt and code checks the reply; the Sonnet fallback stays schema-enforced. See [Claude calls](decisions/claude-calls-json-outputs-two-step.md).
 
-## At a glance
+## Trying the stricter checks: every message checked (29 Dec)
+**TL;DR:** 17 of 19 live runs passed with the stricter checks, across 14 scenario files. The two failures were the same thing: the model asked the same question twice in one message. Nothing was recorded in this round.
+
+| What the new checks caught | What we did |
+|---|---|
+| The country wasn't named when asking where they live | A new enforced reply check, plus pre-written wording that names it |
+| Outcomes and read-backs over the length limit | Limits now count the whole message, lists included; days in a row read as a range |
+| Emoji in the middle of a chat | Code takes it out |
+| No "where we left off" line after a pause | Prompt fixed |
+| "hi" answered in English | Prompt now follows the design: "hi" shows no language, so Spanish |
+| "Sí, me cubre a mí" on insurance read as unclear, which ended in not eligible | Extraction rule fixed: a yes to the question is a yes |
+| **Two question marks in one message** | **Still happens** in some runs (2 of 19). The prompt asks for one. Whether code should block it is in [open questions](open-questions.md) |
+
+One pass per run isn't proof: the model varies, and earlier rounds the same night failed on different runs.
+## At a glance (first round, 28 Dec)
 | | |
 |---|---|
 | Runs tried live | 1 of 158 runnable (`happy-path-spain-moped/main/base`) |
@@ -12,7 +28,7 @@
 | Other scenarios | Not run. Each one would hit the same 400 on its first extract call, so spending on them buys nothing |
 | Spend | Under $0.01 (see [cost](#cost)) |
 | Cassettes kept | None. A cassette full of 400s needs re-recording after the fix anyway, and replaying it can't match the live run exactly (see finding 2) |
-| Samples exported | None new. `--export-samples` only exports passing runs, and the only cassette is the hand-written `under-18/main--base` |
+| Samples exported | None new. `--export-samples` only exports passing runs, and the only cassette then was a hand-written `under-18/main--base`, since replaced by a real recording |
 | Replay suite | 373 passed, unchanged |
 
 ## Scorecard per scenario
@@ -89,13 +105,12 @@ Six small probe calls on Haiku 5.5, each with the user message "Hola, soy Ana".
 - **Smallest fix.** Add input and output tokens to `Attempt`, filled in `llm/caller.py` from `message.usage`. Then a live round prices itself from its cassettes.
 - **How we'd know.** A caller unit test with a fake usage block checks the numbers land on the attempt.
 
-## Projected cost of a full live round
-**Basis: Assumption**, over-estimated on purpose, until a real round measures it.
+## Cost of a full live round
+**Basis: Evidence** for the cost per run (measured 29 Dec, once the extraction fix was in), **Judgment** for the round.
 
-- **Measured.** System prompts are 658 tokens (extract) and 662 (reply). A 28-field schema with no system prompt costs about 1,100 input tokens.
-- **Assumed per call.** 3,000 input tokens (system, schema, history, the turn) and 500 output tokens (thinking counts toward output).
-- **Per run.** About 20 turns, 2 calls each: 120,000 in and 20,000 out, so about $0.022 at Haiku 5.5 prices ($0.10 in, $0.50 out per million).
-- **Full round.** 158 runs comes to about $3.50, under a $5 cap. Fallback calls to Sonnet 5.6 ($2 in, $10 out) are the main risk. Measure the first run before batching.
+- **Per run.** About $0.015, priced from the tokens each call reports (Haiku 5.5 at $0.10 in and $0.50 out per million).
+- **Full round.** 158 runs at that price comes to about $2.40. Fallback calls to Sonnet 5.6 ($2 in, $10 out) are what would push it up.
+- **Before it was measured** we guessed $0.022 a run and $3.50 a round, on purpose a bit high.
 
 ## Cost
 **Basis: Evidence** for the token counts, **Assumption** that 400s aren't billed.

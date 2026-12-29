@@ -7,7 +7,7 @@
 ## Process
 
 ### Core first, behind a 9-point gate · Agreed
-- **I chose:** nothing outside the core gets built until all 9 gate points pass. Ideas go on the ideas list.
+- **I chose:** nothing outside the core gets built until all 9 gate points pass. Ideas go on the [roadmap](roadmap.md).
 - **Because:**
   - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.
   - A reviewer tries the demo first. If the core breaks, the docs don't save it.
@@ -44,6 +44,9 @@
   - The WhatsApp Business Policy says "Don't share or ask people to share ... personal ID card numbers".
   - The enforcement ladder runs up to a permanent ban. Losing the number stops all screening for the client.
   - WhatsApp Flows don't get around it, they still run inside WhatsApp.
+- **When someone types an ID number anyway (agreed 29 Dec, Byron reviewing):** I chose to take the number out before the message is stored or sent to Claude, and keep the rest, because the same message usually answers the question too. The reply says not to send it here and points to the secure link.
+- **When someone sends a photo or voice note (built 29 Dec, Byron to review):** I chose to always answer it, with a line that fits its type and then the question again, because silence loses the candidate. It's never opened, and never counts as a failed try, since not reading it is our limit.
+- **Not:** dropping the whole message, which makes them repeat a good answer.
 - **Would change if:** written guidance from Meta or the provider that a document type is allowed.
 - **Detail:** [What stays in WhatsApp and what leaves it](decisions/whatsapp-boundary.md)
 
@@ -55,6 +58,8 @@
   - Licence rules depend on the vehicle, so we have to know the vehicle.
   - Insurance that only covers the owner, or excludes delivery work, is a known hidden blocker.
   - Availability goes into a days-by-shifts grid, read back to confirm, so it can be matched to real shifts.
+- **An answer that fits two options (agreed 29 Dec, Byron reviewing):** I chose to ask "part time or weekends?" because "part-time, only weekends" is both, and a guess goes unnoticed until the recruiter's call. The read-back at the end is the confirmation, so nobody gets an extra question.
+- **Checking shifts against the store (agreed 29 Dec, Byron reviewing):** I chose to collect days and shifts but not reject on them because we have no real store shifts, and made-up ones would turn good people away.
 - **Not:** the brief's availability categories alone (too coarse to match shifts), or a button per day or shift (7 to 14 taps).
 - **Would change if:** every store supplies vehicles (drop "in your name" and insurance), or a fleet policy covers all riders.
 - **Detail:** [What the screening asks](decisions/screening-questions.md)
@@ -65,6 +70,7 @@
   - "Has a licence" isn't enough. A car licence doesn't cover a motorbike in Mexico City.
   - 125cc in Spain needs A1, or B held 3+ years.
   - Delivering on the wrong licence is a legal and insurance risk for the client, and the table is small enough to unit test.
+- **"Ciclomotor", not "scooter", in Spain (29 Dec, Byron to review):** I chose to ask which one it is because many Spanish scooters are 125cc, and reading one as a 50cc moped would pass a licence that doesn't cover it.
 - **Would change if:** DGT or SEMOVI rules change, or Grupo Sazón allows bicycles.
 - **Detail:** [Licence class must match the vehicle, per country](decisions/licence-gate-by-vehicle.md)
 
@@ -74,6 +80,8 @@
   - Splitting "fixable later" from "won't fit" keeps good future riders, a cheap pipeline in low-supply cities.
   - Splitting qualified from verified shows who still owes an upload.
   - A human confirms every rejection, as GDPR art. 22 expects.
+- **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
+- **An answer changed after the outcome (29 Dec, Byron to decide):** I chose to keep the status and flag it because a person signs off outcomes, so code shouldn't quietly undo what the candidate was told.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -84,6 +92,7 @@
   - Postcodes and pins need no zone names. Pins are turned into a postcode and the coordinates are dropped.
   - Lookup data ships in the repo, so nothing the candidate types goes to a third party.
 - **Not:** city only (too coarse in Madrid and Mexico City), named zones (confusing near borders), or radius from home (keeps the home location).
+- **A city with no store (29 Dec, Byron to review):** I chose to take "Barcelona" as an answer and offer the nearest store because asking again got them marked as missing answers, when they had told us clearly.
 - **Would change if:** the client has real store delivery areas, or hires per city.
 - **Detail:** [Match candidates to stores by straight-line distance](decisions/store-matching-by-distance.md)
 
@@ -103,6 +112,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
+- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -132,6 +142,7 @@
   - Licence rules and everyday words (coche vs carro, móvil vs celular) differ by country.
   - The number is free, early information.
   - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
+- **A bare postcode doesn't switch the country (29 Dec, Byron to review):** I chose to ask again because Spain and Mexico both use five digits, so one typo would have moved someone and wiped their answers. Naming a city or country still switches.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
 
@@ -193,6 +204,7 @@
   - GDPR art. 22 limits decisions made only by a machine that affect people a lot.
   - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
   - Mexico's 2025 data law expects a clear notice and a way to reach a person.
+- **One fixed message for a draft (29 Dec, Byron to review):** I chose pre-written words because a live run had the model say "we can't go ahead" before anyone had signed off.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 
@@ -203,6 +215,7 @@
   - Asking at the end means they already know their outcome, so the choice is fairer.
   - Asking everyone gives the biggest legal pool for a later "message everyone" campaign.
 - **Not:** asking up front (feels bundled, lower trust) or only "not now" (loses qualified people who later drop out).
+- **Code writes it, not the model (29 Dec, Byron to review):** I chose to add the agreed words in code because the model kept rewording them, and a yes to "shall we keep you in mind?" isn't consent to keep data for 12 months.
 - **Would change if:** the client's DPO sets a different retention period (default 12 months) or wording.
 - **Detail:** [Ask everyone the keep-me question at the end](decisions/talent-pool-keep-me-question.md)
 
@@ -249,6 +262,10 @@
   - Allowed facts are rebuilt from stored data each turn, so a corrected date or closed store can never leave a stale fact.
 - **Not:** A/B tests for guards. They'd let real bad replies reach half the candidates. Shadow mode runs on everyone and changes nothing.
 - **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
+- **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
+- **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
+- **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
+- **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 
@@ -257,24 +274,28 @@
 - **Because:**
   - Every rule becomes plain, testable code.
   - A bad model answer can only lead to a re-ask, never a wrong outcome. The model never sets a status.
-  - Six add-ons fix the one weak spot, wording, and it still costs about one cent per conversation on Haiku.
+  - Six add-ons fix the one weak spot, wording, and it still costs about 1.5 cents per conversation on Haiku.
 - **Not:** a model-driven agent with tools. Rules in a prompt can be skipped, evals are fuzzy, and a wrong `set_outcome` is a wrong rejection.
 - **How it evolved:** Byron chose A for testable rules, then its "can feel scripted" con became six add-ons. His worry that something said in message 11 gets lost became the candidate memory: four typed fields plus a model-kept list.
 - **Would change if:** evals show replies still feel scripted after the add-ons.
 - **Detail:** [Agent architecture, a state machine in code](decisions/agent-architecture-state-machine.md)
 
 ### How we call Claude · Agreed
-- **I chose:** two calls per turn. `messages.parse()` with Pydantic extracts fields, code decides the step, a second call words the reply.
+- **I chose:** two calls per turn. A call with a Pydantic schema extracts fields, code decides the step, a second call words the reply.
 - **Because:**
   - JSON outputs work on both Haiku 5.5 and Sonnet 5.6. Forced tool use returns a 400 on Sonnet and would break the fallback.
   - Code picks the step between the calls, so the reply gets exactly the right facts and is checked against that step.
-  - About $0.008 per 20-turn chat on Haiku.
+  - It's cheap: about 1.5 cents a screening on Haiku, measured in live runs.
 - **Not:** one call for fields plus reply. The reply is written before code decides, so it can promise the wrong next step.
 - **Updated after the first live run:** for extraction, Haiku gets the schema written into its prompt and our Pydantic model checks the reply. I chose that because Haiku 5.5 can't enforce a schema this big (it caps it at 16 fields that can be empty, plus a grammar size limit, and ours has 28), and it keeps Haiku's cost and speed. A bad reply gets one retry, then Sonnet with the schema enforced.
   - **Not Sonnet for every extraction:** it works, but it's about 23 times the cost (32 cents a screening instead of 1.5) and slower.
   - **Not a smaller schema:** we'd lose fields, and even a grouped version failed on grammar size.
 - **What to say:** "The live run caught something the fakes couldn't: the API caps how complex an enforced schema can be on Haiku. Rather than pay 23 times more for Sonnet, I send the schema in the prompt and validate it myself, with Sonnet enforced as the backup."
 - **Would change if:** eval latency is too high for chat (try one call), or Haiku's bad-output rate is high in live evals (move extraction to Sonnet).
+- **Cost limit, added 29 Dec (agreed, Byron is reviewing it):** I chose a $1 limit per screening because a screening measures about 1.5 cents, so $1 never touches a normal chat and only catches runaway retry loops.
+  - Evals fail a run over the limit and every scorecard shows its spend.
+  - A live chat over it carries on, logs `cost_limit_reached` and flags the candidate for a recruiter, once. **Not** stopping the chat: a candidate must never hit a dead end because of our costs.
+  - Spend comes from each call's input, output and cache tokens at list prices, which are settings.
 - **Detail:** [Call Claude with JSON outputs, in two steps](decisions/claude-calls-json-outputs-two-step.md)
 
 ### Model timeouts and fallback · Agreed
@@ -284,6 +305,10 @@
   - The aim is "never feels broken", not the tightest average. 5 s was a guess and could cut off a healthy answer, since Haiku's thinking counts toward its output budget.
   - Different failures need different handling: a network blip is worth a retry, an overload goes straight to Sonnet, our own bug isn't retried at all.
   - Every step is timed in the trace, so timeouts are tuned from data, not guesses.
+- **Retries in our own code (agreed 29 Dec, Byron reviewing):** I chose to switch the SDK's retry off because it got a fresh 30 seconds each time, so two slow Haiku tries used the whole minute and Sonnet never ran. Now half the time left is always kept for Sonnet, which gets one try.
+- **More output tokens:** I chose 2,048 over 1,024 because 5.6% of our recorded extraction tries were cut off, and the limit itself costs nothing.
+- **Any error ends in a reply (29 Dec, Byron to review):** I chose to send unexpected errors and a missing API key down the same ladder, and to time each whole try, because both used to leave the candidate with silence.
+- **Tell the candidate when we give up (Byron's call, final):** after the last retry fails I send one short "a recruiter will message you" line, because they were told "give me a moment" and silence after that is worse. Only inside the free 24 hours, and never twice.
 - **Not:** SDK defaults (a hung call can take minutes). Not one retry for everything (wastes the turn budget on failures a retry can't fix).
 - **Accepted trade-off:** Sonnet's first fallback call has no prompt cache, so it's a fraction of a second slower and a fraction of a cent dearer. Rare and tiny, so we build nothing for it.
 - **Would change if:** traces show slow-case latency near the timeout (raise it), or frequent fallbacks (warm Sonnet's cache on the first Haiku failure).
@@ -298,6 +323,8 @@
   - Messages are stored first, so a restart picks up anything unanswered.
   - It's what makes the holding message ("Un segundo…" at 10 s) possible, since the reply goes out separately.
   - Failed Twilio sends get staggered retries (10 s, 1 min, 5 min, 30 min, 2 h), so a Twilio outage doesn't lose the chat. Flagged for a recruiter after 5 minutes, retries carry on.
+- **Recovered messages keep their real time (29 Dec, Byron to review):** I chose the time Twilio got the message because the 24 hour window runs from then. Timed from when we found it, we'd send free text WhatsApp refuses. If the window has closed, a recruiter gets it instead.
+- **Redeploys wait for running turns (29 Dec, Byron to review):** I chose up to 20 seconds because a turn cut off after sending but before saving would send its reply twice.
 - **Not:** replying inside the webhook (TwiML). Slow turns hit the 15 s limit. Not one retry on send: any outage past a few seconds would lose the reply.
 - **Guard rails on retries:** if the candidate has written since, drop the old reply and run a fresh turn; never send after the 24 h window closes, hand over to the template nudge and recruiter instead.
 - **Note for questions:** the timeouts didn't create this problem. Even with 5 s timeouts a turn could pass Twilio's 15 s.
@@ -347,6 +374,7 @@
   - SQLModel keeps the move to Postgres a connection string change plus copying data, and only `store/` touches the database.
   - Postgres is also what a later Django move wants.
 - **Not:** Supabase Free now (pauses if the app stops, no backups, more setup). Not Neon Free at all: our 60 s scheduler would use up its compute in about 16.7 days.
+- **Name search (agreed 29 Dec, Byron reviewing):** I chose a stored copy of the name with no accents or capitals because recruiters type "alvaro" for "Álvaro", and neither SQLite nor plain Postgres matches the two.
 - **Rules that keep the move cheap:** Alembic migrations from day one, no SQLite-only habits, a Postgres CI run before the pilot. Enforced through [coding rules](coding-rules.md).
 - **What to say:** "SQLite on the server's disk for the hand-in, because it's zero setup and can't pause. SQLModel and migrations keep it portable, and the pilot moves to Postgres in Frankfurt, likely Supabase on a paid plan, which is also what a later Django move wants."
 - **Would change if:** the pilot, needing more than one server, or a client cloud (then their managed Postgres instead of Supabase).
@@ -360,6 +388,8 @@
   - the turn can freeze after we answer Twilio, so no reply
 - **Railway over Fly,** because it deploys on git push, much like Vercel, which I like.
 - **What to say:** "I didn't go for Vercel because it's serverless: no disk for the database, no scheduler for nudges, and the reply could freeze after we answer Twilio. I picked Railway over Fly because it deploys on git push, much like Vercel, which I like."
+- **Service settings by hand in the dashboard (29 Dec, Byron to review):** I chose this over a `railway.json` because Railway ignores that file for new services, and its replacement needs an npm toolchain in a Python repo. The cost is that those few settings aren't in git, so the setup checklist lists them.
+- **The container runs as root (29 Dec, Byron to review):** I chose to keep it because Railway mounts the volume as root, so another user can't write the database. For the pilot it should start as root, then drop to an app user.
 - **Would change if:** Railway outages during review, or the client names a cloud.
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
@@ -369,6 +399,7 @@
   - The sandbox only allows Twilio's three built-in templates, so our after-window nudges can't really send.
   - A production sender needs Meta business verification, which "can take several weeks".
   - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
+  - I left the test clock on in config because the hand-in is the demo. Production sets `test_clock_enabled` to false (29 Dec, agreed, Byron is reviewing it).
 - **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is real. After 24 hours only Meta-approved templates are allowed, and the sandbox can't send ours, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
 - **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
 - **Would change if:** a verified production sender before hand-in. Then switch `simulated_templates` off.
@@ -379,6 +410,7 @@
 - **Because:**
   - Tap targets are better for candidates, and the store picker and yes or no questions are built around them.
   - It's unconfirmed whether the sandbox sends our own interactive messages, so the setting makes a refusal cost nothing.
+- **Buttons leave nothing in Twilio's content store (29 Dec, Byron to review):** I chose to delete each content item a minute after its send because its text can hold a candidate's name, and Twilio keeps it until someone deletes it.
 - **Not:** interactive only. Breaks the demo if the sandbox refuses.
 - **Would change if:** the day-one test fails. Then the default flips to off.
 - **Detail:** [Buttons and lists with a text fallback](decisions/interactive-messages-with-text-fallback.md)
@@ -417,7 +449,9 @@
 - **What to say:** "For the demo, a standard password login: argon2 hashes, a locked-down session cookie, and CSRF tokens on every form, one layer for the portal and the admin. For a real client I'd switch to their Microsoft or Google sign-in."
 - **Not:** magic links. Need an email provider and are awkward for reviewers.
 - **CSRF covers the admin too (agreed 28 Dec):** SQLAdmin has no CSRF token of its own, and the admin changes how the bot behaves. So one CSRF middleware protects the portal and the admin alike, on the same login. Twilio webhooks are left out, since they're checked by Twilio's signature.
-- **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a cookie alone can't be taken back, so a copied cookie worked for 7 days. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
+- **Sessions can be revoked (built 28 Dec, my call):** I chose a small `portal_session` table because a copied cookie working for 7 days isn't acceptable, even on a demo, and a cookie alone can't be taken back. Now the cookie holds only a random id, the table keeps its sha256, and every click checks the row. Logout, "Log out everywhere" and the 7 days from login really end a session. Timed on real time, so the demo's test clock can't log everyone out.
+- **Where the secrets live (29 Dec, agreed, Byron is reviewing it):** I chose to keep the demo account's argon2 hash in config because recruiters are seeded from there and the password is long and random, so the hash is no use to anyone. The signing key is always an environment variable. I dropped the local-dev switch because a switch that loosens security can end up on in a deploy.
+- **Two password checks at a time (29 Dec, Byron to review):** I chose a limit because each argon2 check takes 64 MB, so a flood of logins could run the server out of memory. The rest wait their turn.
 - **What to say about revoking:** "The cookie only carries a session id. The server keeps a hashed copy, so logging out, or logging out everywhere, kills even a stolen cookie, and a database leak gives no live sessions."
 - **Would change if:** a real client with an identity provider. Then SSO.
 - **Detail:** [Portal login with password and session cookie](decisions/portal-login-password-session.md)
@@ -442,6 +476,8 @@
   - The Batch API suits only single-turn tests, so multi-turn runs use the async client.
   - Recorded model calls replay, so CI runs without an API key.
   - It works well with adding Langfuse later. Langfuse traces and scores real conversations and compares eval runs, but it doesn't drive a multi-turn flow or check fields and statuses. So the scenarios stay, and Langfuse adds the reporting on top. Nothing is thrown away.
+- **What a pass means (agreed 29 Dec, Byron reviewing):** I chose to never edit a recorded model answer by hand, to label hand-written ones on the scorecard, and to name every check that didn't run, because a green eval nobody can trust is worse than a red one.
+- **Hard to fool (29 Dec, Byron to review):** I chose to read what a reply asks from its words, and to fail a model run with more than one pre-written reply, because runs with nonsense replies, or with no model replies at all, were passing.
 - **Not:** promptfoo or similar, built for single prompts, not stateful multi-turn flows. Not Langfuse for the hand-in: a second hosted service (about $143 a month at pilot volume), heavy to self-host, and message text would leave our database unless turned off.
 - **What to say:** "I wrote the evals as pytest scenarios because our flow is multi-turn and stateful, and I want exact checks on fields, statuses and nudge timing. That's the part no off-the-shelf tool gives you. For the pilot I'd add Langfuse beside it, to trace and score real conversations and compare eval runs across prompt versions, with message text kept out."
 - **Would change if:** a client-supplied eval tool or labelled real conversations.
@@ -463,6 +499,7 @@
   - GDPR, the AEPD's record on fines and our WhatsApp boundary rule.
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
+- **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory. I removed the planned switch for message text in logs because nothing used it, and the transcript is in the portal anyway.
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)
@@ -478,6 +515,19 @@
 - **What to say:** "For the pilot I'd add Sentry for crashes and alerts, and Langfuse for prompts and evals. Each does what it's best at, and I'd split the spans so nothing's stored twice. Message text stays off in both, in EU regions, under a data agreement with the client. Not in the MVP, because any hosted tool is another processor of candidate data."
 - **Would change if:** the client already uses one of these tools, or won't sign a second data agreement. Then Sentry alone.
 - **Detail:** [observability tools](investigations/observability-tools.md), [evals in pytest](decisions/evals-pytest-yaml-scenarios.md)
+
+### ATS integration, design only · Proposed
+- **I'd choose:** Fountain, behind one small `AtsClient` interface, fed by an outbox table our scheduler already ticks over. Not built: the brief asks for the design.
+- **Because:**
+  - It's the only one of the seven I compared that's built for this hire: riders, high volume, a funnel per location.
+  - Its public API covers every write we need, and it sends signed webhooks for stage changes.
+  - The outbox row is saved with the status change, so a crash never loses a push. A nightly reconcile catches missed webhooks.
+  - Our tool owns the status until handoff and Fountain after, so the two never disagree about who decides.
+- **The catch:** it needs an email, which the chat never asks for, so the upload page asks and the push waits. There's no self-serve account and no confirmed sandbox.
+- **Not:** Workable, the easiest to connect to but not built for riders at volume. It's the pick if we need a working connection this week. Not SmartRecruiters, the runner-up on fit.
+- **What to say:** "I'd push verified candidates to Fountain through an outbox, so nothing is lost if either side is down. Photos and ID numbers never leave our system. The adapter is one file, so if you already have an ATS, we use yours."
+- **Would change if:** the client already has an ATS (use it), or needs EU hosting that Fountain can't confirm (SmartRecruiters).
+- **Detail:** [ATS integration](decisions/ats-integration.md)
 
 ### Python 3.14 with uv, ruff and pytest · Agreed
 - **I chose:** Python 3.14, uv, ruff, pytest and a `src/` layout.

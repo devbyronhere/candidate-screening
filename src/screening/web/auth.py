@@ -12,6 +12,7 @@ Every path needs a logged-in recruiter except the few in ``PUBLIC_PATHS``.
 from __future__ import annotations
 
 import secrets
+import threading
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
@@ -67,6 +68,8 @@ class LoginThrottle:
     one address, and locking by address could lock out a whole office. Kept in memory, which
     is enough for the single always-on service; a restart clears it. A lockout applies to
     unknown usernames too, so it doesn't reveal which ones exist.
+
+    ``clock`` is real time in the app: a test clock jump must not end a lockout, or start one.
     """
 
     def __init__(self, clock: Clock, max_failures: int, lockout: timedelta) -> None:
@@ -74,24 +77,22 @@ class LoginThrottle:
         self._max_failures = max_failures
         self._lockout = lockout
         self._failures: dict[str, list[datetime]] = {}
+        self._lock = threading.Lock()  # logins run in a thread pool
 
-    def _recent(self, username: str) -> list[datetime]:
-        cutoff = self._clock.now() - self._lockout
-        recent = [t for t in self._failures.get(username, []) if t > cutoff]
-        if recent:
-            self._failures[username] = recent
-        else:
-            self._failures.pop(username, None)
-        return recent
-
-    def locked(self, username: str) -> bool:
-        return len(self._recent(username)) >= self._max_failures
-
-    def failed(self, username: str) -> None:
-        self._failures[username] = [*self._recent(username), self._clock.now()]
+    def try_attempt(self, username: str) -> bool:
+        """Whether this login may check its password. It counts as a failure straight away, and
+        ``succeeded`` clears it, so a burst sent at once can't get in more guesses than the limit
+        while the slow password checks run."""
+        with self._lock:
+            now = self._clock.now()
+            recent = [t for t in self._failures.get(username, []) if t > now - self._lockout]
+            allowed = len(recent) < self._max_failures
+            self._failures[username] = [*recent, now] if allowed else recent
+            return allowed
 
     def succeeded(self, username: str) -> None:
-        self._failures.pop(username, None)
+        with self._lock:
+            self._failures.pop(username, None)
 
 
 class Sessions:
@@ -123,8 +124,9 @@ class Sessions:
 
 
 def log_in(conn: HTTPConnection, sessions: Sessions, recruiter: RecruiterConfig) -> None:
-    """Start a fresh session: nothing carries over from before the login."""
-    conn.session.clear()
+    """Start a fresh session: nothing carries over from before the login, and the session this
+    browser had is over, so a copy of its cookie stops working too."""
+    log_out(conn, sessions)
     conn.session[SESSION_ID] = sessions.start(recruiter.username)
     new_csrf_token(conn)
 

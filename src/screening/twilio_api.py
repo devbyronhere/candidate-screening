@@ -40,6 +40,7 @@ SIGNATURE_HEADER = "X-Twilio-Signature"
 
 API_BASE = "https://api.twilio.com"
 CONTENT_URL = "https://content.twilio.com/v1/Content"
+NOT_FOUND = 404
 
 # WhatsApp's own limits for a quick reply, from Twilio's docs (twilio-sandbox-limits.md):
 # three buttons, each title at most 20 characters, a body of at most 1,024.
@@ -169,6 +170,9 @@ class TwilioClient:
         response = await self._request("POST", CONTENT_URL, json=payload)
         return str(response.json()["sid"])
 
+    async def delete_content(self, content_sid: str) -> None:
+        await self._request("DELETE", f"{CONTENT_URL}/{content_sid}")
+
     async def list_inbound(self, to: str, since: datetime) -> AsyncIterator[TwilioMessage]:
         """Inbound messages to our number sent at or after ``since``, following every page."""
         params: dict[str, str | int] | None = {
@@ -192,13 +196,25 @@ class TwilioClient:
 
     async def delete_media(self, message_sid: str) -> int:
         """Delete every photo or voice note attached to an inbound message, unread. Returns
-        how many were deleted."""
+        how many were deleted. One that's already gone (a 404) counts as done, so this can run
+        again after a failure."""
         base = f"{self._account}/Messages/{message_sid}/Media"
-        response = await self._request("GET", f"{base}.json")
+        try:
+            response = await self._request("GET", f"{base}.json")
+        except TwilioError as error:
+            if error.http_status == NOT_FOUND:
+                return 0
+            raise
         sids = [str(m["sid"]) for m in response.json().get("media_list", [])]
+        deleted = 0
         for media_sid in sids:
-            await self._request("DELETE", f"{base}/{media_sid}.json")
-        return len(sids)
+            try:
+                await self._request("DELETE", f"{base}/{media_sid}.json")
+                deleted += 1
+            except TwilioError as error:
+                if error.http_status != NOT_FOUND:
+                    raise
+        return deleted
 
 
 def _error_code(response: httpx.Response) -> int | None:
@@ -236,6 +252,10 @@ class TwilioSender:
     at least ``send_min_interval_seconds`` apart, the sandbox's limit. If Twilio refuses a quick
     reply once, every later one goes as text with the labels, so a sandbox that won't take our
     buttons costs one failed call, not one per message.
+
+    A quick reply is a content item in the Twilio account, and the final read-back's holds the
+    candidate's name and postcode. So each one is deleted ``quick_reply_keep_seconds`` after its
+    send. Not at once: Twilio queues messages, and doesn't say when it reads the item.
     """
 
     name = "twilio"
@@ -245,7 +265,7 @@ class TwilioSender:
         self._settings = settings
         self._lock = asyncio.Lock()
         self._since_last: Stopwatch | None = None
-        self._content_sids: dict[str, str] = {}
+        self._deletions: set[asyncio.Task[None]] = set()
         self.quick_replies_refused = False
 
     async def send(self, message: Outbound) -> SendResult:
@@ -287,13 +307,12 @@ class TwilioSender:
         )
 
     async def _send_quick_reply(self, message: Outbound) -> SendResult:
-        key = _short_hash(message.text, message.buttons)
-        content_sid = self._content_sids.get(key)
-        if content_sid is None:
-            content_sid = await self._client.create_quick_reply(
-                message.text, message.buttons, self._settings.default_language
-            )
-            self._content_sids[key] = content_sid
+        content_sid = await self._client.create_quick_reply(
+            message.text, message.buttons, self._settings.default_language
+        )
+        deletion = asyncio.create_task(self._delete_content_later(content_sid))
+        self._deletions.add(deletion)  # keep a reference, or the task can be collected
+        deletion.add_done_callback(self._deletions.discard)
         fields = {
             "From": self._settings.twilio_whatsapp_from,
             "To": message.to,
@@ -301,6 +320,13 @@ class TwilioSender:
         }
         sid = await self._client.send_message(fields)
         return SendResult(status="sent", sent_via=self.name, provider_id=sid)
+
+    async def _delete_content_later(self, content_sid: str) -> None:
+        await asyncio.sleep(self._settings.quick_reply_keep_seconds)
+        try:
+            await self._client.delete_content(content_sid)
+        except Exception as exc:
+            log.error("could not delete a quick reply's content: %s", type(exc).__name__)
 
     async def _send_text(self, to: str, body: str) -> SendResult:
         fields = {"From": self._settings.twilio_whatsapp_from, "To": to, "Body": body}

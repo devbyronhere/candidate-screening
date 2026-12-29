@@ -3,40 +3,48 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session, select
 
 from conftest import Chat, ex
 from fakes import FakeGateway
 from screening.agent.machine import Inbound
+from screening.agent.steps import FIELD_OF_STEP
+from screening.agent.summary import summary_text
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
-from screening.db import session_scope
+from screening.db import make_engine, session_scope
 from screening.models import Candidate, Event, TurnTrace
 from screening.settings import REPO_ROOT
 from screening.store import candidates as store
 from screening.store.clock_offset import get_offset, set_offset
-from screening.vocab import Status
+from screening.vocab import Reason, Status
 
 CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
 PHONE = "whatsapp:+34600000001"
 
 
 def test_migrations_build_the_same_schema_as_the_models(tmp_path: Path):
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'migrated.db'}"}
-    alembic = [sys.executable, "-m", "alembic"]
+    url = f"sqlite:///{tmp_path / 'migrated.db'}"
     for args in (["upgrade", "head"], ["check"], ["downgrade", "base"]):
-        done = subprocess.run(  # noqa: S603  (fixed arguments, our own tool)
-            [*alembic, *args], cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
-        )
-        assert done.returncode == 0, done.stderr
+        _alembic(url, *args)
+    assert (tmp_path / "migrated.db").exists()  # the scratch file, not the app's database
+
+
+def _alembic(url: str, *args: str) -> None:
+    done = subprocess.run(  # noqa: S603  (fixed arguments, our own tool)
+        [sys.executable, "-m", "alembic", "-x", f"url={url}", *args],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
 
 
 def test_sqlite_runs_in_wal_mode_with_foreign_keys(engine):
@@ -55,6 +63,23 @@ def test_new_candidate_gets_country_from_the_phone_and_a_hashed_phone(engine, se
         assert again.id == row.id
 
 
+def test_a_pin_or_a_file_shows_as_a_label_never_blank_or_as_coordinates(engine, settings):
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        assert row.id is not None
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SM1", pin=(40.4188, -3.7074),
+                             attachment="pin")  # fmt: skip
+        store.record_inbound(session, row, "", CLOCK, twilio_sid="SM2", media_count=1,
+                             attachment="voice")  # fmt: skip
+        store.record_inbound(session, row, "mi carnet", CLOCK, twilio_sid="SM3", media_count=1,
+                             attachment="document")  # fmt: skip
+        store.record_inbound(session, row, "28010", CLOCK, twilio_sid="SM4")
+        texts = [m.text for m in store.history(session, row.id, 10)]
+        assert texts == ["[location pin]", "[voice note]", "mi carnet [photo or document]",
+                         "28010"]  # fmt: skip
+        assert [store.shown(m) for m in store.transcript(session, row.id)] == texts
+
+
 def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, settings):
     chat = Chat(settings)
     chat.say(full_name="Lucía Ferrer Gil")
@@ -64,7 +89,7 @@ def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, sett
     chat.say(button="store_all")
     with session_scope(engine) as session:
         row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
-        store.save_state(session, row, chat.state, CLOCK)
+        store.save_state(session, row, chat.state, settings, CLOCK)
         candidate_id = row.id
     assert candidate_id is not None
     with Session(engine) as session:
@@ -79,6 +104,55 @@ def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, sett
         assert summary is not None
         assert "Lucía Ferrer Gil" in summary.text
         assert summary.data["fields"]["postcode"] == "28010"
+
+
+def test_the_summary_has_every_line_a_recruiter_needs(settings):
+    state = Chat(settings).state
+    f = state.fields
+    f.full_name, f.postcode, f.stores_chosen = "Lucía Ferrer Gil", "28010", ["es-chamberi"]
+    f.own_vehicle, f.vehicle_type, f.licence_class = True, "moped", "AM"
+    f.availability, f.preferred_schedule = "part_time", "evening"
+    f.start_date, f.experience_years = date(2027, 4, 5), 2
+    f.experience_platforms, f.keep_me = ["glovo"], "yes"
+    state.status, state.reason = Status.NOT_NOW, Reason.START_DATE_TOO_FAR
+    state.ready_by = date(2027, 3, 6)
+    state.flags = ["reasked:full_name", "insurance_not_sure", "incomplete:shift_grid"]
+    state.memory.deferred_questions = ["¿Cuánto se cobra?"]
+    assert summary_text(state, settings).splitlines() == [
+        "Lucía Ferrer Gil (Spain, speaks Spanish)",
+        "Status: not now, start date too far, ready by 6 Mar 2027",
+        "Vehicle: Moped, licence AM (moped)",
+        "Area: 28010, stores: Sazón Chamberí",
+        "Availability: Part time, evening",
+        "Start: 5 Apr 2027",
+        "Experience: 2 years (Glovo)",
+        "Still missing, ask on the call: days and shifts",
+        "They aren't sure their insurance covers deliveries. Check the policy.",
+        "Questions: ¿Cuánto se cobra?",
+        "Keep for future openings: yes",
+    ]
+
+
+def test_the_summary_never_shows_a_stored_id(settings):
+    state = Chat(settings).state
+    f = state.fields
+    f.own_vehicle, f.vehicle_type = False, "bicycle"
+    f.experience_years, f.experience_platforms = 1, ["other", "uber_eats"]
+    f.availability = "full_time"
+    state.language = "en"
+    state.flags = [f"incomplete:{name}" for name in FIELD_OF_STEP.values()]
+    text = summary_text(state, settings)
+    assert "Experience: 1 year (another app, Uber Eats)" in text
+    assert "Vehicle: Bicycle, not one they can deliver with" in text
+    assert "Spain, speaks English" in text
+    assert "_" not in text
+
+
+def test_the_summary_is_plain_with_nothing_answered_or_no_experience(settings):
+    state = Chat(settings).state
+    assert summary_text(state, settings).splitlines()[1] == "Status: in progress"
+    state.fields.experience_years = 0
+    assert "Experience: None" in summary_text(state, settings)
 
 
 def test_a_retried_webhook_is_stored_once(engine, settings):
@@ -105,6 +179,38 @@ def test_history_is_oldest_first_and_limited(engine, settings):
         ]  # fmt: skip
 
 
+def test_a_test_clock_reset_does_not_scramble_the_chat(engine, settings):
+    ahead = FixedClock(CLOCK.now() + timedelta(hours=25))
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        assert row.id is not None
+        for body, clock in [("one", CLOCK), ("two", ahead), ("three", CLOCK)]:
+            message = store.record_inbound(session, row, body, clock, twilio_sid=body)
+        assert message is not None
+        session.flush()
+        assert [m.body for m in store.transcript(session, row.id)] == ["one", "two", "three"]
+        assert [m.text for m in store.history(session, row.id, 2)] == ["two", "three"]
+        assert [m.text for m in store.history_before(session, message, 1)] == ["two"]
+
+
+def test_an_inbound_message_and_its_time_are_saved_together_or_not_at_all(engine, settings):
+    """For a returning candidate nothing is written before the message, and SQLite commits a
+    savepoint that comes first: the message would stay with nobody to answer it."""
+    with session_scope(engine) as session:
+        store.get_or_create(session, PHONE, settings, CLOCK)
+
+    def store_then_fail() -> None:
+        with session_scope(engine) as session:
+            row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+            assert store.record_inbound(session, row, "hola", CLOCK, twilio_sid="SM1")
+            raise RuntimeError("the app died here")
+
+    with pytest.raises(RuntimeError, match="died"):
+        store_then_fail()
+    with Session(engine) as session:
+        assert not store.sid_stored(session, "SM1")
+
+
 def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
     gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")])
     with session_scope(engine) as session:
@@ -115,7 +221,7 @@ def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
         result = asyncio.run(
             run_turn(state, Inbound(text="Lucía Ferrer Gil"), [], gateway, settings, CLOCK)
         )
-        store.save_state(session, row, result.state, CLOCK)
+        store.save_state(session, row, result.state, settings, CLOCK)
         store.save_trace(session, row, result, step_before="full_name", prompt_version="test",
                          message_id=message.id, clock=CLOCK)  # fmt: skip
     with Session(engine) as session:
@@ -129,7 +235,7 @@ def test_status_change_is_logged_as_an_event(engine, settings):
     with session_scope(engine) as session:
         row, state = store.get_or_create(session, PHONE, settings, CLOCK)
         state.status = Status.NOT_NOW
-        store.save_state(session, row, state, CLOCK)
+        store.save_state(session, row, state, settings, CLOCK)
     with Session(engine) as session:
         kinds = [e.kind for e in session.exec(select(Event)).all()]
         assert kinds == ["candidate_created", "status_changed"]
@@ -145,7 +251,7 @@ def test_recruiter_list_filters_by_status_country_and_name(engine, settings):
             row, state = store.get_or_create(session, phone, settings, CLOCK)
             state.fields.full_name = name
             state.status = status
-            store.save_state(session, row, state, CLOCK)
+            store.save_state(session, row, state, settings, CLOCK)
     with Session(engine) as session:
         qualified = store.list_candidates(session, statuses=["qualified"])
         assert {c.full_name for c in qualified} == {"Lucía Ferrer Gil", "Sofía Herrera Luna"}
@@ -155,6 +261,75 @@ def test_recruiter_list_filters_by_status_country_and_name(engine, settings):
         assert [c.full_name for c in store.list_candidates(session, search="pérez")] == [
             "Andrés Pérez Mora"
         ]
+
+
+@pytest.mark.parametrize("query", ["Álvaro", "alvaro", "ALVARO", "peña", "pena", "álv", "o  pe"])
+def test_name_search_ignores_accents_and_case(engine, settings, query):
+    with session_scope(engine) as session:
+        for phone, name in [(PHONE, "Álvaro Peña Gil"), ("whatsapp:+34600000002", "Alba Pérez")]:
+            row, state = store.get_or_create(session, phone, settings, CLOCK)
+            state.fields.full_name = name
+            store.save_state(session, row, state, settings, CLOCK)
+    with Session(engine) as session:
+        assert [c.full_name for c in store.list_candidates(session, search=query)] == [
+            "Álvaro Peña Gil"
+        ]
+        assert store.list_candidates(session, search="%") == []  # a wildcard is just a character
+
+
+def test_the_name_search_migration_fills_in_existing_candidates(tmp_path: Path, settings):
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    _alembic(url, "upgrade", "a9a85a1728a8")  # the schema before the search column
+    engine = make_engine(settings, url)
+    old_row = {
+        "phone_hash": "h", "country": "ES", "language": "es", "status": "in_progress",
+        "flags": "[]", "state": "{}", "created_at": "2027-01-13", "updated_at": "2027-01-13",
+    }  # fmt: skip
+    names = {"+34600000001": "Álvaro Peña Gil", "+34600000002": None}
+    with engine.begin() as connection:
+        for phone, name in names.items():
+            row = {**old_row, "phone": phone, "full_name": name}
+            columns = ", ".join(row)
+            values = ", ".join(f":{c}" for c in row)
+            sql = f"INSERT INTO candidate ({columns}) VALUES ({values})"  # noqa: S608
+            connection.execute(text(sql), row)
+    _alembic(url, "upgrade", "head")
+    with engine.connect() as connection:
+        found = connection.execute(text("SELECT full_name_search FROM candidate ORDER BY phone"))
+        assert found.scalars().all() == ["alvaro pena gil", None]
+    engine.dispose()
+
+
+def test_migrations_run_on_a_database_with_a_conversation_in_it(tmp_path: Path, settings):
+    """Rebuilding a table drops the old one, which SQLite refuses while a trace points at a
+    message and foreign keys are on."""
+    url = f"sqlite:///{tmp_path / 'used.db'}"
+    _alembic(url, "upgrade", "ce78c62797ad")  # the first schema
+    engine = make_engine(settings, url)
+    rows = {
+        "candidate": {"id": 1, "phone": PHONE, "phone_hash": "h", "country": "ES",
+                      "language": "es", "status": "in_progress", "flags": "[]", "state": "{}",
+                      "created_at": "2027-01-13", "updated_at": "2027-01-13"},
+        "message": {"id": 1, "candidate_id": 1, "direction": "in", "body": "hola",
+                    "status": "received", "created_at": "2027-01-13"},
+        "turn_trace": {"candidate_id": 1, "message_id": 1, "prompt_version": "v", "stalled": 0,
+                       "used_fallback": 0, "alert": 0, "problems": "[]", "shadow": "[]",
+                       "attempts": "[]", "steps": "[]", "learned": "[]",
+                       "created_at": "2027-01-13"},
+    }  # fmt: skip
+    with engine.begin() as connection:
+        for table, row in rows.items():
+            columns, values = ", ".join(row), ", ".join(f":{c}" for c in row)
+            connection.execute(text(f"INSERT INTO {table} ({columns}) VALUES ({values})"), row)  # noqa: S608
+
+    def bodies() -> Sequence[str]:
+        with engine.connect() as connection:
+            joined = "SELECT body FROM message m JOIN turn_trace t ON t.message_id = m.id"
+            return connection.execute(text(joined)).scalars().all()
+
+    for step in (["upgrade", "head"], ["downgrade", "ce78c62797ad"]):
+        _alembic(url, *step)
+        assert bodies() == ["hola"]
 
 
 def test_test_clock_offset_persists_and_only_moves_forward(engine):

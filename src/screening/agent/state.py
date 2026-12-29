@@ -66,15 +66,6 @@ class Fields(_Model):
     experience_platforms: list[str] | None = None
     keep_me: Literal["yes", "no"] | None = None
 
-    @property
-    def work_permit_upload_required(self) -> bool | None:
-        """Non-citizens upload proof of work authorisation. None until we know which they are."""
-        if self.right_to_work == "not_sure":
-            return True
-        if self.right_to_work_basis is None:
-            return None
-        return self.right_to_work_basis == "permit"
-
 
 class PlanAnswer(_Model):
     """The answer to one plan-to-fix question."""
@@ -87,15 +78,27 @@ class Progress(_Model):
     """What the conversation has done so far, beyond the field values."""
 
     attempts: dict[str, int] = Field(default_factory=dict)
+    redirects: dict[str, int] = Field(default_factory=dict)  # off-topic replies, per field asked
     gave_up: list[str] = Field(default_factory=list)
+    # The part of a name we have so far, joined to the surname when it comes and kept if it never
+    # does. Usually one word, as in "Lucía".
+    one_word_name: str | None = None
+    keep_me_pending: bool = False  # asked, no answer yet: ``keep_me`` is "no", as silence means no
     confirmed: list[str] = Field(default_factory=list)
+    refused: dict[str, str] = Field(default_factory=dict)  # the value a "no" turned down, per step
+    readback_refused: bool = False  # "no" to the read-back, and not yet what to change
+    # The newest stored message when the last question went out. Ids, not times: the test clock can
+    # be reset to before the question.
+    asked_after_message: int | None = None
     plans: dict[Gate, PlanAnswer] = Field(default_factory=dict)
     insurance_reasked: bool = False
     commute_answer: bool | None = None
     store_choice_mode: Literal["all", "choose"] | None = None
     start_date_relative: bool = False
-    clarify_options: list[str] | None = None
-    location_unresolved: Literal["unknown", "ambiguous"] | None = None
+    clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
+    clarify_availability: list[Availability] | None = None  # the same for availability
+    location_unresolved: Literal["unknown", "ambiguous", "other_country"] | None = None
+    country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
     upload_link_sent: bool = False
     opted_out: bool = False
@@ -152,6 +155,12 @@ class CandidateState(_Model):
     def add_flag(self, flag: str) -> None:
         if flag not in self.flags:
             self.flags.append(flag)
+
+    def set_flag(self, flag: str, on: bool) -> None:
+        if on:
+            self.add_flag(flag)
+        elif flag in self.flags:
+            self.flags.remove(flag)
 
     def is_confirmed(self, what: str) -> bool:
         return what in self.progress.confirmed

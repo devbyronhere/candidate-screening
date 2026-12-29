@@ -1,0 +1,130 @@
+country	name	postcode	lat	lon
+ES	Vitoria	01001	42.85	-2.67
+ES	Vitoria-Gasteiz	01001	42.85	-2.67
+ES	Albacete	02001	38.99	-1.86
+ES	Alicante	03001	38.35	-0.48
+ES	Elche	03201	38.27	-0.70
+ES	Benidorm	03501	38.54	-0.13
+ES	Almería	04001	36.84	-2.46
+ES	Ávila	05001	40.66	-4.70
+ES	Badajoz	06001	38.88	-6.97
+ES	Mérida	06800	38.92	-6.34
+ES	Palma	07001	39.57	2.65
+ES	Palma de Mallorca	07001	39.57	2.65
+ES	Mallorca	07001	39.57	2.65
+ES	Ibiza	07800	38.91	1.43
+ES	Barcelona	08001	41.38	2.17
+ES	Hospitalet	08901	41.36	2.10
+ES	Hospitalet de Llobregat	08901	41.36	2.10
+ES	Badalona	08911	41.45	2.25
+ES	Terrassa	08221	41.56	2.01
+ES	Sabadell	08201	41.55	2.11
+ES	Mataró	08301	41.54	2.44
+ES	Burgos	09001	42.34	-3.70
+ES	Cáceres	10001	39.48	-6.37
+ES	Cádiz	11001	36.53	-6.29
+ES	Jerez	11401	36.69	-6.13
+ES	Jerez de la Frontera	11401	36.69	-6.13
+ES	Algeciras	11201	36.13	-5.45
+ES	Castellón	12001	39.99	-0.04
+ES	Castellón de la Plana	12001	39.99	-0.04
+ES	Ciudad Real	13001	38.99	-3.93
+ES	Córdoba	14001	37.88	-4.78
+ES	A Coruña	15001	43.37	-8.40
+ES	La Coruña	15001	43.37	-8.40
+ES	Coruña	15001	43.37	-8.40
+ES	Santiago de Compostela	15701	42.88	-8.54
+ES	Cuenca	16001	40.07	-2.14
+ES	Girona	17001	41.98	2.82
+ES	Gerona	17001	41.98	2.82
+ES	Granada	18001	37.18	-3.60
+ES	Guadalajara	19001	40.63	-3.17
+ES	San Sebastián	20001	43.32	-1.98
+ES	Donostia	20001	43.32	-1.98
+ES	Huelva	21001	37.26	-6.95
+ES	Huesca	22001	42.14	-0.41
+ES	Jaén	23001	37.77	-3.79
+ES	León	24001	42.60	-5.57
+ES	Lleida	25001	41.61	0.62
+ES	Lérida	25001	41.61	0.62
+ES	Logroño	26001	42.47	-2.45
+ES	Lugo	27001	43.01	-7.56
+ES	Málaga	29001	36.72	-4.42
+ES	Marbella	29601	36.51	-4.89
+ES	Murcia	30001	37.98	-1.13
+ES	Cartagena	30201	37.60	-0.98
+ES	Pamplona	31001	42.82	-1.64
+ES	Ourense	32001	42.34	-7.86
+ES	Orense	32001	42.34	-7.86
+ES	Oviedo	33001	43.36	-5.85
+ES	Gijón	33201	43.54	-5.66
+ES	Palencia	34001	42.01	-4.53
+ES	Las Palmas	35001	28.12	-15.43
+ES	Las Palmas de Gran Canaria	35001	28.12	-15.43
+ES	Pontevedra	36001	42.43	-8.64
+ES	Vigo	36201	42.24	-8.72
+ES	Salamanca	37001	40.97	-5.66
+ES	Santa Cruz de Tenerife	38001	28.47	-16.25
+ES	Tenerife	38001	28.47	-16.25
+ES	Santander	39001	43.46	-3.80
+ES	Segovia	40001	40.95	-4.12
+ES	Sevilla	41001	37.39	-5.99
+ES	Seville	41001	37.39	-5.99
+ES	Soria	42001	41.76	-2.47
+ES	Tarragona	43001	41.12	1.25
+ES	Reus	43201	41.15	1.11
+ES	Teruel	44001	40.34	-1.11
+ES	Toledo	45001	39.86	-4.02
+ES	Valencia	46001	39.47	-0.38
+ES	València	46001	39.47	-0.38
+ES	Valladolid	47001	41.65	-4.72
+ES	Bilbao	48001	43.26	-2.93
+ES	Zamora	49001	41.50	-5.74
+ES	Zaragoza	50001	41.65	-0.88
+ES	Saragossa	50001	41.65	-0.88
+ES	Ceuta	51001	35.89	-5.32
+ES	Melilla	52001	35.29	-2.94
+MX	Aguascalientes	20000	21.88	-102.29
+MX	Tijuana	22000	32.53	-117.02
+MX	Mexicali	21000	32.65	-115.47
+MX	Ensenada	22800	31.87	-116.60
+MX	Los Cabos	23400	23.06	-109.70
+MX	Campeche	24000	19.85	-90.53
+MX	Saltillo	25000	25.42	-101.00
+MX	Torreón	27000	25.54	-103.41
+MX	Colima	28000	19.24	-103.72
+MX	Tuxtla Gutiérrez	29000	16.75	-93.12
+MX	Chihuahua	31000	28.63	-106.07
+MX	Ciudad Juárez	32000	31.74	-106.49
+MX	Durango	34000	24.03	-104.65
+MX	Guanajuato	36000	21.02	-101.26
+MX	León	37000	21.12	-101.68
+MX	Celaya	38000	20.52	-100.81
+MX	Irapuato	36500	20.68	-101.35
+MX	Chilpancingo	39000	17.55	-99.50
+MX	Acapulco	39300	16.86	-99.88
+MX	Pachuca	42000	20.12	-98.73
+MX	Guadalajara	44100	20.67	-103.35
+MX	Zapopan	45100	20.72	-103.39
+MX	Puerto Vallarta	48300	20.61	-105.23
+MX	Morelia	58000	19.70	-101.19
+MX	Cuernavaca	62000	18.92	-99.23
+MX	Tepic	63000	21.51	-104.89
+MX	Monterrey	64000	25.67	-100.31
+MX	Oaxaca	68000	17.06	-96.72
+MX	Puebla	72000	19.04	-98.21
+MX	Querétaro	76000	20.59	-100.39
+MX	Cancún	77500	21.16	-86.85
+MX	Playa del Carmen	77710	20.63	-87.08
+MX	San Luis Potosí	78000	22.15	-100.98
+MX	Culiacán	80000	24.81	-107.39
+MX	Mazatlán	82000	23.22	-106.42
+MX	Hermosillo	83000	29.08	-110.96
+MX	Villahermosa	86000	17.99	-92.92
+MX	Tampico	89000	22.23	-97.86
+MX	Reynosa	88500	26.05	-98.28
+MX	Tlaxcala	90000	19.32	-98.24
+MX	Veracruz	91700	19.17	-96.13
+MX	Xalapa	91000	19.54	-96.91
+MX	Mérida	97000	20.97	-89.62
+MX	Zacatecas	98000	22.77	-102.58

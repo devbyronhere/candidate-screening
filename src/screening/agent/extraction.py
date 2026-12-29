@@ -83,14 +83,24 @@ class Extraction(_Strict):
     licence_years_held: float | None
     insured_for_rider: YesNoUnsure | None
     availability: Availability | None
+    availability_options: list[Availability] | None = Field(
+        description="Only when the answer fits more than one: the ones it fits. Then availability "
+        "is null."
+    )
     preferred_schedule: Schedule | None
     shift_grid: ShiftGrid | None
     start_date_text: str | None = Field(
         description="The start date in the candidate's words, e.g. 'el lunes que viene' or 'now'."
     )
     experience_years: float | None
-    experience_platforms: list[str] | None
+    experience_platforms: list[str] | None = Field(
+        description="Delivery apps by their usual name. An empty list if they have no experience."
+    )
 
+    off_topic: bool | None = Field(
+        description="True when the message doesn't try to answer: rude, a joke about something "
+        "else, or off topic. An unusable answer to the question is not off topic."
+    )
     confirmation: Literal["yes", "no"] | None = Field(
         description="Answer to a yes or no question we just asked (read-back, commute, confirm)."
     )

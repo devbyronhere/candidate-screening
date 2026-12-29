@@ -34,7 +34,7 @@ branches:
         expect: {asks: age_18_plus}
     expect:
       fields: {full_name: "Brayan Méndez Salgado"}
-      flags: []
+      flags: ["reasked:full_name"]   # design.md section 5: re-asked fields are flagged
   - id: still-one-word
     turns:
       - id: b1
@@ -43,19 +43,13 @@ branches:
           asks: age_18_plus   # moves on, no second follow-up
     expect:
       fields: {full_name: "Brayan"}
-      flags: ["incomplete:full_name"]
+      flags: ["reasked:full_name", "failed_twice:full_name", "incomplete:full_name"]
       reask_counts: {full_name: 1}
 
 main_path: false
 expect:
   outcome:
     status: in_progress
-
-unresolved:
-  - check: still-one-word
-    note: >
-      Design.md says "ask once for the full name". It doesn't say what
-      happens after that. This file keeps the one word and flags it.
 
 variants:
   - id: es-ES

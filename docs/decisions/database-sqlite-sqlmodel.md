@@ -3,7 +3,7 @@ title: SQLite on a persistent volume, through SQLModel
 status: agreed
 date: 2026-12-28
 basis: Judgment
-backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md]
+backed_by: [../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md, ../investigations/hosting-fly-vs-vercel.md]
 settings: none
 ---
 # SQLite on a persistent volume, through SQLModel
@@ -47,9 +47,18 @@ Later:    the same Postgres under Django     (Django's preferred database)
 - **Supabase is the default host, not a fixed choice.** Under Django, Supabase is only a Postgres host (Django brings its own login and admin); Supabase Storage for uploads is the extra we'd still use. If the client already runs AWS, Azure or Google Cloud, use their managed Postgres in the EU instead. Our code doesn't care: it's standard Postgres behind one storage layer.
 - **Paid Supabase** removes the pause and adds backups. Price not checked today (Assumption: about $25 a month).
 
+## Name search ignores accents
+**Status:** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+
+- **Decision:** each candidate has a `full_name_search` column with the name in lower case and no accents, written on every save. The portal's search folds what the recruiter types the same way.
+- **Why:** half the names have an accent and recruiters won't type it. SQLite only lower-cases plain letters, so "álvaro" didn't even find "Álvaro", (Evidence, run on SQLite). Postgres lower-cases it but still keeps the accent (Judgment, not run).
+- **Not:** folding in Python after the query. It breaks the list limit, since the filter would run on an already cut list.
+- A migration adds the column and fills it for the candidates already there.
+- **How we got here:** the first search used the database's own lower-casing, and the code review found it missed names with accents.
+
 ## Rules that keep the move cheap (enforced in the build)
 These go into [coding rules](../coding-rules.md), each with how it's enforced.
-1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests.
+1. **Migrations from day one** with Alembic, so the same table definitions build both SQLite and Postgres. No `create_all()` outside tests. On SQLite, foreign keys are off while they run, because changing a table means rebuilding it, and dropping the old one fails while other rows point at it. Every link is checked again at the end, and a broken one stops the start-up.
 2. **No SQLite-only habits:** declare every column type and length, use SQLAlchemy types (not raw SQLite SQL), store times as timezone-aware UTC, use SQLAlchemy's JSON type rather than SQLite JSON functions, and give every table a real primary key.
 3. **A CI run against Postgres before the pilot** catches anything that slipped through. Possible earlier: the test suite can take its database URL from a setting, so one job runs it on Postgres.
 4. **Only `store/` touches SQLModel** (from the agent logic decision).

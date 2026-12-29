@@ -180,14 +180,35 @@ def test_runs_that_cant_be_driven_say_why(tmp_path: Path):
     write(tmp_path, "blocked", """\
         clock_start: "2027-01-13T10:00:00+01:00"
         settings: {no_such_setting: 1}
-        fixtures: {llm_faults: [{turn: t1, fault: timeout}]}
+        fixtures: {stores_closed: ["Sazón Centro"]}
         turns: [{id: t1, event: {type: upload_completed}}]
         """)  # fmt: skip
     (run,) = resolve_runs(load_scenario(tmp_path / "blocked.yaml"), tmp_path)
     text = " ".join(run.blockers)
-    assert "llm_faults" in text
+    assert "stores_closed" in text
     assert "event" in text
     assert "no_such_setting" in text
+
+
+def test_a_fault_on_a_turn_that_does_not_exist_is_refused(tmp_path: Path):
+    write(tmp_path, "faulty", """\
+        clock_start: "2027-01-13T10:00:00+01:00"
+        fixtures: {llm_faults: [{turn: t9, model: primary, fault: timeout}]}
+        turns: [{id: t1, say: "Hola"}]
+        """)  # fmt: skip
+    with pytest.raises(ScenarioError, match="t9"):
+        load_scenario(tmp_path / "faulty.yaml")
+
+
+def test_a_variant_changes_the_expected_language_from_its_first_new_wording(tmp_path: Path):
+    write(tmp_path, "switch", """\
+        clock_start: "2027-01-13T10:00:00+01:00"
+        turns: [{id: t1, say: "Hola"}, {id: t2, say: "Ana"}, {id: t3, say: "Sí"}]
+        variants: [{id: en, language: en, say: {t2: "I'm Ana"}}]
+        """)  # fmt: skip
+    base_run, english = resolve_runs(load_scenario(tmp_path / "switch.yaml"), tmp_path)
+    assert base_run.languages() == ["es", "es", "es"]
+    assert english.languages() == ["es", "en", "en"]
 
 
 def test_a_button_turn_reworded_by_a_variant_becomes_typed_text(tmp_path: Path):

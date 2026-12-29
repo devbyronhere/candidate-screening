@@ -1,50 +1,59 @@
 # Requirements map
 
-TL;DR: every requirement in the [brief](brief.md), where it's designed, where it's built and what proves it. "Built in" and "Proved by" fill in as code lands. A row with no proof isn't done.
+**TL;DR:** every item in the [brief](brief.md), where it's built and what proves it. All the core requirements are built. "Proved by" lists only tests and scenarios that check the item.
 
-## Phase 1: design doc
-| Requirement | Designed in | Status |
+**How strong is the proof?**
+- **Unit tests** run on every push with a fake model. They prove our rules, not Claude's reading.
+- **Scenarios** run whole chats. In the final live round, 121 of 125 runs passed. Every scenario linked below as proof passed in all its wordings, except several fields in one message and ambiguous bike (3 of 4 each). Details on the [eval scorecard](eval-scorecard.md).
+- **All 121 replay** on every push, from recorded Claude answers.
+
+## Phase 1: process design
+All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Designed only status per stage.
+
+| Requirement | Section | Status |
 |---|---|---|
-| Conversation stages and branching | [design.md](design.md) | drafted, in review |
-| Agent personality | [design.md](design.md) | drafted, in review |
-| Data fields and validation rules | [design.md](design.md) | drafted, in review |
-| Edge case: candidate stops responding | [design.md](design.md) | drafted, in review |
-| Edge case: invalid or ambiguous answers | [design.md](design.md) | drafted, in review |
-| Edge case: switch between Spanish and English | [design.md](design.md) | drafted, in review |
-| Qualified vs disqualified paths | [design.md](design.md), [outcomes and statuses](decisions/outcomes-and-statuses.md) | drafted, in review |
-| Message tone and length | [design.md](design.md) | drafted, in review |
+| Conversation stages, order and branching | [Stages](design.md#stages-and-branching) | Done |
+| Agent personality | [Personality](design.md#personality) | Done |
+| Data fields and validation rules | [Fields](design.md#fields-and-validation) | Done |
+| Edge case: stops responding | [Edge cases](design.md#edge-cases) | Done |
+| Edge case: invalid or ambiguous answers | [Edge cases](design.md#edge-cases) | Done |
+| Edge case: switches language | [Edge cases](design.md#edge-cases) | Done |
+| Qualified and disqualified paths | [Paths](design.md#qualified-and-disqualified-paths) | Done |
+| Message tone and length | [Tone](design.md#tone-and-length) | Done |
 
 ## Phase 2: core build
-How it's built (architecture, message flow, data model, layout) is in [technical-design.md](technical-design.md).
+| Requirement | Built in | Proved by | Status |
+|---|---|---|---|
+| Python | [pyproject.toml](../pyproject.toml), Python 3.14 | [CI](../.github/workflows/ci.yml): lint, types, tests, migrations | Built |
+| LLM, justified | [llm/caller.py](../src/screening/llm/caller.py), [llm/gateway.py](../src/screening/llm/gateway.py) | Reasons in [which LLM](decisions/llm-choice.md). Calls and fallback in [test_caller](../tests/test_caller.py) | Built |
+| Natural dialogue following the design | [agent/machine.py](../src/screening/agent/machine.py), [llm/prompts.py](../src/screening/llm/prompts.py), [agent/checks.py](../src/screening/agent/checks.py) | Order: [test_machine](../tests/test_machine.py). Length, one question, wording: checked on every message in the [eval runs](eval-scorecard.md). **Tone isn't proved,** it needs a person to read the [samples](../samples/README.md) | Built |
+| Structured JSON with all fields | [agent/extraction.py](../src/screening/agent/extraction.py) | [happy path](../evals/scenarios/happy-path-spain-moped.yaml), [several fields in one message](../evals/scenarios/several-fields-one-message.yaml), [test_caller](../tests/test_caller.py) | Built |
+| Reject invalid input, ask again | [agent/machine.py](../src/screening/agent/machine.py) | [test_machine](../tests/test_machine.py), [invalid answer twice](../evals/scenarios/invalid-answer-twice.yaml), [ambiguous bike](../evals/scenarios/ambiguous-bike.yaml) | Built |
+| Full conversation history | [store/candidates.py](../src/screening/store/candidates.py), [agent/turn.py](../src/screening/agent/turn.py) | [test_store](../tests/test_store.py), [test_turn](../tests/test_turn.py) | Built |
+| Save conversations and data | [models.py](../src/screening/models.py), [store/](../src/screening/store/) | [test_store](../tests/test_store.py) | Built |
+| Post-conversation summary | [agent/summary.py](../src/screening/agent/summary.py), written by code after every turn | [test_store](../tests/test_store.py), [test_web](../tests/test_web.py). The evals don't check it | Built |
+| Graceful failures, no crashes | [llm/caller.py](../src/screening/llm/caller.py), [stall_retry.py](../src/screening/stall_retry.py) | [test_caller](../tests/test_caller.py), [test_stall_retry](../tests/test_stall_retry.py), [junk input](../evals/scenarios/junk-emoji-voice-note.yaml), [model failure](../evals/scenarios/model-failure-and-fallback.yaml) | Built |
+| Recruiter tool | [web/pages.py](../src/screening/web/pages.py) | [test_web](../tests/test_web.py): login, list, filters, summary, transcript. Its scenario file can't run yet | Built, with no sign-off button yet |
 
-| Requirement | Decision | Built in | Proved by | Gate item |
-|---|---|---|---|---|
-| Python | (brief) | | | |
-| LLM, justified | [LLM choice](decisions/llm-choice.md) | | | |
-| Natural dialogue following the design | [design.md](design.md) | | evals | 8 |
-| Structured JSON with all fields | [screening questions](decisions/screening-questions.md) | | unit tests, evals | 1 |
-| Reject invalid input, ask again | [design.md](design.md) | | evals | 2 |
-| Full conversation history | | | unit tests | 5 |
-| Save conversations and data | | | unit tests | 5 |
-| Post-conversation summary | | | evals | 5 |
-| Graceful failures, no crashes | | | unit tests, evals | 6 |
-| Recruiter tool to track candidates | [verification in ranking](decisions/verification-in-ranking.md) | | manual check | 7 |
-
-## Bonuses we're doing in the core
-| Bonus | Why it's core here | Decision |
-|---|---|---|
-| Multi-language and code-switching | Client is in Spain and Mexico | [design.md](design.md) |
-| Re-engagement | The 24-hour window makes it central | [WhatsApp first](decisions/whatsapp-first-24h-window.md) |
-| Guardrails and data privacy | ID data and AI hiring law | [WhatsApp boundary](decisions/whatsapp-boundary.md), [human sign-off](decisions/human-sign-off-on-outcomes.md) |
-| Tests and evals | How we prove the gate | [evals](decisions/evals-with-claude-as-baseline.md) |
-
-Other bonuses (voice, RAG, analytics, scheduling, ATS and deployment design) are on [ideas.md](ideas.md), after the gate.
+## Bonus features
+| Bonus | Built in | Proved by | Status |
+|---|---|---|---|
+| Multi-language and code-switching | [llm/prompts.py](../src/screening/llm/prompts.py), [agent/checks.py](../src/screening/agent/checks.py) | [test_checks](../tests/test_checks.py), [language switch](../evals/scenarios/language-switch-mid-chat.yaml), [code-switching](../evals/scenarios/code-switching.yaml) | Built |
+| Guardrails and data privacy | [agent/checks.py](../src/screening/agent/checks.py), [agent/redaction.py](../src/screening/agent/redaction.py) | [test_checks](../tests/test_checks.py), [test_redaction](../tests/test_redaction.py), [off-topic and rude](../evals/scenarios/off-topic-and-rude.yaml), [ID number in chat](../evals/scenarios/id-number-or-photo-in-chat.yaml) | Built |
+| Re-engagement | [agent/nudges.py](../src/screening/agent/nudges.py), [scheduler.py](../src/screening/scheduler.py) | [test_nudges](../tests/test_nudges.py), [test_scheduler](../tests/test_scheduler.py), [goes quiet and returns](../evals/scenarios/goes-quiet-and-returns.yaml) | Built. The template after 24 hours is simulated |
+| Tests and evals | [tests/](../tests/), [evals/](../src/screening/evals/) | [CI](../.github/workflows/ci.yml), [scorecard](eval-scorecard.md) | Built. No simulated candidates or tone judge |
+| ATS integration design | [ATS integration](decisions/ats-integration.md) | A design, nothing to test | Done, design only as the brief asks |
+| Deployment design | [Hosting](decisions/hosting-railway-always-on.md), [path to a pilot](technical-design.md#pilot-upgrade-path), [Dockerfile](../Dockerfile) | Not proved: not deployed yet | Designed, deploy files ready |
+| Interview scheduling | [Journey and booking](decisions/journey-order-booking-and-reprompts.md) | | Designed only |
+| Sentiment analysis | | | Not built, on the [roadmap](roadmap.md) |
+| Analytics | Data only: every turn is saved in `turn_trace` | [test_store](../tests/test_store.py) checks the traces | Report not built |
+| Voice agent, RAG | | | Parked, reasons on the [roadmap](roadmap.md#3-later-optional) |
 
 ## Deliverables
 | Deliverable | Where | Status |
 |---|---|---|
-| Git repo | this repo | started |
-| Process design doc | [design.md](design.md) | drafted, in review |
-| Demo video, 5 to 10 min (Robert asked for about 5), at least 1 day before the review | link goes here | not started |
-| README: setup, architecture, decisions, improvements | [../README.md](../README.md) | skeleton |
-| Sample conversations | samples/ | not started |
+| Git repository | This repo | Done |
+| Process design document | [design.md](design.md) | Done |
+| Demo video | [Script](demo-script.md) | To record |
+| README | [README.md](../README.md) | Done |
+| Sample conversations | [samples/](../samples/README.md) | Done: six chats from the final eval run |

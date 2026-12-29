@@ -14,12 +14,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
-from screening.agent.checks import FIX_HINTS, PLACEHOLDERS, build_allowed_facts, check_reply
+from screening.agent.checks import (
+    FIX_HINTS,
+    PLACEHOLDERS,
+    build_allowed_facts,
+    check_reply,
+    placeholders_for,
+)
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
 from screening.agent.machine import (
@@ -29,16 +36,21 @@ from screening.agent.machine import (
     finalise_outcome,
     mark_asked,
     next_step,
+    step_answered,
 )
+from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
 from screening.agent.steps import Step
-from screening.agent.wording import Wording, code_parts, fallback_text
+from screening.agent.wording import (
+    Wording,
+    button_labels,
+    fallback_text,
+    reply_parts,
+)
 from screening.clock import Clock, Stopwatch, local_date
 from screening.settings import Settings
-
-# WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
-WHATSAPP_MAX_BUTTONS = 3
+from screening.vocab import Status
 
 
 @dataclass(frozen=True)
@@ -110,16 +122,24 @@ async def _run(
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
     today = local_date(clock, settings.country_timezones[state.country])
-    recent = list(history)[-settings.chat_history_max_messages :]
+    # The store already took ID numbers out. Doing it again here covers any other caller and any
+    # message stored before that rule, so none can reach the model.
+    inbound = replace(inbound, text=redact(inbound.text))
+    recent = [
+        HistoryMessage(m.role, redact(m.text))
+        for m in list(history)[-settings.chat_history_max_messages :]
+    ]
     chat = [{"role": m.role, "text": m.text} for m in recent]
 
     def mark(name: str, started: float, result: str) -> None:
         trace.append(TraceStep(name, int((stopwatch.elapsed() - started) * 1000), result))
 
-    # 1. Read the message. A tap with no text needs no model.
+    # 1. Read the message. A tap with no text needs no model, and nor does one on an older
+    # question: its label is no answer to this one.
     started = stopwatch.elapsed()
     extraction: Extraction
-    if inbound.text.strip():
+    old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
+    if inbound.text.strip() and not (old_tap and state.last_step):
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -127,10 +147,9 @@ async def _run(
         attempts += result.attempts
         if result.value is None:
             mark("extract", started, result.failure or "failed")
-            wording = Wording.default()
             return TurnResult(
                 state=state,
-                text=wording.text("hold", state.language, state.country),
+                text=on_its_own("hold", state),
                 stalled=True,
                 alert=result.alert,
                 attempts=attempts,
@@ -144,26 +163,63 @@ async def _run(
     # 2. Update the state and decide, all in code.
     started = stopwatch.elapsed()
     new_state = state.model_copy(deep=True)
-    applied = apply_extraction(new_state, extraction, inbound, settings, today)
+    applied = apply_extraction(
+        new_state,
+        extraction,
+        inbound,
+        settings,
+        lambda country: local_date(clock, settings.country_timezones[country]),
+    )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
     step = next_step(new_state, settings, today)
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
+    if step.upload_link and not upload_link:
+        # No link to give: from here on nothing offers one, and the wording says a recruiter
+        # sends it.
+        step = step.model_copy(update={"upload_link": False})
     mark("decide", started, step.id)
+    # "Let's pick up where we left off" only when there's something left to pick up.
+    returning = returning and step.kind not in ("outcome", "waiting")
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
     facts = build_allowed_facts(new_state, step, settings, today, candidate_texts)
-    parts = code_parts(step, new_state)
+    parts = reply_parts(step, new_state, settings)
+    opening = _opening_line(new_state, step, inbound, upload_link)
+    # Consent to keep their details is always the agreed wording, so code puts it after the reply.
+    consent = f"\n{parts['keep_me']}" if "keep_me" in parts else ""
+    # The limit is for the message as they get it, so what code adds counts and the model gets
+    # what's left. Only the upload link doesn't.
+    limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    inserted = sum(len(parts[key]) for key in PLACEHOLDERS if key in parts)
+    max_chars = limit - len(opening) - inserted - len(consent)
+    # Nothing left to ask, so there's nothing for the model to word, and left to itself it
+    # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
+    they_asked = [q.strip() for q in extraction.questions if q.strip()]
+    goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
+    # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
+    # word: it says a recruiter will review, and nothing that reads as a no.
+    draft = step.outcome == Status.NOT_ELIGIBLE
+    pre_written = goodbye or draft or max_chars <= 0
     request = _reply_request(
-        new_state, step, parts, facts.snapshot(), chat, inbound, settings, returning
+        new_state,
+        step,
+        parts,
+        facts.snapshot(),
+        chat,
+        inbound,
+        max_chars,
+        returning,
+        settings,
+        they_asked=they_asked,
     )
     reply: Reply | None = None
     problems: list[str] = []
     shadow: list[str] = []
     alert = False
-    for round_ in (1, 2):
+    for round_ in () if pre_written else (1, 2):
         started = stopwatch.elapsed()
         result = await gateway.reply(request, stopwatch.remaining(settings.turn_budget_seconds))
         attempts += result.attempts
@@ -171,7 +227,9 @@ async def _run(
         if result.value is None:
             mark(f"reply_{round_}", started, result.failure or "failed")
             break
-        checked = check_reply(result.value, step, new_state, facts, settings, today)
+        checked = check_reply(
+            result.value, step, new_state, facts, settings, today, max_chars=max_chars
+        )
         shadow += checked.shadow
         mark(f"checks_{round_}", started, "ok" if checked.ok else ",".join(checked.problems))
         if checked.ok:
@@ -181,22 +239,28 @@ async def _run(
         problems = checked.problems
         request = _with_fix(request, problems)
 
-    used_fallback = reply is None
+    used_fallback = reply is None and not pre_written
     if reply is not None:
-        raw = reply.text
+        raw = _with_ai_notice(_without_stray_emoji(reply.text, new_state, step), new_state)
+        if len(raw) > max(max_chars, len(reply.text)):  # too long with the notice added
+            raw = fallback_text(step, new_state, bool(they_asked))  # which opens with it too
+            used_fallback = True
+        else:
+            raw += consent
     else:
-        raw = fallback_text(step, new_state)
-        if returning and step.kind != "outcome":
+        raw = fallback_text(step, new_state, bool(they_asked))
+        if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
     text = _fill(raw, parts, upload_link)
-    if step.upload_link and upload_link:
+    text = f"{opening} {text}".strip()
+    if step.upload_link:
         new_state.progress.upload_link_sent = True
     mark_asked(new_state, step)
     return TurnResult(
         state=new_state,
         text=text,
-        buttons=_buttons(step, new_state, settings),
+        buttons=button_labels(step, new_state, settings),
         step=step,
         alert=alert,
         used_fallback=used_fallback,
@@ -209,6 +273,71 @@ async def _run(
     )
 
 
+# "IA" or "AI" in capitals only: "ai" is part of too many words, and "ia" of none we'd write.
+_SAYS_AI_RE = re.compile(r"\b(?:IA|AI)\b|(?i:inteligencia artificial|artificial intelligence)")
+_GREETING_RE = re.compile(
+    r"^\s*¡?(?:hola|buenas|hi|hello|hey)\b[^.!?¿]{0,80}[.!]\s*", re.IGNORECASE
+)
+
+
+def _with_ai_notice(text: str, state: CandidateState) -> str:
+    """The first message always says it comes from an AI, whoever wrote it. When the text doesn't,
+    the pre-written notice takes the place of its greeting. Later messages come back untouched."""
+    if state.last_step is not None or _SAYS_AI_RE.search(text):
+        return text
+    notice = Wording.default().text("ai_notice", state.language, state.country)
+    return f"{notice} {_GREETING_RE.sub('', text)}"
+
+
+_EMOJI_RE = re.compile(
+    r"\s*[\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u2B55]"
+    r"[\uFE0F\u200D\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF]*"
+)
+
+
+def _without_stray_emoji(text: str, state: CandidateState, step: Step) -> str:
+    """One emoji at most, and only in the hello and the outcome (docs/design.md, section 6). Taken
+    out rather than sent back to the model: the words are fine without it."""
+    keep = 1 if state.last_step is None or step.kind == "outcome" else 0
+    seen = 0
+
+    def swap(match: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        return match.group(0) if seen <= keep else ""
+
+    return _EMOJI_RE.sub(swap, text).strip()
+
+
+def on_its_own(key: str, state: CandidateState) -> str:
+    """A pre-written line sent as a whole message, which can be the first one they ever get."""
+    return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
+
+
+def _opening_line(
+    state: CandidateState, step: Step, inbound: Inbound, upload_link: str | None
+) -> str:
+    """What code says before the reply when part of the message was taken out or can't be read, so
+    it's said every time, whatever the model writes. Empty for an ordinary message."""
+    if was_redacted(inbound.text):
+        return _id_boundary_text(state, step, upload_link)
+    if inbound.media_count:
+        return Wording.default().text(f"media.{inbound.attachment}", state.language, state.country)
+    return ""
+
+
+def _id_boundary_text(state: CandidateState, step: Step, upload_link: str | None) -> str:
+    """The line that opens the reply when they typed an ID number: not here, documents go through
+    the secure link. Pre-written, so it's said every time and never asks for the number. With no
+    link to give yet it says one comes later, rather than sending an empty one."""
+    wording = Wording.default()
+    if upload_link and not step.upload_link:
+        return wording.text(
+            "id_boundary.link", state.language, state.country, upload_link=upload_link
+        )
+    return wording.text("id_boundary.no_link", state.language, state.country)
+
+
 def _start_holding(
     state: CandidateState,
     settings: Settings,
@@ -216,7 +345,7 @@ def _start_holding(
 ) -> asyncio.Task[None] | None:
     if on_slow is None:
         return None
-    text = Wording.default().text("holding", state.language, state.country)
+    text = on_its_own("holding", state)
 
     async def send_later() -> None:
         await asyncio.sleep(settings.holding_message_after_seconds)
@@ -229,8 +358,10 @@ def _extract_request(
     state: CandidateState, inbound: Inbound, chat: list[dict[str, str]], today: Any
 ) -> ExtractRequest:
     asked = None
-    if state.last_step:
-        asked = {"id": state.last_step, "options": state.progress.clarify_options or []}
+    if step_id := step_answered(state, inbound):
+        p = state.progress
+        options = p.clarify_availability if step_id == "availability" else p.clarify_options
+        asked = {"id": step_id, "options": options or []}
     known = state.fields.model_dump(mode="json", exclude={"stores_in_reach", "commute_to"})
     return ExtractRequest(
         message=inbound.text,
@@ -240,6 +371,11 @@ def _extract_request(
         today=today.isoformat(),
         country=state.country,
         language=state.language,
+        memory=[
+            redact_all(i.model_dump(mode="json", include={"id", "interpretation", "time_frame"}))
+            for i in state.memory.items
+            if i.status == "open"
+        ],
     )
 
 
@@ -250,13 +386,12 @@ def _reply_request(
     facts: dict[str, list[str]],
     chat: list[dict[str, str]],
     inbound: Inbound,
-    settings: Settings,
+    max_chars: int,
     returning: bool,
+    settings: Settings,
+    they_asked: list[str],
 ) -> ReplyRequest:
-    placeholders = sorted(
-        PLACEHOLDERS & set(parts) | ({"upload_link"} if step.upload_link else set())
-    )
-    memory = state.memory.model_dump(mode="json", exclude={"next_item_number"})
+    memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
     return ReplyRequest(
         step=json.loads(step.model_dump_json(exclude={"facts"}))
@@ -266,13 +401,14 @@ def _reply_request(
             "returning": returning,
         },
         parts=parts,
-        placeholders=placeholders,
+        placeholders=sorted(placeholders_for(step, state, settings)),
         allowed_facts=facts,
         memory=memory,
-        history=[*chat, {"role": "candidate", "text": inbound.text}],
+        history=[*chat, {"role": "candidate", "text": inbound.shown}],
         language=state.language,
         country=state.country,
-        max_chars=settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars),
+        max_chars=max_chars,
+        they_asked=redact_all(they_asked),
     )
 
 
@@ -281,23 +417,20 @@ def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:
     return ReplyRequest(**{**request.__dict__, "fix": hints})
 
 
+_LISTS = ("stores", "readback")
+
+
 def _fill(text: str, parts: dict[str, str], upload_link: str | None) -> str:
     """Swap placeholders for code-built text, after the checks (so links can't trip them)."""
     values = {k: parts[k] for k in PLACEHOLDERS if k in parts}
     if upload_link:
         values["upload_link"] = upload_link
+    for key in _LISTS:  # a list starts and ends on its own line, wherever the model put it
+        text = re.sub(rf"(?<=\S)[ \t]*\{{{key}\}}", f"\n{{{key}}}", text)
+        text = re.sub(rf"\{{{key}\}}[ \t]*(?=\S)", f"{{{key}}}\n", text)
     for key, value in values.items():
         text = text.replace("{" + key + "}", value)
     return text
-
-
-def _buttons(step: Step, state: CandidateState, settings: Settings) -> list[str]:
-    if not settings.interactive_messages_enabled or not step.options:
-        return []
-    if len(step.options) > WHATSAPP_MAX_BUTTONS:
-        return []
-    wording = Wording.default()
-    return [wording.option(o, state.language, state.country) for o in step.options]
 
 
 def apply_memory_ops(
@@ -311,7 +444,7 @@ def apply_memory_ops(
             item = MemoryItem(
                 id=f"m{memory.next_item_number}",
                 words=None if op.flag == "sensitive" else op.words,
-                interpretation=op.interpretation[:300],
+                interpretation=op.interpretation[: settings.memory_note_max_chars],
                 field=op.field,
                 time_frame=op.time_frame,
                 flag=op.flag,
@@ -327,7 +460,7 @@ def apply_memory_ops(
             if op.op == "resolve":
                 item.status = "resolved"
             elif op.interpretation:
-                item.interpretation = op.interpretation[:300]
+                item.interpretation = op.interpretation[: settings.memory_note_max_chars]
                 item.time_frame = op.time_frame or item.time_frame
             item.updated_at = now
     _trim_memory(state, settings.memory_max_items)

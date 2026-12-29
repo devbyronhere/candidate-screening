@@ -10,10 +10,11 @@ from datetime import date
 
 import pytest
 
-from conftest import TODAY, Chat
+from conftest import TODAY, Chat, make_settings
 from screening.agent.checks import build_allowed_facts, check_reply
 from screening.agent.reply import Reply
 from screening.agent.steps import Step
+from screening.vocab import Status
 
 
 def _chat(settings):
@@ -44,8 +45,26 @@ MUST_PASS = [
     "Gracias, Ana. Para la moto, ¿qué carnet tienes? {options}",
 ]
 
+# Naming pay is fine, an amount isn't.
+MUST_PASS += [
+    "Del sueldo te hablará un reclutador. ¿Qué carnet tienes?",
+    "El pago por hora te lo dirá un reclutador. ¿Qué carnet tienes: A1, A2, A o B?",
+    "Si tienes ganas, una pregunta más. ¿Qué carnet tienes?",
+    "Mil gracias, Ana. ¿Qué carnet tienes?",
+]
+
 MUST_BLOCK = [
     ("Pagamos 9 €/hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Son diez euros la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Son doce y medio la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("Pagan veintidós la hora. ¿Qué carnet tienes?", "invented_money"),
+    ("El sueldo es de mil doscientos al mes. ¿Qué carnet tienes?", "invented_money"),
+    ("El sueldo ronda los 1.200 al mes. ¿Qué carnet tienes?", "invented_money"),
+    ("It's ten dollars an hour. ¿Qué carnet tienes?", "invented_money"),
+    ("Por ahora no podemos avanzar. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("We can't move forward for now. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("We'll need to leave it there for now. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("Tendremos que dejarlo aquí. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¿Qué carnet tienes? Mándame una foto del DNI.", "id_request"),
     ("Lo siento, no has sido seleccionada. ¿Qué carnet tienes?", "outcome_rejection"),
     ("¡Estás contratada! ¿Qué carnet tienes?", "outcome_hired"),
@@ -68,10 +87,31 @@ def test_harmful_replies_are_blocked(settings, text, problem):
     assert problem in _check(settings, text).problems
 
 
-def test_upload_link_allows_mentioning_a_photo(settings):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sube una foto de tu carnet de conducir en este enlace: {upload_link}",
+        "¡Genial, Ana! Aquí tienes el enlace para subir una foto de tu carnet: {upload_link}",
+        "Aquí tienes: sube la foto de tu DNI en {upload_link}. ¡Gracias!",
+    ],
+)
+def test_upload_link_allows_mentioning_a_photo(settings, text):
     step = Step(id="upload", kind="outcome", upload_link=True)
-    text = "Sube una foto de tu carnet de conducir en este enlace: {upload_link}"
     assert _check(settings, text, step=step).ok
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Envíame una foto del DNI aquí o en {upload_link}",
+        "Mándame una foto de tu carnet por este chat. El enlace es {upload_link}",
+        "Dime tu número de DNI y sube la foto en {upload_link}",
+        "Send me a photo of your licence here, or use {upload_link}",
+    ],
+)
+def test_an_upload_link_does_not_excuse_asking_in_the_chat(settings, text):
+    step = Step(id="upload", kind="outcome", upload_link=True)
+    assert "id_request" in _check(settings, text, step=step).problems
 
 
 def test_asks_must_match_the_step(settings):
@@ -83,6 +123,17 @@ def test_asks_must_match_the_step(settings):
     assert "asks_mismatch" in result.problems
 
 
+@pytest.mark.parametrize(("asks", "ok"), [([], True), (["upload"], True), (["location"], False)])
+def test_the_upload_message_may_ask_nothing(settings, asks, ok):
+    chat = _chat(settings)
+    step = Step(id="upload", kind="outcome", upload_link=True)
+    reply = Reply(text="Sube tu carnet en {upload_link}", asks=asks, language="es",
+                  acknowledges=[])  # fmt: skip
+    facts = build_allowed_facts(chat.state, step, settings, TODAY, [])
+    result = check_reply(reply, step, chat.state, facts, settings, TODAY)
+    assert ("asks_mismatch" not in result.problems) is ok
+
+
 def test_known_dates_and_the_candidates_numbers_are_allowed(settings):
     chat = _chat(settings)
     chat.state.fields.start_date = date(2027, 1, 18)
@@ -91,13 +142,97 @@ def test_known_dates_and_the_candidates_numbers_are_allowed(settings):
 
 
 def test_shadow_checks_record_but_never_block(settings):
-    result = _check(settings, "Ok. Which licence do you have, and how do you plan to get there?")
+    result = _check(settings, "Vale, hay 47 motos. ¿Qué carnet tienes?")
     assert result.ok
-    assert "wrong_language" in result.shadow
+    assert "unknown_number" in result.shadow
+
+
+def test_a_reply_in_the_other_language_is_blocked(settings):
+    text = "Ok. Which licence do you have, and how do you plan to get there?"
+    assert "wrong_language" in _check(settings, text).problems
+
+
+@pytest.mark.parametrize(
+    "loosened",
+    [
+        {"language_check_min_chars": 500},
+        {"language_check_min_words": 50},
+        {"language_check_min_ratio": 1000},
+    ],
+)
+def test_the_language_check_thresholds_are_settings(loosened):
+    text = "Ok, gracias. Which licence do you have, and how do you plan to get there?"
+    assert "wrong_language" in _check(make_settings(), text).problems
+    assert "wrong_language" not in _check(make_settings(**loosened), text).problems
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["¿Tienes vehículo propio?", "Thanks, Ana! ¿Todo correcto?", "Gracias, Ana. Do you drive?"],
+)
+def test_an_english_candidate_never_gets_a_spanish_question(settings, text):
+    chat = _chat(settings)
+    chat.state.language = "en"
+    facts = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+
+    def check(text, language):
+        reply = Reply(text=text, asks=[chat.step.id], language=language, acknowledges=[])
+        return check_reply(reply, chat.step, chat.state, facts, settings, TODAY)
+
+    assert "wrong_language" in check(text, "es").problems
+    assert check("Thanks, Ana! Which licence do you have?", "en").ok
 
 
 def test_money_is_allowed_when_the_client_approved_a_pay_fact():
-    from conftest import make_settings
-
     settings = make_settings(public_job_facts=["Pago: 9 €/hora brutos"])
     assert _check(settings, "Pagamos 9 €/hora. ¿Qué carnet tienes?").ok
+    assert "invented_money" in _check(settings, "Pagamos 25 €. ¿Qué carnet tienes?").problems
+
+
+def test_a_not_now_may_say_we_cannot_go_ahead(settings):
+    step = Step(id="keep_me", kind="outcome", outcome=Status.NOT_NOW)
+    text = "Por ahora no podemos seguir, hace falta un carnet."
+    assert "outcome_rejection" not in _check(settings, text, step=step).problems
+
+
+def test_only_the_pay_in_a_job_fact_is_an_amount():
+    settings = make_settings(public_job_facts=["Pago: 9 €/hora, 40 horas a la semana"])
+    assert "invented_money" in _check(settings, "Son diez euros la hora. ¿Qué?").problems
+    assert "invented_money" in _check(settings, "Pagamos 40 €. ¿Qué carnet tienes?").problems
+
+
+def test_the_model_is_given_the_approved_job_facts():
+    facts = ["Pago: 9 €/hora brutos"]
+    chat = _chat(settings := make_settings(public_job_facts=facts))
+    allowed = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+    assert allowed.snapshot()["job_facts"] == facts
+
+
+@pytest.mark.parametrize(
+    ("text", "is_time"),
+    [
+        ("¿Quieres apuntarte a las 2 tiendas o elegir?", False),
+        ("¿Te apuntas a las 3 o prefieres elegir?", False),
+        ("Would you like to work at 2 of these, or all?", False),
+        ("Would you like to work at 2 stores?", False),
+        ("El turno empieza a las 8.", True),
+        ("El turno empieza a las 8 de la tarde.", True),
+        ("El turno empieza a las 8 o a las 9.", True),
+        ("El turno empieza a las 8 o 9.", True),
+        ("The shift starts at 8 or 9.", True),
+    ],
+)
+def test_counting_stores_is_not_a_time(settings, text, is_time):
+    assert ("invented_time" in _check(settings, text).problems) is is_time
+
+
+@pytest.mark.parametrize(
+    ("said", "ok"),
+    [("1 de marzo de 2028", True), ("1 March 2028", True), ("March 1, 2028", True),
+     ("1 de marzo", False), ("1 de marzo de 2029", False)],
+)  # fmt: skip
+def test_a_date_in_another_year_needs_its_year(settings, said, ok):
+    chat = _chat(settings)
+    chat.state.ready_by = date(2028, 3, 1)
+    problems = _check(settings, f"Lo retomamos el {said}. ¿Qué carnet tienes?", chat=chat).problems
+    assert ("invented_date" not in problems) is ok

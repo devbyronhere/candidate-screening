@@ -5,7 +5,8 @@
 # Keys are step ids (the `asks` values in evals/scenarios/README.md). Each has `es` and `en`;
 # `es-MX` overrides `es` where Mexican wording differs (licencia, not carnet). Placeholders in
 # braces are filled by code from stored data, never by the model. Tú form, short, friendly.
-# Option labels for buttons live under `options`.
+# Option labels for buttons live under `options`. {name} is ", Lucía", or empty when we don't have
+# a name, so a sentence never has a hole in it.
 
 hold:
   es: "Dame un momento, enseguida te respondo."
@@ -14,20 +15,73 @@ holding:
   es: "Un segundo…"
   en: "One second…"
 
+# Opens the reply when the candidate typed an ID number, which was taken out before it was stored
+# (docs/decisions/whatsapp-boundary.md). The second one is for when there's no upload link to give.
+id_boundary.link:
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos van solo por este enlace seguro: {upload_link}"
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos van solo por esta liga segura: {upload_link}"
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents only go through this secure link: {upload_link}"
+id_boundary.no_link:
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos irán por un enlace seguro, más adelante."
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos irán por una liga segura, más adelante."
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents will go through a secure link later on."
+
+# Opens the reply when the candidate sent something we can't read. We never open it, so the wording
+# can't say what was in it, and every file is deleted (docs/decisions/whatsapp-boundary.md).
+# `other` is for stickers, videos and files whose type we don't know. The pending question follows.
+media.voice:
+  es: "Solo puedo leer texto, así que no puedo escuchar notas de voz. Escríbemelo, por favor."
+  en: "I can only read text, so I can't listen to voice notes. Please type it instead."
+media.document:
+  es: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Si pasas a la siguiente fase, te enviaremos un enlace seguro."
+  es-MX: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos. Si pasas a la siguiente fase, te enviaremos una liga segura."
+  en: "To keep you safe, please don't send documents here: we don't open or keep files. If you go through to the next step, we'll send you a secure link."
+media.other:
+  es: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos un enlace seguro si pasas a la siguiente fase."
+  es-MX: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos una liga segura si pasas a la siguiente fase."
+  en: "I can only read text, and we don't open or keep files. If it was a document, we'll send you a secure link if you go through to the next step."
+
+# Goes out instead of a message that still has an unfilled placeholder in it, which means a bug.
+# The candidate is flagged `message_blocked`, so the recruiter really does write.
+send_guard:
+  es: "Gracias por tu mensaje. Un reclutador te escribirá para seguir con tu solicitud."
+  en: "Thanks for your message. A recruiter will message you to carry on with your application."
+
+# Opens the first message, whichever question it asks: they may have given their name already.
+# Also added by code when the model's first message forgets to say it's an AI.
+ai_notice:
+  es: "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón para el puesto de repartidor."
+  en: "Hi! I'm Grupo Sazón's virtual assistant (AI) for the delivery rider job."
+
 full_name:
-  es: "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón para el puesto de repartidor. Para empezar, ¿cómo te llamas? Nombre y apellidos, por favor."
-  en: "Hi! I'm Grupo Sazón's virtual assistant (AI) for the delivery rider job. To start, what's your full name?"
+  es: "¿Cómo te llamas? Nombre y apellidos, por favor."
+  en: "What's your full name?"
 age_18_plus:
   es: "¿Tienes {min_age} años o más?"
   en: "Are you {min_age} or older?"
+# Citizenship first: a "permiso de trabajo" is what foreigners need, so a citizen could truthfully
+# say no to it (docs/decisions/right-to-work-and-age.md).
 right_to_work:
-  es: "¿Tienes permiso para trabajar en España?"
-  es-MX: "¿Tienes permiso para trabajar en México?"
-  en: "Do you have the right to work in {country_name}?"
+  es: "¿Tienes nacionalidad española, de la UE, del EEE o suiza, o una tarjeta que te permita trabajar en España?"
+  es-MX: "¿Tienes nacionalidad mexicana o una tarjeta de residencia que te permita trabajar en México?"
+  en: "Are you an EU, EEA or Swiss citizen, or do you have a card that lets you work in Spain?"
+  en-MX: "Are you Mexican, or do you have a residence card that lets you work in Mexico?"
 location:
   es: "¿Dónde vives? Me vale el código postal o el barrio."
   es-MX: "¿Dónde vives? Me sirve el código postal o la colonia."
   en: "Where do you live? Your postcode or neighbourhood is fine."
+# The first question about where they are names the country, so they can put us right.
+location.name_country:
+  es: "Los puestos son en {country_name}. ¿Dónde vives? Me vale el código postal o el barrio."
+  es-MX: "Los puestos son en {country_name}. ¿Dónde vives? Me sirve el código postal o la colonia."
+  en: "These jobs are in {country_name}. Where do you live? Your postcode or neighbourhood is fine."
+store_choice.name_country:
+  es: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
+  es-MX: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
+  en: "These stores in {country_name} are near you:\n{stores}\nAre all of them OK, or would you like to choose?"
+commute_offer.name_country:
+  es: "No tenemos tiendas muy cerca de ti. La más cercana en {country_name} es {nearest_name}, a {nearest_km} km. ¿Te vendría bien ir hasta allí?"
+  en: "We don't have stores very close to you. The nearest in {country_name} is {nearest_name}, {nearest_km} km away. Would getting there work for you?"
 store_choice:
   es: "Estas tiendas te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
   es-MX: "Estas tiendas te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
@@ -44,20 +98,27 @@ commute_offer:
 own_vehicle:
   es: "¿Tienes vehículo propio para repartir?"
   en: "Do you have your own vehicle for deliveries?"
+# Never "scooter" in Spain: it's a body shape there, and many are 125cc, so not a moped.
 vehicle_type:
-  es: "¿Qué vehículo es: moto, scooter o coche?"
+  es: "¿Qué vehículo es: ciclomotor (50cc), moto o coche?"
   es-MX: "¿Qué vehículo es: moto, motoneta o carro?"
   en: "What vehicle is it: motorbike, moped or car?"
 licence_class:
-  es: "¿Qué carnet de conducir tienes? ({options})"
-  es-MX: "¿Qué licencia de manejo tienes? ({options})"
-  en: "Which driving licence do you have? ({options})"
+  es: "¿Qué carnet de conducir tienes? Opciones: {options}."
+  es-MX: "¿Qué licencia de manejo tienes? Opciones: {options}."
+  en: "Which driving licence do you have? Options: {options}."
 licence_years_held:
   es: "¿Cuántos años hace que tienes el carnet B?"
+  es-MX: "¿Cuántos años hace que tienes la licencia B?"
   en: "How many years have you held your B licence?"
 insured_for_rider:
   es: "¿Tu seguro cubre repartir con el vehículo?"
   en: "Does your insurance cover making deliveries with the vehicle?"
+# The one explicit re-ask after a "no" or "not sure" (docs/decisions/screening-questions.md).
+# Their answer was clear, so it never opens with "I didn't get that".
+insured_for_rider.insurance_explicit:
+  es: "Solo para confirmar: algunos seguros cubren solo al titular, o no cubren repartos. ¿El tuyo te cubre a ti, repartiendo con el vehículo?"
+  en: "Just to confirm: some policies only cover the owner, or don't cover delivery work. Does yours cover you, making deliveries with the vehicle?"
 availability:
   es: "¿Buscas jornada completa, media jornada o solo fines de semana?"
   es-MX: "¿Buscas tiempo completo, medio tiempo o solo fines de semana?"
@@ -78,59 +139,111 @@ start_date_confirm:
   es: "Entonces podrías empezar el {start_date}. ¿Correcto?"
   en: "So you could start on {start_date}. Right?"
 experience:
-  es: "¿Has repartido antes? Si es así, ¿cuánto tiempo y con qué apps?"
-  en: "Have you done deliveries before? If so, for how long and with which apps?"
+  es: "¿Has repartido antes? Si es así, dime cuánto tiempo y con qué apps."
+  en: "Have you done deliveries before? If so, tell me how long and with which apps."
 confirm:
   es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
   en: "Here's what I have:\n{readback}\nIs everything right?"
+# After a "no" to the read-back. It was a clear answer, so we ask what to change and don't show the
+# same list again.
+confirm.what_to_change:
+  es: "Vale, lo corrijo. ¿Qué dato está mal y cuál es el correcto?"
+  es-MX: "Va, lo corrijo. ¿Qué dato está mal y cuál es el correcto?"
+  en: "OK, I'll fix it. What's wrong, and what should it say?"
 
+# Opens every plan-to-fix question, so the bare question can be asked again in a nudge.
+plan_lead:
+  es: "Vale."
+  es-MX: "Va."
+  en: "OK."
 plan_to_fix.age:
-  es: "Gracias. ¿Cuándo cumples {min_age}?"
-  en: "Thanks. When do you turn {min_age}?"
+  es: "¿Cuándo cumples {min_age}?"
+  en: "When do you turn {min_age}?"
 plan_to_fix.right_to_work:
-  es: "Gracias. ¿Estás tramitando el permiso? Si es así, ¿para cuándo lo esperas?"
-  en: "Thanks. Are you applying for a permit? If so, when do you expect it?"
+  es: "¿Estás tramitando el permiso? Si es así, dime para cuándo lo esperas."
+  en: "Are you applying for a permit? If so, tell me when you expect it."
 plan_to_fix.vehicle:
-  es: "Vale. ¿Tienes pensado conseguir un vehículo? Si es así, ¿para cuándo?"
-  en: "OK. Are you planning to get a vehicle? If so, by when?"
+  es: "¿Tienes pensado conseguir un vehículo? Si es así, dime para cuándo."
+  en: "Are you planning to get a vehicle? If so, tell me by when."
+# They do have a vehicle, so say why it isn't enough. A "sí" is a plan to get one of these.
+plan_to_fix.vehicle.bicycle:
+  es: "Para este puesto no vale la bici: hace falta ciclomotor, moto o coche. ¿Tienes pensado conseguir uno? Si es así, dime para cuándo."
+  es-MX: "Para este puesto no sirve la bici: hace falta moto, motoneta o carro. ¿Tienes pensado conseguir uno? Si es así, dime para cuándo."
+  en: "A bicycle isn't enough for this job: you'd need a motorbike, moped or car. Are you planning to get one? If so, tell me by when."
+# {needed} lists the classes that cover their vehicle, from licence_rules in config/.
 plan_to_fix.licence:
-  es: "Vale. ¿Tienes pensado sacarte el carnet que hace falta? Si es así, ¿para cuándo?"
-  es-MX: "Va. ¿Tienes pensado sacar la licencia que hace falta? Si es así, ¿para cuándo?"
-  en: "OK. Are you planning to get the licence you'd need? If so, by when?"
+  es: "Para tu vehículo hace falta este carnet: {needed}. ¿Tienes pensado sacártelo? Si es así, dime para cuándo."
+  es-MX: "Para tu vehículo hace falta esta licencia: {needed}. ¿Tienes pensado sacarla? Si es así, dime para cuándo."
+  en: "For your vehicle you'd need this licence: {needed}. Are you planning to get it? If so, tell me by when."
 plan_to_fix.insurance:
-  es: "Vale. ¿Podrías ampliar el seguro para repartir? Si es así, ¿para cuándo?"
-  en: "OK. Could you extend your insurance to cover deliveries? If so, by when?"
+  es: "¿Podrías ampliar el seguro para repartir? Si es así, dime para cuándo."
+  en: "Could you extend your insurance to cover deliveries? If so, tell me by when."
 
 outcome.qualified:
-  es: "¡Genial, {name}! Cumples los requisitos. Último paso: sube tus documentos en este enlace: {upload_link}"
-  en: "Great, {name}! You meet the requirements. Last step: upload your documents at this link: {upload_link}"
+  es: "¡Genial{name}! Cumples los requisitos. Último paso: sube tus documentos en este enlace: {upload_link}"
+  en: "Great{name}! You meet the requirements. Last step: upload your documents at this link: {upload_link}"
+# While there's no upload link to give, a recruiter sends one.
+outcome.qualified.no_link:
+  es: "¡Genial{name}! Cumples los requisitos. Un reclutador te mandará un enlace seguro para subir tus documentos."
+  es-MX: "¡Genial{name}! Cumples los requisitos. Un reclutador te mandará una liga segura para subir tus documentos."
+  en: "Great{name}! You meet the requirements. A recruiter will send you a secure link to upload your documents."
+# {reason_text} comes from the `reasons` labels at the bottom. {keep_me} is the consent question
+# below, which code adds after these and after the model's own wording. Together they have to fit
+# in reply_max_chars, so keep both short.
 outcome.not_now:
-  es: "Gracias, {name}. Ahora mismo no podemos seguir, pero nos encantaría volver a hablar más adelante. ¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Thanks, {name}. We can't go ahead right now, but we'd love to talk again later. Would you like us to keep your details for future openings?"
+  es: "Gracias{name}. Ahora no podemos seguir porque {reason_text}, pero nos encantaría hablar más adelante.\n{keep_me}"
+  en: "Thanks{name}. We can't go ahead now because {reason_text}, but we'd love to talk again later.\n{keep_me}"
+outcome.not_now.ready_by:
+  es: "Gracias{name}. Ahora no podemos seguir porque {reason_text}. Podríamos retomarlo desde el {ready_by}.\n{keep_me}"
+  en: "Thanks{name}. We can't go ahead now because {reason_text}, but we could from {ready_by}.\n{keep_me}"
 outcome.not_eligible:
-  es: "Gracias por tus respuestas, {name}. Un recruiter revisará tu solicitud y te escribirá. ¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Thanks for your answers, {name}. A recruiter will review your application and get back to you. Would you like us to keep your details for future openings?"
+  es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá.\n{keep_me}"
+  en: "Thanks for your answers{name}. A recruiter will review your application and get back to you.\n{keep_me}"
 upload:
   es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
   en: "Here's the link to upload your documents again: {upload_link}"
+upload.no_link:
+  es: "Ya tenemos tus respuestas. Un reclutador te mandará un enlace seguro para subir tus documentos."
+  es-MX: "Ya tenemos tus respuestas. Un reclutador te mandará una liga segura para subir tus documentos."
+  en: "We have your answers. A recruiter will send you a secure link to upload your documents."
+# Consent, so the wording is the agreed one (docs/decisions/talent-pool-keep-me-question.md) and the
+# model never writes it: how long, what for, that STOP works, and that it changes nothing here.
+# The Yes and No buttons stand in for "Reply YES or NO".
 keep_me:
-  es: "¿Quieres que guardemos tus datos para futuras ofertas?"
-  en: "Would you like us to keep your details for future openings?"
+  es: "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
+  en: "Can we keep your details for up to {retention_months} months and contact you if a suitable driver role opens? You can say STOP any time. Your answer doesn't affect this application."
 done:
   es: "¡Gracias! Si necesitas algo, escríbeme."
   en: "Thanks! If you need anything, just message me."
+# After STOP. It says what stopped, and never "for now".
+done.opted_out:
+  es: "Hecho, no te escribiremos más ni guardaremos tus datos para otras ofertas."
+  en: "Done. We won't message you again or keep your details for other openings."
 
 # Nudges and the after-window template (docs/decisions/journey-order-booking-and-reprompts.md).
-# {name} is the candidate's first name or empty; code tidies the spacing.
+# The silence nudge asks the pending question again, because the next message is read as its answer:
+# "sí" to a bare "shall we carry on?" would have become "yes, I'm over 18". It opens with a
+# statement, so the message holds one question and a "sí" can only answer that one.
 nudge.silence:
-  es: "¿Seguimos{name}? Te quedan pocas preguntas para terminar tu solicitud."
-  en: "Shall we carry on{name}? Just a few questions left to finish your application."
+  es: "Seguimos cuando quieras{name}. {question}"
+  en: "We can carry on whenever you like{name}. {question}"
+# When there's no question to repeat. No question mark, so there's nothing to say yes to.
+nudge.silence.open:
+  es: "Seguimos cuando quieras{name}. Te quedan pocas preguntas para terminar tu solicitud."
+  en: "We can carry on whenever you like{name}. Just a few questions left to finish your application."
+# The same rule holds for the next two: a bare "reply to this" gets a "sí" that would answer a gate.
 nudge.before_close:
-  es: "Última llamada{name}: si respondes ahora, terminamos tu solicitud en un par de minutos."
-  en: "Last call{name}: reply now and we'll finish your application in a couple of minutes."
+  es: "Aún estás a tiempo de terminar tu solicitud{name}. {question}"
+  en: "There's still time to finish your application{name}. {question}"
+nudge.before_close.open:
+  es: "Aún estás a tiempo de terminar tu solicitud{name}. Te quedan pocas preguntas."
+  en: "There's still time to finish your application{name}. Just a few questions left."
 template.resume_application:
-  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Responde a este mensaje para seguir donde lo dejaste."
-  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Reply to this message to pick up where you left off."
+  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Para seguir, responde a esta pregunta: {question}"
+  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. To carry on, answer this question: {question}"
+template.resume_application.open:
+  es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
+  en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."
@@ -140,13 +253,27 @@ recap_prefix:
 stall_resume_prefix:
   es: "Perdona la espera."
   en: "Sorry for the wait."
+# Sent once, when the last retry has failed too. They were told "give me a moment", so don't
+# leave them waiting for a reply that isn't coming.
+stall_gave_up:
+  es: "Perdona, estamos teniendo un problema técnico. Un reclutador te escribirá para seguir con tu solicitud."
+  en: "Sorry, we're having a technical problem. A recruiter will message you to carry on with your application."
 
+# Opens a pre-written message when they asked something, so the question isn't ignored.
+question_prefix:
+  es: "Eso te lo dirá un reclutador."
+  en: "A recruiter will answer that for you."
 reask_prefix:
   es: "Perdona, no lo he entendido bien."
+  es-MX: "Perdona, no te entendí bien."
   en: "Sorry, I didn't quite get that."
 clarify:
   es: "¿Te refieres a {options}?"
   en: "Do you mean {options}?"
+availability.clarify:
+  es: "¿Qué te viene mejor: {options}?"
+  es-MX: "¿Qué te queda mejor: {options}?"
+  en: "Which suits you best: {options}?"
 
 options:
   # Quoted: PyYAML reads bare yes and no as booleans.
@@ -162,17 +289,56 @@ options:
   afternoon: {es: "Tarde", en: "Afternoon"}
   evening: {es: "Noche", en: "Evening"}
   flexible: {es: "Me da igual", en: "Flexible"}
-  moped: {es: "Scooter", es-MX: "Motoneta", en: "Moped"}
+  moped: {es: "Ciclomotor (50cc)", es-MX: "Motoneta", en: "Moped"}
   motorbike: {es: "Moto", en: "Motorbike"}
   car: {es: "Coche", es-MX: "Carro", en: "Car"}
   bicycle: {es: "Bici", en: "Bicycle"}
   e_bike: {es: "Bici eléctrica", en: "E-bike"}
-  none: {es: "Ninguno", en: "None"}
-  AM: {es: "AM", en: "AM"}
-  A1: {es: "A1", en: "A1"}
-  A2: {es: "A2", en: "A2"}
-  A: {es: "A", en: "A"}
-  B: {es: "B", en: "B"}
+  none: {es: "Ninguno", es-MX: "Ninguna", en: "None"}  # only for licences: el carnet, la licencia
+  # Licences: the code people have on the card, plus what it means there. The same letter is a
+  # different licence in each country ("A" is any motorbike in Spain, a car in Mexico City).
+  # At most 20 characters, or WhatsApp won't take it as a button.
+  AM: {es: "AM (ciclomotor)", en: "AM (moped)"}
+  A1: {es: "A1 (moto 125cc)", es-MX: "A1 (moto)", en: "A1 (125cc bike)", en-MX: "A1 (motorbike)"}
+  A2: {es: "A2 (moto media)", es-MX: "A2 (moto y carro)", en: "A2 (mid-size bike)", en-MX: "A2 (bike and car)"}
+  A: {es: "A (cualquier moto)", es-MX: "A (carro)", en: "A (any motorbike)", en-MX: "A (car)"}
+  B: {es: "B (coche)", en: "B (car)"}
+
+# What's missing, for a "not now". Each finishes "we can't go ahead right now because…".
+reasons:
+  under_age: {es: "todavía no tienes la edad mínima", en: "you're not old enough yet"}
+  no_right_to_work: {es: "hace falta el permiso de trabajo", en: "you'd need a work permit"}
+  outside_area: {es: "aún no tenemos tiendas cerca de ti", en: "we don't have stores near you yet"}
+  no_vehicle: {es: "hace falta un vehículo para repartir", en: "you'd need a vehicle for deliveries"}
+  bicycle_only: {es: "hace falta ciclomotor, moto o coche", es-MX: "hace falta moto, motoneta o carro", en: "you'd need a motorbike, moped or car"}
+  no_licence: {es: "hace falta un carnet de conducir", es-MX: "hace falta una licencia de manejo", en: "you'd need a driving licence"}
+  licence_mismatch: {es: "hace falta otro carnet para ese vehículo", es-MX: "hace falta otra licencia para ese vehículo", en: "you'd need a different licence for that vehicle"}
+  not_insured: {es: "el seguro tiene que cubrir los repartos", en: "your insurance has to cover deliveries"}
+  start_date_too_far: {es: "buscamos a alguien que empiece antes", en: "we need someone who can start sooner"}
+  incomplete_answers: {es: "nos faltan algunas respuestas", en: "we're missing some answers"}
+
+readback:
+  postcode: {es: "CP", en: "Postcode"}
+  store_vehicle: {es: "Vehículo de la tienda", en: "Store vehicle"}
+  start: {es: "Empiezas", en: "Start"}
+  experience: {es: "Experiencia", en: "Experience"}
+  year: {es: "año", en: "year"}
+  years: {es: "años", en: "years"}
+  month: {es: "mes", en: "month"}
+  months: {es: "meses", en: "months"}
+  flexible: {es: "Horario flexible", en: "Flexible hours"}  # "me da igual" suits a button only
+platforms:
+  glovo: {es: "Glovo", en: "Glovo"}
+  just_eat: {es: "Just Eat", en: "Just Eat"}
+  uber_eats: {es: "Uber Eats", en: "Uber Eats"}
+  rappi: {es: "Rappi", en: "Rappi"}
+  didi_food: {es: "DiDi Food", en: "DiDi Food"}
+  deliveroo: {es: "Deliveroo", en: "Deliveroo"}
+  other: {es: "otra app", en: "another app"}
+joiners:
+  and: {es: "y", en: "and"}
+  or: {es: "o", en: "or"}
+  to: {es: "a", en: "to"}
 
 days:
   mon: {es: "lunes", en: "Monday"}

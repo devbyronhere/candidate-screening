@@ -10,9 +10,13 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
+import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from screening.agent.cost import cost_usd, over_limit
+from screening.agent.machine import message_shown
+from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
 from screening.agent.summary import summary_data, summary_text
@@ -20,6 +24,7 @@ from screening.agent.turn import HistoryMessage, TurnResult
 from screening.clock import Clock
 from screening.models import (
     BUTTON_ID_MAX_LENGTH,
+    NAME_SEARCH_MAX_LENGTH,
     Candidate,
     CandidateStore,
     Event,
@@ -27,17 +32,28 @@ from screening.models import (
     Summary,
     TurnTrace,
 )
+from screening.sending import Delivery
 from screening.settings import Settings
+from screening.text import fold
+from screening.vocab import Attachment
 
-# The key for hashing phone numbers in logs and traces. Set it in the host's secrets; the
-# fallback is for local runs and tests with synthetic numbers only.
-_HASH_KEY_ENV = "PHONE_HASH_KEY"
-_DEV_HASH_KEY = "local-dev-only"
+# The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
+# a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
+HASH_KEY_ENV = "PHONE_HASH_KEY"
+
+
+def phone_hash_key() -> bytes:
+    """The key, or an error that says how to set it. The app calls this at start-up."""
+    key = os.environ.get(HASH_KEY_ENV)
+    if not key:
+        raise RuntimeError(
+            f"Set {HASH_KEY_ENV} to a long random value (for example `openssl rand -hex 32`)."
+        )
+    return key.encode()
 
 
 def hash_phone(phone: str) -> str:
-    key = os.environ.get(_HASH_KEY_ENV, _DEV_HASH_KEY).encode()
-    return hmac.new(key, phone.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(phone_hash_key(), phone.encode(), hashlib.sha256).hexdigest()
 
 
 def get_or_create(
@@ -77,7 +93,9 @@ def load_state(session: Session, candidate_id: int) -> CandidateState:
     return CandidateState.model_validate(get_candidate(session, candidate_id).state)
 
 
-def save_state(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+def save_state(
+    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+) -> None:
     """Store the state and refresh the filter columns, the store links and the summary."""
     before = row.status
     f = state.fields
@@ -89,6 +107,7 @@ def save_state(session: Session, row: Candidate, state: CandidateState, clock: C
     row.ready_by = state.ready_by
     row.keep_me = f.keep_me
     row.full_name = f.full_name
+    row.full_name_search = fold(f.full_name)[:NAME_SEARCH_MAX_LENGTH] if f.full_name else None
     row.postcode = f.postcode
     row.vehicle_type = f.vehicle_type
     row.last_step = state.last_step
@@ -96,7 +115,7 @@ def save_state(session: Session, row: Candidate, state: CandidateState, clock: C
     row.updated_at = clock.now()
     session.add(row)
     _save_stores(session, row, state)
-    _save_summary(session, row, state, clock)
+    _save_summary(session, row, state, settings, clock)
     if before != row.status:
         detail = {"from": before, "to": row.status, "reason": row.reason}
         log_event(session, clock, "agent", "status_changed", row.id, detail)
@@ -120,12 +139,14 @@ def _save_stores(session: Session, row: Candidate, state: CandidateState) -> Non
                                    distance_km=commute.km, chosen=True, commute=True))  # fmt: skip
 
 
-def _save_summary(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+def _save_summary(
+    session: Session, row: Candidate, state: CandidateState, settings: Settings, clock: Clock
+) -> None:
     assert row.id is not None
     summary = session.get(Summary, row.id) or Summary(candidate_id=row.id, text="", data={},
                                                       generated_at=clock.now())  # fmt: skip
-    summary.text = summary_text(state)
-    summary.data = summary_data(state)
+    summary.text = summary_text(state, settings)
+    summary.data = summary_data(state, settings)
     summary.generated_at = clock.now()
     session.add(summary)
 
@@ -140,26 +161,45 @@ def record_inbound(
     button_id: str | None = None,
     pin: tuple[float, float] | None = None,
     media_count: int = 0,
+    attachment: Attachment | None = None,
+    sent_at: datetime | None = None,
 ) -> Message | None:
     """Store an incoming message. Returns None when this Twilio message was already stored, so
-    a retried webhook never runs a turn twice."""
+    a retried webhook never runs a turn twice.
+
+    ID numbers are taken out here, on the one path into the message table, so the webhook, the
+    catch-up job and every later retry only ever see the redacted text.
+
+    ``sent_at`` is for a message found late: the 24 h window runs from when it was sent."""
     assert row.id is not None
+    body = redact(body)
     if twilio_sid is not None and sid_stored(session, twilio_sid):
         return None
     now = clock.now()
+    before = row.last_inbound_at
+    if sent_at is None:
+        row.last_inbound_at = now
+    else:
+        now = min(sent_at, now)
+        row.last_inbound_at = max(before, now) if before is not None else now
+    # Written before the savepoint below. SQLite commits a savepoint that comes first in its
+    # transaction, which would keep the message even if this update then failed.
+    session.add(row)
+    session.flush()
     latitude, longitude = pin if pin is not None else (None, None)
     if button_id is not None:
         button_id = button_id[:BUTTON_ID_MAX_LENGTH]  # our ids are short; anything longer is junk
     message = Message(candidate_id=row.id, direction="in", body=body, button_id=button_id,
                       latitude=latitude, longitude=longitude, media_count=media_count,
-                      twilio_sid=twilio_sid, status="received", created_at=now)  # fmt: skip
+                      attachment=attachment, twilio_sid=twilio_sid, status="received",
+                      sent_at=sent_at, created_at=now)  # fmt: skip
     try:
         with session.begin_nested():
             session.add(message)
     except IntegrityError:
+        row.last_inbound_at = before
+        session.add(row)
         return None  # a concurrent duplicate won the race
-    row.last_inbound_at = now
-    session.add(row)
     return message
 
 
@@ -183,16 +223,80 @@ def record_outbound(
     return message
 
 
+BLOCKED_FLAG = "message_blocked"
+
+
+def record_delivery(
+    session: Session, row: Candidate, delivery: Delivery, clock: Clock, template: str | None = None
+) -> Message:
+    """Store what ``send_safely`` sent. If it had to swap in the safe wording, flag the candidate:
+    that wording says a recruiter will write to them."""
+    sent = delivery.result
+    if delivery.blocked and BLOCKED_FLAG not in row.flags:
+        _add_flag(session, row, BLOCKED_FLAG)
+        log_event(session, clock, "agent", BLOCKED_FLAG, row.id)
+    return record_outbound(session, row, delivery.text, clock, sent_via=sent.sent_via,
+                           status=sent.status, template=template,
+                           cost_usd=sent.cost_usd)  # fmt: skip
+
+
+def _add_flag(session: Session, row: Candidate, flag: str) -> None:
+    """Into the stored state as well as the column, so later turns keep it."""
+    state = CandidateState.model_validate(row.state)
+    state.add_flag(flag)
+    row.state = state.model_dump(mode="json")
+    row.flags = list(state.flags)
+    session.add(row)
+
+
+def shown(message: Message) -> str:
+    """The message as a transcript shows it, with a stand-in for a pin or a file."""
+    return message_shown(message.body, message.attachment)
+
+
+def forget_pins(session: Session, message: Message) -> None:
+    """Drop the coordinates of ``message`` and any pin before it, once they're no longer needed:
+    the turn has turned them into a postcode. That a pin was shared stays."""
+    session.exec(
+        sa.update(Message)
+        .where(col(Message.candidate_id) == message.candidate_id)
+        .where(col(Message.id) <= message.id)
+        .values(latitude=None, longitude=None)
+    )
+
+
+def media_to_delete(session: Session) -> list[str]:
+    """The SIDs of inbound messages whose photos or voice notes are still at Twilio."""
+    query = (
+        select(Message.twilio_sid)
+        .where(col(Message.media_count) > 0, col(Message.media_deleted_at).is_(None))
+        .order_by(col(Message.id))
+    )
+    return [sid for sid in session.exec(query).all() if sid is not None]
+
+
+def mark_media_deleted(session: Session, twilio_sid: str, clock: Clock) -> None:
+    session.exec(
+        sa.update(Message)
+        .where(col(Message.twilio_sid) == twilio_sid)
+        .values(media_deleted_at=clock.now())
+    )
+
+
+# Messages are always in id order, the order we handled them in. Their times can go backwards:
+# a test clock reset does that, and so does a message the catch-up job found late.
+
+
 def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMessage]:
     """The last ``limit`` messages, oldest first, as the agent sees them."""
     rows = session.exec(
         select(Message)
         .where(Message.candidate_id == candidate_id)
-        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .order_by(col(Message.id).desc())
         .limit(limit)
     ).all()
     return [
-        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        HistoryMessage("candidate" if m.direction == "in" else "agent", shown(m))
         for m in reversed(rows)
     ]
 
@@ -219,13 +323,35 @@ def history_before(session: Session, message: Message, limit: int) -> list[Histo
         .where(Message.candidate_id == message.candidate_id)
         .where(col(Message.id) != message.id)
         .where(~later_inbound)
-        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .order_by(col(Message.id).desc())
         .limit(limit)
     ).all()
     return [
-        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        HistoryMessage("candidate" if m.direction == "in" else "agent", shown(m))
         for m in reversed(rows)
     ]
+
+
+def sent_before_question(session: Session, message: Message, asked_after: int) -> bool:
+    """Whether the candidate sent ``message`` before our last question went out. ``asked_after`` is
+    the newest message stored just before that question, so the question is our next one. A message
+    found late has a new id, so its own time settles it."""
+    assert message.id is not None
+    if message.id <= asked_after:
+        return True
+    if message.sent_at is None:
+        return False
+    asked_at = session.exec(
+        select(Message.created_at)
+        .where(
+            Message.candidate_id == message.candidate_id,
+            Message.direction == "out",
+            col(Message.id) > asked_after,
+            col(Message.id) < message.id,
+        )
+        .order_by(col(Message.id))
+    ).first()
+    return asked_at is not None and message.sent_at < asked_at
 
 
 def has_newer_inbound(session: Session, message: Message) -> bool:
@@ -309,6 +435,35 @@ def save_trace(
     return trace
 
 
+COST_LIMIT_FLAG = "cost_limit_reached"
+
+
+def spend_usd(session: Session, candidate_id: int, settings: Settings) -> float:
+    """What every model call in this candidate's turn traces has cost so far."""
+    traces = session.exec(select(TurnTrace).where(TurnTrace.candidate_id == candidate_id)).all()
+    return cost_usd((a for t in traces for a in t.attempts), settings)
+
+
+def check_cost_limit(session: Session, row: Candidate, settings: Settings, clock: Clock) -> bool:
+    """Flag the candidate for a recruiter the first time their spend passes the limit.
+
+    Never stops the conversation: a candidate must not hit a dead end because of our costs.
+    The flag goes into the stored state too, so later turns keep it and it fires only once.
+    Returns True when it fired. Reason codes only in the event, never message text.
+    """
+    assert row.id is not None
+    if COST_LIMIT_FLAG in row.flags:
+        return False
+    session.flush()  # count the trace this turn just added
+    spent = spend_usd(session, row.id, settings)
+    if not over_limit(spent, settings):
+        return False
+    _add_flag(session, row, COST_LIMIT_FLAG)
+    detail = {"spent_usd": round(spent, 4), "limit_usd": settings.max_cost_per_screening_usd}
+    log_event(session, clock, "agent", COST_LIMIT_FLAG, row.id, detail)
+    return True
+
+
 def log_event(
     session: Session,
     clock: Clock,
@@ -336,7 +491,8 @@ def list_candidates(
     if country:
         query = query.where(Candidate.country == country)
     if search:
-        query = query.where(col(Candidate.full_name).icontains(search))
+        # Both sides folded the same way, so "alvaro" finds "Álvaro" and the other way round.
+        query = query.where(col(Candidate.full_name_search).contains(fold(search), autoescape=True))
     query = query.order_by(col(Candidate.updated_at).desc()).limit(limit)
     return list(session.exec(query).all())
 
@@ -344,9 +500,7 @@ def list_candidates(
 def transcript(session: Session, candidate_id: int) -> list[Message]:
     return list(
         session.exec(
-            select(Message)
-            .where(Message.candidate_id == candidate_id)
-            .order_by(col(Message.created_at), col(Message.id))
+            select(Message).where(Message.candidate_id == candidate_id).order_by(col(Message.id))
         ).all()
     )
 

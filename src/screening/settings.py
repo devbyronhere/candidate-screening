@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -29,6 +29,8 @@ from screening.vocab import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
+
+MonthPart = Literal["start", "middle", "end"]
 
 
 class SettingsError(Exception):
@@ -69,6 +71,8 @@ class ReplyChecks(_Frozen):
     invented_times: CheckMode
     invented_dates: CheckMode
     invented_urls: CheckMode
+    upload_link: CheckMode
+    country_named: CheckMode
     step_words: CheckMode
     language: CheckMode
     other_numbers: CheckMode
@@ -109,6 +113,15 @@ class RecruiterConfig(_Frozen):
     admin: bool = False
 
 
+class TokenPrice(_Frozen):
+    """US dollars per million tokens for one model."""
+
+    input: float = Field(ge=0)
+    output: float = Field(ge=0)
+    cache_read: float = Field(ge=0)
+    cache_write: float = Field(ge=0)
+
+
 class Settings(_Frozen):
     # Models and calls
     llm_model: str
@@ -120,9 +133,12 @@ class Settings(_Frozen):
     llm_max_retries: int = Field(ge=0)
     llm_bad_output_retries: int = Field(ge=0)
     llm_retry_max_tokens: int = Field(gt=0)
+    llm_fallback_budget_share: float = Field(ge=0, lt=1)
     llm_schema_in_prompt_calls: list[Literal["extract", "reply"]]
     turn_budget_seconds: float = Field(gt=0)
     holding_message_after_seconds: float = Field(gt=0)
+    llm_price_usd_per_million_tokens: dict[str, TokenPrice] = Field(min_length=1)
+    max_cost_per_screening_usd: float = Field(gt=0)
 
     # Stalled turns
     stalled_turn_retry_minutes: tuple[Annotated[float, Field(gt=0)], ...]
@@ -137,16 +153,20 @@ class Settings(_Frozen):
     # Gates
     min_age: dict[Country, int]
     require_work_permit_upload: dict[Country, bool]
+    retention_months: int = Field(gt=0)
     bicycles_allowed: bool
     insurance_reask_enabled: bool
     start_date_max_days: int = Field(gt=0)
+    month_part_days: dict[MonthPart, Annotated[int, Field(ge=1, le=28)]]
     max_field_attempts: int = Field(ge=1)
+    max_redirects_per_field: int = Field(ge=0)
 
     # Stores and distance
     stores: tuple[StoreConfig, ...]
     max_distance_km_by_vehicle: dict[VehicleType, float]
     supplied_vehicle_max_distance_km: float = Field(gt=0)
     max_stores_shown: int | None = Field(ge=1)
+    location_fuzzy_cutoff: float = Field(gt=0, le=1)
     location_pin_allowed: bool
     offer_commute_when_none_nearby: bool
     licence_rules: dict[Country, dict[VehicleType, LicenceRule]]
@@ -154,22 +174,24 @@ class Settings(_Frozen):
 
     # Work fit
     shift_slots: tuple[str, ...]
-    experience_platforms: tuple[str, ...]
+    experience_platforms: dict[str, tuple[str, ...]]
 
     # Conversation and replies
     chat_history_max_messages: int = Field(gt=0)
     memory_max_items: int = Field(gt=0)
+    memory_note_max_chars: int = Field(gt=0)
     max_questions_per_message: int = Field(ge=1, le=2)
     reply_max_chars: int = Field(gt=0)
     reply_max_chars_by_step: dict[str, int]
     reply_checks: ReplyChecks
+    language_check_min_chars: int = Field(ge=0)
+    language_check_min_words: int = Field(gt=0)
+    language_check_min_ratio: float = Field(gt=0)
     public_job_facts: tuple[str, ...]
     interactive_messages_enabled: bool
 
     # Traces and logs
-    trace_enabled: bool
     trace_store_allowed_facts: bool
-    log_message_bodies: bool
 
     # Storage
     database_url: str
@@ -194,6 +216,7 @@ class Settings(_Frozen):
     portal_list_limit: int = Field(gt=0)
     login_max_failures: int = Field(gt=0)
     login_lockout_minutes: float = Field(gt=0)
+    login_max_parallel_checks: int = Field(gt=0)
     hsts_max_age_days: float = Field(ge=0)
 
     # Twilio, the webhook and serving
@@ -202,6 +225,7 @@ class Settings(_Frozen):
     public_base_url: str | None = Field(pattern=r"^https://[^/]+$")
     send_min_interval_seconds: float = Field(ge=0)
     twilio_http_timeout_seconds: float = Field(gt=0)
+    quick_reply_keep_seconds: float = Field(ge=0)
     delete_inbound_media: bool
     inbound_reconcile_enabled: bool
     inbound_reconcile_minutes: float = Field(gt=0)
@@ -209,9 +233,16 @@ class Settings(_Frozen):
     inbound_reconcile_page_size: int = Field(gt=0, le=1000)
     server_host: str
     server_port: int = Field(gt=0, lt=65536)
+    max_request_body_bytes: int = Field(gt=0)
+    shutdown_drain_seconds: float = Field(ge=0)
 
     # Scenario evals
     eval_turn_gap_seconds: float = Field(ge=0)
+    eval_max_message_chars: int = Field(gt=0)
+    eval_max_list_message_chars: int = Field(gt=0)
+    eval_max_emoji: int = Field(ge=0)
+    eval_max_fallback_replies: int = Field(ge=0)
+    eval_min_replayed_runs: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _cross_checks(self) -> Settings:
@@ -227,9 +258,14 @@ class Settings(_Frozen):
             ):
                 if country not in table:
                     raise ValueError(f"{name} has no entry for {country}")
+        if set(self.month_part_days) != set(get_args(MonthPart)):
+            raise ValueError("month_part_days needs exactly start, middle and end")
         for nudge in self.outside_window_nudges:
             if nudge.category not in self.template_cost_usd:
                 raise ValueError(f"template_cost_usd has no price for {nudge.category!r}")
+        for model in (self.llm_model, self.llm_fallback_model):
+            if model not in self.llm_price_usd_per_million_tokens:
+                raise ValueError(f"llm_price_usd_per_million_tokens has no price for {model!r}")
         names = [r.username for r in self.recruiters]
         if len(names) != len(set(names)):
             raise ValueError("recruiter usernames must be unique")

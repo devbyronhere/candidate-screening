@@ -48,6 +48,9 @@ turns:
     expect: {asks: start_date}
   - id: n8
     say: "Cuando tenga la moto, a principios de marzo"
+    expect: {asks: start_date_confirm}   # no exact day, so the date worked out is said back
+  - id: n8b
+    say: "Sí"
     expect: {asks: experience}
   - id: n9
     say: "Dos años en Uber Eats"
@@ -91,7 +94,8 @@ unresolved:
   - check: ready_by range and start_date range
     note: >
       "A finales de febrero" and "a principios de marzo" have no exact day.
-      No rule turns month parts into dates, so both are checked as ranges.
+      The day each stands for is a setting (month_part_days), so both are
+      checked as ranges.
       Also, start date and ready-by disagree here (start more than 30 days
       out would be its own not-now reason). Which reason wins isn't decided.
 
@@ -113,6 +117,7 @@ variants:
       n6: "Any day, lunch and dinner"
       n7: "Yes"
       n8: "Once I have the bike, early March"
+      n8b: "Yes"
       n9: "Two years with Uber Eats"
       n10: "Correct"
       n11: "Yes"

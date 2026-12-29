@@ -9,7 +9,7 @@ settings: none
 # Build the core first, behind a 9-point gate
 
 ## At a glance
-- **Decision:** Nothing outside the core gets built until all 9 gate points pass. Ideas go on [the ideas list](../ideas.md), not into the code.
+- **Decision:** Nothing outside the core gets built until all 9 gate points pass. Ideas go on [the roadmap](../roadmap.md), not into the code.
 - **Why:** Technical build is 40% of the score. A thin app with thick docs loses more than a slick core with a short roadmap.
 - **Basis:** Judgment, from the rubric weights in [the brief](../brief.md).
 - **What would change it:** The gate passing early, with time to spare before hand-in.
@@ -31,10 +31,10 @@ The core is done when all of these pass:
 | 9 | About 15 eval scenarios pass, sample conversations exported |
 
 Rules that go with it:
-- New ideas go on [the ideas list](../ideas.md) with the client problem they solve. They don't get built yet.
+- New ideas go on [the roadmap](../roadmap.md) with the client problem they solve. They don't get built yet.
 - Research never blocks the build. If a fact is missing, write it down as an assumption in [the assumptions list](../assumptions.md) and keep going.
 - Research agents are cheap, so spawn them freely. Byron's time is the scarce thing and goes to the core.
-- Once the gate passes, build the "After the gate" items on the [ideas list](../ideas.md) in rank order, as time allows: peak-shift fit score, then masked calls, then the live queue and callbacks (agreed 28 Dec, replacing the live queue as first pick).
+- Once the gate passes, build the first four [next features](../roadmap.md#2-next-features) in rank order, as time allows: peak-shift fit score, then masked calls, then the live queue and callbacks (agreed 28 Dec, replacing the live queue as first pick).
 
 ## Why
 - The rubric weights the build at 40%, process design and presentation at 25% each, bonus at 10%.

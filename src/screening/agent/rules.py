@@ -1,13 +1,16 @@
-"""Small, deterministic rules: country from the phone number, licence against vehicle.
+"""Small, deterministic rules: country from the phone number, who uploads a work permit, licence
+against vehicle.
 
 Each is a pure function of the settings, so it is easy to unit test and the tables stay in
-config (docs/decisions/country-from-phone-number.md, docs/decisions/licence-gate-by-vehicle.md).
+config (docs/decisions/country-from-phone-number.md, docs/decisions/right-to-work-and-age.md,
+docs/decisions/licence-gate-by-vehicle.md).
 """
 
 from __future__ import annotations
 
 import re
 
+from screening.agent.state import CandidateState
 from screening.settings import Settings
 from screening.vocab import Country, LicenceClass, VehicleType
 
@@ -22,6 +25,17 @@ def country_from_phone(phone: str, settings: Settings) -> Country:
         if country is not None:
             return country
     return settings.default_country
+
+
+def work_permit_upload_required(state: CandidateState, settings: Settings) -> bool | None:
+    """Whether they upload proof of work authorisation: non-citizens, in the countries that ask
+    for it. None until we know which they are."""
+    if not settings.require_work_permit_upload[state.country]:
+        return False
+    if state.fields.right_to_work == "not_sure":
+        return True
+    basis = state.fields.right_to_work_basis
+    return None if basis is None else basis == "permit"
 
 
 def licence_covers(

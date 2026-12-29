@@ -1,8 +1,10 @@
 # Technical design
 
-**TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite and document photos live on a Railway volume. Templates the sandbox can't send go through a simulated sender behind the same interface.
+**TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite lives on a Railway volume. Templates the sandbox can't send go through a simulated sender behind the same interface.
 
-Status: proposed, pending Byron's review. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
+**Built, except** the upload page and photo storage, call booking, recruiter nudges, the rejection confirm, Twilio's status callback and list messages. Those are marked "designed only" below and sit on the [roadmap](roadmap.md). The Railway deploy is prepared, not run.
+
+Status: agreed, with later changes noted in each decision. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
 
 ## Architecture
 
@@ -20,16 +22,16 @@ flowchart LR
     ST[TwilioSender<br>in-window messages]
     SS[SimulatedTemplateSender<br>logs template, category, cost]
     K[Scheduler<br>one-minute tick, test clock]
-    U[Upload page<br>single-use link]
+    U[Upload page<br>designed only]
     P[Recruiter portal<br>Jinja + HTMX, login]
     CFG[Settings<br>config/*.yaml + Pydantic]
     subgraph Vol[Railway volume]
       DB[(SQLite, WAL)]
-      F[Uploaded photos]
+      F[Uploaded photos<br>designed only]
     end
   end
 
-  T -- inbound webhook, status callbacks --> W
+  T -- inbound webhook --> W
   W --> DB
   W --> A
   A <--> L
@@ -53,18 +55,18 @@ Basis: Judgment, built on the research in [Claude API](investigations/claude-api
 
 TL;DR: store first, answer Twilio at once, then do the slow work in the background with a per-candidate lock.
 
-1. **Twilio posts the inbound message** to `/webhooks/twilio`.
-2. **Signature check.** `RequestValidator` against the exact public URL. A bad signature gets a 403 and nothing else.
+1. **Twilio posts the inbound message** to `/twilio/whatsapp`.
+2. **Signature check** against the exact public URL. A bad signature gets a 403 and nothing else.
 3. **Store the message** in `message`, with the Twilio `MessageSid` as a unique key so a retried webhook is ignored.
 4. **Return 200 at once,** well inside Twilio's 15 s limit. Everything below runs as a background task.
 5. **Take the per-candidate lock,** so two quick messages from one person are handled in order.
-6. **Photo or ID number?** Not read, not stored. The reply is the upload link and a short reason ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
-7. **Extract call.** A Pydantic model: every field required and nullable, with value, confidence and source text. Haiku gets the schema in its prompt and code validates the reply, since Haiku 5.5 can't enforce a schema this big; the Sonnet fallback uses `messages.parse()` with it enforced. Candidate text is wrapped as untrusted data.
+6. **Photo or ID number?** A file is never opened, and is deleted from Twilio. A typed ID number is cut out before the message is stored. The reply says why, and that documents go through a secure link later ([WhatsApp boundary](decisions/whatsapp-boundary.md)).
+7. **Extract call.** A Pydantic model: every field required and nullable, with value, confidence and source text. Haiku gets the schema in its prompt and code validates the reply, since Haiku 5.5 can't enforce a schema this big; the Sonnet fallback gets it enforced by the API. The text is only read if the model finished normally. Candidate text is wrapped as untrusted data.
 8. **Validate in code.** Normalise enum casing, check each value against the field rules. The model never decides what is accepted.
-9. **State machine picks the next step:** re-ask, ask the next missing field, plan-to-fix, read-back, outcome, upload link or booking list.
-10. **Reply call.** A second short call words the chosen step in the candidate's language, under about 300 characters.
-11. **Send via REST** through the sender interface. Buttons or lists if `interactive_messages_enabled`, otherwise numbered text.
-12. **Status callback** updates the message row (sent, delivered, read, failed). Due items for nudges are created or cleared.
+9. **State machine picks the next step:** re-ask, ask the next missing field, plan-to-fix, read-back or outcome.
+10. **Reply call.** A second short call words the chosen step in the candidate's language, under about 300 characters. Code checks it before it goes out ([reply checks](decisions/reply-checks-and-allowed-facts.md)).
+11. **Send via REST** through the sender interface. Up to 3 buttons if `interactive_messages_enabled`, otherwise text.
+12. **Save** the state, the reply, the trace and the summary, and plan the next nudges. Designed only: Twilio's status callback (delivered, read, failed later).
 
 **The failure ladder** for steps 7 and 10 ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)):
 
@@ -77,71 +79,70 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 
 ## Other flows
 
-**Upload, verified, booking**
+**Upload, verified, booking (designed only)**
 - Qualified ─► WhatsApp sends a single-use signed upload link.
 - Upload page: one slot per document, native camera input, type and size checked, EXIF stripped, saved on the volume outside the static folder.
 - All required documents in ─► status verified ─► agent sends "now let's book your call" with a list of the next free slots from `call_slots`.
 - Candidate taps a slot ─► `booking` row, call reminder due item, booking shown in the portal.
 
-**Candidate nudges**
-- Every send or receive rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template, upload reminders).
+**Candidate nudges (built)**
+- Every turn rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template). Upload reminders come with the upload page.
 - The scheduler ticks every minute, sends what is due through the sender interface and marks it done. A restart loses nothing.
 - In-window nudges go through `TwilioSender`. After-window templates go through `SimulatedTemplateSender` and show as "simulated" in the portal.
 - A test clock lets evals and the demo jump "25 hours later" in seconds.
 
-**Recruiter nudges**
+**Recruiter nudges (designed only)**
 - `recruiter_nudges` become due items too: daily review at 09:00 local, call reminder 15 min before, overdue alert past `rejection_confirm_target_hours`.
 - For the demo the recruiter joins the sandbox, so nudges go as free text. Otherwise they use the simulated template sender.
 
-**Rejection batch confirm**
-- Not eligible outcomes are saved as drafts. The candidate is told a recruiter will review.
-- The portal lists drafts in one batch. The recruiter confirms one or several at once ([human sign-off](decisions/human-sign-off-on-outcomes.md)).
+**Rejection batch confirm (the draft is built, the confirm is designed only)**
+- Not eligible outcomes are saved as drafts. The candidate is told a recruiter will review. The portal can filter by that status.
+- Next: the portal lists drafts in one batch. The recruiter confirms one or several at once ([human sign-off](decisions/human-sign-off-on-outcomes.md)).
 - Confirm ─► notice sent (free in the window, simulated template after it) ─► audit row.
 
-## Data model sketch
+## Data model
 
-```
-candidate      id, phone_hash, wa_id, name, country, language, status, stage,
-               window_opens_at, keep_me, ready_by, score, created_at
-message        id, candidate_id, direction, body, twilio_sid (unique), status, sent_via, created_at
-field_value    candidate_id, field, value, confidence, source_text, attempts, flagged
-store          id, country, name, lat, lng, supplies_vehicle, shifts
-candidate_store candidate_id, store_id, distance_km
-booking        id, candidate_id, recruiter_id, slot_start, status
-document       id, candidate_id, kind, path, mime, size, uploaded_at, reviewed_by, delete_after
-upload_token   token_hash, candidate_id, expires_at, used_at
-due_item       id, kind, candidate_id or recruiter_id, due_at, payload, done_at
-recruiter      id, name, email, password_hash, phone, muted
-portal_session id_hash (sha256 of the cookie's id), username, created_at, revoked_at
-memory_item    id, candidate_id, words or message_id, asked, interpretation, field, time_frame,
-               status, pinned, flag, created_at, updated_at
-turn_trace     id, candidate_id, message_id, step_before, step_after, prompt_version, model,
-               fallback, extraction, validation, memory_changes, allowed_facts, reply,
-               checks, regenerated, fallback_text, tokens, cost, ms, created_at
-event          id, actor, kind, candidate_id, detail, created_at   (replaces audit)
-summary        candidate_id, text, flags, generated_at
-```
-SQLModel tables, so the same models move to Postgres for the pilot ([database](decisions/database-sqlite-sqlmodel.md)). Basis: Judgment.
+The tables that exist, in [`models.py`](../src/screening/models.py):
+
+| Table | What it holds |
+|---|---|
+| `candidate` | One person: phone, status, reason, ready-by, flags, and the agent's full state as JSON. The filter columns are copies of that state |
+| `message` | Every message in and out, unique per Twilio id, with how it was sent |
+| `candidate_store` | Stores in reach, distance, chosen or not |
+| `summary` | The recruiter summary, as text and JSON |
+| `turn_trace` | One row per turn: step before and after, model attempts with tokens and timings, checks that failed |
+| `event` | Status changes, logins, skipped nudges, cost alerts |
+| `due_item` | Nudges and retries waiting for the scheduler |
+| `portal_session` | Recruiter logins, so a session can be ended on the server |
+| `job_checkpoint`, `test_clock` | Last catch-up run, and the demo clock's offset |
+
+- Stores and recruiters live in `config/`, not in tables.
+- Designed only: `booking`, `document` and `upload_token`, which come with those features.
+- SQLModel tables, so the same models move to Postgres for the pilot ([database](decisions/database-sqlite-sqlmodel.md)). Basis: Judgment.
 
 ## Project layout
 
 ```
 src/screening/
-  app.py           FastAPI app, routes wired up, scheduler start
-  webhook.py       Twilio webhook and status callbacks
-  agent/           state machine, fields, gates, outcomes, summary
-  llm/             Claude client, prompts, extraction and reply schemas, failure ladder
-  senders/         Sender interface, TwilioSender, SimulatedTemplateSender, render helpers
-  scheduler.py     due-items tick
-  clock.py         Clock interface: real clock, test clock (stored offset); the only place that reads system time
-  portal/          recruiter routes, login, templates/, static/
-  uploads/         upload page, token check, image handling
-  store/           load and save functions; the only code that touches SQLModel
-  db.py, models.py SQLModel engine and tables
+  run.py           one command: migrations, then the app
+  seed.py          six made-up candidates for an empty database
+  agent/           state machine, gates, extraction and reply schemas, reply checks, wording, summary
+  llm/             prompts, the Claude calls and the failure ladder
+  conversation.py  one message from stored to answered
+  inbound.py       reads Twilio's webhook, and catches up on missed messages
+  sending.py       the sender interface and the simulated templates
+  twilio_api.py    signature check and the real Twilio sender
+  scheduler.py     due-items tick (nudges); stall_retry.py retries stalled turns
+  clock.py         real clock and test clock; the only place that reads system time
+  web/             FastAPI app, webhook route, recruiter portal, login, templates/, static/
+  store/           load and save functions; the only code that queries the database
+  db.py, models.py engine and tables
   settings.py      loads and validates config/*.yaml
-config/            defaults.yaml, stores.yaml, licences.yaml (default, reason, decision link per value)
+  evals/           the scenario runner
+config/            one YAML file per area (value, reason and decision link per setting), messages/
+migrations/        Alembic
 tests/             unit tests, route tests with TestClient
-evals/scenarios/   one YAML file per scenario, plus the simulated-candidate personas
+evals/             scenarios/ (one YAML file each) and cassettes/ (recorded model calls)
 samples/           exported conversations
 ```
 Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `llm/` never import FastAPI or the models; they work on Pydantic objects, and a lint check enforces it ([agent logic independent of the framework](decisions/agent-logic-independent-of-framework.md)).
@@ -167,6 +168,13 @@ Basis: Judgment ([tooling](decisions/python-tooling-uv-ruff.md)). `agent/` and `
 | Evals and tests | pytest with YAML scenarios, simulated candidate opt-in | [evals-pytest-yaml-scenarios.md](decisions/evals-pytest-yaml-scenarios.md) |
 | Logging, security, privacy | Redacted structured logs, signature check, secrets in env | [logging-security-privacy.md](decisions/logging-security-privacy.md) |
 | Python tooling | Python 3.14, uv, ruff, pytest, src layout | [python-tooling-uv-ruff.md](decisions/python-tooling-uv-ruff.md) |
+
+## Built to extend
+The core is small, and these seams let the [roadmap](roadmap.md) plug in without a rewrite:
+- Every tunable value is a setting in `config/`.
+- Every turn is traced, so hosted monitoring and reports can sit on top.
+- One sender interface, so a real WhatsApp number replaces the simulated templates.
+- The agent has no web or database code, so the framework and the database can change under it.
 
 ## Pilot upgrade path
 **Future stack, as planned:** Django on managed Postgres in the EU (Supabase by default, or the client's cloud), the same Jinja and HTMX portal, the agent unchanged, turns in a worker, uploads in a private bucket, Sentry for errors and alerts, Langfuse for prompts and evals. Full table in the [database decision](decisions/database-sqlite-sqlmodel.md#future-stack-as-planned). The rules that keep these moves cheap are in [coding rules](coding-rules.md).

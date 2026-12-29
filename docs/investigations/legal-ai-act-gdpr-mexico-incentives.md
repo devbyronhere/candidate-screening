@@ -4,7 +4,7 @@ question: What do the AI Act, GDPR, Spanish labour law and Mexico's data law req
 date: 2026-12-26
 strength: Moderate
 status: on-site needed
-feeds_decisions: [../decisions/human-sign-off-on-outcomes.md, ../decisions/talent-pool-keep-me-question.md, ../decisions/llm-choice.md]
+feeds_decisions: [../decisions/human-sign-off-on-outcomes.md, ../decisions/talent-pool-keep-me-question.md, ../decisions/llm-choice.md, ../decisions/onboarding-document-checks.md, ../decisions/outcomes-and-statuses.md]
 supersedes: none
 superseded_by: none
 ---

@@ -48,6 +48,14 @@ turns:
     expect: {asks: availability, language: en}
   - id: t8
     say: "Part-time, solo los weekends porque entre semana estudio"
+    # Fits part time and weekends, so the agent asks which instead of picking one
+    # (docs/decisions/screening-questions.md, agreed 29 Dec 2026).
+    expect:
+      asks: availability
+      language: es
+      state: {availability: null}
+  - id: t8b
+    say: "Solo fines de semana"
     expect:
       asks: preferred_schedule
       language: es
@@ -57,7 +65,7 @@ turns:
     expect: {asks: shift_grid, language: en}
   - id: t10
     say: "Sábado y domingo, lunch and dinner"
-    expect: {asks: shift_grid_confirm}
+    expect: {asks: shift_grid_confirm, language: es}   # half and half: the one it starts in
   - id: t11
     say: "Sí"
     expect: {asks: start_date, language: es}
@@ -110,11 +118,6 @@ unresolved:
     note: >
       "Desde hace years" is vague, but years held is only asked for Spain B on
       a motorbike, so it isn't needed here and isn't checked.
-  - check: t8 availability
-    note: >
-      "Part-time, solo los weekends" could map to part_time or weekends. This
-      file expects weekends, the narrower one, since the brief lists weekends
-      as its own value. Needs a mapping rule.
   - check: t14 "main language"
     note: >
       "Todo bien, thanks" is two Spanish words and one English. The rule for

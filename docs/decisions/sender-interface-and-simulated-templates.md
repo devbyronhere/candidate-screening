@@ -8,7 +8,7 @@ settings: [simulated_templates, text_sender, test_clock_enabled, test_clock_pres
 ---
 # One sender interface, simulated templates on the sandbox, and a test clock
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: the sandbox can't send real templates after the 24 hour window, so a labelled simulation plus a test clock is the honest way to show the full nudge journey in a demo. Built on the scheduler branch. Since 29 Dec the real `TwilioSender` (`twilio_api.py`) sends free text and quick replies; `text_sender` picks it (`twilio`) or the recording sender (`recorded`), which tests and evals always use. Templates stay simulated. A local run with `PORTAL_LOCAL_DEV=1` and no Twilio account records replies instead of sending them.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: the sandbox can't send real templates after the 24 hour window, so a labelled simulation plus a test clock is the honest way to show the full nudge journey in a demo. Built on the scheduler branch. Since 29 Dec the real `TwilioSender` (`twilio_api.py`) sends free text and quick replies; `text_sender` picks it (`twilio`) or the recording sender (`recorded`), which tests and evals always use. Templates stay simulated. A run with no Twilio account records replies instead of sending them, and logs a warning at start-up.
 
 ## At a glance
 - **Decision:** all outbound messages go through one sender interface. `TwilioSender` sends in-window messages for real. `SimulatedTemplateSender` logs the rendered template, its category and cost, and marks it sent. An injectable clock fast-forwards the 24 h window.
@@ -26,12 +26,13 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 ## Chosen and why
 **A.**
 - `simulated_templates` is on while on the sandbox. Every simulated send shows in the portal transcript with a clear "simulated template" label, the category and the cost.
-- `test_clock_enabled` is on in evals and the demo, off in production. "25 hours later" then runs in seconds.
+- `test_clock_enabled` is on in the repo's config, for evals and the hand-in demo, so "25 hours later" runs in seconds. **Production sets it to `false` in `config/nudges.yaml`.** Agreed 29 Dec 2026 (Byron is reviewing it on the decisions review page and may change it).
+  - **How we got here:** the code review pointed out it's on in the only config we have, while the docs promised off in production. It stays on because this repo is the demo and only admins see the panel, so the production value is written down here.
 
 **How the test clock works (agreed with Byron, 28 Dec):**
 - Every part of the code asks a `Clock` for "now", never the system time: the window check, the scheduler tick, nudges, retries and upload link expiry.
 - The test clock is system time plus an offset stored in the database, so the webhook and scheduler agree and it survives a restart. One offset for everyone (Judgment: synthetic data, and simpler than an offset per candidate).
-- `test_clock_enabled` is set once in the demo deploy's config (a Railway variable). Nobody toggles it during the demo. When on, the portal shows admins a **Test clock** panel:
+- `test_clock_enabled` is a value in config, not a Railway variable, like every other setting. Nobody toggles it during the demo. When on, the portal shows admins a **Test clock** panel:
   - **Next event:** jumps to the next due item and fires it (nudge, window closing, 72 h reminder). The main demo button: no maths, and it follows the nudge settings if they change.
   - **Presets** from `test_clock_presets` (+1 h, +24 h, +25 h).
   - **Custom:** any amount, such as +3 h.

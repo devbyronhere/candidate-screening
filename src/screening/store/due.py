@@ -72,6 +72,19 @@ def pending_stall_retries(session: Session, candidate_id: int) -> list[DueItem]:
     )
 
 
+def get(session: Session, item_id: int) -> DueItem:
+    item = session.get(DueItem, item_id)
+    if item is None:
+        raise LookupError(f"no due item {item_id}")
+    return item
+
+
+def get_open(session: Session, item_id: int) -> DueItem | None:
+    """The row, if it still has to run: None once a turn or another tick has closed it."""
+    item = session.get(DueItem, item_id)
+    return item if item is not None and item.done_at is None else None
+
+
 def due_now(session: Session, now: datetime) -> list[DueItem]:
     return list(
         session.exec(

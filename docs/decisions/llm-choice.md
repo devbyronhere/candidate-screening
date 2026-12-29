@@ -3,7 +3,7 @@ title: Which LLM
 status: agreed (demo), proposed (production)
 date: 2026-12-26
 basis: Evidence + Judgment
-backed_by: [../investigations/llm-neutral-comparison.md, ../investigations/llm-choice-first-pass.md]
+backed_by: [../investigations/llm-neutral-comparison.md, ../investigations/llm-choice-first-pass.md, ../investigations/legal-ai-act-gdpr-mexico-incentives.md]
 settings: [llm_model, llm_fallback_model]
 ---
 # Which LLM
