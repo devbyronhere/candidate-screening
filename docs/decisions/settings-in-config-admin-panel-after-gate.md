@@ -107,7 +107,7 @@ Every setting named so far:
 | `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server (proposed, [upload storage](document-upload-storage.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders (proposed, [upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then (proposed, [upload storage](document-upload-storage.md)) |
-| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in (agreed, [portal login](portal-login-password-session.md)) |
+| `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |
 | `login_max_failures` | 5 | Judgment | Wrong passwords in a row before a username is locked (agreed, [portal login](portal-login-password-session.md)) |
 | `login_lockout_minutes` | 15 | Judgment | How long the lockout lasts, and how far back failures count (agreed, [portal login](portal-login-password-session.md)) |
 | `hsts_max_age_days` | 365 | Evidence (common recommendation) | How long browsers keep to HTTPS only (agreed, [portal login](portal-login-password-session.md)) |

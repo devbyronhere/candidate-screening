@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy.engine import Engine
+from sqlmodel import SQLModel
 
+import screening.models  # noqa: F401  (registers the tables for create_all)
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.machine import (
     Inbound,
@@ -15,6 +20,7 @@ from screening.agent.machine import (
 )
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
+from screening.db import make_engine
 from screening.settings import Settings, load_settings
 from screening.vocab import Country, Language
 
@@ -25,6 +31,16 @@ TODAY = date(2027, 1, 13)
 @pytest.fixture(scope="session")
 def settings() -> Settings:
     return load_settings()
+
+
+@pytest.fixture
+def engine(settings: Settings, tmp_path: Path) -> Iterator[Engine]:
+    """A fresh SQLite database per test, built from the models. A test module that overrides
+    ``settings`` gets an engine made with its own settings."""
+    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
+    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
+    yield engine
+    engine.dispose()
 
 
 def make_settings(**overrides: Any) -> Settings:

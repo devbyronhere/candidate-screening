@@ -54,10 +54,30 @@ Status: agreed by Byron on 28 Dec 2026 (option A, marked on the review page). SS
 **Added by the test clock design (28 Dec):** the Test clock panel is admin-only, and its buttons are form posts, so they carry the CSRF token like any other form. Each jump is written to the admin audit table ([sender interface](sender-interface-and-simulated-templates.md)).
 
 ## Update: login lockout and HSTS (agreed by Byron, 28 Dec)
-**TL;DR:** the portal build left two gaps. Byron asked for both to be closed; session revoking waits for the pilot.
+**TL;DR:** the portal build left two gaps. Byron asked for both to be closed. Session revoking was first left for the pilot, then built the same day (next section).
 - **Login lockout:** after `login_max_failures` (5) wrong passwords for one username within `login_lockout_minutes` (15), that username is refused for 15 minutes without the password being checked. A good login clears the count. Counted per username, not per IP, because many recruiters behind one office or proxy address could share an IP. Kept in memory, which suits the single always-on service; a restart clears it (Judgment).
 - **HSTS:** every response tells the browser to use HTTPS only for this host for `hsts_max_age_days` (365). No `includeSubDomains`, since the Railway host is a subdomain we don't own.
-- **Not now, the pilot:** revoking a session on the server. Today the session lives entirely in the signed cookie, so a stolen cookie works until it expires (7 days), though removing a recruiter from config cuts them off at once. Revoking needs a sessions table checked on every click. Worth it with real candidate data and SSO, not for synthetic data and one demo account (Judgment).
+- **Built 28 Dec (Byron's call):** revoking a session on the server. It was first left for the pilot, since the session lived entirely in the signed cookie and a copied cookie worked until it expired. Byron asked for it now. How it works is in the next section.
+
+## Update: sessions can be revoked on the server (Byron's call, 28 Dec)
+**TL;DR:** a login now stores a row in a `portal_session` table and the cookie holds only its random id. Every click looks the row up, so logout, "Log out everywhere" and expiry really end a session, even for a copied cookie. No new settings.
+
+```
+login ──► new random id ──► sha256(id) stored in portal_session ──► id (plus CSRF token) in the signed cookie
+click ──► id from cookie ──► row found, not revoked, younger than session_cookie_days? ──► recruiter still in config? ──► page
+logout ──► this row revoked          "Log out everywhere" ──► every row of this recruiter revoked, logged as an event
+```
+
+- **The table:** `id_hash` (sha256 of the id, the primary key), `username`, `created_at`, `revoked_at`, with UTC times and typed lengths. Only the hash is stored, so a leaked database gives no live sessions (Judgment, standard practice).
+- **The id:** `secrets.token_urlsafe(32)`, fixed in code like the CSRF token, since it's a security floor, not tuning.
+- **Lifetime:** a session ends `session_cookie_days` (7) after login, active or not. The cookie's own max-age stays as a second limit (Judgment: a copied cookie can't be kept alive by using it).
+- **Real time, not the test clock:** sessions are timed on the system clock, so jumping the demo's test clock a week forward doesn't log everyone out (Judgment).
+- **"Log out everywhere":** a button in the portal header, a CSRF-protected POST to `/logout-everywhere`. It revokes every session of the current recruiter, this one included, and writes a `logout_everywhere` event with how many it ended.
+- **Removing a recruiter from config** still cuts them off on their next click: the row is found, but the username no longer is.
+- **No `last_seen_at`:** keeping it would mean a database write on every click, and nothing reads it yet. Expiry runs from `created_at`. Add it, throttled by a setting, if a "your sessions" list is ever wanted (Judgment).
+- **Cost:** one primary-key read per request. Fine for one always-on service on SQLite or Postgres (Judgment).
+- **Old cookies:** a cookie from before this change has no session id, so it simply means logged out.
+- **Tests** in `tests/test_web.py`: a copied cookie stops working after logout, "Log out everywhere" ends other sessions of that recruiter only and needs the CSRF token, an expired session is refused, a test clock jump doesn't expire one, and the id is stored hashed.
 
 ## Risks
 - Low with synthetic data. Hand-rolled login must not reach real candidate data without SSO or a review. See [risks](../risks.md).

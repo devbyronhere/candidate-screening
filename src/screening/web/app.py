@@ -36,7 +36,7 @@ from screening.scheduler import make_senders, scheduler_lifespan
 from screening.settings import Settings, load_settings
 from screening.store.clock_offset import database_clock
 from screening.web import clock_routes, pages
-from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle
+from screening.web.auth import Authenticator, LoginRequiredMiddleware, LoginThrottle, Sessions
 from screening.web.clock_panel import ClockPanel
 from screening.web.context import STATIC_DIR, Portal, make_templates, render
 from screening.web.csrf import CSRFMiddleware
@@ -62,9 +62,12 @@ def create_app(
     session_secret: str,
     clock_panel: ClockPanel | None = None,
     lifespan_hooks: Sequence[LifespanHook] = (),
+    session_clock: Clock | None = None,
 ) -> FastAPI:
     """Build the portal. ``clock_panel`` drives the admin Test clock panel (None hides it);
-    ``lifespan_hooks`` run alongside the app, such as the scheduler."""
+    ``lifespan_hooks`` run alongside the app, such as the scheduler. ``session_clock`` times
+    login sessions (default ``clock``); the app passes real time, so a test clock jump doesn't
+    log everyone out."""
     if len(session_secret) < MIN_SECRET_LENGTH:
         raise ValueError(f"the session secret needs at least {MIN_SECRET_LENGTH} characters")
 
@@ -83,6 +86,9 @@ def create_app(
         openapi_url=None,
     )
     authenticator = Authenticator(settings.recruiters)
+    sessions = Sessions(
+        engine, session_clock or clock, timedelta(days=settings.session_cookie_days)
+    )
     app.state.portal = Portal(
         settings=settings,
         engine=engine,
@@ -93,6 +99,7 @@ def create_app(
             max_failures=settings.login_max_failures,
             lockout=timedelta(minutes=settings.login_lockout_minutes),
         ),
+        sessions=sessions,
         templates=make_templates(),
         clock_panel=clock_panel,
     )
@@ -110,7 +117,7 @@ def create_app(
 
     # add_middleware wraps what is already there, so the last one added runs first.
     app.add_middleware(CSRFMiddleware)
-    app.add_middleware(LoginRequiredMiddleware, authenticator=authenticator)
+    app.add_middleware(LoginRequiredMiddleware, authenticator=authenticator, sessions=sessions)
     app.add_middleware(
         SessionMiddleware,
         secret_key=session_secret,
@@ -151,4 +158,5 @@ def main() -> FastAPI:
         session_secret=session_secret_from_env(),
         clock_panel=EngineClockPanel(engine, settings, senders),
         lifespan_hooks=[scheduler_lifespan(engine, settings, clock, senders)],
+        session_clock=SystemClock(),
     )

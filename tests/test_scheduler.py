@@ -9,10 +9,9 @@ from __future__ import annotations
 import asyncio
 import itertools
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
@@ -27,7 +26,7 @@ from screening.clock_control import (
     reset,
 )
 from screening.conversation import InboundResult, handle_inbound
-from screening.db import make_engine, session_scope
+from screening.db import session_scope
 from screening.models import DueItem, Event, Message, TurnTrace
 from screening.scheduler import (
     TickOutcome,
@@ -52,14 +51,6 @@ from screening.vocab import Status
 T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
 PHONE = "whatsapp:+34600000013"
 NAME = "Lucía Ferrer Gil"
-
-
-@pytest.fixture
-def engine(settings, tmp_path: Path):
-    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
-    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
-    yield engine
-    engine.dispose()
 
 
 class World:

@@ -1,9 +1,10 @@
 """Recruiter login (docs/decisions/portal-login-password-session.md).
 
-Recruiters come from the ``recruiters`` setting with argon2id hashes. A login stores only the
-username in Starlette's signed session cookie, which the app sets Secure, HttpOnly and
-SameSite=Lax. Each request looks the username up in the settings again, so a recruiter removed
-from config loses access on their next click.
+Recruiters come from the ``recruiters`` setting with argon2id hashes. A login stores a row in
+the ``portal_session`` table and puts only its random id (plus the CSRF token) in Starlette's
+signed session cookie, which the app sets Secure, HttpOnly and SameSite=Lax. Each request looks
+the session up, then the username in the settings, so a logout, "log out everywhere", an
+expired session or a recruiter removed from config all lose access on the next click.
 
 Every path needs a logged-in recruiter except the few in ``PUBLIC_PATHS``.
 """
@@ -16,15 +17,19 @@ from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from sqlalchemy.engine import Engine
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from screening.clock import Clock
+from screening.db import session_scope
 from screening.settings import RecruiterConfig
+from screening.store import portal_sessions
 from screening.web.csrf import new_csrf_token
 
-SESSION_USER = "user"
+SESSION_ID = "session_id"
 LOGIN_PATH = "/login"
 PUBLIC_PATHS = frozenset({LOGIN_PATH, "/healthz"})
 PUBLIC_PREFIXES = ("/static/",)
@@ -87,14 +92,46 @@ class LoginThrottle:
         self._failures.pop(username, None)
 
 
-def log_in(conn: HTTPConnection, recruiter: RecruiterConfig) -> None:
+class Sessions:
+    """The server side of recruiter sessions: start, check and revoke them.
+
+    ``clock`` is real time in the app, not the demo's test clock, so jumping the test clock
+    forward doesn't log everyone out. Sessions last ``lifetime`` from login."""
+
+    def __init__(self, engine: Engine, clock: Clock, lifetime: timedelta) -> None:
+        self._engine = engine
+        self._clock = clock
+        self._lifetime = lifetime
+
+    def start(self, username: str) -> str:
+        with session_scope(self._engine) as session:
+            return portal_sessions.start_session(session, self._clock, username)
+
+    def username(self, session_id: str) -> str | None:
+        with session_scope(self._engine) as session:
+            return portal_sessions.active_username(session, self._clock, session_id, self._lifetime)
+
+    def revoke(self, session_id: str) -> None:
+        with session_scope(self._engine) as session:
+            portal_sessions.revoke_session(session, self._clock, session_id)
+
+    def revoke_all(self, username: str) -> int:
+        with session_scope(self._engine) as session:
+            return portal_sessions.revoke_all_sessions(session, self._clock, username)
+
+
+def log_in(conn: HTTPConnection, sessions: Sessions, recruiter: RecruiterConfig) -> None:
     """Start a fresh session: nothing carries over from before the login."""
     conn.session.clear()
-    conn.session[SESSION_USER] = recruiter.username
+    conn.session[SESSION_ID] = sessions.start(recruiter.username)
     new_csrf_token(conn)
 
 
-def log_out(conn: HTTPConnection) -> None:
+def log_out(conn: HTTPConnection, sessions: Sessions) -> None:
+    """Revoke this session on the server, so a copy of the cookie stops working too."""
+    session_id = conn.session.get(SESSION_ID)
+    if isinstance(session_id, str):
+        sessions.revoke(session_id)
     conn.session.clear()
 
 
@@ -109,17 +146,23 @@ class LoginRequiredMiddleware:
     middleware. A page load is redirected; an HTMX request gets ``HX-Redirect`` so the whole
     page moves rather than a fragment; anything else gets a 401."""
 
-    def __init__(self, app: ASGIApp, authenticator: Authenticator) -> None:
+    def __init__(self, app: ASGIApp, authenticator: Authenticator, sessions: Sessions) -> None:
         self.app = app
         self.authenticator = authenticator
+        self.sessions = sessions
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         conn = HTTPConnection(scope)
-        username = conn.session.get(SESSION_USER)
-        recruiter = self.authenticator.recruiter(username) if isinstance(username, str) else None
+        session_id = conn.session.get(SESSION_ID)
+        username = (
+            await run_in_threadpool(self.sessions.username, session_id)
+            if isinstance(session_id, str)
+            else None
+        )
+        recruiter = self.authenticator.recruiter(username) if username is not None else None
         scope.setdefault("state", {})["recruiter"] = recruiter
         path = scope["path"]
         if recruiter is None and path not in PUBLIC_PATHS and not path.startswith(PUBLIC_PREFIXES):

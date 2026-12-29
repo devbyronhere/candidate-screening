@@ -16,6 +16,7 @@
 | Lint and format | `ruff check` and `ruff format --check` in CI |
 | Types add up, in src, tests, evals and migrations. An ignore names its rule and says why | `pyright` in standard mode, in CI ([tooling](decisions/python-tooling-uv-ruff.md)) |
 | Portal login locks a username after repeated wrong passwords; every response sends HSTS | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
+| Portal sessions live on the server: the cookie holds only a random id, the database only its sha256, and logout, "log out everywhere" and expiry end a session even for a copied cookie | `tests/test_web.py` ([portal login](decisions/portal-login-password-session.md)) |
 
 **TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
 
