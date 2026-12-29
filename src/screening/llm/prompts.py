@@ -17,7 +17,7 @@ from screening.agent.common_answers import CommonAnswers
 from screening.agent.gateway import ExtractRequest, ReplyRequest
 from screening.vocab import Language
 
-PROMPT_VERSION = "2026-12-29.13"
+PROMPT_VERSION = "2026-12-29.14"
 
 _EXTRACT_RULES = """\
 You read WhatsApp messages from people applying to be delivery riders for Grupo Sazón, a \
@@ -83,7 +83,8 @@ settles it, and never add the same thing twice.
 "[ID number removed]" is where our system took one out: ignore it and read the rest.
 - off_topic is true when the message is rude or about something else and doesn't try to answer. \
 An unclear, joking or unusable answer to the question is not off topic, and neither is a \
-question about the job.
+question about the job. Random letters, emoji alone and words that make no sense are unusable \
+answers, so off_topic is false for them.
 - language is the language of the latest message. One clear word is enough ("sí" is es, "yes" is \
 en). When they mix the two, it's the one most of the message is in, or the one it starts in if \
 that's about even. The chat so far and place names don't count. Null only when the words don't \
