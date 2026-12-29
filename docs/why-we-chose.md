@@ -205,6 +205,7 @@
   - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
   - Mexico's 2025 data law expects a clear notice and a way to reach a person.
 - **One fixed message for a draft (29 Dec, Byron to review):** I chose pre-written words because a live run had the model say "we can't go ahead" before anyone had signed off.
+- **Sign-off in the portal (built 29 Dec, Byron to review):** I chose one draft at a time, showing the exact message first, because a person should really look at each case. The notice names an email address because the bot answers the WhatsApp number.
 - **Would change if:** client legal advice that batch review is enough for "not eligible" too.
 - **Detail:** [A person signs off on every negative outcome](decisions/human-sign-off-on-outcomes.md)
 

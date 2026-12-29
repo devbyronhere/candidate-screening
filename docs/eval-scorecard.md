@@ -68,7 +68,7 @@ A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or
 | Scenario | Runs | Waiting for |
 |---|---|---|
 | no-store-in-reach-commute | 8 | The runner can't mark stores as closed |
-| no-licence-no-plan, recruiter confirms | 8 | Sign-off in the portal |
+| no-licence-no-plan, recruiter confirms | 8 | The runner can't press the recruiter's button. [test_sign_off](../tests/test_sign_off.py) covers it instead |
 | start-date-too-far | 8 | Moving a "not now" to qualified when the date comes round |
 | store-supplies-vehicle | 4 | The runner can't set which stores supply a vehicle |
 | upload-completes-then-booking | 4 | Upload page and booking |

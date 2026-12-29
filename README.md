@@ -15,10 +15,10 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | Part | Works today | Designed, not built |
 |---|---|---|
 | **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches | Matching against each store's real shifts |
-| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, the candidate isn't told) | Licence upload page, "verified", call booking |
+| **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms) | Licence upload page, "verified", call booking |
 | **WhatsApp** | Twilio webhook, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off | Upload and booking reminders |
-| **Recruiter portal** | Login, list, filters, name search, summary, transcript | Sign-off button for drafts, ranked queue |
+| **Recruiter portal** | Login, list, filters, name search, summary, transcript. Confirm or overturn each not eligible draft | Ranked queue, confirming several drafts at once |
 | **Evals** | 30 scripted scenarios in several wordings, exact checks, replay with no key. 25 run today, 5 wait for features or runner support | Tone judge, simulated candidates |
 
 **Eval result: 121 of 125 live runs passed** (29 Dec). The 4 failures and what isn't checked are on the [scorecard](docs/eval-scorecard.md).
@@ -31,7 +31,7 @@ uv sync                  # install
 uv run pytest            # unit tests and eval replay: no key, no network
 uv run pytest evals      # just the evals, with a scorecard
 
-# Six made-up candidates, so the portal has something to show
+# Seven made-up candidates, so the portal has something to show
 PHONE_HASH_KEY=$(openssl rand -hex 32) uv run screening-seed
 
 # The portal, with throwaway keys. Open http://localhost:8000
@@ -39,7 +39,8 @@ SESSION_SECRET=$(openssl rand -hex 32) PHONE_HASH_KEY=$(openssl rand -hex 32) uv
 ```
 
 - **Log in as `demo`.** The password comes with the hand-in notes, never in the repo. Use Chrome or Firefox: Safari may refuse the secure cookie on plain `http://localhost`.
-- **The six candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
+- **Try the sign-off:** open **To review**, confirm Bruno and overturn Nuria.
+- **The seven candidates are scripted.** The rules, flags and summaries are the real code. Claude isn't called, so the replies are the plain pre-written ones. For Claude's wording, open the [samples](samples/README.md).
 - **To chat with it yourself** you need Twilio and Claude: follow the [setup checklist](docs/setup-twilio-and-deploy.md) (about 15 minutes).
 
 | Variable | What it's for |
@@ -111,11 +112,11 @@ More in the [technical design](docs/technical-design.md).
 
 ## Top 5 improvements
 From the [roadmap](docs/roadmap.md), in the order I'd do them:
-1. **Sign-off in the portal,** so a recruiter can confirm or overturn a draft and the candidate hears back.
-2. **Upload page, then call booking,** which completes the journey for qualified people.
-3. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
-4. **A real WhatsApp number** with approved templates, plus retries for failed sends.
-5. **Postgres, a worker and monitoring,** in that order.
+1. **Upload page, then call booking,** which completes the journey for qualified people.
+2. **Data protection:** delete data at the end of its retention period, and sign model and hosting agreements.
+3. **A real WhatsApp number** with approved templates, plus retries for failed sends.
+4. **Postgres, a worker and monitoring,** in that order.
+5. **Faster reviews:** a daily WhatsApp nudge to recruiters, and confirming several drafts at once.
 
 ## Scaling to 10K candidates a week
 - **Load is modest.** 10K chats x about 18 messages x 2 Claude calls is around 36 calls a minute on average. Peaks will be much higher, so I'd load test.
@@ -126,7 +127,8 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 
 ## Known limitations
 - **"Qualified" is where the journey stops today.** The agent says a recruiter will send a secure upload link, and nothing in the portal sends one yet.
-- **Not eligible drafts can be seen in the portal but not confirmed there.**
+- **A sign-off is final.** There's no undo, and a notice that fails to send isn't tried again: the page says so, and the recruiter contacts them.
+- **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one before real candidates.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
 - **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.
 - **Failed WhatsApp sends aren't retried,** only recorded and shown as "Not sent".

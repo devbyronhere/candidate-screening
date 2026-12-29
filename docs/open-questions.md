@@ -153,14 +153,28 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | No single test yet that walks every route and checks it needs a login; each page has its own | Comes when the admin panel and upload page exist | `tests/test_web.py` |
 | The demo account is an admin, so reviewers see the test clock panel. Its password is handed over separately, not in the README | Keep credentials out of the repo | `config/portal.yaml` |
 
+### Recruiter sign-off (29 Dec)
+**TL;DR:** confirming and overturning a draft follows the [human sign-off](decisions/human-sign-off-on-outcomes.md) decision. These are the defaults it took where the decision was silent. Byron agrees or changes each.
+
+| Default taken | Why | Where it lives |
+|---|---|---|
+| The way to reach a person is an email address, `rejection_contact_email`, made up for now | The bot answers the WhatsApp number, so "reply here" wouldn't reach a person | `config/portal.yaml` |
+| The notice doesn't give the reason | "Not eligible at this time" is the agreed wording, and a person can explain by email | `config/messages/fallbacks.yaml` (`rejection_notice`) |
+| One draft at a time, no confirming several at once, though the decision allows it | Each page shows the exact message, and a person looks at each case | `web/review.py` |
+| A decision is final, with no undo | The candidate may have been told already | `models.py` (`SignOff`) |
+| If the candidate wrote after the page was opened, the recruiter has to read it first. The same if the notice would now go another way, such as the window closing | They may have fixed the problem, or said STOP | `sign_off.py` |
+| An "ok" to the notice isn't taken as a yes to the keep-me question before it. If they never answered it, their next message gets it asked again | Consent has to be clear | `sign_off.py` |
+| Overturning to qualified clears the reason; to not now keeps it. Flags stay | The flags are what to ask on the call | `sign_off.py` |
+| A failed notice isn't tried again. The page says they haven't been told | Send retries aren't built for any message yet | `sign_off.py` |
+
 ### Sample candidates (29 Dec)
-**TL;DR:** `uv run screening-seed` adds six made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
+**TL;DR:** `uv run screening-seed` adds seven made-up candidates to an empty database, so a reviewer without Twilio sees a working portal. Defaults taken, Byron agrees or changes each.
 
 | Default taken | Why | Where it lives |
 |---|---|---|
 | Scripted chats go through the real turn code. Only Claude's reading of each message is scripted | The portal can't show a status, flag or summary the app wouldn't produce | `seed.py`, `data/seed_candidates.yaml` |
 | Replies are the pre-written wording, marked "Sample" in the transcript | No Claude call, and nobody mistakes them for real sends | `seed.py` |
-| No nudges are planned for them, and nothing is sent | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
+| No nudges are planned for them, and nothing is sent on its own. Confirming a sample draft inside its 24 hour window does try to send if Twilio is connected | The phone numbers are made up, but could belong to someone | `seed.py`, `tests/test_seed.py` |
 | It refuses if there's any candidate already, never runs by itself, and has no reset | It can't mix with or delete real chats | `seed.py` |
 
 **Found while building it, not fixed:** "in 2 months" said on 30 January is read as 1 March, not 30 March. The date code falls back to the first of the month. The agent reads the date back, so the candidate can correct it, but it can turn a "not now" into a "qualified" (`agent/dates.py`).

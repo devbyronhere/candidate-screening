@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-26
 basis: Evidence
 backed_by: [../investigations/legal-ai-act-gdpr-mexico-incentives.md]
-settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_nudges, recruiter_nudge_recipients]
+settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_contact_email, recruiter_nudges, recruiter_nudge_recipients]
 ---
 # A person signs off on every negative outcome
 
@@ -29,6 +29,15 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, recruiter_nud
   - Replaces an earlier draft that nudged only recruiters active in the last 24 h, with a fallback group.
 - **Sending:** once confirmed, the notice goes straight away. Inside the window it's a normal message. After it, a paid utility template (about USD 0.02 in Spain, 0.01 in Mexico, so roughly USD 4 a week at about 200 rejections).
 - **Setting:** `send_rejection_notices`, on by default. Drafts older than `rejection_confirm_target_hours` (24) are flagged in the nudge.
+
+## What's built (29 Dec)
+**TL;DR:** a recruiter confirms or overturns each not eligible draft in the portal. The daily nudge, confirming several at once and the not now batch aren't built.
+
+- **To review tab:** a count and every waiting draft, longest wait first, marked overdue after `rejection_confirm_target_hours`.
+- **Confirm** shows the exact message and how it will go, then sends it. With `send_rejection_notices` off, or after a STOP, the decision is saved and nothing goes.
+- **Overturn** moves them to qualified or not now, needs a reason, and sends nothing.
+- **Who decided, when, what and why** is saved in the `sign_off` table and shown on the page. One decision per candidate, whoever clicks.
+- Defaults taken along the way, for Byron to review: [open questions](../open-questions.md#recruiter-sign-off-29-dec). Code: `sign_off.py`, `web/review.py`. Tests: `tests/test_sign_off.py`.
 
 ## Why
 - GDPR art. 22: a person must be able to step in on decisions with a big effect.

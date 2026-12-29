@@ -4,7 +4,7 @@
 
 ## At a glance
 
-**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates. **Designed only:** the upload page, "verified", booking, the ranked queue and the recruiter's sign-off button. Answers below describe the full design, so say which is which.
+**What's built today:** the whole chat up to the outcome, the nudges, and a portal to list, filter and read candidates, and to confirm or overturn each not eligible draft. **Designed only:** the upload page, "verified", booking, the ranked queue, and the recruiters' daily nudge and batch confirm. Answers below describe the full design, so say which is which.
 
 **The six biggest calls, one line each**
 1. **The candidate starts the chat on WhatsApp,** so the 24 h window is open and we collect everything in one sitting. Fixes "60% don't answer calls" by not calling at all. ([24 h window](decisions/whatsapp-first-24h-window.md))
