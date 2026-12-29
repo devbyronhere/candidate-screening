@@ -23,6 +23,7 @@ Can we keep your details for up to {retention_months} months and contact you if 
 ```
 
 - `{retention_months}` comes from the `retention_months` setting. Default 12, labelled Assumption, to be set by the client's DPO.
+- **Nothing deletes by it yet.** Byron, 29 Dec 2026: deleting photos and records after `retention_months` is a compliance requirement, to be done after the demo and before any real candidate uses this. ID document photos are personal data, and we promise "up to 12 months". Scope and safeguards are in the [roadmap](../roadmap.md#compliance-must-be-done-before-launch).
 - **Built 29 Dec:** code adds this wording after the outcome, and the model never writes it. Until then the model reworded it ("shall we keep you in mind?"), so a yes wasn't the consent agreed here. The Yes and No buttons stand in for "Reply YES or NO", which keeps the whole message under 300 characters.
 - In Spanish (our translation, for the DPO to check): "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
 - **STOP gets its own reply:** "Done. We won't message you again or keep your details for other openings."

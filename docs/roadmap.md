@@ -16,14 +16,29 @@
 
 ## 1. Production ready (before a pilot with real candidates)
 
-**TL;DR:** data protection first (the retention purge, the DPA), then the moves off the demo setup: Postgres, a private bucket for photos, a worker, a real WhatsApp number, monitoring and SSO.
+**TL;DR:** compliance first (deleting old data, the model's data agreement, the lawyer's check), then the moves off the demo setup: Postgres, a private bucket for photos, a worker, a real WhatsApp number, monitoring and SSO.
 
-**Order that matters:** Postgres, then photos to a bucket, then the worker. Both earlier steps block the worker ([scheduler](decisions/scheduler-in-app-due-items.md)).
+### Compliance: must be done before launch
+**TL;DR:** no real candidate uses this until all three are done. The demo is fine without them, because its data is made up.
 
 | What | Why it matters | Decided in | Size |
 |---|---|---|---|
-| **Retention purge:** delete each candidate's record, transcript, traces and photos once `retention_months` (12) passes. Decided, not built | GDPR and the talent pool consent only hold if data really goes; anonymised totals survive, personal rows don't | [settings](decisions/settings-in-config-admin-panel-after-gate.md), [uploads](decisions/document-upload-storage.md), [turn traces](decisions/turn-traces-and-event-log.md) | M |
-| **Production model terms:** a signed DPA, retention terms and EU processing for the chosen model, then the evals re-run on that setup | Candidate messages go to the model; only the client can settle these terms | [which LLM](decisions/llm-choice.md) | S (XL lead time) |
+| **Delete photos and records after `retention_months` (12).** Required, not built (Byron, 29 Dec 2026) | ID document photos are personal data, and GDPR says keep it no longer than needed. We tell candidates "up to 12 months", and today nothing deletes | [keep-me question](decisions/talent-pool-keep-me-question.md), [uploads](decisions/document-upload-storage.md), [turn traces](decisions/turn-traces-and-event-log.md) | M |
+| **A signed data agreement and EU processing for the model,** with its own retention terms, then the evals run again on that setup | Candidate messages go to the model, and only the client can settle these terms | [which LLM](decisions/llm-choice.md) | S (XL lead time) |
+| **A lawyer's check of the rejection wording,** in Spain and Mexico | It tells someone they didn't get a job, so it has to be fair, accurate and give them a person to contact | [human sign-off](decisions/human-sign-off-on-outcomes.md) | S (waiting on the lawyer) |
+
+**How the deletion should work:**
+- **Goes:** the candidate's record, transcript, traces and photos.
+- **Stays:** anonymised totals, like how many people qualified in a month.
+- **Dry run first:** it lists what it would delete, and someone checks the list. Deleting can't be undone.
+- **A log of every deletion:** when, how many and which rule. No personal details in it.
+- **The client's data protection lead confirms the 12 months.** It's our assumption today. They also set the period for people who say no to being kept or never answer, which isn't decided.
+
+### Moving off the demo setup
+**Order that matters:** Postgres, then photos to a bucket, then the worker. Both earlier steps block the worker ([scheduler](decisions/scheduler-in-app-due-items.md)). The deletion job doesn't wait for any of them: it can run on the app's own scheduler, and moves to the worker with the other jobs.
+
+| What | Why it matters | Decided in | Size |
+|---|---|---|---|
 | **Managed Postgres** in Frankfurt (Supabase by default, paid plan) | More than one server, no pause, and real backups | [database](decisions/database-sqlite-sqlmodel.md) | M |
 | **A CI job running the tests on Postgres** | Catches SQLite-only habits before the move, not after | [database](decisions/database-sqlite-sqlmodel.md), [coding rules](coding-rules.md) | S |
 | **Backups with a tested restore** (database and photos) | A volume or database lost with no restore loses every candidate | [hosting](decisions/hosting-railway-always-on.md), [free tiers](investigations/hosted-postgres-free-tiers.md) | S |

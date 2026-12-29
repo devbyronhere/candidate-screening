@@ -216,6 +216,7 @@
   - Asking everyone gives the biggest legal pool for a later "message everyone" campaign.
 - **Not:** asking up front (feels bundled, lower trust) or only "not now" (loses qualified people who later drop out).
 - **Code writes it, not the model (29 Dec, Byron to review):** I chose to add the agreed words in code because the model kept rewording them, and a yes to "shall we keep you in mind?" isn't consent to keep data for 12 months.
+- **Deleting on time is a launch requirement (Byron, 29 Dec 2026):** I chose to build it after the demo but before any real candidate because ID document photos are personal data and we promise "up to 12 months". The demo only holds made-up data.
 - **Would change if:** the client's DPO sets a different retention period (default 12 months) or wording.
 - **Detail:** [Ask everyone the keep-me question at the end](decisions/talent-pool-keep-me-question.md)
 
@@ -429,7 +430,7 @@
 - **Detail:** [In-app scheduler over a due-items table](decisions/scheduler-in-app-due-items.md)
 
 ### Store uploads on our own volume · Agreed
-- **I chose:** licence and permit photos as files on the volume, served only to logged-in recruiters, purged at retention end.
+- **I chose:** licence and permit photos as files on the volume, served only to logged-in recruiters. They're to be deleted after `retention_months`, which isn't built yet.
 - **Because:**
   - These are the most sensitive data we hold.
   - Type and size checked on the server (max 10 MB), EXIF stripped, random file names.
