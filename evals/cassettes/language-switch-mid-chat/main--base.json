@@ -36,11 +36,10 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
-            "notes": [
-              "Candidate expresses interest in becoming a delivery rider (repartidor)."
-            ],
+            "notes": [],
             "questions": [],
             "memory_ops": [],
             "evidence": []
@@ -51,11 +50,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2196,
+              "ms": 1688,
               "result": "ok",
               "input_tokens": 133,
-              "output_tokens": 327,
-              "cache_read_tokens": 5320,
+              "output_tokens": 306,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -64,7 +63,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Me alegra que quieras ser repartidor. Para empezar, ¿cuál es tu nombre y tus apellidos? Por ejemplo, María García López.",
+            "text": "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón. Te ayudo con la selección para repartidor. ¿Cuál es tu nombre y apellido?",
             "asks": [
               "full_name"
             ],
@@ -77,11 +76,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1350,
+              "ms": 1260,
               "result": "ok",
-              "input_tokens": 531,
-              "output_tokens": 113,
-              "cache_read_tokens": 2776,
+              "input_tokens": 510,
+              "output_tokens": 96,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -120,6 +119,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -139,11 +139,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2111,
+              "ms": 1898,
               "result": "ok",
-              "input_tokens": 292,
-              "output_tokens": 350,
-              "cache_read_tokens": 5320,
+              "input_tokens": 276,
+              "output_tokens": 356,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -152,7 +152,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Tomás. Para seguir, ¿tienes 18 años o más?",
+            "text": "Gracias, Tomás. ¿Tienes 18 años o más?",
             "asks": [
               "age_18_plus"
             ],
@@ -165,11 +165,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2308,
+              "ms": 1079,
               "result": "ok",
-              "input_tokens": 713,
-              "output_tokens": 325,
-              "cache_read_tokens": 2776,
+              "input_tokens": 675,
+              "output_tokens": 59,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -208,6 +208,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -227,11 +228,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2646,
+              "ms": 1587,
               "result": "ok",
-              "input_tokens": 395,
-              "output_tokens": 493,
-              "cache_read_tokens": 5320,
+              "input_tokens": 374,
+              "output_tokens": 335,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -240,7 +241,7 @@
       "reply": [
         {
           "value": {
-            "text": "Perfecto, gracias. ¿Eres ciudadano español, de la UE, del EEE o suizo, o tienes una tarjeta que te permita trabajar en España? Si tienes la tarjeta, dime de qué tipo.",
+            "text": "Gracias, Tomás. Para seguir, ¿eres ciudadano español, de la UE, del EEE o suizo, o tienes una tarjeta que te permite trabajar en España?",
             "asks": [
               "right_to_work"
             ],
@@ -253,11 +254,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2960,
+              "ms": 1402,
               "result": "ok",
-              "input_tokens": 741,
-              "output_tokens": 440,
-              "cache_read_tokens": 2776,
+              "input_tokens": 698,
+              "output_tokens": 97,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -296,6 +297,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -320,11 +322,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1813,
+              "ms": 2241,
               "result": "ok",
-              "input_tokens": 535,
-              "output_tokens": 366,
-              "cache_read_tokens": 5320,
+              "input_tokens": 499,
+              "output_tokens": 476,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -333,7 +335,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Tomás. Son puestos en España, así que nos viene bien saberlo. Ahora dime en qué código postal vives o en qué barrio, para buscar la tienda que te quede más cerca.",
+            "text": "Perfecto, Tomás. Los puestos son en España. ¿En qué código postal o barrio vives? Así buscamos las tiendas que te queden más cerca.",
             "asks": [
               "location"
             ],
@@ -346,11 +348,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1763,
+              "ms": 3315,
               "result": "ok",
-              "input_tokens": 858,
-              "output_tokens": 100,
-              "cache_read_tokens": 2776,
+              "input_tokens": 799,
+              "output_tokens": 524,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -389,6 +391,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -408,11 +411,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3193,
+              "ms": 2110,
               "result": "ok",
-              "input_tokens": 678,
-              "output_tokens": 447,
-              "cache_read_tokens": 5320,
+              "input_tokens": 628,
+              "output_tokens": 448,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -421,7 +424,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Tomás. Con tu código postal, estas tiendas te quedan cerca: {stores} ¿En cuáles quieres trabajar? Puedes elegir todas o solo algunas.",
+            "text": "Gracias, Tomás. Estas tiendas te quedan cerca:\n{stores}\n¿En cuáles quieres trabajar?",
             "asks": [
               "store_choice"
             ],
@@ -434,11 +437,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4815,
+              "ms": 4704,
               "result": "ok",
-              "input_tokens": 1692,
-              "output_tokens": 849,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1619,
+              "output_tokens": 742,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -477,6 +480,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -496,11 +500,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2489,
+              "ms": 1591,
               "result": "ok",
-              "input_tokens": 940,
-              "output_tokens": 447,
-              "cache_read_tokens": 5320,
+              "input_tokens": 868,
+              "output_tokens": 333,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -509,7 +513,7 @@
       "reply": [
         {
           "value": {
-            "text": "Perfecto, Tomás, lo tengo anotado. Ahora, ¿tienes algún vehículo propio?",
+            "text": "Gracias, Tomás. Ahora necesito saber si tienes un vehículo propio, como una moto, un ciclomotor o un coche.",
             "asks": [
               "own_vehicle"
             ],
@@ -522,11 +526,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3438,
+              "ms": 1211,
               "result": "ok",
-              "input_tokens": 1327,
-              "output_tokens": 545,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1231,
+              "output_tokens": 83,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -565,18 +569,19 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [
-              "Candidate asked to switch the conversation to English because their Spanish is not great."
+              "Candidate asked to switch the conversation to English and says their Spanish isn't great."
             ],
             "questions": [],
             "memory_ops": [
               {
                 "op": "add",
                 "id": null,
-                "words": "Sorry, can we switch to English? My Spanish isn't great.",
-                "interpretation": "Candidate prefers to continue the conversation in English.",
+                "words": "Can we switch to English? My Spanish isn't great.",
+                "interpretation": "Candidate would prefer to continue the conversation in English.",
                 "field": "language",
                 "time_frame": null,
                 "flag": null
@@ -590,12 +595,7 @@
               },
               {
                 "field": "vehicle_type",
-                "source_text": "I have a moped",
-                "confidence": "high"
-              },
-              {
-                "field": "language",
-                "source_text": "Sorry, can we switch to English? My Spanish isn't great.",
+                "source_text": "moped",
                 "confidence": "high"
               }
             ]
@@ -606,11 +606,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4471,
+              "ms": 4066,
               "result": "ok",
-              "input_tokens": 1071,
-              "output_tokens": 930,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1006,
+              "output_tokens": 895,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -619,7 +619,7 @@
       "reply": [
         {
           "value": {
-            "text": "Of course, we can continue in English. Thanks for telling me you have a moped. Which licence do you have? Options: AM (moped), A1 (125cc bike), A2 (mid-size bike), A (any motorbike), B (car), None. Pick the one you hold.",
+            "text": "Of course, let's continue in English, Tomás. Which licence do you have? AM covers mopeds, A1 125cc bikes, A2 mid-size bikes, A any motorbike, B cars. Choose the one that fits, or None.",
             "asks": [
               "licence_class"
             ],
@@ -634,37 +634,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1621,
+              "ms": 2291,
               "result": "ok",
-              "input_tokens": 1778,
-              "output_tokens": 122,
-              "cache_read_tokens": 2776,
-              "cache_write_tokens": 0
-            }
-          ]
-        },
-        {
-          "value": {
-            "text": "Of course, we can continue in English, Tomás. Which licence do you have?\n{options}",
-            "asks": [
-              "licence_class"
-            ],
-            "language": "en",
-            "acknowledges": [
-              "m1"
-            ]
-          },
-          "alert": false,
-          "attempts": [
-            {
-              "call": "reply",
-              "model": "claude-haiku-5-5",
-              "attempt": 1,
-              "ms": 4901,
-              "result": "ok",
-              "input_tokens": 1794,
-              "output_tokens": 815,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1692,
+              "output_tokens": 113,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -675,7 +649,7 @@
       "extract": [
         {
           "value": {
-            "language": null,
+            "language": "en",
             "full_name": null,
             "age_18_plus": null,
             "right_to_work": null,
@@ -703,6 +677,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -717,7 +692,7 @@
               {
                 "field": "licence_held",
                 "source_text": "AM",
-                "confidence": "medium"
+                "confidence": "high"
               }
             ]
           },
@@ -727,11 +702,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3331,
+              "ms": 1764,
               "result": "ok",
-              "input_tokens": 1290,
-              "output_tokens": 638,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1208,
+              "output_tokens": 359,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -740,12 +715,14 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Does your insurance cover you for doing deliveries?",
+            "text": "Thanks, Tomás. Have you been insured for doing deliveries? Your insurance needs to cover you while you ride for work.",
             "asks": [
               "insured_for_rider"
             ],
             "language": "en",
-            "acknowledges": []
+            "acknowledges": [
+              "m1"
+            ]
           },
           "alert": false,
           "attempts": [
@@ -753,11 +730,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2650,
+              "ms": 1236,
               "result": "ok",
-              "input_tokens": 1771,
-              "output_tokens": 392,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1678,
+              "output_tokens": 81,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -796,6 +773,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -815,11 +793,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2662,
+              "ms": 2614,
               "result": "ok",
-              "input_tokens": 1400,
-              "output_tokens": 341,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1332,
+              "output_tokens": 505,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -828,7 +806,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Good to know your insurance covers deliveries. What availability works for you?",
+            "text": "Great, thanks Tomás. What availability do you have for this job? Full time, Part time or Weekends.",
             "asks": [
               "availability"
             ],
@@ -841,11 +819,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3222,
+              "ms": 3989,
               "result": "ok",
-              "input_tokens": 1833,
-              "output_tokens": 451,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1755,
+              "output_tokens": 607,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -884,6 +862,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -903,11 +882,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3455,
+              "ms": 2607,
               "result": "ok",
-              "input_tokens": 1491,
-              "output_tokens": 505,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1424,
+              "output_tokens": 520,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -916,14 +895,12 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Part-time works. Which time of day suits you best? Choose one of these: {options}",
+            "text": "Thanks, Tomás. Which part of the day suits your part-time hours best? {options}",
             "asks": [
               "preferred_schedule"
             ],
             "language": "en",
-            "acknowledges": [
-              "m1"
-            ]
+            "acknowledges": []
           },
           "alert": false,
           "attempts": [
@@ -931,11 +908,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1444,
+              "ms": 4476,
               "result": "ok",
-              "input_tokens": 1955,
-              "output_tokens": 75,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1879,
+              "output_tokens": 610,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -974,6 +951,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -984,11 +962,6 @@
                 "field": "preferred_schedule",
                 "source_text": "Evenings",
                 "confidence": "high"
-              },
-              {
-                "field": "language",
-                "source_text": "Evenings",
-                "confidence": "medium"
               }
             ]
           },
@@ -998,11 +971,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3036,
+              "ms": 2506,
               "result": "ok",
-              "input_tokens": 1607,
-              "output_tokens": 564,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1533,
+              "output_tokens": 531,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1011,7 +984,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Which days can you work, and for each day, lunch, dinner or both? For example: Monday lunch, Wednesday dinner.",
+            "text": "Thanks, Tomás. Which days can you work, and for each day, lunch or dinner? For example, Monday dinner, Saturday lunch.",
             "asks": [
               "shift_grid"
             ],
@@ -1024,11 +997,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 4153,
+              "ms": 2990,
               "result": "ok",
-              "input_tokens": 1967,
-              "output_tokens": 606,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1884,
+              "output_tokens": 480,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -1083,6 +1056,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -1102,11 +1076,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3153,
+              "ms": 3148,
               "result": "ok",
-              "input_tokens": 1728,
-              "output_tokens": 659,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1651,
+              "output_tokens": 689,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1115,12 +1089,14 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. I have you down for {grid}. Is that right?",
+            "text": "Thanks, Tomás. Here is what I have: {grid}. Is that right?",
             "asks": [
               "shift_grid_confirm"
             ],
             "language": "en",
-            "acknowledges": []
+            "acknowledges": [
+              "m1"
+            ]
           },
           "alert": false,
           "attempts": [
@@ -1128,11 +1104,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2603,
+              "ms": 1838,
               "result": "ok",
-              "input_tokens": 2176,
-              "output_tokens": 379,
-              "cache_read_tokens": 2776,
+              "input_tokens": 2090,
+              "output_tokens": 68,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -1171,6 +1147,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -1190,11 +1167,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2695,
+              "ms": 3111,
               "result": "ok",
-              "input_tokens": 1898,
-              "output_tokens": 522,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1823,
+              "output_tokens": 708,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1203,7 +1180,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. I have your availability noted: Thursday to Sunday, dinner. When would you be able to start?",
+            "text": "Thanks, Tomás. When could you start working with us?",
             "asks": [
               "start_date"
             ],
@@ -1216,11 +1193,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3333,
+              "ms": 2642,
               "result": "ok",
-              "input_tokens": 2092,
-              "output_tokens": 427,
-              "cache_read_tokens": 2776,
+              "input_tokens": 2008,
+              "output_tokens": 355,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -1259,6 +1236,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -1278,11 +1256,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2490,
+              "ms": 3106,
               "result": "ok",
-              "input_tokens": 1979,
-              "output_tokens": 486,
-              "cache_read_tokens": 5320,
+              "input_tokens": 1882,
+              "output_tokens": 585,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1291,7 +1269,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Have you worked as a delivery rider before? If so, tell me for how long and with which apps.",
+            "text": "Thanks, Tomás. Have you done delivery work before? If so, tell me roughly how long and with which apps, for example, about 2 years with two apps.",
             "asks": [
               "experience"
             ],
@@ -1304,11 +1282,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3718,
+              "ms": 2922,
               "result": "ok",
-              "input_tokens": 2178,
-              "output_tokens": 385,
-              "cache_read_tokens": 2776,
+              "input_tokens": 2072,
+              "output_tokens": 481,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -1349,6 +1327,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -1373,11 +1352,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3279,
+              "ms": 2968,
               "result": "ok",
-              "input_tokens": 2086,
-              "output_tokens": 585,
-              "cache_read_tokens": 5320,
+              "input_tokens": 2000,
+              "output_tokens": 686,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1386,7 +1365,7 @@
       "reply": [
         {
           "value": {
-            "text": "Thanks, Tomás. Here is what I have noted:\n{readback}\nIs this right?",
+            "text": "Thanks, Tomás. Here is what I have:\n{readback}\nIs that right?",
             "asks": [
               "confirm"
             ],
@@ -1399,11 +1378,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3216,
+              "ms": 3444,
               "result": "ok",
-              "input_tokens": 2808,
-              "output_tokens": 508,
-              "cache_read_tokens": 2776,
+              "input_tokens": 2713,
+              "output_tokens": 475,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
@@ -1442,6 +1421,7 @@
             "plan_ready_by_text": null,
             "keep_me": null,
             "opt_out": null,
+            "booking": null,
             "preferred_name": null,
             "contact_time": null,
             "notes": [],
@@ -1461,11 +1441,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2608,
+              "ms": 3239,
               "result": "ok",
-              "input_tokens": 2360,
-              "output_tokens": 509,
-              "cache_read_tokens": 5320,
+              "input_tokens": 2272,
+              "output_tokens": 627,
+              "cache_read_tokens": 11177,
               "cache_write_tokens": 0
             }
           ]
@@ -1474,12 +1454,12 @@
       "reply": [
         {
           "value": {
-            "text": "You meet the requirements for this role, so the next step is your documents. A recruiter will send you a secure link to upload them.",
-            "asks": [
-              "upload"
-            ],
+            "text": "Thanks, Tomás. Your application is complete and you meet the requirements. Next, you'll need to upload your documents through a secure link. A recruiter will send it to you soon.",
+            "asks": [],
             "language": "en",
-            "acknowledges": []
+            "acknowledges": [
+              "m1"
+            ]
           },
           "alert": false,
           "attempts": [
@@ -1487,11 +1467,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 5118,
+              "ms": 1976,
               "result": "ok",
-              "input_tokens": 2514,
-              "output_tokens": 878,
-              "cache_read_tokens": 2776,
+              "input_tokens": 2417,
+              "output_tokens": 88,
+              "cache_read_tokens": 3103,
               "cache_write_tokens": 0
             }
           ]
