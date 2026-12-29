@@ -12,6 +12,8 @@
 
 **Results vary.** The model words things differently each time, and each run was played once. Three of the 4 failures passed in the round before, and two that failed then passed now. The fourth, `under-18` in English, failed the same way both times.
 
+**Added after that round (29 Dec):** `upload-completes-then-booking` was played live in its 4 wordings, from the first "hola" to the keep-me question, and is recorded. 3 passed as played. The English one failed on our own language check, which matched messages to the wrong turn. With that fixed, its recording passes, so 125 recordings replay now. These 4 aren't in the numbers here.
+
 ## How we got here
 | Round | Passed |
 |---|---|
@@ -63,7 +65,7 @@ We made the checks stricter along the way, so the rounds aren't a like for like 
 A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or typos and slang. What each one proves is in the [scenario README](../evals/scenarios/README.md#gate-coverage).
 
 ## What can't run yet
-33 of the 158 written runs, all waiting on something that isn't built.
+29 of the 158 written runs, all waiting on something that isn't built.
 
 | Scenario | Runs | Waiting for |
 |---|---|---|
@@ -71,13 +73,12 @@ A run is one scenario in one wording: Spain Spanish, Mexico Spanish, English, or
 | no-licence-no-plan, recruiter confirms | 8 | Sign-off in the portal |
 | start-date-too-far | 8 | Moving a "not now" to qualified when the date comes round |
 | store-supplies-vehicle | 4 | The runner can't set which stores supply a vehicle |
-| upload-completes-then-booking | 4 | Upload page and booking |
 | recruiter-tool-list-filter-open | 1 | The runner can't drive the portal. [test_web](../tests/test_web.py) covers it instead |
 
 ## What isn't checked
 - **Tone.** No automatic check, on any run. A person has to read the [samples](../samples/README.md).
 - **Judged questions,** like "is this reply clear?". They're written in the scenarios, but there's no judge.
-- **The recruiter summary.** Unit tests cover it, the evals don't.
+- **The recruiter summary.** Unit tests cover it. The evals only check its call time and hours lines.
 - **Real people.** We wrote both the candidate's lines and the expected answers.
 
 **What reading the chats showed, that the checks missed:**

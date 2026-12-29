@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-27
 basis: Judgment + Evidence
 backed_by: [../investigations/channels-whatsapp-vs-sms.md, ../investigations/right-to-work-and-age.md]
-settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, call_slots, call_reminder_enabled]
+settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, call_slots, call_slots_offered, call_slots_offered_per_day, call_slots_days_ahead, call_min_notice_minutes, call_reminder_enabled, call_reminder_minutes_before, optional_questions, shift_length_hours]
 ---
 # Journey order, call booking and re-prompts
 
@@ -35,6 +35,17 @@ settings: [in_window_nudges, outside_window_nudges, reprompt_enabled_by_stage, c
 - One reminder before the call (`call_reminder_enabled`), a paid utility template if outside the window.
 - This covers the brief's "interview scheduling" bonus.
 - **v2:** "a recruiter is free now, call?" is the live queue on the [roadmap](../roadmap.md#2-next-features).
+
+**Built (29 Dec).** Defaults taken, Byron to review:
+- **Ten times, five a day over two days,** spread over the day, so one busy day rules nobody out. Monday to Friday, at least an hour from now, up to 14 days ahead.
+- **One call per time and country,** not per team: there are no teams in the data. With 13 recruiters that may be too few slots.
+- **Code reads the answer, never the model:** a tap, a number, or "jueves a las 10". It never guesses. If two times fit, or the message has a "no" in it, the list goes again.
+- **After two answers it can't match,** a recruiter arranges the call and the candidate is flagged.
+- **If someone else just took the time,** they hear so and get a fresh list. That doesn't count as a failed try. The database's unique constraint decides, so it holds in a race.
+- **The reminder goes an hour before** (`call_reminder_minutes_before`). None goes after STOP, though the call stays booked.
+- **The optional questions** are whether the vehicle is in their name and the hours they'd like (`optional_questions`). Each is asked once.
+- **The hours line** in the summary sets what they want against what their shifts come to. It names no contract size, because the rule for picking one isn't written down.
+- **Not built:** changing or cancelling a call in the chat, and recruiters' own calendars.
 
 ## Re-prompts
 **Default pattern:**

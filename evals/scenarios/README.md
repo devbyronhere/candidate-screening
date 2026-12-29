@@ -111,9 +111,10 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 **TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
 
 - **`judge` and tone:** there's no LLM judge yet, so tone needs a human read.
-- **Features that aren't built:** the tags `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix`, `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `recruiter`, `scheduled` and `booking_list`.
-- **`summary`:** the recruiter summary is tested on its own, not from here.
-- **Whole runs that can't be driven** (`event` and `select` turns, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
+- **Tags and keys with no check:** the tags `rejection_notice`, `human_contact` and `location_request_button`, and the keys `next`, `uploads_required`, `scheduled`, and `recruiter` apart from `in_queue` and `queue_shows_booking`.
+- **`upload_link`:** only runs with an `upload_completed` event have a public address, so in the others a recruiter sends the link and the tag isn't checked. In the runs that have one, the event opens the link from the agent's own message, so a missing link stops the run.
+- **`summary`:** only `includes` is checked. The rest of the recruiter summary is tested on its own.
+- **Whole runs that can't be driven** (events other than `upload_completed`, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
 
 ### End-of-chat checks
 

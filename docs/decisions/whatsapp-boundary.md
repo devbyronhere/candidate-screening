@@ -44,7 +44,7 @@ Rules:
 | What stays | Phone numbers, postcodes, dates and years, each tested. After a document word, a phone-shaped number stays only if punctuation splits them ("tengo INE, 5512345678") or the document can't have one that long ("DNI 612345678") |
 | How people really type it (added 29 Dec) | Also caught: "dni12345678Z", "12345678 - Z", "DNI (12345678)", "\*DNI\* 12345678", "D.N.I. 12345678", "pasaporte PAA 123456", "RFC GARC-850101-AB1", "NSS 28/12345678/40", and "licencia 12345678" with no "número" |
 | Where | `record_inbound`, the one way into the message table, so the webhook, the catch-up job and stalled-turn retries all get the clean text. `run_turn` cleans the message, history and memory again before any model call |
-| The reply | A pre-written line, then the next question. It gives the upload link when there is one. **There's no upload page yet**, so today it says a secure link comes later |
+| The reply | A pre-written line, then the next question. It gives the upload link to people who are qualified. Before that it says a secure link comes later, since we don't yet know if we need their documents (default taken 29 Dec, Byron to review) |
 | A failed try? | The first message with only an ID number in it isn't one. After that it counts, so the chat can't go round in circles |
 
 **Why redact, not drop the whole message (Judgment):** "Sí, soy española, mi DNI es..." answers the question too. Dropping it would make them say it all again.

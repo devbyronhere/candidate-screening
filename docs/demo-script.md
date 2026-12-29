@@ -59,7 +59,7 @@
 > She gives a postcode, and it finds the stores she can reach.
 > Here it checks the licence against the vehicle. AM covers a moped, so she's fine. The rules are different in Mexico, and they're plain code, not the AI's opinion.
 > 'Next Monday' becomes a real date, and it checks that with her.
-> It reads everything back once, and she's qualified. Next would be a secure page for her licence photo. That page is designed, not built yet, so today a recruiter follows up."
+> It reads everything back once, and she's qualified. She gets a secure link, uploads her licence photo on her phone, and WhatsApp offers her times for a call with a recruiter. One tap books it."
 
 ## 3. Everything in one message, then English (2:00 to 2:45)
 **On screen:** WhatsApp, a new candidate. Based on [several-fields-one-message](../evals/scenarios/several-fields-one-message.yaml) and [language-switch-mid-chat](../evals/scenarios/language-switch-mid-chat.yaml).
@@ -143,5 +143,5 @@ Read the real numbers off the scorecard on the day. Don't say one that isn't on 
 **On screen:** the "Top 5 improvements" list in the [README](../README.md#top-5-improvements).
 
 **Say:**
-> "Next I'd build the recruiter sign-off, then the upload page and call booking. Before real candidates, automatic data deletion and a proper WhatsApp number.
+> "Next I'd build the recruiter sign-off, then connect real recruiter calendars. Before real candidates, automatic data deletion and a proper WhatsApp number.
 > The core is small on purpose, and the rest plugs into it. Thanks for watching."

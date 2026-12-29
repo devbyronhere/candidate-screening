@@ -5,7 +5,7 @@
 **How strong is the proof?**
 - **Unit tests** run on every push with a fake model. They prove our rules, not Claude's reading.
 - **Scenarios** run whole chats. In the final live round, 121 of 125 runs passed. Every scenario linked below as proof passed in all its wordings, except several fields in one message and ambiguous bike (3 of 4 each). Details on the [eval scorecard](eval-scorecard.md).
-- **All 121 replay** on every push, from recorded Claude answers.
+- **All 121 replay** on every push, from recorded Claude answers, and so do 4 upload and booking runs recorded later.
 
 ## Phase 1: process design
 All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Designed only status per stage.
@@ -44,7 +44,7 @@ All in [Process design at a glance](design.md#process-design-at-a-glance), with 
 | Tests and evals | [tests/](../tests/), [evals/](../src/screening/evals/) | [CI](../.github/workflows/ci.yml), [scorecard](eval-scorecard.md) | Built. No simulated candidates or tone judge |
 | ATS integration design | [ATS integration](decisions/ats-integration.md) | A design, nothing to test | Done, design only as the brief asks |
 | Deployment design | [Hosting](decisions/hosting-railway-always-on.md), [path to a pilot](technical-design.md#pilot-upgrade-path), [Dockerfile](../Dockerfile) | Not proved: not deployed yet | Designed, deploy files ready |
-| Interview scheduling | [Journey and booking](decisions/journey-order-booking-and-reprompts.md) | | Designed only |
+| Interview scheduling | [Journey and booking](decisions/journey-order-booking-and-reprompts.md), [booking.py](../src/screening/agent/booking.py) | [test_booking](../tests/test_booking.py), [scenario](../evals/scenarios/upload-completes-then-booking.yaml) | Built: a fixed list of call times, one reminder. No calendar sync |
 | Sentiment analysis | | | Not built, on the [roadmap](roadmap.md) |
 | Analytics | Data only: every turn is saved in `turn_trace` | [test_store](../tests/test_store.py) checks the traces | Report not built |
 | Voice agent, RAG | | | Parked, reasons on the [roadmap](roadmap.md#3-later-optional) |

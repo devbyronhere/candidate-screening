@@ -15,8 +15,8 @@
 | 4 Work fit | Availability, schedule, days and shifts, start date, experience | Start is over 30 days away: not now | Built. Matching days to each store's real shifts is designed only |
 | 5 Confirm | Reads the answers back once | They correct it, and it reads back again | Built |
 | 6 Outcome | Qualified, not now or not eligible | See the paths below | Built |
-| 7 Upload, verified, booking | Licence photo on a secure page, then pick a call time | Reminders after 24 and 72 hours | Designed only |
-| 8 Keep my details? | A separate yes or no, silence means no | Never chased | Built for not now and not eligible. Qualified people get it after booking, so not yet |
+| 7 Upload, verified, booking | Licence photo on a secure page, then pick a call time | Reminders after 24 and 72 hours | Built. Needs a public address for the link |
+| 8 Keep my details? | A separate yes or no, silence means no | Never chased | Built. Qualified people get it after booking, opened with "Separately" |
 
 - **The order is a guide.** Give three answers in one message and it skips ahead to what's missing.
 - **Fail early, kindly.** A failed must-have gets one "do you plan to fix it?" question straight away.
@@ -47,7 +47,7 @@ Claude reads the message into JSON. Code decides whether each value is accepted.
 ### Qualified and disqualified paths
 | Outcome | When | What the candidate hears | What happens next |
 |---|---|---|---|
-| **Qualified** | Every must-have passes | "You meet the requirements", and that a secure upload link is coming | Designed: upload, verified, booked call. Today a recruiter follows up |
+| **Qualified** | Every must-have passes | "You meet the requirements", with a secure upload link | Upload, verified, booked call. With no public address set, a recruiter follows up |
 | **Not now** | Fails one but could fix it | What's missing and when to try again | Kept for later if they say yes |
 | **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application". Never a rejection from the AI | Saved as a draft. The recruiter's confirm button is designed only |
 
@@ -86,7 +86,7 @@ Each choice links to its decision record in [decisions/](decisions/README.md). T
  8 Keep me?   separate yes or no question about the talent pool, everyone
 ```
 
-**Designed, not built:** the upload page and link, work permit proof, "verified", call booking, the optional questions (including "in your name?"), the shift overlap check, and a recruiter confirming a rejection. All are on the [roadmap](roadmap.md).
+**Designed, not built:** the shift overlap check, and a recruiter confirming a rejection. Both are on the [roadmap](roadmap.md).
 
 Required first, then the call, then optional, then consent ([journey order](decisions/journey-order-booking-and-reprompts.md)). Steps 1 to 6 are the required tier.
 
@@ -116,7 +116,8 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 | Own vehicle, then vehicle type | car, moped or motorbike. Bicycle and e-bike only when `bicycles_allowed` is on | "bike": ask which (motorbike or bicycle). No own vehicle is fine if a store in reach supplies one ([vehicle supply](decisions/vehicle-supply-per-store.md)) | Yes, per store (bicycles off by setting) |
 | Driver's licence | Yes or no, plus class | Must match the vehicle per country ([licence gate](decisions/licence-gate-by-vehicle.md)) | Yes |
 | Years held | Number | Only asked for Spain B on a motorbike, 3+ needed | Yes, in that case |
-| Vehicle in your name (not built) | Yes or no | Recorded for the recruiter | No |
+| Vehicle in your name (optional, after booking) | Yes or no | Recorded for the recruiter | No |
+| Hours a week (optional, after booking) | A number or a range | Shown next to the hours their shifts come to | No |
 | Insured for you | Yes or no | "No" or "not sure": one explicit re-ask (`insurance_reask_enabled`). Skipped for vehicle supplied stores | Yes, own vehicle stores only |
 | Availability | full-time, part-time, weekends | Free text gets mapped to one. If it fits two ("part time, only weekends"), a short choice question asks which, never a guess. The read-back at the end is the confirmation, there's no separate one ([details](decisions/screening-questions.md)) | No |
 | Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and shifts, read back to confirm. Checking them against each store's real shifts is designed, not built: there's no store shift data yet | Not today. Designed as yes, if no overlap |
@@ -140,7 +141,7 @@ The extractor returns one JSON object every turn, with each field's value, a con
 
 ## 5. Outcomes
 
-Built: the three outcomes, their messages, drafts, and the keep-me question after not now and not eligible. Designed only: verified, ranking, booking, the review batches, the final notice and re-contact.
+Built: the three outcomes, their messages, drafts, verified, booking and the keep-me question. Designed only: ranking, the review batches, the final notice and re-contact.
 
 | | Qualified, then verified | Not now | Not eligible |
 |---|---|---|---|

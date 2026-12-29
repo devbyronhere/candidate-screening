@@ -40,9 +40,12 @@ Every setting named so far:
 | `in_window_nudges` | After 60 min of silence; 2 h before the window closes | Judgment | List of free nudges inside the 24 h window, each "after X of silence" or "X before close" ([journey](journey-order-booking-and-reprompts.md)) |
 | `outside_window_nudges` | One utility template after the window closes | Judgment | List of paid template nudges after the window, each "X after close" |
 | `reprompt_enabled_by_stage` | Required, uploads, booking: on. Optional: inside window only. Consent: off | Judgment | Which stages get chased |
-| `call_slots` | 30 min, 10:00 to 18:00, per team | Assumption | Recruiter call slots offered for booking |
-| `call_reminder_enabled` | On | Judgment | One reminder before the booked call |
-| `shift_length_hours` | 3.5 | Assumption | Used to check preferred hours against the availability grid |
+| `call_slots` | 30 min, 10:00 to 18:00, Monday to Friday, per country | Assumption | Recruiter call slots offered for booking |
+| `call_slots_offered`, `call_slots_offered_per_day` | 10, 5 | Evidence + Judgment | Times in one list (WhatsApp allows 10 rows), and how many from one day ([journey](journey-order-booking-and-reprompts.md)) |
+| `call_slots_days_ahead`, `call_min_notice_minutes` | 14, 60 | Judgment | How far ahead a call can be, and how soon |
+| `call_reminder_enabled`, `call_reminder_minutes_before` | On, 60 | Judgment | One reminder before the booked call |
+| `optional_questions` | Vehicle in own name, hours a week | Judgment | Asked once each after booking |
+| `shift_length_hours` | 3.5 | Assumption | Turns the shifts they picked into hours a week for the summary |
 | `contract_sizes_by_country` | Spain 12, 16, 20, 30 h; Mexico 24, 32, 40 h | Evidence | Contract sizes the hours answer is matched to ([comparable chains](../investigations/comparable-chains-rider-ops.md)) |
 | `ai_document_checks_enabled` | Off | Judgment | AI pre-checks on uploads (after the gate) |
 | `llm_model` | Claude Haiku 5.5 | Evidence + Judgment | Main model |
@@ -112,7 +115,7 @@ Every setting named so far:
 | `interactive_messages_enabled` | On | Assumption | Buttons and lists; off switches to numbered text. Flip if the day-one sandbox test fails ([buttons and lists](interactive-messages-with-text-fallback.md)) |
 | `scheduler_tick_seconds` | 60 | Judgment | How often the scheduler sends due nudges and reminders ([scheduler](scheduler-in-app-due-items.md)) |
 | `upload_max_mb` | 10 | Judgment | Largest upload accepted per file ([upload storage](document-upload-storage.md)) |
-| `upload_allowed_types` | JPEG, PNG, HEIC, PDF | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
+| `upload_allowed_types` | JPEG, PNG (HEIC and PDF later) | Judgment | File types the upload page accepts, checked on the server ([upload storage](document-upload-storage.md)) |
 | `upload_link_valid_days` | 7 | Assumption | Upload link expiry; covers the 24 h and 72 h reminders ([upload storage](document-upload-storage.md)) |
 | `upload_link_single_use` | On | Judgment | Link closes once every required slot is in; reopens with saved progress until then ([upload storage](document-upload-storage.md)) |
 | `session_cookie_days` | 7 | Judgment | How long a recruiter stays logged in: the cookie's max-age, and since 28 Dec also the server-side session's lifetime from login. Revoking sessions added no new setting (agreed, [portal login](portal-login-password-session.md)) |

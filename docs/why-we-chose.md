@@ -113,6 +113,7 @@
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
 - **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
+- **How booking reads an answer (built 29 Dec, Byron reviewing):** I chose code, never the model, to read the time and a database constraint to decide who gets it, because a call booked at the wrong time, or twice, costs a recruiter and a candidate their afternoon.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
 - **Detail:** [Journey order, call booking and re-prompts](decisions/journey-order-booking-and-reprompts.md)
 
@@ -435,6 +436,7 @@
   - Type and size checked on the server (max 10 MB), EXIF stripped, random file names.
   - The link lasts 7 days, which covers the 24 h and 72 h reminders.
 - **Not:** Supabase Storage now. On the free plan the project can pause, with no backups, and we're not using Supabase for the hand-in database.
+- **Every photo is redrawn (built 29 Dec, Byron reviewing):** I chose to open each photo and save a fresh JPEG, because that drops the location data and anything hidden in the file, and proves it's a real picture. The cost is no HEIC or PDF yet.
 - **Would change if:** the pilot. Then a private EU bucket with signed links: Supabase Storage if Supabase is the pilot database (one vendor), otherwise S3 or R2.
 - **Blocks the pilot worker:** a Railway volume attaches to one service only, so a worker (a second service) can't reach the photos, and the retention purge would break. So the photos move to the bucket before any worker is added. All file access goes through one storage module, so the move is one module swap.
 - **Detail:** [Store document uploads on our own volume](decisions/document-upload-storage.md)

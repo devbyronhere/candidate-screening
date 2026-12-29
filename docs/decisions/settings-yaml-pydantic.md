@@ -10,6 +10,8 @@ settings: none
 
 Status: agreed by Byron on 28 Dec 2026. Option A without the database overrides: no live tuning.
 
+**One exception (29 Dec, default taken, Byron to review):** the environment variable `PUBLIC_BASE_URL` wins over the `public_base_url` setting. It's the address of one deployment, so it differs between a laptop, a tunnel and Railway, and a tunnel's changes every time.
+
 ## At a glance
 - **Decision:** defaults and their one-line reasons live in YAML files in `config/`. They load into typed Pydantic models at start-up. **There are no database overrides and no live tuning.** To change a setting, edit the YAML and push; Railway redeploys in a few minutes.
 - **Why:** the repo is always the truth. What git says is what the app runs, so there is no drift between the two.

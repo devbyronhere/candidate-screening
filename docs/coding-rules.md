@@ -1,6 +1,6 @@
 # Coding rules
 
-**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check, or wait for the upload page. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
+**Status: in progress.** The core build enforces the rules marked **checked** below; the rest still need a check. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
 
 ## Checked today
 | Rule | Check |

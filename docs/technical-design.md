@@ -2,7 +2,7 @@
 
 **TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite lives on a Railway volume. Templates the sandbox can't send go through a simulated sender behind the same interface.
 
-**Built, except** the upload page and photo storage, call booking, recruiter nudges, the rejection confirm, Twilio's status callback and list messages. Those are marked "designed only" below and sit on the [roadmap](roadmap.md). The Railway deploy is prepared, not run.
+**Built, except** recruiter nudges, the rejection confirm and Twilio's status callback. Those are marked "designed only" below and sit on the [roadmap](roadmap.md). The Railway deploy is prepared, not run.
 
 Status: agreed, with later changes noted in each decision. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
 
@@ -22,12 +22,12 @@ flowchart LR
     ST[TwilioSender<br>in-window messages]
     SS[SimulatedTemplateSender<br>logs template, category, cost]
     K[Scheduler<br>one-minute tick, test clock]
-    U[Upload page<br>designed only]
+    U[Upload page<br>secret link, no login]
     P[Recruiter portal<br>Jinja + HTMX, login]
     CFG[Settings<br>config/*.yaml + Pydantic]
     subgraph Vol[Railway volume]
       DB[(SQLite, WAL)]
-      F[Uploaded photos<br>designed only]
+      F[Uploaded photos]
     end
   end
 
@@ -79,14 +79,14 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 
 ## Other flows
 
-**Upload, verified, booking (designed only)**
-- Qualified ─► WhatsApp sends a single-use signed upload link.
-- Upload page: one slot per document, native camera input, type and size checked, EXIF stripped, saved on the volume outside the static folder.
-- All required documents in ─► status verified ─► agent sends "now let's book your call" with a list of the next free slots from `call_slots`.
-- Candidate taps a slot ─► `booking` row, call reminder due item, booking shown in the portal.
+**Upload, verified, booking (built)**
+- Qualified ─► WhatsApp sends a secret upload link, when `PUBLIC_BASE_URL` is set. It closes once every document is in.
+- Upload page: one slot per document, native camera input, size checked, then every photo is redrawn as a new JPEG, which drops EXIF and anything hidden in the file. Saved on the volume outside the static folder.
+- All required documents in ─► an `uploads_done` due item in the same transaction ─► status verified ─► agent sends "now let's book your call" with the next free times from `call_slots`. A restart in between loses nothing.
+- Candidate taps a time or types its number ─► `booking` row, call reminder due item, booking shown in the portal. A unique constraint on country and time decides who gets it.
 
 **Candidate nudges (built)**
-- Every turn rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template). Upload reminders come with the upload page.
+- Every turn rewrites the candidate's due items (silence nudge, window-closing nudge, after-window template). Uploads, booking and the optional questions are chased the same way, each switched per stage in `reprompt_enabled_by_stage`.
 - The scheduler ticks every minute, sends what is due through the sender interface and marks it done. A restart loses nothing.
 - In-window nudges go through `TwilioSender`. After-window templates go through `SimulatedTemplateSender` and show as "simulated" in the portal.
 - A test clock lets evals and the demo jump "25 hours later" in seconds.
@@ -117,7 +117,7 @@ The tables that exist, in [`models.py`](../src/screening/models.py):
 | `job_checkpoint`, `test_clock` | Last catch-up run, and the demo clock's offset |
 
 - Stores and recruiters live in `config/`, not in tables.
-- Designed only: `booking`, `document` and `upload_token`, which come with those features.
+- `upload_link`: a random nonce and the hash of the token, never the link itself. `document`: which document, and the photo's random stored name. `booking`: one call per candidate, unique per country and time.
 - SQLModel tables, so the same models move to Postgres for the pilot ([database](decisions/database-sqlite-sqlmodel.md)). Basis: Judgment.
 
 ## Project layout
