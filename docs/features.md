@@ -5,7 +5,7 @@
 - **The chat:** an AI agent screens them in Spanish or English, checks the rules for their country, and books a call for the ones who qualify.
 - **For recruiters:** a portal with everyone in one list. A person signs off every "not eligible".
 - **Who decides:** code. Claude only reads messages and words replies.
-- **For the demo,** a [web chat](#13-web-chat-and-whatsapp) stands in for WhatsApp.
+- **For the demo,** a [web chat](#14-web-chat-and-whatsapp) stands in for WhatsApp.
 
 ```
 Candidate says hello ─► screening chat ─► outcome ─┬─► qualified ─► licence photo ─► call booked
@@ -15,11 +15,11 @@ Candidate says hello ─► screening chat ─► outcome ─┬─► qualified
 
 | The conversation | After the chat | Under the hood |
 |---|---|---|
-| [1. Screening chat](#1-the-screening-chat) | [6. Recruiter sign-off](#6-recruiter-sign-off) | [12. Reply checks, and Claude being down](#12-reply-checks-and-claude-being-down) |
-| [2. Several answers at once, and corrections](#2-several-answers-at-once-and-corrections) | [7. Upload page](#7-upload-page) | [13. Web chat and WhatsApp](#13-web-chat-and-whatsapp) |
-| [3. Spanish and English](#3-spanish-and-english) | [8. Call booking](#8-call-booking) | [14. Settings](#14-settings) |
-| [4. Rules by country and vehicle](#4-rules-by-country-and-vehicle) | [9. Nudges, and picking up again](#9-nudges-and-picking-up-again) | [15. Evals and review lenses](#15-evals-and-review-lenses) |
-| [5. Three outcomes](#5-three-outcomes) | [10. STOP and privacy](#10-stop-and-privacy) | |
+| [1. Screening chat](#1-the-screening-chat) | [6. Recruiter sign-off](#6-recruiter-sign-off) | [12. Reply checks](#12-reply-checks) |
+| [2. Several answers at once, and corrections](#2-several-answers-at-once-and-corrections) | [7. Upload page](#7-upload-page) | [13. When Claude is down](#13-when-claude-is-down) |
+| [3. Spanish and English](#3-spanish-and-english) | [8. Call booking](#8-call-booking) | [14. Web chat and WhatsApp](#14-web-chat-and-whatsapp) |
+| [4. Rules by country and vehicle](#4-rules-by-country-and-vehicle) | [9. Nudges, and picking up again](#9-nudges-and-picking-up-again) | [15. Settings](#15-settings) |
+| [5. Three outcomes](#5-three-outcomes) | [10. STOP and privacy](#10-stop-and-privacy) | [16. Evals and review lenses](#16-evals-and-review-lenses) |
 | | [11. Recruiter portal](#11-recruiter-portal) | |
 
 **Looking for what I left out?** Jump to [Not in the demo, and why](#not-in-the-demo-and-why).
@@ -107,28 +107,35 @@ Candidate says hello ─► screening chat ─► outcome ─┬─► qualified
 
 # Under the hood
 
-## 12. Reply checks, and Claude being down
-**What it does:** stops a wrong reply before it's sent, and keeps the chat going when Claude fails.
-- **How it works:** code checks each reply for things like invented pay, dates or links, a rejection nobody signed off, and the wrong language. A blocked reply is worded again once, then swapped for a pre-written one. If Haiku fails, it tries once more when that could help, then Sonnet. If nobody can read the message, the candidate hears "give me a moment" and it's tried again later.
-- **Why this way:** a prompt asks nicely, [code makes sure](decisions/reply-checks-and-allowed-facts.md). And [nobody should be met with silence](decisions/model-timeouts-and-fallback.md).
-- **See it:** [the failure tests](../evals/scenarios/model-failure-and-fallback.yaml), [`agent/checks.py`](../src/screening/agent/checks.py), [`llm/gateway.py`](../src/screening/llm/gateway.py)
-- **Not in it yet:** an alert when several chats fail at once, and a check on tone.
+## 12. Reply checks
+**What it does:** stops a wrong reply before it's sent.
+- **How it works:** code checks each reply for things like invented pay, dates or links, a rejection nobody signed off, and the wrong language. A blocked reply is worded again once, then swapped for a pre-written one.
+- **Why this way:** a prompt asks nicely, [code makes sure](decisions/reply-checks-and-allowed-facts.md).
+- **See it:** [`agent/checks.py`](../src/screening/agent/checks.py)
+- **Not in it yet:** a check on tone.
 
-## 13. Web chat and WhatsApp
+## 13. When Claude is down
+**What it does:** keeps the chat going when Claude fails, and loses no messages.
+- **How it works:** every message is saved before Claude sees it. If Haiku fails, it tries once more when that could help, then Sonnet. If neither can word a reply, a pre-written one goes out. If neither can read the message, the candidate hears "give me a moment", and it's tried again after 1, 5 and 15 minutes. After that, a recruiter is flagged.
+- **Why this way:** [nobody should be met with silence](decisions/model-timeouts-and-fallback.md).
+- **See it:** [the failure tests](../evals/scenarios/model-failure-and-fallback.yaml), [`llm/gateway.py`](../src/screening/llm/gateway.py), [`config/stalls.yaml`](../config/stalls.yaml)
+- **Not in it yet:** an alert when several chats fail at once.
+
+## 14. Web chat and WhatsApp
 **What it does:** lets you play the candidate in a browser. It stands in for WhatsApp, which is the channel this is built for.
 - **How it works:** pick Spain or Mexico and start. Each start is a new candidate. A web message goes through the same agent, checks, nudges and summary as a WhatsApp one. Only the way in and out differs.
 - **Why this way:** on our own number, messages arrived and the app answered, but [WhatsApp blocked the replies](decisions/web-chat-for-the-demo.md) and gave no reason. Our best guess is that the business is made up.
 - **See it:** **Demo chat** in the portal menu. [`web/chat.py`](../src/screening/web/chat.py) for the page, [`web/webhook.py`](../src/screening/web/webhook.py) and [`twilio_api.py`](../src/screening/twilio_api.py) for WhatsApp.
 - **Not in it yet:** WhatsApp switched on. It needs [a real, verified business](decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs).
 
-## 14. Settings
+## 15. Settings
 **What it does:** the client can change how it behaves without touching the code: distances, nudge times, call hours, licence rules and more.
 - **How it works:** each setting sits in [config/](../config/) with its value, a one-line reason and a link to its decision. A bad value stops the app at start-up.
 - **Why this way:** many defaults are guesses until there's real data, so [guesses are settings](decisions/settings-in-config-admin-panel-after-gate.md). Changes go through Git, so there's always a history.
 - **See it:** [`config/nudges.yaml`](../config/nudges.yaml), [every setting in one table](decisions/settings-in-config-admin-panel-after-gate.md#decision), [`settings.py`](../src/screening/settings.py)
 - **Not in it yet:** a page in the portal that shows them.
 
-## 15. Evals and review lenses
+## 16. Evals and review lenses
 **What it does:** proves the agent works on messy, realistic chats, and catches it when a change breaks something.
 - **How it works:** scripted candidates run through the real agent, each in several wordings. Code compares the result with answers we wrote. In the last live run, 143 of 144 passed. Recorded runs replay for free, with no key.
 - **Review lenses:** seven focused AI reviewers, one per concern, run by hand on a pull request. They [write up what they find](../.claude/review/README.md) and post nothing without a yes.
