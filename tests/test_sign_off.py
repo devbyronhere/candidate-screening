@@ -1255,7 +1255,7 @@ def test_a_confirm_that_never_saw_the_page_is_refused(desk, missing):
         ("es", "MX", "motorbike", "una licencia para moto (A1 o A2)"),
         ("es", "MX", "moped", "una licencia para motoneta (A1 o A2)"),
         ("en", "ES", "motorbike", "a motorbike licence (A1, A2, A or B held for 3 years)"),
-        ("en", "MX", "car", "a car licence (A)"),
+        ("en", "MX", "car", "a car licence (A or A2)"),
     ],
 )
 def test_a_licence_notice_names_the_classes_for_their_vehicle_and_country(

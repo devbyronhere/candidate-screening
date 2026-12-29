@@ -87,14 +87,24 @@ async def test_a_typed_id_number_never_reaches_the_model(settings):
     assert "00000000" not in str(result.allowed_facts)
 
 
-async def test_a_typed_id_number_gets_the_secure_link_and_the_next_question(settings):
+async def test_a_typed_id_number_gets_the_warning_and_the_next_question(settings):
     result, _ = await _id_turn(settings)
     assert result.state.fields.right_to_work == "yes"  # the answer around it still counts
     assert result.step is not None
     assert result.step.id == "location"
     assert result.text.startswith("Por tu seguridad")
-    assert LINK in result.text
     assert result.text.endswith("[location]")
+    # They haven't qualified, so we have no reason to take their documents yet.
+    assert LINK not in result.text
+    assert "enlace seguro" in result.text
+
+
+async def test_a_typed_id_number_after_qualifying_gets_the_secure_link(settings):
+    state = _state(last_step="upload", status=Status.QUALIFIED)
+    state.progress.outcome_told = True
+    result = await _turn(state, "00000000T", FakeGateway(replies=[None]), settings)
+    assert result.text.startswith("Por tu seguridad")
+    assert result.text.endswith(LINK)
 
 
 @pytest.mark.parametrize("language", ["es", "en"])

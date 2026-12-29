@@ -23,6 +23,12 @@ RightToWorkBasis = Literal["citizen", "permit"]
 # photo or a PDF; "other" is a sticker, a video or a file whose type we weren't given.
 MediaKind = Literal["voice", "document", "other"]
 Attachment = Literal["pin"] | MediaKind
+# The documents the upload page can ask for (docs/decisions/licence-upload-before-recruiter.md).
+DocumentKind = Literal["licence", "work_permit", "insurance", "registration", "dgt_proof"]
+
+# Meta's category for a template about something the person already started. Priced in
+# ``template_cost_usd``.
+UTILITY = "utility"
 
 WEEKDAYS: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 

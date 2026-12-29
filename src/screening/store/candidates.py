@@ -14,6 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from screening.agent.booking import booked_call
 from screening.agent.cost import cost_usd, over_limit
 from screening.agent.machine import message_shown
 from screening.agent.redaction import redact
@@ -25,6 +26,7 @@ from screening.clock import Clock
 from screening.models import (
     BUTTON_ID_MAX_LENGTH,
     NAME_SEARCH_MAX_LENGTH,
+    Booking,
     Candidate,
     CandidateStore,
     Event,
@@ -36,6 +38,7 @@ from screening.sending import Delivery
 from screening.settings import Settings
 from screening.store import sign_offs
 from screening.text import fold
+from screening.upload_token import hide_upload_links
 from screening.vocab import Attachment
 
 # The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
@@ -109,7 +112,7 @@ def save_state(
     is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
     flagged = set(sign_offs.REVIEW_FLAGS)
-    newly_changed = bool(flagged & set(state.flags)) and not flagged & set(row.flags)
+    was_flagged, is_flagged = bool(flagged & set(row.flags)), bool(flagged & set(state.flags))
     f = state.fields
     row.state = state.model_dump(mode="json")
     row.country = state.country
@@ -125,9 +128,11 @@ def save_state(
     row.last_step = state.last_step
     row.flags = list(state.flags)
     row.updated_at = clock.now()
-    # A draft nobody has decided on yet keeps its place in the queue when an answer changes.
+    # A draft nobody has decided on yet keeps its place in the queue when an answer changes, and so
+    # does someone already waiting whose last photo makes them verified.
     assert row.id is not None
-    if before != row.status or (newly_changed and sign_offs.has_decided(session, row.id)):
+    came_back = is_flagged and not was_flagged and sign_offs.has_decided(session, row.id)
+    if came_back or (before != row.status and not (was_flagged and is_flagged)):
         row.waiting_since = row.updated_at
     session.add(row)
     _save_stores(session, row, state)
@@ -161,7 +166,9 @@ def _save_summary(
     assert row.id is not None
     summary = session.get(Summary, row.id) or Summary(candidate_id=row.id, text="", data={},
                                                       generated_at=clock.now())  # fmt: skip
-    summary.text = summary_text(state, settings)
+    booking = session.get(Booking, row.id)
+    call = booked_call(booking.starts_at, booking.country, settings) if booking else None
+    summary.text = summary_text(state, settings, call)
     summary.data = summary_data(state, settings)
     summary.generated_at = clock.now()
     session.add(summary)
@@ -188,7 +195,7 @@ def record_inbound(
 
     ``sent_at`` is for a message found late: the 24 h window runs from when it was sent."""
     assert row.id is not None
-    body = redact(body)
+    body = hide_upload_links(redact(body))
     if twilio_sid is not None and sid_stored(session, twilio_sid):
         return None
     now = clock.now()
@@ -230,7 +237,10 @@ def record_outbound(
     template: str | None = None,
     cost_usd: float | None = None,
 ) -> Message:
+    """Store a message we sent. An upload link is left out: recruiters and the model read these,
+    and whoever has the link can use it."""
     assert row.id is not None
+    body = hide_upload_links(body)
     message = Message(candidate_id=row.id, direction="out", body=body, status=status,
                       sent_via=sent_via, template=template, cost_usd=cost_usd,
                       created_at=clock.now())  # fmt: skip
@@ -519,6 +529,11 @@ def transcript(session: Session, candidate_id: int) -> list[Message]:
             select(Message).where(Message.candidate_id == candidate_id).order_by(col(Message.id))
         ).all()
     )
+
+
+def newest_message_id(session: Session, candidate_id: int) -> int:
+    newest = select(sa.func.max(Message.id)).where(Message.candidate_id == candidate_id)
+    return session.exec(newest).one() or 0
 
 
 def get_summary(session: Session, candidate_id: int) -> Summary | None:

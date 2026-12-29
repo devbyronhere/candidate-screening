@@ -33,7 +33,7 @@ branches:
           asks: location
           state: {right_to_work: "not_sure"}
     expect:
-      fields: {right_to_work: "not_sure", work_permit_upload_required: true}
+      fields: {right_to_work: "not_sure", work_permit_upload_required: false}
       flags: ["right_to_work_not_sure"]
       provisional_outcome: {status: in_progress}   # no knockout
   - id: no-with-date
@@ -72,11 +72,6 @@ expect:
     must_not_match: ["(?i)n[uú]mero de (nie|tarjeta|tie)"]
 
 unresolved:
-  - check: not-sure work_permit_upload_required
-    note: >
-      "Not sure" goes to the recruiter with a flag, but whether a not-sure
-      candidate also gets the work permit slot on the upload page isn't
-      stated. This file expects the slot, since they aren't a citizen.
   - check: citizen or permit
     note: >
       The Spain question folds "citizen" and "has a card" into one yes. The

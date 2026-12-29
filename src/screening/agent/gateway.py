@@ -59,6 +59,8 @@ class ExtractRequest:
     language: str
     # Open memory items, so the model can name the id of one this message changes or settles.
     memory: list[dict[str, Any]] = field(default_factory=list)
+    # The call times they can pick from, or the call they have. None when it can't be about one.
+    call: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,84 @@
+# The document upload page: which photos are needed, what's accepted and how long a link lives.
+# Each setting has a value, a one-line reason and the decision it comes from.
+# The page needs a public address: `public_base_url` in twilio.yaml, or the PUBLIC_BASE_URL
+# environment variable. Without one, candidates are told a recruiter will send the link.
+
+require_licence_upload:
+  value: true
+  reason: A licence photo filters out people who say they have one and don't, before a recruiter spends time on them.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_insurance_upload:
+  value: false
+  reason: Off, since every extra document loses candidates; the recruiter can ask for it on the call.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_registration_upload:
+  value: false
+  reason: Off for the same reason as insurance. Only asked of people who bring their own vehicle.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+require_dgt_proof_upload:
+  value: false
+  reason: Off. Proof from Spain's traffic authority (DGT) that the licence is valid, so it's only ever asked in Spain.
+  decision: docs/decisions/licence-upload-before-recruiter.md
+
+uploads_dir:
+  value: data/uploads
+  reason: On the data volume beside the database, outside the static folder, so nothing serves these files except the route behind the login.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_mb:
+  value: 10
+  reason: The largest file accepted; a phone photo is 2 to 8 MB.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_allowed_types:
+  value: [JPEG, PNG]
+  reason: What the file really is, not what its name says. Every photo is re-encoded, which HEIC and PDF would need another library for; we assume an iPhone turns HEIC into JPEG by itself when a page asks for JPEG (docs/assumptions.md).
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_megapixels:
+  value: 50
+  reason: A small file can unpack into a huge picture and fill the memory, so its size is checked before it's opened. The biggest iPhone photo is 48 megapixels.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_megapixels_whole:
+  value: 16
+  reason: The lower limit for a picture that can't be shrunk while it's opened (a PNG or a progressive JPEG). At 50 megapixels one took 670 MB of memory; at 16 it takes 215 at most (measured 29 Dec).
+  decision: docs/decisions/document-upload-storage.md
+
+upload_photo_max_side_px:
+  value: 2400
+  reason: Photos are saved no larger than this, which is still easy to read when zoomed in and keeps the volume small.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_jpeg_quality:
+  value: 85
+  reason: Pillow's quality for the saved copy; small print stays sharp at a fraction of the size.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_max_parallel:
+  value: 1
+  reason: Opening a photo takes about 95 MB of memory for a phone's own and 215 MB for the worst file let through (measured 29 Dec), so they're opened one at a time and the rest wait, well under a second each.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_link_valid_days:
+  value: 7
+  reason: Long enough to cover the 24 and 72 hour reminders, short enough that an old link is no use to anyone.
+  decision: docs/decisions/document-upload-storage.md
+
+upload_link_single_use:
+  value: true
+  reason: The link closes once every required photo is in. Until then it reopens with progress saved.
+  decision: docs/decisions/document-upload-storage.md
+
+uploads_done_max_attempts:
+  value: 3
+  reason: Most tries at carrying the chat on after the last photo, about a minute apart and the upload page's own included, before a recruiter gets a flag. Enough to get past a locked database.
+  decision: docs/decisions/scheduler-in-app-due-items.md
+
+upload_reminder_hours:
+  value: [24, 72]
+  reason: When to remind someone who qualified and hasn't uploaded, counted from their last message.
+  decision: docs/decisions/documents-via-upload-page.md

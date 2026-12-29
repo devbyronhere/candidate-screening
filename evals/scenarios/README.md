@@ -68,7 +68,7 @@ unresolved:                         # checks that rest on something no decision 
 |---|---|---|
 | `say` | Types text | `say: "28010"` |
 | `button` | Taps reply button N (1-based) | `button: 1` (All of them) |
-| `select` | Picks a row in a WhatsApp list | `select: first` |
+| `select` | Picks a row in a WhatsApp list. Not driven: we send no tappable lists, call times are numbered text | `select: first` |
 | `location` | Shares a pin | `location: {lat: 40.4188, lon: -3.7074}` |
 | `media` | Sends a photo, voice note or sticker | `media: {type: audio, seconds: 12}` |
 | `event` | Something outside the chat happens | `event: {type: upload_completed, documents: [licence]}`, `{type: recruiter_confirms_rejection}` |
@@ -111,10 +111,11 @@ Tags: `ai_notice`, `country_named`, `store_list`, `buttons`, `location_request_b
 **TL;DR:** nothing is skipped quietly. Every key the runner can't check is counted and named at the end of the scorecard line, as `not checked: ...`.
 
 - **`judge` and tone:** there's no LLM judge yet, so tone needs a human read.
-- **Features that aren't built:** the tags `upload_link`, `booking_list`, `booking_confirmed`, `optional_intro`, `keep_me_separately_prefix` and `location_request_button`, and the keys `next`, `uploads_required`, `recruiter`, `scheduled` and `booking_list`.
 - **The recruiter's sign-off:** it's built, but the runner can't press Confirm, so the tags `rejection_notice` and `human_contact` aren't checked here. `tests/test_sign_off.py` covers them.
-- **`summary`:** the recruiter summary is tested on its own, not from here.
-- **Whole runs that can't be driven** (`event` and `select` turns, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
+- **Other tags and keys with no check:** the tag `location_request_button`, and the keys `next`, `uploads_required`, `scheduled`, and `recruiter` apart from `in_queue` and `queue_shows_booking`.
+- **`upload_link`:** only runs with an `upload_completed` event have a public address, so in the others a recruiter sends the link and the tag isn't checked. In the runs that have one, the event opens the link from the agent's own message, so a missing link stops the run.
+- **`summary`:** only `includes` is checked. The rest of the recruiter summary is tested on its own.
+- **Whole runs that can't be driven** (`select` turns, events other than `upload_completed`, `stores_closed`, `vehicle_supplied`, settings that don't exist) are skipped by pytest with the reason.
 
 ### End-of-chat checks
 
@@ -241,11 +242,13 @@ A run passes when every exact check passes, within the cost and fallback limits.
 
 **TL;DR:** every gate item has at least two files. Gate item 8 also runs on every message through the global checks.
 
+How people answer about the recruiter call has its own file, [booking_phrases.yaml](../booking_phrases.yaml): one message each from a set point in the chat, not a whole conversation.
+
 | File | Gate items | What it proves |
 |---|---|---|
 | [happy-path-spain-moped](happy-path-spain-moped.yaml) | 1, 2, 5, 8 | Clean Spain run, one field per message, qualified, upload link, keep-me not asked yet |
 | [several-fields-one-message](several-fields-one-message.yaml) | 1, 2, 5, 8 | Eight fields from one Mexico message, only missing ones asked, Mexico wording |
-| [upload-completes-then-booking](upload-completes-then-booking.yaml) | 2, 5, 7 | Upload, verified, booking list, optional questions, keep-me with "Separately", in the queue |
+| [upload-completes-then-booking](upload-completes-then-booking.yaml) | 2, 5, 7 | Upload, verified, booking list, optional questions, keep-me with "Separately", in the queue. A branch gives an unclear time, gets the list again, then types a day and time |
 | [licence-mismatch-plans-to-fix](licence-mismatch-plans-to-fix.yaml) | 1, 2, 5 | Spain B on a 125cc held 1 year, plan-to-fix, not now with a March ready-by |
 | [no-licence-no-plan](no-licence-no-plan.yaml) | 2, 5, 7 | Not eligible drafted, not told, recruiter confirms in or after the window |
 | [no-store-in-reach-commute](no-store-in-reach-commute.yaml) | 1, 2, 5 | Nearest store offered at 11.1 km; yes is matched and flagged, no is not now outside area |

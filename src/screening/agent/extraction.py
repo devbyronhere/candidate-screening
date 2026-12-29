@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from screening.vocab import (
     Availability,
@@ -63,6 +63,19 @@ class MemoryOp(_Strict):
     flag: Literal["sensitive", "manipulation"] | None
 
 
+CallMeaning = Literal[
+    "pick", "any_fits", "none_fit", "cant_make_it", "can_make_it", "question", "unclear"
+]
+
+
+class CallAnswer(_Strict):
+    """What a message says about the recruiter call. Code checks a pick against their words
+    before it books anything (agent/call_reply.py)."""
+
+    means: CallMeaning
+    row: int | None = Field(description="For a pick, its row number in call_times. Else null.")
+
+
 class Extraction(_Strict):
     language: Language | None = Field(description="Language of the latest message, if clear.")
 
@@ -110,6 +123,9 @@ class Extraction(_Strict):
     plan_ready_by_text: str | None = Field(description="When they expect it fixed, as written.")
     keep_me: Literal["yes", "no"] | None
     opt_out: bool | None = Field(description="True if they ask to stop or unsubscribe.")
+    booking: CallAnswer | None = Field(
+        description="Null unless the context has call_times or booked_call, with its rules."
+    )
 
     preferred_name: str | None
     contact_time: str | None
@@ -117,6 +133,13 @@ class Extraction(_Strict):
     questions: list[str] = Field(description="Questions for the recruiter we must not answer.")
     memory_ops: list[MemoryOp]
     evidence: list[Evidence]
+
+    @field_validator("booking", mode="before")
+    @classmethod
+    def _an_empty_booking_is_none(cls, value: object) -> object:
+        """The main model's schema is only in its prompt, so it can spell "nothing about the call"
+        as an object of nulls. That's clear, and not worth a second try."""
+        return None if value == {"means": None, "row": None} else value
 
 
 def empty_extraction() -> Extraction:

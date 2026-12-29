@@ -73,6 +73,20 @@ def format_date(value: date, language: Language, today: date | None = None) -> s
     return f"{text}{of}{value.year}" if today and value.year != today.year else text
 
 
+def format_slot(slot: str, language: Language, country: Country, *, short: bool = False) -> str:
+    """A call time, "2027-01-14T1000", in words: "jueves 14 de enero a las 10:00 (hora de
+    Madrid)", or "jue 14 ene, 10:00" for a row of the list."""
+    w = Wording.default()
+    on, _, at = slot.partition("T")
+    day = date.fromisoformat(on)
+    clock = f"{at[:2]}:{at[2:]}"
+    weekday = w.label("days", WEEKDAYS[day.weekday()], language, country)
+    if short:
+        return f"{weekday[:3]} {day.day} {_MONTHS[language][day.month - 1][:3]}, {clock}"
+    return w.text("call_time", language, country, weekday=weekday, clock=clock,
+                  date=format_date(day, language))  # fmt: skip
+
+
 def format_experience(years: float, language: Language, country: Country) -> str:
     """ "6 meses" rather than "0.5 años", and never more than one decimal."""
 
@@ -159,12 +173,17 @@ def _name_part(state: CandidateState) -> str:
     return f", {name}" if name else ""
 
 
-def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> str:
+def nudge_text(
+    key: str, state: CandidateState, pending: Step | None = None, call_time: str = ""
+) -> str:
     """A nudge or template, pre-written so it can never invent anything. ``key`` is
     ``nudge.<rule id>`` or ``template.<template name>``. ``pending`` is the question they left
-    unanswered, for a nudge that asks it again; without it, that nudge's open version goes."""
+    unanswered, for a nudge that asks it again; without it, that nudge's open version goes.
+    ``call_time`` is for the reminder of a booked call."""
     w = Wording.default()
     values = {"name": _name_part(state)}
+    if call_time:
+        values["call_time"] = call_time
     if pending is not None:
         values["question"] = question_text(pending, state)
     elif w.has(f"{key}.open"):
@@ -238,9 +257,17 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     if "retention_months" in f:
         months = parts["retention_months"] = str(f["retention_months"])
         parts["keep_me"] = w.text("keep_me", lang, country, retention_months=months)
+    if "call_times" in f:
+        rows = (format_slot(s, lang, country, short=True) for s in f["call_times"])
+        parts["call_times"] = "\n".join(f"{i}. {row}" for i, row in enumerate(rows, 1))
+    if "call" in f:
+        parts["call_time"] = format_slot(f["call"], lang, f.get("call_country", country))
+    if "own_vehicle" in f:
+        vehicle = f["own_vehicle"] or "other"
+        parts["your_vehicle"] = w.label("your_vehicle", vehicle, lang, country)
     if step.kind == "outcome" and f.get("reason"):
         parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
-    if step.options:
+    if step.options and "call_times" not in f:
         labels = [w.option(o, lang, country) for o in step.options]
         parts["options"] = ", ".join(labels)
         if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
@@ -253,8 +280,11 @@ WHATSAPP_MAX_BUTTONS = 3
 
 
 def button_labels(step: Step, state: CandidateState, settings: Settings) -> list[str]:
-    """The labels sent as buttons, or nothing when the choices have to be in the text."""
-    if not settings.interactive_messages_enabled or len(step.options) > WHATSAPP_MAX_BUTTONS:
+    """The labels sent as buttons, or nothing when the choices have to be in the text, as call
+    times always are."""
+    if not settings.interactive_messages_enabled or "call_times" in step.facts:
+        return []
+    if len(step.options) > WHATSAPP_MAX_BUTTONS:
         return []
     return [Wording.default().option(o, state.language, state.country) for o in step.options]
 
@@ -275,7 +305,9 @@ def question_text(step: Step, state: CandidateState) -> str:
     parts = code_parts(step, state) | {"name": _name_part(state)}
     parts.setdefault("upload_link", "{upload_link}")
     key = step.id
-    if step.kind == "outcome" and step.outcome is not None:
+    if step.id == "booking" and step.kind == "outcome":
+        key = "booking.again" if "call_times" in step.facts else "booking"
+    elif step.kind == "outcome" and step.outcome is not None:
         key = f"outcome.{step.outcome.value}"
         if "ready_by" in parts and w.has(f"{key}.ready_by"):
             key = f"{key}.ready_by"
@@ -289,7 +321,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"{step.id}.{step.facts['variant']}"
     if not step.upload_link and w.has(f"{key}.no_link"):
         key = f"{key}.no_link"
-    return w.text(key, state.language, state.country, **parts)
+    keys = [*step.facts.get("openings", []), key]
+    return " ".join(w.text(k, state.language, state.country, **parts) for k in keys)
 
 
 def fallback_text(step: Step, state: CandidateState, they_asked: bool = False) -> str:

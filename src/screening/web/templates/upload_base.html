@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="{{ language | default('es') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{% endblock %} · Grupo Sazón</title>
+  {# Its own small stylesheet and nothing from a CDN: quick on a slow phone, and no other site
+     ever sees this address. #}
+  <link rel="stylesheet" href="/static/upload.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header><span class="brand">Grupo Sazón</span></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

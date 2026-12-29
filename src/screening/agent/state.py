@@ -41,6 +41,13 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
+class HoursRange(_Model):
+    """Hours a week they'd like. One number is both ends; no maximum is "as many as possible"."""
+
+    min: float | None = None
+    max: float | None = None
+
+
 class Fields(_Model):
     """Screening answers as language-neutral ids. None means not known yet."""
 
@@ -64,6 +71,9 @@ class Fields(_Model):
     start_date: date | None = None
     experience_years: float | None = None
     experience_platforms: list[str] | None = None
+    # Optional, asked after the call is booked.
+    vehicle_in_own_name: bool | None = None
+    hours_per_week: HoursRange | None = None
     keep_me: Literal["yes", "no"] | None = None
 
 
@@ -103,6 +113,10 @@ class Progress(_Model):
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
     upload_link_sent: bool = False
+    # Call times as in agent/booking.py: the list they last saw, in its order, and the one booked.
+    call_slots_offered: list[str] = Field(default_factory=list)
+    call_slot: str | None = None
+    optional_done: list[str] = Field(default_factory=list)  # asked and answered, or skipped
     opted_out: bool = False
 
 

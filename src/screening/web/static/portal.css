@@ -43,6 +43,9 @@ table.candidates .flag { white-space: normal; }
 .key-data dt { color: var(--pico-muted-color); }
 .key-data dd { margin: 0; overflow-wrap: anywhere; }
 .stores { margin: 0; }
+.photos { display: flex; flex-wrap: wrap; gap: 1rem; }
+.photos figure { margin: 0; }
+.photos img { display: block; max-width: min(100%, 18rem); max-height: 14rem; border-radius: 0.5rem; border: 1px solid var(--pico-muted-border-color); }
 
 /* All candidates and To review */
 .tabs { justify-content: flex-start; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--pico-muted-border-color); }

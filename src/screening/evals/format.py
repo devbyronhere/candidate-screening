@@ -30,7 +30,8 @@ BASE = "base"
 
 # Turn kinds in the format, and the ones the runner drives today.
 ACTIONS = ("say", "button", "select", "location", "media", "event", "wait")
-DRIVEN_ACTIONS = frozenset({"say", "button", "location", "media", "wait"})
+DRIVEN_ACTIONS = frozenset(ACTIONS) - {"select"}  # we send no tappable lists
+UPLOAD_COMPLETED = "upload_completed"  # the one event type driven today
 
 _OFFSET = re.compile(r"^\+(\d+(?:\.\d+)?)([smhd])$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
@@ -351,6 +352,10 @@ class Run:
         return f"{self.scenario.id}/{self.path}/{self.variant}"
 
     @property
+    def uploads_photos(self) -> bool:
+        return any(t.turn.event is not None for t in self.turns)
+
+    @property
     def unresolved(self) -> list[Unresolved]:
         return list(self.scenario.unresolved)
 
@@ -535,6 +540,9 @@ def _blockers(scenario: Scenario, turns: list[RunTurn], settings: dict[str, Any]
     kinds = sorted({t.turn.action for t in turns} - DRIVEN_ACTIONS)
     if kinds:
         blockers.append(f"turn kinds {kinds} aren't driven yet")
+    events = {str(t.turn.event.get("type")) for t in turns if t.turn.event is not None}
+    if unknown_events := sorted(events - {UPLOAD_COMPLETED}):
+        blockers.append(f"event types {unknown_events} aren't driven yet")
     known = set(Settings.model_fields)
     unknown = sorted(set(settings) - known)
     if unknown:

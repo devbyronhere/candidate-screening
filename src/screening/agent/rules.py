@@ -29,11 +29,12 @@ def country_from_phone(phone: str, settings: Settings) -> Country:
 
 def work_permit_upload_required(state: CandidateState, settings: Settings) -> bool | None:
     """Whether they upload proof of work authorisation: non-citizens, in the countries that ask
-    for it. None until we know which they are."""
+    for it. None until we know which they are. "Not sure" isn't asked, since they may have nothing
+    to photograph: a flag sends them to a recruiter."""
     if not settings.require_work_permit_upload[state.country]:
         return False
     if state.fields.right_to_work == "not_sure":
-        return True
+        return False
     basis = state.fields.right_to_work_basis
     return None if basis is None else basis == "permit"
 

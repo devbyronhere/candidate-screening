@@ -11,14 +11,16 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 
+from screening import storage
 from screening.db import session_scope
+from screening.models import Booking
+from screening.store import bookings, sign_offs, uploads
 from screening.store import candidates as store
 from screening.store import portal as portal_store
-from screening.store import sign_offs
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
 from screening.web.context import Portal, get_portal, render
-from screening.web.labels import detail_rows
+from screening.web.labels import DOCUMENT_LABELS, detail_rows
 from screening.web.review import PROBLEMS, review_context
 
 log = logging.getLogger(__name__)
@@ -148,6 +150,11 @@ def logout_everywhere(request: Request, portal: PortalDep) -> Response:
     return RedirectResponse(LOGIN_PATH, status_code=303)
 
 
+def _call_time(portal: Portal, booking: Booking | None) -> str:
+    """In the country it was booked for, which may not be where they live now."""
+    return portal.local_time(booking.starts_at, booking.country) if booking else ""
+
+
 def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
     limit = portal.settings.portal_list_limit
     with session_scope(portal.engine) as session:
@@ -159,9 +166,11 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
             limit=limit,
         )
         waiting = sign_offs.waiting_among(session, [row.id for row in rows])
+        calls = bookings.bookings_for(session, [row.id for row in rows if row.id is not None])
         candidates = [
             {
                 "row": row,
+                "call": _call_time(portal, calls.get(row.id or 0)),
                 "last_activity": portal.local_time(row.updated_at, row.country),
                 "to_review": row.id in waiting,
             }
@@ -227,6 +236,15 @@ def candidate_detail(
         ]
         review = review_context(session, portal, row)
         waiting = [c for c in sign_offs.waiting(session, limit=2) if c.id != candidate_id]
+        photos = [
+            {
+                "label": DOCUMENT_LABELS.get(d.kind, d.kind),
+                "url": f"/candidates/{candidate_id}/documents/{d.id}",
+                "time": portal.local_time(d.uploaded_at, row.country),
+            }
+            for d in uploads.documents(session, candidate_id)
+        ]
+        booked = bookings.booking_for(session, candidate_id)
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
     context = {
         "candidate": row,
@@ -236,9 +254,37 @@ def candidate_detail(
         "questions": (summary.data.get("questions_for_recruiter", []) if summary else []),
         "stores": stores,
         "messages": messages,
+        "photos": photos,
+        "call": _call_time(portal, booked),
         "last_activity": portal.local_time(row.updated_at, row.country),
         "review": review,
         "problem": PROBLEMS.get(problem),
         "next_draft": waiting[0] if waiting else None,
     }
     return render(request, portal, "detail.html", context)
+
+
+# Not kept by the browser or anything in between, and no other site can show it.
+_PHOTO_HEADERS = {
+    "Cache-Control": "no-store, private",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Content-Disposition": "inline",
+}
+
+
+@router.get("/candidates/{candidate_id:int}/documents/{document_id:int}")
+def candidate_document(
+    request: Request, portal: PortalDep, candidate_id: int, document_id: int
+) -> Response:
+    """One uploaded photo, for a logged-in recruiter. Every look is logged: who, whose and when."""
+    recruiter = current_recruiter(request)
+    if recruiter is None:  # the login layer already stops this; ID photos get a second lock
+        raise HTTPException(status_code=401, detail="Login needed")
+    with session_scope(portal.engine) as session:
+        document = uploads.get_document(session, candidate_id, document_id)
+        jpeg = storage.read_photo(portal.settings, document.stored_name) if document else None
+        if document is None or jpeg is None:
+            raise HTTPException(status_code=404, detail="No such document")
+        store.log_event(session, portal.clock, recruiter.username, "document_viewed", candidate_id,
+                        {"kind": document.kind})  # fmt: skip
+    return Response(jpeg, media_type="image/jpeg", headers=_PHOTO_HEADERS)

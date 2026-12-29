@@ -4,11 +4,21 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/portal-stack.md, ../investigations/hosting.md, ../investigations/hosted-postgres-free-tiers.md, ../investigations/hosting-fly-vs-vercel.md]
-settings: [upload_max_mb, upload_allowed_types, upload_link_valid_days, upload_link_single_use]
+settings: [uploads_dir, upload_max_mb, upload_allowed_types, upload_max_megapixels, upload_max_megapixels_whole, upload_photo_max_side_px, upload_jpeg_quality, upload_max_parallel, upload_link_valid_days, upload_link_single_use]
 ---
 # Store document uploads on our own volume, behind login
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: synthetic demo files on our own volume, behind the same login, need no new processor or account; a private bucket is the production move. Not built yet, since uploads come after the gate.
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: synthetic demo files on our own volume, behind the same login, need no new processor or account; a private bucket is the production move.
+
+**Built (29 Dec), in the smallest version that works.** Defaults taken, Byron to review:
+- **JPEG and PNG only,** not HEIC or PDF. Every photo is opened and redrawn as a new JPEG, which is what drops EXIF and anything hidden in the file, and HEIC and PDF each need another library that reads files from strangers. The page asks for JPEG or PNG, and iPhones then usually convert HEIC themselves (Assumption, check on a real phone).
+- **Memory is capped,** because a tiny file can unpack into a huge picture (a 190 KB one took 674 MB). A normal phone photo may have up to 50 megapixels (`upload_max_megapixels`), since it can be shrunk while it's opened. A PNG or a progressive JPEG can't, so it stops at 16 (`upload_max_megapixels_whole`). Photos are opened one at a time (`upload_max_parallel`). Many phones save a JPEG with a second image inside (MPO). It counts as a normal phone photo, and only the first image is read. Measured on 29 Dec: about 95 to 100 MB for a phone photo of either kind, 215 MB for the worst file let through. Someone whose photo is too big is told to upload a screenshot of it.
+- **What's kept** is a copy at most 2,400 pixels on its long side (`upload_photo_max_side_px`), at JPEG quality 85 (`upload_jpeg_quality`), in `uploads_dir`.
+- **No stray files:** if a photo can't be written or recorded in full, the file is deleted.
+- **The link** holds a 256-bit token. We store a random nonce and the token's hash, so a stolen database alone opens nothing, yet a reminder can send the same link again. It's hidden from the transcript, the logs and the model.
+- **The 7 days start again** each time the link is sent.
+- **A guessed, expired or closed link** looks the same to whoever tries it, and only a working link may send more than 64 KB.
+- **Not built:** the purge at `retention_months`, for photos as for everything else.
 
 ## At a glance
 - **Decision:** licence and permit photos are stored as files on the volume, outside the static folder, served only to logged-in recruiters, and deleted at retention end. The [upload page](documents-via-upload-page.md) opens with a signed token per candidate.
@@ -25,7 +35,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## Chosen and why
 **A.** Controls:
-- Type and size checked on the server (`upload_allowed_types` JPEG, PNG, HEIC, PDF; `upload_max_mb` 10). EXIF data stripped from images.
+- Type and size checked on the server (`upload_allowed_types` JPEG and PNG as built, HEIC and PDF planned; `upload_max_mb` 10). EXIF data stripped from images.
 - Random file names, never the candidate's name or ID number.
 - The link expires after `upload_link_valid_days` (7), which covers the 24 h and 72 h reminders.
 - `upload_link_single_use` (on) closes the link once every required slot is in. Until then it reopens with progress saved, as the [upload page decision](documents-via-upload-page.md) needs.
