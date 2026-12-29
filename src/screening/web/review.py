@@ -116,6 +116,7 @@ def _shown_decision(
 ) -> dict[str, Any]:
     return {
         "row": made,
+        "sending": made.notice == sign_offs.NOT_KNOWN and sign_offs.is_sending(made.candidate_id),
         "by": _name(portal, made.decided_by),
         "at": portal.local_time(made.decided_at, row.country),
         "tries": [

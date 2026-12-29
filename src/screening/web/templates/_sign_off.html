@@ -29,10 +29,10 @@
     {% endif %}
     {% if made.note %}<dt>Why</dt><dd>{{ made.note }}</dd>{% endif %}
     <dt>Candidate</dt>
-    <dd>{{ notice_result(made.notice) }}</dd>
+    <dd>{% if item.sending %}Sending now. Reload the page in a moment to see how it went.{% else %}{{ notice_result(made.notice) }}{% endif %}</dd>
     {% for t in item.tries %}
     <dt>{{ {"contacted": "Told them", "arrived": "Found it arrived"}.get(t.status, "Sent again") }}</dt>
-    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed{% elif t.status == "sending" %}, cut off too{% elif t.status not in ("contacted", "arrived") %}. {{ t.status | notice_label }}{% endif %}</dd>
+    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed{% elif t.status == "sending" %}{{ ", sending now" if item.sending and loop.last else ", cut off too" }}{% elif t.status not in ("contacted", "arrived") %}. {{ t.status | notice_label }}{% endif %}</dd>
     {% endfor %}
   </dl>
 {%- endmacro %}

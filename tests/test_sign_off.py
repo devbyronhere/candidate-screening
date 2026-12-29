@@ -374,8 +374,54 @@ def test_not_known_says_why_to_check_first(cut_off):
     assert "so they aren't rejected twice" in page
     assert "Not known if it arrived" in page  # in the transcript too, never "Not sent"
     assert ">Not sent<" not in page
-    assert "Not known" in cut_off.client.get("/review").text
+    row = cut_off.client.get("/review").text
+    assert "May not have been told" in row
+    assert 'count-badge">1<' in row
+
+
+def test_marking_a_cut_off_notice_as_told_takes_it_off_to_review(cut_off):
     assert cut_off.waiting()
+    page = cut_off.page()
+    [shown] = re.findall(r'name="shown_try" value="([^"]+)"', page)
+    cut_off.post("contacted", {"csrf_token": token_from(page), "shown_try": shown})
+    assert cut_off.decision().notice == "contacted"
+    assert not cut_off.waiting()
+
+
+class PeekingSender(RecordingSender):
+    """Looks at the portal in the middle of its own send."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.desk: Any = None
+        self.failing = False
+        self.seen: list[tuple[bool, str]] = []
+
+    async def send(self, message: Outbound) -> SendResult:
+        page = await asyncio.to_thread(self.desk.page)
+        self.seen.append((self.desk.waiting(), page))
+        if self.failing:
+            raise httpx.ReadTimeout("no answer")
+        return await super().send(message)
+
+
+def test_a_send_still_in_progress_is_not_in_to_review(engine, recruiters):  # noqa: F811
+    sender = PeekingSender()
+    desk = sender.desk = Desk(engine, recruiters, text=sender)
+    with desk.client:
+        log_in(desk.client)
+        sender.failing = True
+        desk.post("confirm", desk.form())
+        assert desk.waiting()  # now it has stopped
+        sender.failing = False
+        desk.post("retry-notice", check_form(desk))
+        assert not desk.waiting()
+    assert len(sender.seen) == 2
+    for waiting, page in sender.seen:
+        assert not waiting
+        assert "Sending now" in page
+        assert "/send-again" not in page
+        assert "cut off" not in page
 
 
 def test_a_restart_halfway_is_not_known_too(desk):

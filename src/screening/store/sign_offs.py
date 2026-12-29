@@ -7,7 +7,8 @@ decision is one ``sign_off`` row, numbered by ``round``."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
 from typing import Any
 
 import sqlalchemy as sa
@@ -29,6 +30,25 @@ NOTICE_SENDING, NOTICE_SENT = "notice_sending", "rejection_notice"
 NOTICE_RETRIED, NOTICE_CONTACTED, NOTICE_ARRIVED = (
     "notice_retried", "notice_contacted", "notice_arrived")  # fmt: skip
 NOTICE_EVENTS = (NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED, NOTICE_ARRIVED)
+
+
+# Candidates whose notice is on its way out right now, so not cut off. In memory on purpose: a
+# restart, which is what cuts a send off, empties it. One process only, like the phone lock.
+_in_progress: set[int] = set()
+
+
+@asynccontextmanager
+async def sending(candidate_id: int) -> AsyncIterator[None]:
+    """Hold this from before the notice is saved as "sending" until its result is saved."""
+    _in_progress.add(candidate_id)
+    try:
+        yield
+    finally:
+        _in_progress.discard(candidate_id)
+
+
+def is_sending(candidate_id: int) -> bool:
+    return candidate_id in _in_progress
 
 
 def has_decided(session: Session, candidate_id: int) -> bool:
@@ -83,7 +103,10 @@ def claim_notice(session: Session, decision_id: int, was: str, notice: str) -> b
 
 def untold(session: Session, candidate_id: int) -> SignOff | None:
     """The standing not eligible decision whose notice failed or was cut off, so the candidate may
-    not know. Keeping a decision doesn't replace it, a new one does."""
+    not know. None while it's still being sent. Keeping a decision doesn't replace it, a new one
+    does."""
+    if is_sending(candidate_id):
+        return None
     replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
     if replacing and replacing[-1].notice in UNSETTLED:
         return replacing[-1]
@@ -116,11 +139,12 @@ def _is_untold() -> Any:
         )
         .exists()
     )
-    return (
+    unsettled = (
         select(SignOff.id)
         .where(SignOff.candidate_id == Candidate.id, col(SignOff.notice).in_(UNSETTLED), ~replaced)
         .exists()
     )
+    return sa.and_(unsettled, col(Candidate.id).not_in(tuple(_in_progress)))
 
 
 def _needs_decision() -> Any:

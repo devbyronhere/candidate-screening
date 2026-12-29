@@ -63,6 +63,7 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 
 **When the send was cut off ("Not known")**
 - This is a restart, or a connection that dropped, halfway through a send. The message may have arrived, so sending it again could reject them twice.
+- The candidate stays in **To review**, marked "May not have been told", until a recruiter sends it again, marks **It arrived** or marks **I've told them**. Otherwise nobody would know to look. A send still in progress isn't listed.
 - The transcript can't settle it: a message is stored there after the send, so one that was cut off may not be there even if it arrived. **Twilio's message log can,** and recruiters usually have no Twilio login.
 - So **Send again** sends nothing. It opens a page that looks in Twilio's log for that message and shows the answer, the exact text and the choices.
 

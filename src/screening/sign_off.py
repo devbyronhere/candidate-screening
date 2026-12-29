@@ -320,7 +320,7 @@ async def confirm(
 ) -> Result:
     """Confirm they're not eligible and tell the candidate, once. ``seen`` and ``shown_notice``
     are what the recruiter's page showed."""
-    async with phone_lock(_phone(engine, candidate_id)):
+    async with phone_lock(_phone(engine, candidate_id)), sign_offs.sending(candidate_id):
         with session_scope(engine) as session:
             row = store.get_candidate(session, candidate_id)
             review = _checked(session, row, "confirmed", recruiter, seen, settings, clock)
@@ -388,21 +388,24 @@ async def retry_notice(
             )
             if arrival in ("arrived", "on_its_way"):
                 return "it_arrived"
-        with session_scope(engine) as session:
-            row = store.get_candidate(session, candidate_id)
-            # A message that came in while Twilio was asked could be a STOP.
-            stale = _stale_page(session, row, seen)
-            if stale is not None:
-                return stale
-            if not sign_offs.claim_notice(session, untold.decision_id, untold.status, "sending"):
-                return "already_retried"
-            state = CandidateState.model_validate(row.state)
-            _close_keep_me(state)
-            store.save_state(session, row, state, settings, clock, actor=recruiter)
-            store.log_event(session, clock, recruiter, sign_offs.NOTICE_RETRIED, candidate_id,
-                            {"decision": untold.decision_id, "notice": notice.route,
-                             "was": untold.status, "arrival": arrival})  # fmt: skip
-        await _send(engine, candidate_id, untold.decision_id, state, notice, senders, clock)
+        async with sign_offs.sending(candidate_id):
+            with session_scope(engine) as session:
+                row = store.get_candidate(session, candidate_id)
+                # A message that came in while Twilio was asked could be a STOP.
+                stale = _stale_page(session, row, seen)
+                if stale is not None:
+                    return stale
+                if not sign_offs.claim_notice(
+                    session, untold.decision_id, untold.status, "sending"
+                ):
+                    return "already_retried"
+                state = CandidateState.model_validate(row.state)
+                _close_keep_me(state)
+                store.save_state(session, row, state, settings, clock, actor=recruiter)
+                store.log_event(session, clock, recruiter, sign_offs.NOTICE_RETRIED, candidate_id,
+                                {"decision": untold.decision_id, "notice": notice.route,
+                                 "was": untold.status, "arrival": arrival})  # fmt: skip
+            await _send(engine, candidate_id, untold.decision_id, state, notice, senders, clock)
     return "done"
 
 
