@@ -2,7 +2,7 @@
 
 The original assignment, word for word. Treat it as the requirements. [requirements.md](requirements.md) maps each requirement to where it's built and tested.
 
-Notes from Robert's email of 18 Dec 2026: share the repo and a ~5 min demo video at least 1 day before the review; "block a full morning or afternoon, or a couple of afternoons". No FAQ was provided for the RAG bonus.
+Also agreed by email: share the repo and a demo video of about 5 minutes at least a day before the review. No FAQ was provided for the RAG bonus.
 
 ---
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block head %}<script src="/static/portal.js" defer></script>{% endblock %}
 {% block content %}
 {% with tab = "all" %}{% include "_tabs.html" %}{% endwith %}
 <h1>Candidates</h1>

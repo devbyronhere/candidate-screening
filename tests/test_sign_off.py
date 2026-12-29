@@ -49,9 +49,11 @@ from test_web import (  # noqa: F401
     RECRUITER,
     RECRUITER_PW,
     SECRET,
+    cards_in,
     log_in,
     portal_client,
     recruiters,
+    table_in,
     token_from,
 )
 
@@ -1020,7 +1022,8 @@ def test_to_review_lists_the_longest_wait_first_and_marks_the_overdue(desk):
     desk.clock.advance(timedelta(hours=23))
     desk.draft("whatsapp:+34600000002", name="Nadia Prueba Sol")
     desk.clock.advance(timedelta(hours=2))
-    page = desk.client.get("/review").text
+    html = desk.client.get("/review").text
+    page = table_in(html)
     first, second = page.index("Marco Villegas Cruz"), page.index("Nadia Prueba Sol")
     assert first < second
     assert "1 day 1 h" in page[first:second]
@@ -1029,6 +1032,21 @@ def test_to_review_lists_the_longest_wait_first_and_marks_the_overdue(desk):
     assert "Overdue" not in page[second:]
     assert 'count-badge">2<' in page
     assert 'count-badge">2<' in desk.client.get("/").text
+    # The phone cards: the same people in the same order, and overdue shows without opening one.
+    (marco, marco_more), (nadia, nadia_more) = cards_in(html)
+    assert "Marco Villegas Cruz" in marco
+    assert "Not eligible</span>" in marco
+    assert "Overdue" in marco
+    assert "1 day 1 h" in marco_more["Waiting"]
+    assert "Nadia Prueba Sol" in nadia
+    assert "Overdue" not in nadia
+    assert nadia_more["Waiting"] == "2 h"
+    assert nadia_more["Reason"] == "No licence"
+
+
+def test_a_draft_s_card_on_the_main_list_says_to_review(desk):
+    ((face, _),) = cards_in(desk.client.get("/").text)
+    assert "To review</span>" in face
 
 
 def test_a_later_message_does_not_restart_the_wait(desk):

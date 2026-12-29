@@ -1,43 +1,30 @@
+{% from "_candidate_list.html" import candidate_list, flag_badges, name_link, status_badge %}
+{% macro cell(key, item) %}
+{% set c = item.row %}
+{% if key == "name" %}{{ name_link(c) }}
+{% elif key == "status" %}{{ status_badge(c) }}{% if item.to_review %} <span class="badge flag">To review</span>{% endif %}
+{% elif key == "reason" %}{{ c.reason | humanise }}
+{% elif key == "call" %}{{ item.call }}
+{% elif key == "country" %}{{ COUNTRY_LABELS.get(c.country, c.country) }}
+{% elif key == "vehicle" %}{{ c.vehicle_type | value_label if c.vehicle_type else "" }}
+{% elif key == "postcode" %}{{ c.postcode or "" }}
+{% elif key == "ready_by" %}{{ c.ready_by | date_label }}
+{% elif key == "flags" %}{% if item.asked_to_stop %}<span class="badge flag stopped">{{ item.asked_to_stop }}</span> {% endif %}{{ flag_badges(c.flags) }}
+{% elif key == "last_activity" %}{{ item.last_activity }}
+{% endif %}
+{% endmacro %}
 <div id="candidate-table">
 {% if candidates %}
   <p class="muted count">
     {{ candidates | length }} candidate{{ "" if candidates | length == 1 else "s" }}, latest activity first
     {%- if at_limit %}. Showing the first {{ candidates | length }}: narrow the filters to see the rest{% endif %}.
   </p>
-  <div class="overflow-auto">
-    <table class="striped candidates">
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Status</th>
-          <th scope="col">Reason</th>
-          <th scope="col">Call</th>
-          <th scope="col">Country</th>
-          <th scope="col">Vehicle</th>
-          <th scope="col">Postcode</th>
-          <th scope="col">Ready by</th>
-          <th scope="col">Flags</th>
-          <th scope="col">Last activity</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in candidates %}{% set c = item.row %}
-        <tr>
-          <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
-          <td><span class="badge status-{{ c.status }}">{{ c.status | status_label }}</span>{% if item.to_review %} <span class="badge flag">To review</span>{% endif %}</td>
-          <td>{{ c.reason | humanise }}</td>
-          <td>{{ item.call }}</td>
-          <td>{{ COUNTRY_LABELS.get(c.country, c.country) }}</td>
-          <td>{{ c.vehicle_type | value_label if c.vehicle_type else "" }}</td>
-          <td>{{ c.postcode or "" }}</td>
-          <td>{{ c.ready_by | date_label }}</td>
-          <td>{% if item.asked_to_stop %}<span class="badge flag stopped">{{ item.asked_to_stop }}</span> {% endif %}{% for flag in c.flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
-          <td>{{ item.last_activity }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% set columns = [
+    ("name", "Name"), ("status", "Status"), ("reason", "Reason"), ("call", "Call"),
+    ("country", "Country"), ("vehicle", "Vehicle"), ("postcode", "Postcode"),
+    ("ready_by", "Ready by"), ("flags", "Flags"), ("last_activity", "Last activity"),
+  ] %}
+  {{ candidate_list(columns, candidates, cell, face=["name", "status"]) }}
 {% elif filters.active %}
   <p class="empty">No candidates match these filters. <a href="/">Clear filters</a></p>
 {% else %}

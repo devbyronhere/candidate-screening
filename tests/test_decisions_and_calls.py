@@ -36,7 +36,7 @@ from screening.web.labels import local_time
 from test_samples import Phone
 from test_sign_off import NOTE, PHONE, T0, Desk, log_in
 from test_uploads import BASE, LINK_RE, photo, refused, send
-from test_web import portal_client, recruiters  # noqa: F401
+from test_web import cards_in, portal_client, recruiters, table_in  # noqa: F401
 
 TODAY = T0.date()
 
@@ -336,7 +336,9 @@ def test_the_list_and_the_page_show_who_asked_us_to_stop(journey, text, opt_out)
     store_inbound(journey.engine, phone=PHONE, inbound=Inbound(text="STOP"), twilio_sid=None,
                   settings=journey.settings, clock=journey.clock)  # fmt: skip
     for path in ("/", "/candidates/table"):
-        assert journey.client.get(path).text.count(asked) == 1  # the first time they asked
+        html = journey.client.get(path).text
+        assert table_in(html).count(asked) == 1  # the first time they asked
+        assert sum(asked in more.get("Flags", "") for _, more in cards_in(html)) == 1
     page = journey.page()
     assert asked in page
     assert "The app won't message them again" in page

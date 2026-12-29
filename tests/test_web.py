@@ -106,6 +106,35 @@ def token_from(html: str) -> str:
     return match.group(1)
 
 
+CARDS = '<ul class="candidate-cards">'
+
+
+def table_in(html: str) -> str:
+    """The page up to the phone cards, which repeat every value in the table."""
+    return html.partition(CARDS)[0]
+
+
+def cards_in(html: str) -> list[tuple[str, dict[str, str]]]:
+    """Each phone card: what it always shows, and what's under More information by label."""
+    cards = html.partition(CARDS)[2].partition("</ul>")[0].split("<li>")[1:]
+    return [
+        (
+            card.partition("<details")[0],
+            dict(re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", card, re.DOTALL)),
+        )
+        for card in cards
+    ]
+
+
+def rows_in(html: str) -> list[dict[str, str]]:
+    """Each table row by column heading."""
+    head, _, body = table_in(html).partition("<tbody>")
+    headings = re.findall(r'<th scope="col">(.*?)</th>', head)
+    rows = body.split("<tr>")[1:]
+    return [dict(zip(headings, re.findall(r"<td>(.*?)</td>", row, re.DOTALL), strict=True))
+            for row in rows]  # fmt: skip
+
+
 def _try_login(client: TestClient, username: str, password: str) -> int:
     """Post the login form with a fresh CSRF token and return the status code."""
     token = token_from(client.get("/login").text)
@@ -521,7 +550,10 @@ def test_a_booked_call_shows_in_the_list_and_on_the_candidate(client, engine, pe
         page = f"/candidates/{lucia.id}"
     log_in(client)
     html = client.get("/").text
-    assert html.count("14 Jan 2027, 10:00") == 1
+    assert table_in(html).count("14 Jan 2027, 10:00") == 1
+    assert [more["Call"] for _, more in cards_in(html) if "Call" in more] == [
+        "14 Jan 2027, 10:00 CET"
+    ]
     assert "Call booked" in client.get(page).text
 
 
@@ -578,7 +610,7 @@ def test_list_is_capped_by_the_setting(client, engine, recruiters, panel, people
     with portal_client(app) as other:
         log_in(other)
         html = other.get("/").text
-    assert html.count('href="/candidates/') == 2
+    assert table_in(html).count('href="/candidates/') == len(cards_in(html)) == 2
     assert "narrow the filters" in html
 
 
@@ -587,7 +619,41 @@ def test_candidate_text_is_escaped(client, engine, web_settings):
     log_in(client)
     html = client.get("/").text
     assert "<script>alert(1)</script>" not in html
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    escaped = "&lt;script&gt;alert(1)&lt;/script&gt;"
+    assert escaped in table_in(html)
+    assert escaped in cards_in(html)[0][0]
+    assert f'More information<span class="visually-hidden"> about {escaped}</span>' in html
+
+
+@pytest.mark.parametrize("path", ["/", "/candidates/table"])
+def test_a_card_shows_name_and_status_and_the_rest_under_more_information(client, people, path):
+    log_in(client)
+    shown = cards_in(client.get(path).text)
+    names = ("Lucía Ferrer", "Marco Ruiz", "Name not given")
+    cards = {name: card for card in shown for name in names if name in card[0]}
+    face, more = cards["Marco Ruiz"]
+    assert f'<a href="/candidates/{people["marco"]}">Marco Ruiz</a>' in face
+    assert "Not now</span>" in face
+    assert "To review" not in face  # nothing for a recruiter to decide
+    assert "No licence" not in face
+    assert more["Reason"] == "No licence"
+    assert more["Ready by"] == "01 Mar 2027"
+    assert "Asked about pay" in more["Flags"]
+    assert more.keys() == {"Reason", "Country", "Ready by", "Flags", "Last activity"}
+    # Nobody gets an empty label.
+    assert cards["Name not given"][1].keys() == {"Country", "Last activity"}
+    assert cards["Lucía Ferrer"][1].keys() == {"Country", "Vehicle", "Postcode", "Last activity"}
+
+
+def test_a_card_and_its_table_row_show_the_same_values(client, people):
+    log_in(client)
+    html = client.get("/").text
+    rows, cards = rows_in(html), cards_in(html)
+    assert len(rows) == len(cards) == len(people)
+    for row, (face, more) in zip(rows, cards, strict=True):
+        assert row.pop("Name") in face
+        assert row.pop("Status") in face
+        assert {heading: value for heading, value in row.items() if value} == more
 
 
 # A candidate's card
