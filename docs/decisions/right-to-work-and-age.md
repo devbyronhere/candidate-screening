@@ -39,8 +39,9 @@ settings: [min_age, require_work_permit_upload, nationality_words, dual_national
 
 - **What was wrong:** the model read it as "citizen" (3 of 3 live, and the same for "soy español" in Mexico). The licence photo alone could then make them verified.
 - **What code does now:** it ignores that reading when the only nationality named needs a permit where the job is. A permit they've already told us about stays. Otherwise we say thanks, that we need to know if they can work in that country, and ask: citizen there too, or a permit?
-- **Still a citizen:** "soy mexicano y español", "tengo doble nacionalidad", and any EU, EEA or Swiss nationality in Spain.
-- **A bare "sí" to that question** counts as a yes with a permit, so they're asked for the photo.
+- **Still a citizen:** "soy mexicano y español" in either order, "tengo doble nacionalidad", and any EU, EEA or Swiss nationality in Spain. A language ("hablo español") or their own surname isn't a nationality.
+- **After that question,** they only count as a citizen if they name a citizenship that counts there ("la española"). Any other yes ("sí", "sí, tengo", "yes, both") means the permit photo is asked for, whatever the model makes of it.
+- **The cost:** someone who says "tengo DNI español" or "soy ciudadano" and never names it gets asked for a photo they don't have, until they say so.
 - **Still unclear after the usual tries:** the application goes to a recruiter as a draft, flagged.
 - **Known gap:** the nationalities are a list of words. One that isn't on it leaves the model's reading as it is.
 

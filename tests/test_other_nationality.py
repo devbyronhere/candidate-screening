@@ -13,7 +13,7 @@ from conftest import ex, make_settings
 from fakes import FakeGateway
 from screening.agent.documents import required_documents
 from screening.agent.machine import TO_CHECK_FLAG, Inbound
-from screening.agent.nationality import only_the_other_nationality
+from screening.agent.nationality import claimed_nationality
 from screening.agent.state import CandidateState
 from screening.agent.turn import run_turn
 from screening.clock import FixedClock
@@ -82,10 +82,16 @@ async def _says(state, text: str, settings, uploaded=(), held=frozenset(), **rea
         ("MX", "soy español"),
         ("MX", "I'm Spanish"),
         ("MX", "soy italiana"),
+        ("MX", "soy español y hablo español"),
+        ("ES", "hablo español y soy mexicana"),
+        # Nor is someone else's, or what they cook.
+        ("ES", "soy hija de mexicano y española"),
+        ("ES", "soy mexicana, trabajé en cocina española y mexicana"),
+        ("ES", "soy mexicano, my parents are Mexican and Spanish"),
     ],
 )
 def test_the_other_nationality_alone_is_not_citizenship(settings, country, text):
-    assert only_the_other_nationality(text, country, settings)
+    assert claimed_nationality(text, country, settings) == "other"
 
 
 @pytest.mark.parametrize(
@@ -109,16 +115,39 @@ def test_the_other_nationality_alone_is_not_citizenship(settings, country, text)
         ("MX", "soy mexicano"),
         ("MX", "soy español y mexicano"),
         ("MX", "soy mexicana, viví en España con mi novio español"),
+        # Both named, in either order, with no "soy".
+        ("ES", "Española y mexicana"),
+        ("ES", "mexicana y española"),
+        ("ES", "Spanish and Mexican"),
+        ("ES", "tengo la mexicana y la española"),
+        ("ES", "tengo las dos, la española y la mexicana"),
+        ("ES", "I have Spanish and Mexican passports"),
+        ("ES", "soy mexicana y ciudadana de la UE"),
+        ("ES", "soy mexicano nacionalizado español"),
+        ("MX", "Española y mexicana"),
+        ("MX", "mexicana y española"),
+        ("MX", "Mexican and Spanish"),
+        # A language isn't a nationality.
+        ("MX", "hablo español"),
+        ("MX", "tengo INE y hablo español"),
+        ("MX", "sí, hablo inglés, francés y español"),
+        ("MX", "hablo muy bien el español"),
+        ("MX", "yes, I speak Spanish and English"),
+        ("MX", "sí, español e inglés"),
+        ("MX", "sí, ¿podemos seguir en español?"),
+        ("MX", "yes, my Spanish is good"),
+        ("MX", "yes, I'm a native Spanish speaker"),
+        ("MX", "sí, mi idioma es el español"),
     ],
 )
 def test_citizenship_where_the_job_is_still_counts(settings, country, text):
-    assert not only_the_other_nationality(text, country, settings)
+    assert claimed_nationality(text, country, settings) != "other"
 
 
 def test_the_words_are_a_setting():
     settings = make_settings(nationality_words={"ES": ["x"], "EU": ["y"], "MX": ["azteca"]})
-    assert only_the_other_nationality("soy azteca", "ES", settings)
-    assert not only_the_other_nationality("soy mexicano", "ES", settings)
+    assert claimed_nationality("soy azteca", "ES", settings) == "other"
+    assert claimed_nationality("soy mexicano", "ES", settings) is None
 
 
 # --- at the question ------------------------------------------------------------------------------
@@ -164,6 +193,68 @@ async def test_a_bare_yes_to_that_still_needs_the_permit_photo(settings):
     yes = await _says(asked.state, "sí", settings, right_to_work="yes")
     assert yes.state.fields.right_to_work == "yes"
     assert "work_permit" in required_documents(yes.state, settings)
+
+
+LONGER_YES = [
+    ("ES", "soy mexicano", "Sí, tengo"),
+    ("ES", "soy mexicano", "sí la tengo"),
+    ("ES", "soy mexicano", "sí, claro que sí"),
+    ("ES", "soy mexicano", "sí, soy ciudadano"),
+    ("ES", "soy mexicano", "sí, la tarjeta española"),
+    ("ES", "soy mexicano", "sí, hablo español"),
+    ("ES", "I'm Mexican", "yes, both"),
+    ("MX", "soy español", "Sí, tengo"),
+    ("MX", "I'm Spanish", "yes, I have it"),
+]
+
+
+@pytest.mark.parametrize(("country", "first", "text"), LONGER_YES)
+async def test_a_longer_yes_read_as_citizen_still_needs_the_permit_photo(
+    settings, country, first, text
+):
+    """The chat so far has "soy mexicano" in it, so the model can read any yes as citizen."""
+    asked = await _says(_state(country), first, settings, **CITIZEN)
+    yes = await _says(asked.state, text, settings, **CITIZEN)
+    f = yes.state.fields
+    assert (f.right_to_work, f.right_to_work_basis) == ("yes", None)
+    assert "work_permit" in required_documents(yes.state, settings)
+
+
+@pytest.mark.parametrize(
+    ("country", "first", "text"),
+    [
+        ("ES", "soy mexicano", "sí, la española"),
+        ("ES", "soy mexicano", "Española"),
+        ("ES", "soy mexicano", "sí, soy ciudadano español"),
+        ("ES", "soy mexicano", "italiana"),
+        ("ES", "soy mexicano", "tengo doble nacionalidad"),
+        ("ES", "I'm Mexican", "yes, Spanish"),
+        ("MX", "soy español", "sí, la mexicana"),
+        ("MX", "I'm Spanish", "Mexican too"),
+    ],
+)
+async def test_naming_a_citizenship_that_counts_settles_it(settings, country, first, text):
+    asked = await _says(_state(country), first, settings, **CITIZEN)
+    both = await _says(asked.state, text, settings, **CITIZEN)
+    assert both.state.fields.right_to_work_basis == "citizen"
+    assert "work_permit" not in required_documents(both.state, settings)
+
+
+@pytest.mark.parametrize(("country", "text"), [("ES", "soy mexicano"), ("MX", "soy español")])
+async def test_a_yes_with_no_basis_is_asked_again_too(settings, country, text):
+    result = await _says(_state(country), text, settings, right_to_work="yes")
+    assert result.state.fields.right_to_work is None
+    assert result.step is not None
+    assert result.step.id == "right_to_work"
+    assert result.text.startswith("Gracias por decírmelo.")
+
+
+async def test_a_surname_is_not_a_nationality(settings):
+    state = _state("MX")
+    state.fields.full_name = "Luis Alemán Pérez"
+    text = "Soy ciudadano, me llamo Luis Alemán Pérez"
+    result = await _says(state, text, settings, **CITIZEN)
+    assert result.state.fields.right_to_work_basis == "citizen"
 
 
 async def test_never_readable_ends_with_a_recruiter_and_never_verified(settings):
@@ -221,6 +312,24 @@ async def test_the_licence_photo_alone_never_verifies_a_permit_holder(settings, 
     result = await _says(state, text, settings, ("licence",), frozenset({"licence"}), **CITIZEN)
     assert result.state.status is Status.QUALIFIED
     assert required_documents(result.state, settings) == ["licence", "work_permit"]
+
+
+@pytest.mark.parametrize("text", ["Sí, tengo", "sí señor"])
+async def test_a_longer_yes_never_verifies_on_the_licence_photo_alone(settings, text):
+    state, held = _qualified(settings, **CITIZEN), frozenset({"licence"})
+    asked = await _says(state, "soy mexicano", settings, ("licence",), held, **CITIZEN)
+    result = await _says(asked.state, text, settings, ("licence",), held, **CITIZEN)
+    assert result.state.status is Status.QUALIFIED
+    assert required_documents(result.state, settings) == ["licence", "work_permit"]
+
+
+async def test_a_yes_with_no_basis_never_verifies_on_the_licence_photo_alone(settings):
+    state = _qualified(settings, right_to_work="yes")
+    result = await _says(state, "soy mexicano", settings, ("licence",), frozenset({"licence"}),
+                         right_to_work="yes")  # fmt: skip
+    assert result.state.status is Status.IN_PROGRESS
+    assert result.step is not None
+    assert result.step.id == "right_to_work"
 
 
 async def test_a_spanish_citizen_is_still_verified_on_the_licence_photo(settings):
