@@ -50,7 +50,10 @@ FIELD_LABELS: dict[str, str] = {
     "start_date": "start date",
     "experience_years": "years of experience",
     "experience_platforms": "delivery apps",
+    "vehicle_in_own_name": "vehicle in their name",
+    "hours_per_week": "hours a week",
     "keep_me": "keep for future openings",
+    "booking": "call time",
     # Questions that aren't an answer of their own, but can still be asked twice.
     "commute_offer": "commute",
     "store_choice_confirm": "store choice",
@@ -126,6 +129,15 @@ def date_label(day: date | str | None) -> str:
     return (date.fromisoformat(day) if isinstance(day, str) else day).strftime("%d %b %Y")
 
 
+def hours_label(wanted: dict[str, float | None]) -> str:
+    low, high = wanted.get("min"), wanted.get("max")
+    if low is None:
+        return "As many as possible"
+    if high is None:
+        return f"{low:g} or more"
+    return f"{low:g}" if low == high else f"{low:g} to {high:g}"
+
+
 def value_label(value: object) -> str:
     if isinstance(value, list):
         return ", ".join(value_label(v) for v in value)
@@ -149,6 +161,8 @@ def detail_rows(fields: dict[str, Any], store_names: dict[str, str]) -> list[tup
             text = ", ".join(f"{humanise(day)} {slots}" for day, slots in days)
         elif name == "start_date":
             text = date_label(value)
+        elif name == "hours_per_week":
+            text = hours_label(value)
         elif name == "full_name":
             text = value
         else:

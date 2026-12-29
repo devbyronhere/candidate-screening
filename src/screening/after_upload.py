@@ -1,9 +1,9 @@
 """What happens once every required photo is in: the candidate is verified, and WhatsApp carries on
-(docs/decisions/journey-order-booking-and-reprompts.md).
+with booking the call (docs/decisions/journey-order-booking-and-reprompts.md).
 
     last photo saved ─► due item, in the same transaction ─┬─► the upload page runs it at once
                                                            └─► or the next scheduler tick does
-         ─► verified ─► "Thanks! Now let's book your call."
+         ─► verified ─► "Thanks! Now let's book your call" and the free times
 
 Going through a due item means a restart between the photo and the message loses neither, and the
 two callers can't both send it.
@@ -15,12 +15,14 @@ import logging
 
 from sqlalchemy.engine import Engine
 
+from screening.agent import booking
 from screening.agent.machine import mark_asked, next_step
 from screening.agent.nudges import plan_nudges, window_open
 from screening.agent.state import CandidateState
-from screening.agent.wording import nudge_text, question_text, safe_text
+from screening.agent.wording import button_labels, list_button, nudge_text, question_text, safe_text
+from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock, local_date
-from screening.conversation import phone_lock
+from screening.conversation import phone_lock, step_buttons
 from screening.db import session_scope
 from screening.sending import Outbound, Senders, send_safely
 from screening.settings import Settings
@@ -57,6 +59,7 @@ async def carry_on(
         assert candidate_id is not None
         phone = store.get_candidate(session, candidate_id).phone
     async with phone_lock(phone):  # never in the middle of a turn
+        desk = DatabaseCallDesk(engine, candidate_id, settings, clock)
         with session_scope(engine) as session:
             item = due.get_open(session, item_id)
             if item is None:
@@ -77,16 +80,21 @@ async def carry_on(
             step = next_step(state, settings, today)
             is_open = window_open(row.last_inbound_at, now, settings)
             if is_open:
-                outbound = Outbound(to=phone, text=question_text(step, state))
-            else:
+                step = booking.offer(step, state, desk, settings)
+                outbound = Outbound(
+                    to=phone,
+                    text=question_text(step, state),
+                    buttons=step_buttons(step, button_labels(step, state, settings)),
+                    list_button=list_button(step, state),
+                )
+            else:  # the times would be old by the time they answer, so they get them then
                 outbound = Outbound(to=phone, text=nudge_text(f"template.{TEMPLATE}", state),
                                     template=TEMPLATE, category=UTILITY)  # fmt: skip
             sender = senders.pick(outbound, is_open)
             assert sender is not None, "a template always has a sender"
             delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
 
-            messages = store.transcript(session, candidate_id)
-            state.progress.asked_after_message = max((m.id or 0 for m in messages), default=0)
+            state.progress.asked_after_message = store.newest_message_id(session, candidate_id)
             mark_asked(state, step)
             store.save_state(session, row, state, settings, clock)
             store.record_delivery(session, row, delivery, clock, outbound.template)

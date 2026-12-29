@@ -4,7 +4,12 @@
     button N  ──► Inbound(label N, button_id option N)  ──► handle_inbound ─┤ observation per turn
     location  ──► Inbound(pin)                          ──► handle_inbound ─┤ (step asked, state,
     media     ──► Twilio's fields ──► parse_webhook     ──► handle_inbound ─┤  reply, nudges sent)
+    select    ──► Inbound(row, button_id its id)        ──► handle_inbound ─┤
+    event     ──► the link we sent, a drawn photo each  ──► carry_on_soon  ─┤
     wait      ──► FixedClock forward, run_tick at every due time            ─┘
+
+An ``upload_completed`` event opens the link from the agent's own message, as the upload page does.
+Only those runs have a public address, so in every other run a recruiter sends the link.
 
 At the end it also keeps everything the run stored and logged, as text, so a check can prove
 that something was never kept.
@@ -21,16 +26,22 @@ from __future__ import annotations
 
 import itertools
 import logging
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
+from PIL import Image
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, col, select
 
+from screening import storage
+from screening.after_upload import carry_on_soon
 from screening.agent.extraction import Extraction
 from screening.agent.gateway import (
     Attempt,
@@ -44,11 +55,12 @@ from screening.agent.reply import Reply
 from screening.agent.state import CandidateState
 from screening.clock import FixedClock, local_date
 from screening.conversation import handle_inbound
-from screening.db import make_engine
+from screening.db import make_engine, session_scope
 from screening.evals.cassette import CassetteError
 from screening.evals.format import Run, RunTurn, ScenarioError, parse_offset, parse_wait
 from screening.inbound import parse_webhook
 from screening.models import Message, TurnTrace
+from screening.photos import clean_photo
 from screening.scheduler import run_tick
 from screening.sending import (
     Outbound,
@@ -57,14 +69,27 @@ from screening.sending import (
     SendResult,
     SimulatedTemplateSender,
 )
-from screening.settings import Settings, load_settings
+from screening.settings import Settings, load_settings, with_public_base_url
+from screening.store import bookings, uploads
 from screening.store import candidates as store
-from screening.store.due import NUDGE, STALL_RETRY, next_due, pending_stall_retries
+from screening.store.due import (
+    CALL_REMINDER,
+    NUDGE,
+    STALL_RETRY,
+    next_due,
+    pending_for,
+    pending_stall_retries,
+)
+from screening.upload_token import TOKEN_RE, UPLOAD_PATH
+from screening.vocab import Status
 
 # What Twilio says a file is, per scenario media type, and where it says the file lives. The app
 # must keep neither, so the checks look for this address in everything stored and logged.
 MEDIA_TYPES = {"audio": "audio/ogg", "image": "image/jpeg", "sticker": "image/webp"}
 MEDIA_URL = "https://media.eval.invalid"
+PUBLIC_URL = "https://jobs.eval.invalid"
+_LINK = re.compile(rf"{re.escape(PUBLIC_URL)}{UPLOAD_PATH}({TOKEN_RE.pattern})")
+_PHOTO_SIZE = (320, 200)
 
 
 class OffScript(Exception):
@@ -112,6 +137,7 @@ class TurnObservation:
     reask_reason: str | None = None
     at: datetime | None = None  # when the candidate's message arrived, None for a wait
     today: date | None = None  # the candidate's date after the turn
+    local_now: datetime | None = None  # and their time, for the call times they were offered
     extract_attempts: list[Attempt] = field(default_factory=list)
     pending_retry: bool = False  # the turn stalled and is still waiting for its retry
 
@@ -139,10 +165,15 @@ class RunResult:
     stored_text: str | None = None  # every row of every table, as text
     log_text: str = ""  # everything logged during the run, at every level
     pins_stored: int = 0  # messages still holding coordinates at the end
+    call_starts_at: datetime | None = None  # the booked call, from the bookings table
+    call_reminders: int = 0  # waiting to be sent
+    in_queue: bool = False  # among the verified candidates in the recruiters' list
+    summary: str = ""
 
 
 def run_settings(run: Run) -> Settings:
-    return load_settings(overrides=run.settings)
+    settings = load_settings(overrides=run.settings)
+    return with_public_base_url(settings, PUBLIC_URL if run.uploads_photos else None)
 
 
 async def play(run: Run, gateway: EvalGateway, db_path: Path) -> RunResult:
@@ -151,7 +182,8 @@ async def play(run: Run, gateway: EvalGateway, db_path: Path) -> RunResult:
     a tap with no button to tap as ``off_script``."""
     if run.blockers:
         raise ScenarioError(f"{run.id} can't run yet: {'; '.join(run.blockers)}")
-    settings = run_settings(run)
+    photos = db_path.parent / "uploads"
+    settings = run_settings(run).model_copy(update={"uploads_dir": str(photos)})
     engine = make_engine(settings, f"sqlite:///{db_path}")
     SQLModel.metadata.create_all(engine)  # eval harness only; the app uses Alembic
     try:
@@ -219,6 +251,7 @@ class _TappedSender:
 
     async def send(self, message: Outbound) -> SendResult:
         result = await self._inner.send(message)
+        self._player.sent.append(message)
         if self._player.ticking:
             self._player.scheduled.append(
                 ScheduledSend(self._player.clock.now(), message.template, message.text)
@@ -242,6 +275,7 @@ class _Player:
         )
         self.ticking = False
         self.scheduled: list[ScheduledSend] = []
+        self.sent: list[Outbound] = []
         self.candidate_id: int | None = None
         self._sids = itertools.count(1)
         self.result = RunResult(run=run, settings=settings)
@@ -288,6 +322,10 @@ class _Player:
                else timedelta(seconds=self.settings.eval_turn_gap_seconds))  # fmt: skip
         await self._pass_time(self.clock.now() + gap)
         scheduled = list(self.scheduled)
+        if turn.event is not None:
+            observed = await self._upload(run_turn, turn.event, scheduled)
+            self.gateway.end_turn()
+            return observed
         inbound = self._inbound(run_turn, previous)
         result = await handle_inbound(
             self.engine, phone=self.phone, inbound=inbound, twilio_sid=f"SMeval{next(self._sids)}",
@@ -304,6 +342,42 @@ class _Player:
             scheduled=scheduled, step_kind=result.step_kind, reask_reason=result.reask_reason,
             at=self.clock.now(), today=self._today(state),
             extract_attempts=self.gateway.extract_attempts, pending_retry=self._pending_retry(),
+        )  # fmt: skip
+
+    async def _upload(
+        self, run_turn: RunTurn, event: dict[str, Any], scheduled: list[ScheduledSend]
+    ) -> TurnObservation:
+        """Send every photo through the link the agent sent, then what the page does after the
+        last one. The images are drawn here: no real document goes near an eval."""
+        links = [m[1] for message in self.sent if (m := _LINK.search(message.text))]
+        if not links:
+            raise OffScript("photos to upload, but the agent never sent a link")
+        picture = BytesIO()
+        Image.effect_noise(_PHOTO_SIZE, 40).convert("RGB").save(picture, "JPEG")
+        jpeg = clean_photo(picture.getvalue(), self.settings)
+        for kind in event["documents"]:
+            with session_scope(self.engine) as session:
+                page = uploads.open_upload(session, links[-1], self.settings, self.clock)
+                if page is None or page.closed or kind not in page.required:
+                    raise OffScript(f"the upload page doesn't take a {kind}")
+                name = storage.save_photo(self.settings, jpeg)
+                uploads.add_document(session, page, kind, name, self.settings, self.clock)
+        assert self.candidate_id is not None
+        before = len(self.sent)
+        await carry_on_soon(
+            self.engine, self.candidate_id, self.settings, self.clock, self.senders
+        )  # fmt: skip
+        message = self.sent[-1] if len(self.sent) > before else None
+        state = self._state()
+        assert state is not None
+        zone = ZoneInfo(self.settings.country_timezones[state.country])
+        return TurnObservation(
+            key=run_turn.key, own=run_turn.own, action="event", inbound=None,
+            local_now=self.clock.now().astimezone(zone),
+            asks=state.last_step,
+            buttons=[b.label for b in message.buttons] if message else [],
+            reply=message.text if message else None, state=state, scheduled=scheduled,
+            step_kind="ask", today=self._today(state),
         )  # fmt: skip
 
     def _today(self, state: CandidateState | None) -> date | None:
@@ -340,6 +414,11 @@ class _Player:
             return self._media(run_turn.key, turn.media)
         if turn.button is not None:
             return self._tap(run_turn, turn.button, previous)
+        if turn.select == "first":
+            last = self.sent[-1] if self.sent else None
+            if last is None or not last.list_button or not last.buttons:
+                raise OffScript("a list row to tap, but the last agent message had no list")
+            return Inbound(text=last.buttons[0].label, button_id=last.buttons[0].id)
         raise ScenarioError(f"turn {run_turn.key}: {turn.action!r} turns aren't driven yet")
 
     def _tap(self, run_turn: RunTurn, number: int, previous: TurnObservation | None) -> Inbound:
@@ -404,6 +483,14 @@ class _Player:
                 for table in tables
                 for row in session.connection().execute(table.select()).mappings()
             )
+            booked = bookings.booking_for(session, self.candidate_id)
+            self.result.call_starts_at = booked.starts_at if booked else None
+            waiting = pending_for(session, self.candidate_id)
+            self.result.call_reminders = sum(1 for i in waiting if i.kind == CALL_REMINDER)
+            queue = store.list_candidates(session, statuses=[Status.VERIFIED.value])
+            self.result.in_queue = self.candidate_id in {c.id for c in queue}
+            summary = store.get_summary(session, self.candidate_id)
+            self.result.summary = summary.text if summary else ""
             pins = select(Message).where(col(Message.latitude).is_not(None))
             self.result.pins_stored = len(session.exec(pins).all())
             fell_back = select(TurnTrace).where(col(TurnTrace.used_fallback).is_(True))

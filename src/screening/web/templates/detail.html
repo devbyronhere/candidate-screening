@@ -34,6 +34,7 @@
       <dt>Phone</dt><dd><a href="tel:{{ phone }}">{{ phone }}</a></dd>
       <dt>Country</dt><dd>{{ COUNTRY_LABELS.get(candidate.country, candidate.country) }}</dd>
       <dt>Language</dt><dd>{{ LANGUAGE_LABELS.get(candidate.language, candidate.language) }}</dd>
+      {% if call %}<dt>Call booked</dt><dd><strong>{{ call }}</strong></dd>{% endif %}
       <dt>Last activity</dt><dd>{{ last_activity }}</dd>
       {% for label, value in details %}
       <dt>{{ label }}</dt><dd>{{ value }}</dd>

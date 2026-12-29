@@ -521,7 +521,8 @@ def test_only_the_storage_module_knows_where_photos_are():
     """So moving them to a bucket is one file (docs/decisions/document-upload-storage.md)."""
     src = REPO_ROOT / "src" / "screening"
     users = {p.name for p in src.rglob("*.py") if "uploads_dir" in p.read_text(encoding="utf-8")}
-    assert users == {"storage.py", "settings.py"}
+    # The eval runner only points it at a temporary folder; it saves through storage.py too.
+    assert users == {"storage.py", "settings.py", "runner.py"}
     # Nothing in the static folder's address space can reach them.
     folder = REPO_ROOT / make_settings().uploads_dir
     assert (src / "web" / "static") not in [folder, *folder.parents]

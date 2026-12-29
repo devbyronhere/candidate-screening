@@ -217,6 +217,18 @@ class Document(SQLModel, table=True):
     uploaded_at: datetime = _time()
 
 
+class Booking(SQLModel, table=True):
+    """A booked recruiter call (docs/decisions/journey-order-booking-and-reprompts.md). One per
+    candidate, and the second constraint is what stops two people getting the same time."""
+
+    __table_args__ = (sa.UniqueConstraint("country", "starts_at"),)
+
+    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
+    country: str = Field(max_length=2)  # each country's recruiters have their own calendar
+    starts_at: datetime = _time()
+    created_at: datetime = _time()
+
+
 class JobCheckpoint(SQLModel, table=True):
     """When a background job last ran, by job name, such as the inbound catch-up
     (docs/decisions/twilio-webhook-ack-then-reply.md). Real time, never the test clock, since it

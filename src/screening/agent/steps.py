@@ -82,9 +82,18 @@ CONFIRM_STEPS: dict[str, str] = {
     "confirm": "readback",
 }
 
+# Asked once each after the call is booked (docs/decisions/journey-order-booking-and-reprompts.md).
+OPTIONAL_STEPS = ("optional.vehicle_in_own_name", "optional.hours_per_week")
+
 # Never worded by the model: these messages carry call times, which have to be exactly the ones that
 # are free, so there's nothing to gain from a rewrite and a wrong time to lose.
-PRE_WRITTEN_STEPS = frozenset({"booking"})
+_PRE_WRITTEN_STEPS = frozenset({"booking", *OPTIONAL_STEPS})
+_PRE_WRITTEN_VARIANTS = frozenset({"separately", "booked"})
+
+
+def is_pre_written(step: Step) -> bool:
+    return step.id in _PRE_WRITTEN_STEPS or step.facts.get("variant") in _PRE_WRITTEN_VARIANTS
+
 
 # Fixed choices per step, as option ids. Labels per language live in config/messages.yaml.
 YES_NO = ["yes", "no"]

@@ -1,0 +1,47 @@
+# Booking the recruiter call, and the optional questions after it.
+# Each setting has a value, a one-line reason and the decision it comes from.
+
+call_slots:
+  value: {minutes: 30, start: "10:00", end: "18:00", days: [mon, tue, wed, thu, fri]}
+  reason: When recruiters take calls, in the candidate's country's time. The length and hours are the decision's example; Monday to Friday is a build assumption.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_slots_offered:
+  value: 10
+  reason: A WhatsApp list holds ten rows at most.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_slots_offered_per_day:
+  value: 5
+  reason: The next ten free times are often all on one day, so nobody busy that day could book. Five a day, spread out, offers two days. A build assumption.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_slots_days_ahead:
+  value: 14
+  reason: How far ahead to look for a free time. Past two weeks a recruiter should step in. A build assumption.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_min_notice_minutes:
+  value: 60
+  reason: The soonest a call can be, so a recruiter has time to read the summary. A build assumption.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_reminder_enabled:
+  value: true
+  reason: One reminder before the call, free inside the window and a paid utility template after it.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+call_reminder_minutes_before:
+  value: 60
+  reason: Close enough to be useful, early enough to find a quiet spot. A call booked later than this gets no reminder. A build assumption.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+optional_questions:
+  value: [vehicle_in_own_name, hours_per_week]
+  reason: Asked once each after the call is booked, and never asked again. An empty list goes straight to the keep-me question.
+  decision: docs/decisions/journey-order-booking-and-reprompts.md
+
+shift_length_hours:
+  value: 3.5
+  reason: Turns the shifts someone ticked into hours, to compare with the hours they'd like. An assumption from comparable chains.
+  decision: docs/decisions/screening-questions.md

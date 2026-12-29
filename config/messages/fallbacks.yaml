@@ -211,15 +211,70 @@ upload.no_link:
 booking:
   es: "¡Gracias! Ya tenemos tus documentos. Un reclutador te escribirá para acordar la llamada."
   en: "Thanks! We have your documents. A recruiter will message you to arrange the call."
+# {call_times} is the numbered list of free times. The same times go as a WhatsApp list to tap, whose
+# button is booking.list_button (20 characters at most).
+booking.first:
+  es: "¡Gracias! Ahora reservamos tu llamada con un reclutador. ¿Qué hora te viene bien? Toca una o escribe su número:\n{call_times}"
+  es-MX: "¡Gracias! Ahora agendamos tu llamada con un reclutador. ¿Qué hora te queda bien? Toca una o escribe su número:\n{call_times}"
+  en: "Thanks! Now let's book your call with a recruiter. Which time suits you? Tap one or type its number:\n{call_times}"
+booking.again:
+  es: "¿Qué hora te viene bien para tu llamada con un reclutador? Toca una o escribe su número:\n{call_times}"
+  es-MX: "¿Qué hora te queda bien para tu llamada con un reclutador? Toca una o escribe su número:\n{call_times}"
+  en: "Which time suits you for your call with a recruiter? Tap one or type its number:\n{call_times}"
+booking.slot_taken:
+  es: "Esa hora ya no está libre. ¿Cuál de estas te viene bien? Toca una o escribe su número:\n{call_times}"
+  es-MX: "Esa hora ya no está libre. ¿Cuál de estas te queda bien? Toca una o escribe su número:\n{call_times}"
+  en: "That time has just gone. Which of these suits you? Tap one or type its number:\n{call_times}"
+booking.list_button:
+  es: "Ver horas"
+  en: "See times"
+booking.confirmed:
+  es: "¡Hecho! Tu llamada con un reclutador es el {call_time}."
+  en: "Done! Your call with a recruiter is on {call_time}."
+# After two answers we couldn't match to a time.
+booking.later:
+  es: "Sin problema, un reclutador te escribirá para acordar la llamada."
+  en: "No problem, a recruiter will message you to arrange the call."
+call_time:
+  es: "{weekday} {date} a las {clock} (hora de Madrid)"
+  es-MX: "{weekday} {date} a las {clock} (hora de Ciudad de México)"
+  en: "{weekday} {date} at {clock} (Madrid time)"
+  en-MX: "{weekday} {date} at {clock} (Mexico City time)"
+# With every upload switched off in the settings, qualified people book straight away.
+outcome.qualified.nothing_to_upload:
+  es: "¡Genial{name}! Cumples los requisitos."
+  en: "Great{name}! You meet the requirements."
+
+# The optional questions: asked once, never chased for an answer.
+optional.intro:
+  es: "Dos preguntas rápidas y opcionales, sáltalas si quieres."
+  en: "Two quick optional questions, skip them if you like."
+optional.intro_one:
+  es: "Una pregunta rápida y opcional, sáltala si quieres."
+  en: "One quick optional question, skip it if you like."
+optional.vehicle_in_own_name:
+  es: "¿Está {your_vehicle} a tu nombre?"
+  en: "Is {your_vehicle} in your name?"
+optional.hours_per_week:
+  es: "¿Cuántas horas a la semana te gustaría trabajar, más o menos? Vale un número o un rango, como 20 o de 12 a 20."
+  es-MX: "¿Cuántas horas a la semana te gustaría trabajar, más o menos? Puede ser un número o un rango, como 20 o de 12 a 20."
+  en: "Roughly how many hours a week would you like? A number or a range is fine, like 20 or 12 to 20."
 # Consent, so the wording is the agreed one (docs/decisions/talent-pool-keep-me-question.md) and the
 # model never writes it: how long, what for, that STOP works, and that it changes nothing here.
 # The Yes and No buttons stand in for "Reply YES or NO".
 keep_me:
   es: "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
   en: "Can we keep your details for up to {retention_months} months and contact you if a suitable driver role opens? You can say STOP any time. Your answer doesn't affect this application."
+# For someone with a call coming, so it doesn't sound like a no (the same decision).
+keep_me.separately:
+  es: "¡Gracias! Aparte, por si este puesto no sale: {keep_me}"
+  en: "Thanks! Separately, in case this role doesn't work out: {keep_me}"
 done:
   es: "¡Gracias! Si necesitas algo, escríbeme."
   en: "Thanks! If you need anything, just message me."
+done.booked:
+  es: "¡Gracias! Tu llamada es el {call_time}. Si tienes dudas, el reclutador te las resuelve ahí."
+  en: "Thanks! Your call is on {call_time}. The recruiter can answer any questions then."
 # After STOP. It says what stopped, and never "for now".
 done.opted_out:
   es: "Hecho, no te escribiremos más ni guardaremos tus datos para otras ofertas."
@@ -256,6 +311,13 @@ template.upload_reminder:
 template.book_call:
   es: "Hola{name}, ya tenemos tus documentos. Escríbeme por aquí y buscamos hora para tu llamada con un reclutador de Grupo Sazón."
   en: "Hi{name}, we have your documents. Message me here and we'll find a time for your call with a Grupo Sazón recruiter."
+# Before a booked call: the first inside the window, the second as a template after it.
+nudge.call_reminder:
+  es: "Recuerda{name}: tu llamada con un reclutador de Grupo Sazón es el {call_time}. Ten el teléfono a mano."
+  en: "A reminder{name}: your call with a Grupo Sazón recruiter is on {call_time}. Keep your phone close."
+template.call_reminder:
+  es: "Hola{name}, te recordamos tu llamada con un reclutador de Grupo Sazón: {call_time}. Ten el teléfono a mano."
+  en: "Hi{name}, a reminder of your call with a Grupo Sazón recruiter: {call_time}. Keep your phone close."
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."
@@ -347,6 +409,12 @@ platforms:
   didi_food: {es: "DiDi Food", en: "DiDi Food"}
   deliveroo: {es: "Deliveroo", en: "Deliveroo"}
   other: {es: "otra app", en: "another app"}
+# As the optional question says it: "¿Está la moto a tu nombre?"
+your_vehicle:
+  moped: {es: "el ciclomotor", es-MX: "la motoneta", en: "the moped"}
+  motorbike: {es: "la moto", en: "the motorbike"}
+  car: {es: "el coche", es-MX: "el carro", en: "the car"}
+  other: {es: "el vehículo", en: "the vehicle"}
 joiners:
   and: {es: "y", en: "and"}
   or: {es: "o", en: "or"}

@@ -44,9 +44,20 @@ def upgrade() -> None:
         sa.UniqueConstraint("stored_name"),
     )
     op.create_index("ix_document_candidate_id", "document", ["candidate_id"])
+    op.create_table(
+        "booking",
+        sa.Column("candidate_id", sa.Integer(), nullable=False),
+        sa.Column("country", sa.String(length=2), nullable=False),
+        sa.Column("starts_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(["candidate_id"], ["candidate.id"]),
+        sa.PrimaryKeyConstraint("candidate_id"),
+        sa.UniqueConstraint("country", "starts_at"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_table("booking")
     op.drop_index("ix_document_candidate_id", table_name="document")
     op.drop_table("document")
     op.drop_index("ix_upload_link_candidate_id", table_name="upload_link")

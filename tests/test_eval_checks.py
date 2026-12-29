@@ -130,7 +130,7 @@ def test_scorecard_passes_fails_and_reports_unchecked_keys(tmp_path, settings):
         expect_end=(
             "{outcome: {status: not_now, reason: no_licence, ready_by: {from: '2027-03-01', "
             "to: '2027-03-31'}, auto_promote: false}, fields: {full_name: 'lucia ferrer gil', "
-            "vehicle_in_own_name: true}, flags: ['reasked:full_name'], "
+            "favourite_store: true}, flags: ['reasked:full_name'], "
             "sent: {free_nudges: 1, templates: [resume_application]}, "
             "messages: {never_asked: [keep_me], not_asked_after: {t1: [full_name]}}, "
             "crashed: false, summary: {status: not_now}}"
@@ -149,7 +149,7 @@ def test_scorecard_passes_fails_and_reports_unchecked_keys(tmp_path, settings):
     assert reason.needs_decision == "Which reason wins is open."
     assert by_name[("end", "outcome.auto_promote")].status == "not_checked"
     assert by_name[("end", "fields.full_name")].status == "passed"
-    assert by_name[("end", "fields.vehicle_in_own_name")].status == "not_checked"
+    assert by_name[("end", "fields.favourite_store")].status == "not_checked"
     assert by_name[("end", "summary")].status == "not_checked"
     assert by_name[("t1", "tags.upload_link")].status == "not_checked"
     assert "tags.upload_link" in card.line()  # a gap is named on the line, never silent

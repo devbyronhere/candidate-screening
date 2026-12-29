@@ -11,8 +11,8 @@ from datetime import date
 from typing import Any
 
 from screening.agent.rules import work_permit_upload_required
-from screening.agent.state import CandidateState
-from screening.agent.wording import Wording, format_experience
+from screening.agent.state import CandidateState, HoursRange
+from screening.agent.wording import Wording, format_experience, format_slot
 from screening.settings import Settings
 
 _FIELD_ORDER = (
@@ -20,7 +20,7 @@ _FIELD_ORDER = (
     "stores_chosen", "commute_to", "own_vehicle", "vehicle_type", "licence_held",
     "licence_class", "licence_years_held", "insured_for_rider", "availability",
     "preferred_schedule", "shift_grid", "start_date", "experience_years",
-    "experience_platforms", "keep_me",
+    "experience_platforms", "vehicle_in_own_name", "hours_per_week", "keep_me",
 )  # fmt: skip
 
 
@@ -67,6 +67,8 @@ def summary_text(state: CandidateState, settings: Settings) -> str:
     if state.ready_by:
         status += f", ready by {_day(state.ready_by)}"
     lines.append(f"Status: {status}")
+    if state.progress.call_slot:
+        lines.append(f"Call: {format_slot(state.progress.call_slot, 'en', country)}")
     if f.vehicle_type or f.own_vehicle is False:
         vehicle = option(f.vehicle_type) if f.vehicle_type else "None of their own"
         if f.vehicle_type and f.own_vehicle is False:
@@ -78,6 +80,8 @@ def summary_text(state: CandidateState, settings: Settings) -> str:
     if f.availability:
         schedule = option(f.preferred_schedule) if f.preferred_schedule else "no time of day given"
         lines.append(f"Availability: {option(f.availability)}, {schedule.lower()}")
+    if f.hours_per_week:
+        lines.append(f"Hours: {_hours(f.hours_per_week, grid_hours(state, settings))}")
     if f.start_date:
         lines.append(f"Start: {_day(f.start_date)}")
     if f.experience_years is not None:
@@ -94,6 +98,26 @@ def summary_text(state: CandidateState, settings: Settings) -> str:
     if f.keep_me:
         lines.append(f"Keep for future openings: {f.keep_me}")
     return "\n".join(lines)
+
+
+def grid_hours(state: CandidateState, settings: Settings) -> float | None:
+    """The hours a week the shifts they ticked come to."""
+    grid = state.fields.shift_grid
+    if not grid:
+        return None
+    return sum(len(slots) for slots in grid.values()) * settings.shift_length_hours
+
+
+def _hours(wanted: HoursRange, grid: float | None) -> str:
+    """ "wants 12 to 20 a week, the shifts they picked come to about 17.5"."""
+    low, high = wanted.min, wanted.max
+    if low is None:
+        text = "wants as many as possible"
+    elif high is None:
+        text = f"wants {low:g} or more a week"
+    else:
+        text = f"wants {low:g} a week" if low == high else f"wants {low:g} to {high:g} a week"
+    return text + (f", the shifts they picked come to about {grid:g}" if grid else "")
 
 
 # What a recruiter calls each answer that can be missing. A new field falls back to its own name.
@@ -113,6 +137,7 @@ _ACT_ON = {
     "insurance_not_sure": "They aren't sure their insurance covers deliveries. Check the policy.",
     "answers_changed_after_outcome": "They changed an answer after hearing the outcome. "
     "Check it still holds.",
+    "failed_twice:booking": "They didn't pick a call time. Write to them to arrange it.",
     "message_blocked": "One of our messages was held back. Write to them.",
     "system_stalled": "We couldn't answer their last message. Write to them.",
 }  # fmt: skip

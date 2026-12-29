@@ -22,8 +22,15 @@ from pydantic import ValidationError
 
 from screening.agent import gates
 from screening.agent.dates import resolve_date
+from screening.agent.documents import required_documents
 from screening.agent.extraction import Extraction
 from screening.agent.geo import Gazetteer, LocationLookup
+from screening.agent.optional import (
+    only_side_notes,
+    optional_answered,
+    read_optional,
+    without_lookalikes,
+)
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
 from screening.agent.redaction import was_redacted
 from screening.agent.rules import vehicle_allowed
@@ -32,6 +39,7 @@ from screening.agent.steps import (
     AVAILABILITY,
     CONFIRM_STEPS,
     FIELD_OF_STEP,
+    OPTIONAL_STEPS,
     PLACE_STEPS,
     SCHEDULE,
     STORE_CHOICE,
@@ -115,7 +123,7 @@ class Applied:
 # question itself and never to one before it. A plan-to-fix step is a gate too.
 _NEEDS_OWN_ANSWER = frozenset(
     {"keep_me", "commute_offer", "age_18_plus", "right_to_work", "own_vehicle", "licence_class",
-     "insured_for_rider", *CONFIRM_STEPS}
+     "insured_for_rider", "booking", *OPTIONAL_STEPS, *CONFIRM_STEPS}
 )  # fmt: skip
 
 
@@ -166,6 +174,14 @@ def apply_extraction(
     ):
         state.language = ex.language
         applied.language_changed = True
+    if asked == "booking":
+        ex = without_lookalikes(ex)  # code reads the time (agent/booking.py)
+    elif asked in OPTIONAL_STEPS:
+        read = read_optional(state, asked, inbound.text, inbound.button_id, ex)
+        # A question back, or a voice note we can't hear, gets the question again.
+        if read or not (any(q.strip() for q in ex.questions) or inbound.media_count):
+            optional_answered(state, asked)
+        ex = only_side_notes(ex) if read else without_lookalikes(ex)
 
     _apply_location(state, ex, inbound, settings, applied)
     if callable(today):
@@ -717,7 +733,7 @@ def _apply_confirmation(
         if brought_back or p.refused.get(what) == value:
             # They keep giving what we read as this same value, so asking again goes round in
             # circles. After the last try it stays, flagged, and a recruiter checks it.
-            _failed_try(state, asked, settings)
+            failed_try(state, asked, settings)
         p.refused[what] = value
         if asked not in p.gave_up:
             setattr(state.fields, name, None)
@@ -757,10 +773,10 @@ def _count_attempt(
         return
     if _is_not_an_attempt(state, ex, key, settings, id_dropped):
         return
-    _failed_try(state, key, settings)
+    failed_try(state, key, settings)
 
 
-def _failed_try(state: CandidateState, key: str, settings: Settings) -> None:
+def failed_try(state: CandidateState, key: str, settings: Settings) -> None:
     p = state.progress
     p.attempts[key] = p.attempts.get(key, 0) + 1
     if p.attempts[key] == 1:
@@ -983,13 +999,48 @@ def _after_outcome(state: CandidateState, settings: Settings) -> Step:
         # Everything else follows the upload (journey order), so we wait here and send the link
         # again if they write.
         return Step(id="upload", kind="waiting", upload_link=True)
-    if state.status is Status.VERIFIED:
-        return Step(id="booking", kind="waiting")
     p = state.progress
+    if state.status is Status.VERIFIED and (step := _verified_step(state, settings)) is not None:
+        return step
     if (state.fields.keep_me is None or p.keep_me_pending) and "keep_me" not in p.gave_up:
         facts = {"retention_months": settings.retention_months}
+        if state.status is Status.VERIFIED:
+            facts |= _after_booking(state) | {"variant": "separately"}
         return Step(id="keep_me", kind="ask", options=YES_NO, facts=facts)
+    if state.status is Status.VERIFIED and p.call_slot is not None:
+        return Step(id="done", kind="waiting", facts={"variant": "booked", "call": p.call_slot})
     return Step(id="done", kind="waiting")
+
+
+def _verified_step(state: CandidateState, settings: Settings) -> Step | None:
+    """The call, then the optional questions. ``agent/booking.py`` puts the free times in."""
+    p, f = state.progress, state.fields
+    if p.call_slot is None and "booking" not in p.gave_up:
+        return Step(id="booking", kind="waiting")
+    wanted = [f"optional.{name}" for name in settings.optional_questions]
+    if not f.own_vehicle:  # nothing of theirs to be in anyone's name
+        wanted = [step for step in wanted if step != "optional.vehicle_in_own_name"]
+    left = [step for step in wanted if step not in p.optional_done]
+    if not left:
+        return None
+    facts = _after_booking(state)
+    if state.last_step not in OPTIONAL_STEPS:
+        intro = "optional.intro" if len(left) > 1 else "optional.intro_one"
+        facts["openings"] = [*facts.get("openings", []), intro]
+    if left[0] == "optional.vehicle_in_own_name":
+        facts["own_vehicle"] = f.vehicle_type
+        return Step(id=left[0], kind="ask", options=YES_NO, facts=facts)
+    return Step(id=left[0], kind="ask", facts=facts)
+
+
+def _after_booking(state: CandidateState) -> dict:
+    """What the message after the booking opens with: the call time, or who arranges it."""
+    if state.last_step != "booking":
+        return {}
+    slot = state.progress.call_slot
+    if slot is None:
+        return {"openings": ["booking.later"]}
+    return {"openings": ["booking.confirmed"], "call": slot}
 
 
 def _outcome_step(state: CandidateState, settings: Settings, today: date) -> Step:
@@ -1000,6 +1051,10 @@ def _outcome_step(state: CandidateState, settings: Settings, today: date) -> Ste
         "ready_by": outcome.ready_by.isoformat() if outcome.ready_by else None,
         "today": today.isoformat(),
     }
+    if outcome.status == Status.QUALIFIED and not required_documents(state, settings):
+        # Nothing to upload with these settings, so they're verified and book straight away.
+        facts["openings"] = ["outcome.qualified.nothing_to_upload"]
+        return Step(id="booking", kind="outcome", outcome=outcome.status, facts=facts)
     if outcome.status == Status.QUALIFIED:
         return Step(
             id="upload", kind="outcome", outcome=outcome.status, facts=facts, upload_link=True
@@ -1022,6 +1077,8 @@ def finalise_outcome(state: CandidateState, settings: Settings, today: date) -> 
     state.reasons = outcome.reasons
     state.ready_by = outcome.ready_by
     state.progress.outcome_told = True
+    if state.status is Status.QUALIFIED and not required_documents(state, settings):
+        state.status = Status.VERIFIED
     # Every question we gave up on that still has no answer, so the recruiter knows what to ask.
     for name in dict.fromkeys(FIELD_OF_STEP.values()):
         if name in state.progress.gave_up and getattr(state.fields, name) is None:
@@ -1040,6 +1097,8 @@ def mark_asked(state: CandidateState, step: Step) -> None:
         state.add_flag("reasked:insured_for_rider")
     if step.name_country:
         state.progress.country_named = True
+    if step.id == "booking":  # what a typed number will mean
+        state.progress.call_slots_offered = list(step.options)
     state.last_step = step.id
 
 

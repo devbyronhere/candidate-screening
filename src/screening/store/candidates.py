@@ -509,5 +509,10 @@ def transcript(session: Session, candidate_id: int) -> list[Message]:
     )
 
 
+def newest_message_id(session: Session, candidate_id: int) -> int:
+    newest = select(sa.func.max(Message.id)).where(Message.candidate_id == candidate_id)
+    return session.exec(newest).one() or 0
+
+
 def get_summary(session: Session, candidate_id: int) -> Summary | None:
     return session.get(Summary, candidate_id)

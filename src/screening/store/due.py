@@ -15,6 +15,7 @@ from screening.models import DueItem
 NUDGE = "nudge"
 STALL_RETRY = "stall_retry"
 UPLOADS_DONE = "uploads_done"  # their photos are in, so the chat moves on to booking the call
+CALL_REMINDER = "call_reminder"
 
 
 def replace_nudges(
@@ -65,6 +66,18 @@ def add_uploads_done(session: Session, candidate_id: int, now: datetime) -> None
     """Due at once. The upload page runs it straight after answering the browser; if the app stops
     in between, the next tick does."""
     session.add(DueItem(kind=UPLOADS_DONE, candidate_id=candidate_id, due_at=now, payload={}))
+
+
+def replace_call_reminder(
+    session: Session, candidate_id: int, starts_at: datetime, remind_at: datetime | None
+) -> None:
+    """The one reminder before a booked call; None plans none, as when the call is too soon."""
+    for item in pending_for(session, candidate_id):
+        if item.kind == CALL_REMINDER:
+            session.delete(item)
+    if remind_at is not None:
+        session.add(DueItem(kind=CALL_REMINDER, candidate_id=candidate_id, due_at=remind_at,
+                            payload={"starts_at": starts_at.isoformat()}))  # fmt: skip
 
 
 def pending_stall_retries(session: Session, candidate_id: int) -> list[DueItem]:

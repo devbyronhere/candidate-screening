@@ -14,6 +14,7 @@ overrides on top, which exist only in that process.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import time
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
@@ -27,6 +28,7 @@ from screening.vocab import (
     Language,
     LicenceClass,
     VehicleType,
+    Weekday,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -109,6 +111,21 @@ class OutsideWindowNudge(_Frozen):
 class StageReprompt(_Frozen):
     in_window: bool
     outside_window: bool
+
+
+class CallSlots(_Frozen):
+    """When a call can start: every ``minutes`` from ``start``, the last one over by ``end``."""
+
+    minutes: int = Field(gt=0)
+    start: time
+    end: time
+    days: tuple[Weekday, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> CallSlots:
+        if self.start >= self.end:
+            raise ValueError("call_slots: start must be before end")
+        return self
 
 
 class RecruiterConfig(_Frozen):
@@ -239,6 +256,17 @@ class Settings(_Frozen):
     upload_link_valid_days: float = Field(gt=0)
     upload_link_single_use: bool
     upload_reminder_hours: tuple[Annotated[float, Field(gt=0)], ...]
+
+    # Booking the recruiter call, and the optional questions
+    call_slots: CallSlots
+    call_slots_offered: int = Field(gt=0, le=10)
+    call_slots_offered_per_day: int = Field(gt=0)
+    call_slots_days_ahead: int = Field(ge=0)
+    call_min_notice_minutes: float = Field(ge=0)
+    call_reminder_enabled: bool
+    call_reminder_minutes_before: float = Field(gt=0)
+    optional_questions: tuple[Literal["vehicle_in_own_name", "hours_per_week"], ...]
+    shift_length_hours: float = Field(gt=0)
 
     # Twilio, the webhook and serving
     text_sender: Literal["twilio", "recorded"]

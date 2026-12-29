@@ -15,7 +15,8 @@ when it no longer applies:
     window_closed  a free nudge whose window has closed; free text can't go any more
     overtaken      a later free nudge is due too (the app was down), so only that one goes
 
-An uploads_done row carries the chat on after the last photo (``screening.after_upload``).
+An uploads_done row carries the chat on after the last photo (``screening.after_upload``). A
+call_reminder row is the one reminder before a booked call.
 
 A stall_retry row runs its stored message's turn again (``screening.stall_retry``). It needs the
 model, so a tick without a gateway (the test clock panel, a portal-only run) leaves it for the
@@ -36,11 +37,13 @@ from sqlalchemy.engine import Engine
 
 from screening import stall_retry
 from screening.after_upload import carry_on
+from screening.agent import booking
 from screening.agent.gateway import ModelGateway
-from screening.agent.machine import pending_step
+from screening.agent.machine import mark_asked, pending_step
 from screening.agent.nudges import Phase, still_wanted, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import nudge_text, safe_text
+from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock, run_stored_turn
 from screening.db import Session, session_scope
@@ -48,13 +51,15 @@ from screening.sending import (
     Outbound,
     RecordingSender,
     Senders,
+    SendResult,
     SimulatedTemplateSender,
     send_safely,
 )
 from screening.settings import Settings
+from screening.store import bookings, due, uploads
 from screening.store import candidates as store
-from screening.store import due, uploads
 from screening.twilio_api import TwilioClient, TwilioSender
+from screening.vocab import UTILITY
 
 log = logging.getLogger(__name__)
 
@@ -113,7 +118,7 @@ async def _run_item(
                 return None
             kind, candidate_id = item.kind, item.candidate_id
             phone = _phone(session, candidate_id)
-        if kind not in (due.NUDGE, due.STALL_RETRY, due.UPLOADS_DONE):
+        if kind not in (due.NUDGE, due.STALL_RETRY, due.UPLOADS_DONE, due.CALL_REMINDER):
             return _finish(engine, item_id, clock, now, "unknown_kind")
         if phone is None:
             return _finish(engine, item_id, clock, now, "no_candidate")
@@ -124,8 +129,9 @@ async def _run_item(
             if gateway is None:
                 return None  # left for a tick that can call the model
             return await _retry_turn(engine, item_id, settings, clock, senders, gateway)
+        send = _send_call_reminder if kind == due.CALL_REMINDER else _send_nudge
         async with phone_lock(phone):
-            return await _send_nudge(engine, item_id, settings, clock, senders, now)
+            return await send(engine, item_id, settings, clock, senders, now)
     except Exception as exc:
         # Mark it done so a broken row can't fail every minute. The type and the row id only: an
         # error's text can quote the message it was sending.
@@ -179,6 +185,12 @@ async def _send_nudge(
 
         today = local_date(clock, settings.country_timezones[state.country])
         pending = pending_step(state, settings, today)
+        if pending is not None and pending.id == booking.BOOKING and phase == "in_window":
+            # The times may have gone since, so a typed number has to mean the ones sent now.
+            desk = DatabaseCallDesk(engine, item.candidate_id, settings, clock)
+            pending = booking.offer(pending, state, desk, settings)
+            if not pending.options:
+                return skip("no_free_times")
         key = f"nudge.{rule_id}" if phase == "in_window" else f"template.{payload['template']}"
         text = nudge_text(key, state, pending)
         link = None
@@ -198,6 +210,11 @@ async def _send_nudge(
             uploads.keep_link(session, link, settings, clock)
 
         delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        if pending is not None and pending.id == booking.BOOKING and pending.options:
+            newest = store.newest_message_id(session, item.candidate_id)
+            state.progress.asked_after_message = newest
+            mark_asked(state, pending)
+            store.save_state(session, row, state, settings, clock)
         store.record_delivery(session, row, delivery, clock, outbound.template)
         sent = delivery.result
         detail = {"rule_id": rule_id, "phase": phase, "status": sent.status}
@@ -206,6 +223,53 @@ async def _send_nudge(
         due.mark_done(session, item, now, outcome)
         return TickOutcome(item_id, item.kind, row.id, outcome, rule_id, phase,
                            sent_via=sent.sent_via, cost_usd=sent.cost_usd)  # fmt: skip
+
+
+async def _send_call_reminder(
+    engine: Engine,
+    item_id: int,
+    settings: Settings,
+    clock: Clock,
+    senders: Senders,
+    now: datetime,
+) -> TickOutcome | None:
+    """The one reminder before a booked call: a message inside the window, a template after it.
+    It asks nothing, so the question they're on stays the same."""
+    with session_scope(engine) as session:
+        item = due.get_open(session, item_id)
+        if item is None:
+            return None
+        assert item.candidate_id is not None
+        row = store.get_candidate(session, item.candidate_id)
+        state = CandidateState.model_validate(row.state)
+        booked = bookings.booking_for(session, item.candidate_id)
+
+        def finish(outcome: str, sent: SendResult | None = None) -> TickOutcome:
+            due.mark_done(session, item, now, outcome)
+            store.log_event(session, clock, "scheduler", "call_reminder", row.id,
+                            {"outcome": outcome})  # fmt: skip
+            return TickOutcome(item_id, item.kind, row.id, outcome,
+                               sent_via=sent.sent_via if sent else None,
+                               cost_usd=sent.cost_usd if sent else None)  # fmt: skip
+
+        if booked is None or booked.starts_at.isoformat() != item.payload["starts_at"]:
+            return finish("stale")
+        if state.progress.opted_out:
+            return finish("not_wanted")
+        if booked.starts_at <= now:  # the app was down, and "remember your call" is no use now
+            return finish("too_late")
+        still_open = window_open(row.last_inbound_at, now, settings)
+        if still_open:
+            outbound = Outbound(to=row.phone, text=nudge_text("nudge.call_reminder", state))
+        else:
+            outbound = Outbound(to=row.phone, text=nudge_text("template.call_reminder", state),
+                                template="call_reminder", category=UTILITY)  # fmt: skip
+        sender = senders.pick(outbound, still_open)
+        assert sender is not None, "a template always has a sender"
+        delivery = await send_safely(sender, outbound, safe_text=safe_text(state))
+        store.record_delivery(session, row, delivery, clock, outbound.template)
+        sent = delivery.result
+        return finish("failed" if sent.status == "failed" else "sent", sent)
 
 
 async def _retry_turn(

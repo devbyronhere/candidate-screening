@@ -181,7 +181,7 @@ def test_runs_that_cant_be_driven_say_why(tmp_path: Path):
         clock_start: "2027-01-13T10:00:00+01:00"
         settings: {no_such_setting: 1}
         fixtures: {stores_closed: ["Sazón Centro"]}
-        turns: [{id: t1, event: {type: upload_completed}}]
+        turns: [{id: t1, event: {type: some_other_event}}]
         """)  # fmt: skip
     (run,) = resolve_runs(load_scenario(tmp_path / "blocked.yaml"), tmp_path)
     text = " ".join(run.blockers)

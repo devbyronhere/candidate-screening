@@ -28,7 +28,7 @@ from screening import run
 from screening.agent.geo import StoreDistance
 from screening.clock import FixedClock
 from screening.db import session_scope
-from screening.models import Event, PortalSession
+from screening.models import Booking, Candidate, Event, PortalSession
 from screening.settings import Settings, load_settings
 from screening.store import candidates as store
 from screening.store.clock_offset import set_offset
@@ -509,6 +509,20 @@ def test_list_shows_every_candidate_with_its_columns(client, people):
     assert "Moped" in html
     assert "28010" in html
     assert f'href="/candidates/{people["lucia"]}"' in html
+
+
+def test_a_booked_call_shows_in_the_list_and_on_the_candidate(client, engine, people):
+    starts = datetime(2027, 1, 14, 9, 0, tzinfo=UTC)  # 10:00 in Madrid
+    with session_scope(engine) as session:
+        lucia = session.exec(select(Candidate).where(Candidate.full_name == "Lucía Ferrer")).one()
+        assert lucia.id is not None
+        session.add(Booking(candidate_id=lucia.id, country="ES", starts_at=starts,
+                            created_at=starts))  # fmt: skip
+        page = f"/candidates/{lucia.id}"
+    log_in(client)
+    html = client.get("/").text
+    assert html.count("14 Jan 2027, 10:00") == 1
+    assert "Call booked" in client.get(page).text
 
 
 def test_empty_list_says_so(client):

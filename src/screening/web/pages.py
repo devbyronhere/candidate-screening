@@ -13,9 +13,9 @@ from starlette.responses import PlainTextResponse, RedirectResponse, Response
 
 from screening import storage
 from screening.db import session_scope
+from screening.store import bookings, uploads
 from screening.store import candidates as store
 from screening.store import portal as portal_store
-from screening.store import uploads
 from screening.vocab import Country, Status
 from screening.web.auth import LOGIN_PATH, current_recruiter, log_in, log_out
 from screening.web.context import Portal, get_portal, render
@@ -158,9 +158,11 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
             search=filters.q or None,
             limit=limit,
         )
+        calls = bookings.call_starts(session, [row.id for row in rows if row.id is not None])
         candidates = [
             {
                 "row": row,
+                "call": portal.local_time(calls.get(row.id or 0), row.country),
                 "last_activity": portal.local_time(row.updated_at, row.country),
             }
             for row in rows
@@ -222,6 +224,7 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
             }
             for d in uploads.documents(session, candidate_id)
         ]
+        booked = bookings.booking_for(session, candidate_id)
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
     context = {
         "candidate": row,
@@ -232,6 +235,7 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
         "stores": stores,
         "messages": messages,
         "photos": photos,
+        "call": portal.local_time(booked.starts_at if booked else None, row.country),
         "last_activity": portal.local_time(row.updated_at, row.country),
     }
     return render(request, portal, "detail.html", context)

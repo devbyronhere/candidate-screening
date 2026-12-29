@@ -43,6 +43,9 @@ class Outbound:
     # Quick replies, built by code from the step's options. A sender that can't show them
     # sends the labels in the text instead (interactive-messages-with-text-fallback.md).
     buttons: tuple[Button, ...] = ()
+    # Set when the choices are a list instead: what opens it. The text then already numbers them,
+    # so a sender that can't show a list sends the text as it is.
+    list_button: str | None = None
 
 
 @dataclass(frozen=True)
@@ -109,7 +112,7 @@ async def send_safely(sender: Sender, message: Outbound, *, safe_text: str) -> D
     blocked = _UNFILLED_RE.search(message.text)
     if blocked:
         log.error("a message had an unfilled placeholder, safe wording sent: %s", blocked.group())
-        message = replace(message, text=safe_text, buttons=())
+        message = replace(message, text=safe_text, buttons=(), list_button=None)
     try:
         result = await sender.send(message)
     except Exception as exc:

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
+from screening.agent import booking
 from screening.agent.checks import (
     FIX_HINTS,
     PLACEHOLDERS,
@@ -41,7 +42,7 @@ from screening.agent.machine import (
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
 from screening.agent.state import CandidateState, MemoryItem
-from screening.agent.steps import PRE_WRITTEN_STEPS, Step
+from screening.agent.steps import Step, is_pre_written
 from screening.agent.wording import (
     Wording,
     button_labels,
@@ -92,17 +93,20 @@ async def run_turn(
     clock: Clock,
     *,
     upload_link: str | None = None,
+    desk: booking.CallDesk | None = None,
     returning: bool = False,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
-    ``returning`` means the candidate is back after a pause, so the reply opens with a recap."""
+    ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
+    ``desk`` books the recruiter call; without one, a recruiter arranges it."""
     stopwatch = Stopwatch()
     holding = _start_holding(state, settings, on_slow)
     try:
         return await _run(
-            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, returning
-        )
+            state, inbound, history, gateway, settings, clock, stopwatch, upload_link, desk,
+            returning,
+        )  # fmt: skip
     finally:
         if holding is not None:
             holding.cancel()
@@ -117,6 +121,7 @@ async def _run(
     clock: Clock,
     stopwatch: Stopwatch,
     upload_link: str | None,
+    desk: booking.CallDesk | None,
     returning: bool,
 ) -> TurnResult:
     trace: list[TraceStep] = []
@@ -138,8 +143,10 @@ async def _run(
     # question: its label is no answer to this one.
     started = stopwatch.elapsed()
     extraction: Extraction
-    old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
-    if inbound.text.strip() and not (old_tap and state.last_step):
+    answers = step_answered(state, inbound)
+    old_tap = inbound.button_id is not None and answers is None
+    slot_tap = inbound.button_id is not None and answers == booking.BOOKING  # code reads the id
+    if inbound.text.strip() and not (old_tap and state.last_step) and not slot_tap:
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -172,9 +179,12 @@ async def _run(
     )
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
+    unbooked = booking.settle(new_state, state, inbound, extraction, desk, settings,
+                              today=today, returning=returning)  # fmt: skip
     step = next_step(new_state, settings, today)
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
+    step = booking.offer(step, new_state, desk, settings, unbooked)
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
@@ -202,7 +212,7 @@ async def _run(
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
-    pre_written = goodbye or draft or max_chars <= 0 or step.id in PRE_WRITTEN_STEPS
+    pre_written = goodbye or draft or max_chars <= 0 or is_pre_written(step)
     request = _reply_request(
         new_state,
         step,

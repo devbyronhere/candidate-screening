@@ -23,6 +23,8 @@ reprompt_enabled_by_stage:
   value:
     required_questions: {in_window: true, outside_window: true}
     uploads: {in_window: true, outside_window: true}  # after the window at upload_reminder_hours
+    booking: {in_window: true, outside_window: true}
+    optional_questions: {in_window: true, outside_window: false}  # one nudge at most
   reason: Chase whoever stopped somewhere that keeps them from a call. A stage left out is never chased, like the keep-me question, where silence means no.
   decision: docs/decisions/journey-order-booking-and-reprompts.md
 

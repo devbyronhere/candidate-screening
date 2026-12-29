@@ -11,17 +11,13 @@ import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from screening.evals.messages import says_ai, store_lines
+from screening.evals.messages import says_ai, store_lines, time_lines
 
 if TYPE_CHECKING:
     from screening.evals.runner import TurnObservation
 
 NOT_BUILT: dict[str, str] = {
-    "upload_link": "there's no upload page yet",
-    "booking_list": "call booking isn't built",
-    "booking_confirmed": "call booking isn't built",
-    "optional_intro": "the optional questions aren't built",
-    "keep_me_separately_prefix": "it comes after booking, which isn't built",
+    "upload_link": "runs have no public address, so a recruiter sends the link",
     "rejection_notice": "recruiter sign-off isn't built",
     "human_contact": "recruiter sign-off isn't built",
     "location_request_button": "Twilio has no location request button",
@@ -96,4 +92,9 @@ TAGS: dict[str, Callable[[TurnObservation], bool]] = {
     "recruiter_will_answer": _has(rf"\b(?:{_RECRUITER})"),
     "id_boundary_reason": _has(r"segur|\bsafe|secure|privacidad|privacy|protect|proteger"),
     "holding_message": lambda t: t.stalled or t.holding_sent,
+    # The numbered text and the list to tap have to offer the same number of times.
+    "booking_list": lambda t: 0 < len(time_lines(t.reply or "")) == len(t.buttons),
+    "booking_confirmed": _has(r"(?:llamada|\bcall\b).*\b\d{1,2}\b.*\b\d{1,2}:\d{2}\b"),
+    "optional_intro": _has(r"opcional|optional"),
+    "keep_me_separately_prefix": _has(r"\baparte\b|\bseparately\b"),
 }  # fmt: skip
