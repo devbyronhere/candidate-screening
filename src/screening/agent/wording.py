@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from screening.agent.gates import effective_vehicle
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.settings import CONFIG_DIR, Settings
@@ -168,11 +169,21 @@ def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> 
     return w.text(key, state.language, state.country, **values)
 
 
-def rejection_notice(state: CandidateState, settings: Settings) -> str:
-    """What the candidate hears once a recruiter has confirmed a not eligible draft."""
-    return Wording.default().text("rejection_notice", state.language, state.country,
-                                  name=_name_part(state),
-                                  contact=settings.rejection_contact_email)  # fmt: skip
+def rejection_notice(state: CandidateState, settings: Settings, fix: str | None = None) -> str:
+    """What the candidate hears once a recruiter has confirmed they're not eligible. ``fix`` is
+    what they could put right, "licence", "vehicle" or "insurance"; without it, no reason goes."""
+    w = Wording.default()
+    lang, country = state.language, state.country
+    values = {"name": _name_part(state), "contact": settings.rejection_contact_email}
+    if fix == "licence":
+        vehicle = effective_vehicle(state, settings)
+        assert vehicle is not None, "a licence only fails for a vehicle we know"
+        *most, last = settings.licence_rules[country][vehicle].classes
+        joiner = f" {w.label('joiners', 'or', lang, country)} "
+        values["classes"] = joiner.join([", ".join(most), last] if most else [last])
+        values["vehicle"] = w.label("licence_for", vehicle, lang, country)
+    key = f"rejection_notice.{fix}" if fix else "rejection_notice"
+    return w.text(key, lang, country, **values)
 
 
 def safe_text(state: CandidateState) -> str:

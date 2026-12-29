@@ -1,4 +1,4 @@
-"""recruiter sign-off on not eligible drafts, and when a status last changed
+"""recruiter decisions on candidates, how long a review has waited, and sample candidates
 
 Revision ID: f2a6d4c81e97
 Revises: e58b3c7d9a04
@@ -21,21 +21,24 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.create_table(
         "sign_off",
+        sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("candidate_id", sa.Integer(), nullable=False),
+        sa.Column("round", sa.Integer(), nullable=False),
         sa.Column("decision", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
         sa.Column("decided_by", sqlmodel.sql.sqltypes.AutoString(length=64), nullable=False),
         sa.Column("decided_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("draft_reason", sqlmodel.sql.sqltypes.AutoString(length=32), nullable=True),
+        sa.Column("old_status", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
         sa.Column("new_status", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
+        sa.Column("reason", sqlmodel.sql.sqltypes.AutoString(length=32), nullable=True),
+        sa.Column("answers", sa.JSON(), nullable=False),
         sa.Column("note", sqlmodel.sql.sqltypes.AutoString(length=300), nullable=True),
         sa.Column("notice", sqlmodel.sql.sqltypes.AutoString(length=16), nullable=False),
         sa.ForeignKeyConstraint(["candidate_id"], ["candidate.id"]),
-        sa.PrimaryKeyConstraint("candidate_id"),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("candidate_id", "round"),
     )
     with op.batch_alter_table("candidate", schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column("status_changed_at", sa.DateTime(timezone=True), nullable=True)
-        )
+        batch_op.add_column(sa.Column("waiting_since", sa.DateTime(timezone=True), nullable=True))
         batch_op.add_column(
             sa.Column("is_sample", sa.Boolean(), nullable=False, server_default=sa.false())
         )
@@ -45,7 +48,7 @@ def upgrade() -> None:
         "candidate",
         sa.column("id", sa.Integer),
         sa.column("created_at", sa.DateTime(timezone=True)),
-        sa.column("status_changed_at", sa.DateTime(timezone=True)),
+        sa.column("waiting_since", sa.DateTime(timezone=True)),
         sa.column("is_sample", sa.Boolean),
     )
     event = sa.table(
@@ -61,7 +64,7 @@ def upgrade() -> None:
     )
     op.execute(
         sa.update(candidate).values(
-            status_changed_at=sa.func.coalesce(last_change, candidate.c.created_at)
+            waiting_since=sa.func.coalesce(last_change, candidate.c.created_at)
         )
     )
     # Sample candidates added before the mark existed: only screening-seed sent as "sample".
@@ -72,7 +75,7 @@ def upgrade() -> None:
     op.execute(sa.update(candidate).where(candidate.c.id.in_(seeded)).values(is_sample=sa.true()))
     with op.batch_alter_table("candidate", schema=None) as batch_op:
         batch_op.alter_column(
-            "status_changed_at", existing_type=sa.DateTime(timezone=True), nullable=False
+            "waiting_since", existing_type=sa.DateTime(timezone=True), nullable=False
         )
         batch_op.alter_column("is_sample", existing_type=sa.Boolean(), server_default=None)
 
@@ -80,5 +83,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.batch_alter_table("candidate", schema=None) as batch_op:
         batch_op.drop_column("is_sample")
-        batch_op.drop_column("status_changed_at")
+        batch_op.drop_column("waiting_since")
     op.drop_table("sign_off")

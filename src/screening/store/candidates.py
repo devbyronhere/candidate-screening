@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from screening.agent.cost import cost_usd, over_limit
-from screening.agent.machine import message_shown
+from screening.agent.machine import OUTCOME_CHANGED_FLAG, message_shown
 from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
 from screening.agent.state import CandidateState
@@ -34,6 +34,7 @@ from screening.models import (
 )
 from screening.sending import Delivery
 from screening.settings import Settings
+from screening.store import sign_offs
 from screening.text import fold
 from screening.vocab import Attachment
 
@@ -75,7 +76,7 @@ def get_or_create(
         status=state.status.value,
         flags=[],
         state=state.model_dump(mode="json"),
-        status_changed_at=now,
+        waiting_since=now,
         created_at=now,
         updated_at=now,
     )
@@ -107,6 +108,7 @@ def save_state(
     """Store the state and refresh the filter columns, the store links and the summary. ``actor``
     is who changed it, for the event log: the agent, or a recruiter's username."""
     before = row.status
+    newly_changed = OUTCOME_CHANGED_FLAG in state.flags and OUTCOME_CHANGED_FLAG not in row.flags
     f = state.fields
     row.state = state.model_dump(mode="json")
     row.country = state.country
@@ -122,8 +124,10 @@ def save_state(
     row.last_step = state.last_step
     row.flags = list(state.flags)
     row.updated_at = clock.now()
-    if before != row.status:
-        row.status_changed_at = row.updated_at
+    # A draft nobody has decided on yet keeps its place in the queue when an answer changes.
+    assert row.id is not None
+    if before != row.status or (newly_changed and sign_offs.has_decided(session, row.id)):
+        row.waiting_since = row.updated_at
     session.add(row)
     _save_stores(session, row, state)
     _save_summary(session, row, state, settings, clock)

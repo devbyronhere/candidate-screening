@@ -3,8 +3,8 @@
 {% block content %}
 {% with tab = "review" %}{% include "_tabs.html" %}{% endwith %}
 <h1>To review</h1>
-<p class="muted">The agent drafted these as not eligible. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
-{% if drafts %}
+<p class="muted">Drafts the agent marked not eligible, and people who changed an answer after a decision. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
+{% if waiting %}
 <div class="overflow-auto">
   <table class="striped candidates">
     <thead>
@@ -18,21 +18,21 @@
       </tr>
     </thead>
     <tbody>
-      {% for item in drafts %}{% set c = item.row %}
+      {% for item in waiting %}{% set c = item.row %}
       <tr>
         <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
-        <td>{{ c.reason | humanise }}</td>
+        <td>{% if item.again %}<span class="badge changed">Changed their answers</span>{% for change in item.changes %}<br>{{ change }}{% endfor %}{% else %}{{ c.reason | humanise }}{% endif %}</td>
         <td>{{ item.waiting }}{% if item.overdue %} <span class="badge overdue">Overdue</span>{% endif %}</td>
         <td>{{ COUNTRY_LABELS.get(c.country, c.country) }}</td>
-        <td>{% for flag in c.flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
+        <td>{% for flag in c.flags if not (item.again and flag == "answers_changed_after_outcome") %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
         <td><a href="/candidates/{{ c.id }}" role="button" class="small" aria-label="Review {{ c.full_name or 'this candidate' }}">Review</a></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
-{% if to_review > drafts | length %}
-<p class="muted">Showing the {{ drafts | length }} waiting longest, of {{ to_review }}.</p>
+{% if to_review > waiting | length %}
+<p class="muted">Showing the {{ waiting | length }} waiting longest, of {{ to_review }}.</p>
 {% endif %}
 {% else %}
 <p class="empty">Nothing to review. New drafts appear here on their own.</p>

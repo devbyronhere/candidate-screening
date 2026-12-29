@@ -109,6 +109,22 @@ async def test_the_holding_message_of_a_slow_turn(engine, is_sample):
     assert bool(world.twilio.requests) != is_sample
 
 
+async def press_confirm(engine, candidate_id: int, senders, settings, clock) -> str:
+    """Open the candidate and confirm what the page shows. Returns the way the notice went."""
+    with Session(engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        review = sign_off.open_review(session, row, settings, clock)
+        seen = sign_off.seen_now(session, row)
+    assert review is not None
+    assert review.notice is not None
+    result = await sign_off.confirm(
+        engine, candidate_id, recruiter="ana", seen=seen, shown_notice=review.notice.fingerprint,
+        senders=senders, settings=settings, clock=clock,
+    )  # fmt: skip
+    assert result == "done"
+    return review.notice.route
+
+
 @both
 @pytest.mark.parametrize("hours", [1, 30], ids=["window-open", "window-closed"])
 async def test_the_rejection_notice(engine, is_sample, hours):
@@ -120,19 +136,15 @@ async def test_the_rejection_notice(engine, is_sample, hours):
         state = store.load_state(session, world.candidate_id)
         state.status = Status.NOT_ELIGIBLE
         store.save_state(session, row, state, world.settings, world.clock)
-        seen = sign_offs.last_inbound_id(session, world.candidate_id)
     world.advance(timedelta(hours=hours))
-    route = "message" if hours == 1 else "template"
-    done = await sign_off.confirm(
-        engine, world.candidate_id, recruiter="ana", seen_message=seen, shown_route=route,
-        senders=world.senders, settings=world.settings, clock=world.clock,
-    )  # fmt: skip
-    assert done == "done"
+    route = await press_confirm(engine, world.candidate_id, world.senders, world.settings,
+                                world.clock)  # fmt: skip
+    assert route == ("message" if hours == 1 else "template")
     world.check(world.outbound()[1:])
     assert bool(world.twilio.requests) == (not is_sample and route == "message")
     if is_sample:
         with Session(engine) as session:
-            made = sign_offs.get(session, world.candidate_id)
+            made = sign_offs.latest(session, world.candidate_id)
         assert made is not None
         assert made.notice == "sample"
 
@@ -160,18 +172,9 @@ async def test_every_seeded_candidate_is_marked_and_confirming_their_drafts_is_s
         assert all(r.is_sample for r in rows)
         # No number in Spain or Mexico starts with 0 after the country code.
         assert all(r.phone.startswith(("whatsapp:+340", "whatsapp:+520")) for r in rows)
-        drafts = [
-            (r.id, sign_offs.last_inbound_id(session, r.id), sign_off.plan_notice(r, settings, T0))
-            for r in rows
-            if r.id is not None and r.status == Status.NOT_ELIGIBLE
-        ]
-    assert {notice.route for _, _, notice in drafts} == {"message", "template"}
-    for candidate_id, seen, notice in drafts:
-        result = await sign_off.confirm(
-            engine, candidate_id, recruiter="ana", seen_message=seen, shown_route=notice.route,
-            senders=senders, settings=settings, clock=clock,
-        )  # fmt: skip
-        assert result == "done"
+        drafts = [r.id for r in sign_offs.waiting(session, limit=10) if r.id is not None]
+    routes = {await press_confirm(engine, i, senders, settings, clock) for i in drafts}
+    assert routes == {"message", "template"}
     assert twilio.requests == []
     with Session(engine) as session:
         sent = session.exec(select(Message).where(Message.direction == "out")).all()

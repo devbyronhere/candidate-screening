@@ -158,16 +158,16 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
             search=filters.q or None,
             limit=limit,
         )
-        undecided = sign_offs.undecided(session, [row.id for row in rows])
+        waiting = sign_offs.waiting_among(session, [row.id for row in rows])
         candidates = [
             {
                 "row": row,
                 "last_activity": portal.local_time(row.updated_at, row.country),
-                "to_review": row.id in undecided,
+                "to_review": row.id in waiting,
             }
             for row in rows
         ]
-        to_review = sign_offs.count_drafts(session)
+        to_review = sign_offs.count_waiting(session)
     return {
         "candidates": candidates,
         "filters": filters,
@@ -226,7 +226,7 @@ def candidate_detail(
             for m in store.transcript(session, candidate_id)
         ]
         review = review_context(session, portal, row)
-        waiting = [c for c in sign_offs.drafts(session, limit=2) if c.id != candidate_id]
+        waiting = [c for c in sign_offs.waiting(session, limit=2) if c.id != candidate_id]
     fields = (summary.data.get("fields", {}) if summary else {}) or {}
     context = {
         "candidate": row,

@@ -244,13 +244,34 @@ template.resume_application:
 template.resume_application.open:
   es: "Hola{name}, tu solicitud de repartidor en Grupo Sazón está a medias. Escríbeme cuando quieras seguir."
   en: "Hi{name}, your delivery rider application with Grupo Sazón is half done. Message me when you'd like to carry on."
-# Sent only after a recruiter confirms a not eligible draft (docs/decisions/human-sign-off-on-outcomes.md).
+# Sent only after a recruiter confirms someone isn't eligible (docs/decisions/human-sign-off-on-outcomes.md).
 # The same words inside the 24 hour window and as the template after it, so the recruiter reads
-# exactly what goes out. No question in it, so an "ok" back can't answer one.
+# exactly what goes out. No question in it, so an "ok" back can't answer one. Every version says how
+# to reach a person and ask for a second look. A lawyer should check these before real use.
+#
+# This one gives no reason: age, right to work, incomplete answers, or several reasons at once.
 rejection_notice:
-  es: "Hola{name}. Un reclutador ha revisado tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o crees que hay un error, escribe a {contact} y te responderá una persona."
-  es-MX: "Hola{name}. Un reclutador revisó tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o crees que hay un error, escribe a {contact} y te responderá una persona."
-  en: "Hi{name}. A recruiter has reviewed your application, and you're not eligible to be a delivery rider at Grupo Sazón at this time. Thank you for your time. If you have questions or think there's a mistake, write to {contact} and a person will reply."
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud y, por ahora, no cumples los requisitos para ser repartidor en Grupo Sazón. Gracias por tu tiempo. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  en: "Hi{name}. A recruiter has reviewed your application, and you're not eligible to be a delivery rider at Grupo Sazón at this time. Thank you for your time. If you have questions or want a second look, write to {contact} and a person will reply."
+# These say what to fix. {classes} comes from licence_rules in config/, for their vehicle and country.
+rejection_notice.licence:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas un carnet de {vehicle} ({classes}). Si lo consigues, escríbenos y la miraremos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas una licencia para {vehicle} ({classes}). Si la consigues, escríbenos y la revisamos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: for this job you need a {vehicle} licence ({classes}). If you get one, message us and we'll look again. If you have questions or want a second look, write to {contact} and a person will reply."
+rejection_notice.vehicle:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas ciclomotor, moto o coche. Si consigues uno, escríbenos y la miraremos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas moto, motoneta o carro. Si consigues uno, escríbenos y la revisamos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: for this job you need a motorbike, moped or car. If you get one, message us and we'll look again. If you have questions or want a second look, write to {contact} and a person will reply."
+rejection_notice.insurance:
+  es: "Hola{name}. Un reclutador ha revisado tu solicitud. Por ahora no cumples los requisitos: necesitas un seguro que cubra los repartos. Si lo consigues, escríbenos y la miraremos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  es-MX: "Hola{name}. Un reclutador revisó tu solicitud. Por ahora no cumples los requisitos: necesitas un seguro que cubra las entregas. Si lo consigues, escríbenos y la revisamos otra vez. Si tienes dudas o quieres una segunda revisión, escribe a {contact} y te responderá una persona."
+  en: "Hi{name}. A recruiter has reviewed your application. You're not eligible at this time: for this job you need insurance that covers deliveries. If you get it, message us and we'll look again. If you have questions or want a second look, write to {contact} and a person will reply."
+# The vehicle inside "un carnet de ... (A1, A2 o A)".
+licence_for:
+  moped: {es: "ciclomotor", es-MX: "motoneta", en: "moped"}
+  motorbike: {es: "moto", en: "motorbike"}
+  car: {es: "coche", es-MX: "carro", en: "car"}
 recap_prefix:
   es: "Seguimos donde lo dejamos."
   en: "Let's pick up where we left off."

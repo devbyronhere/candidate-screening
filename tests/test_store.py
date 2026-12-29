@@ -322,7 +322,7 @@ def test_the_sign_off_migration_marks_samples_and_dates_the_last_status_change(
             connection.execute(text(sql))
     _alembic(url, "upgrade", "head")
     with engine.connect() as connection:
-        sql = "SELECT is_sample, status_changed_at FROM candidate ORDER BY id"
+        sql = "SELECT is_sample, waiting_since FROM candidate ORDER BY id"
         rows = connection.execute(text(sql)).all()
     assert [tuple(r) for r in rows] == [(1, "2027-01-15"), (0, "2027-01-14")]
     engine.dispose()

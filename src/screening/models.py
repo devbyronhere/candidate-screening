@@ -72,8 +72,9 @@ class Candidate(SQLModel, table=True):
     flags: list[str] = _json()
     state: dict[str, Any] = _json()
     last_inbound_at: datetime | None = _time(nullable=True)
-    # When the status last changed, so a recruiter sees how long a draft has been waiting.
-    status_changed_at: datetime = _time()
+    # When the status last changed, or a changed answer sent them back to a recruiter: how long a
+    # review has been waiting counts from here.
+    waiting_since: datetime = _time()
     created_at: datetime = _time()
     updated_at: datetime = _time(index=True)
 
@@ -82,21 +83,27 @@ SIGN_OFF_NOTE_MAX_LENGTH = 300
 
 
 class SignOff(SQLModel, table=True):
-    """A recruiter's decision on a not eligible draft
-    (docs/decisions/human-sign-off-on-outcomes.md). One row per candidate: the primary key is what
-    stops two recruiters, or a double click, from deciding twice."""
+    """One decision a recruiter made about a candidate
+    (docs/decisions/human-sign-off-on-outcomes.md). Round 1 is the not eligible draft; each later
+    round is a changed answer that sent them back. One row per round is what stops two recruiters,
+    or a double click, from deciding twice."""
 
     __tablename__ = "sign_off"  # pyright: ignore[reportAssignmentType]  # SQLModel types it as declared_attr
+    __table_args__ = (sa.UniqueConstraint("candidate_id", "round"),)
 
-    candidate_id: int = Field(foreign_key="candidate.id", primary_key=True)
-    decision: str = Field(max_length=16)  # "confirmed" or "overturned"
+    id: int | None = Field(default=None, primary_key=True)
+    candidate_id: int = Field(foreign_key="candidate.id")
+    round: int
+    decision: str = Field(max_length=16)  # "confirmed" (not eligible), "overturned" or "kept"
     decided_by: str = Field(max_length=64)  # a recruiter username, which allows 64
     decided_at: datetime = _time()
-    draft_reason: str | None = Field(default=None, max_length=32)  # why it was drafted
+    old_status: str = Field(max_length=16)
     new_status: str = Field(max_length=16)
+    reason: str | None = Field(default=None, max_length=32)  # why they were, or are, not eligible
+    answers: dict[str, Any] = _json()  # what the outcome rested on, to show what changes later
     note: str | None = Field(default=None, max_length=SIGN_OFF_NOTE_MAX_LENGTH)
-    # What happened to the candidate's notice: "none" (overturned), "off", "opted_out", or how the
-    # send went. "sending" is saved before the send, so one that never finished can be seen.
+    # What happened to the candidate's notice: "none" (not confirmed), "off", "opted_out", or how
+    # the send went. "sending" is saved before the send, so one that never finished can be seen.
     notice: str = Field(max_length=16)
 
 

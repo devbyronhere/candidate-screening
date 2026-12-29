@@ -85,6 +85,7 @@ FLAG_LABELS: dict[str, str] = {
     "message_blocked": "Message blocked, follow up",
     "system_stalled": "Reply got stuck, follow up",
     "cost_limit_reached": "Cost limit reached",
+    "answers_changed_after_outcome": "Changed their answers",
 }
 
 # Flags about one field, stored as ``reasked:start_date``.
@@ -159,6 +160,36 @@ def detail_rows(fields: dict[str, Any], store_names: dict[str, str]) -> list[tup
         label = field_label(name)
         rows.append((label[:1].upper() + label[1:], text))
     return rows
+
+
+def answer_changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
+    """What changed between two sets of answers, as "Licence: none, now B"."""
+    old, new = _spoken_answers(before), _spoken_answers(now)
+    return [f"{label}: {old[label]}, now {new[label]}" for label in new if old[label] != new[label]]
+
+
+def _spoken_answers(answers: dict[str, Any]) -> dict[str, str]:
+    """The answers an outcome rests on, a line each: whether they have a vehicle and which one
+    read as a single answer, and so does a licence."""
+
+    def plain(value: object) -> str:
+        return value_label(value).lower() if value not in (None, "") else "not given"
+
+    def owned(has: bool | None, which: str | None) -> str:
+        return which or ("none" if has is False else "not given")
+
+    vehicle = answers.get("vehicle_type")
+    licence, years = answers.get("licence_class"), answers.get("licence_years_held")
+    held = f"{licence} for {years:g} years" if licence and years else licence
+    return {
+        "18 or over": plain(answers.get("age_18_plus")),
+        "Right to work": plain(answers.get("right_to_work")),
+        "Postcode": str(answers.get("postcode") or "not given"),
+        "Vehicle": owned(answers.get("own_vehicle"), vehicle and plain(vehicle)),
+        "Licence": owned(answers.get("licence_held"), held),
+        "Insurance covers deliveries": plain(answers.get("insured_for_rider")),
+        "Start date": date_label(answers.get("start_date")) or "not given",
+    }
 
 
 def humanise(value: object) -> str:

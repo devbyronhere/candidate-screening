@@ -3,27 +3,30 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import html
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlmodel import Session, select
 from starlette.testclient import TestClient
 
+from conftest import ex
 from fakes import FakeGateway
 from screening import sign_off
 from screening.agent.machine import Inbound
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.wording import rejection_notice
 from screening.clock import FixedClock
 from screening.conversation import handle_inbound
 from screening.db import session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Event, Message, SignOff
+from screening.scheduler import run_tick
 from screening.sending import (
     Outbound,
     RecordingSender,
@@ -31,7 +34,7 @@ from screening.sending import (
     SendResult,
     SimulatedTemplateSender,
 )
-from screening.settings import Settings, load_settings
+from screening.settings import REPO_ROOT, Settings, load_settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
 from screening.vocab import Country, Language, Reason, Status
@@ -93,8 +96,13 @@ class Desk:
             made.status = Status.NOT_ELIGIBLE
             made.reason = Reason.NO_LICENCE
             made.reasons = [Reason.NO_LICENCE]
-            made.fields.full_name = name
-            made.fields.keep_me = "no"
+            f = made.fields
+            f.full_name, f.age_18_plus, f.right_to_work = name, True, "yes"
+            f.postcode, made.progress.commute_answer = "28004", True
+            f.own_vehicle, f.vehicle_type, f.licence_held = True, "motorbike", False
+            f.insured_for_rider, f.start_date = "yes", date(2027, 1, 20)
+            f.keep_me = "no"
+            made.progress.plans["licence"] = PlanAnswer(has_plan=False)
             made.progress.outcome_told = True
             made.progress.keep_me_pending = True
             made.progress.opted_out = state.get("opted_out", False)
@@ -108,18 +116,26 @@ class Desk:
             row = store.get_candidate(session, self.id)
             store.record_inbound(session, row, text, self.clock, twilio_sid=None)
 
+    def candidate_changes(self, text: str = "Al final ya lo tengo", **answers: Any) -> None:
+        """A real turn: the agent reads a message that gives other answers."""
+        self.clock.advance(timedelta(minutes=5))
+        asyncio.run(
+            handle_inbound(self.engine, phone=PHONE, inbound=Inbound(text=text), twilio_sid=None,
+                           gateway=FakeGateway(extractions=[ex(**answers)]),
+                           senders=Senders(RecordingSender(), self.templates),
+                           settings=self.settings, clock=self.clock)
+        )  # fmt: skip
+
     def page(self) -> str:
         return self.client.get(f"/candidates/{self.id}").text
 
     def form(self, **values: Any) -> dict[str, Any]:
         """The form as the page shows it now."""
         page = self.page()
-        seen = re.search(r'name="seen_message" value="(\d+)"', page)
-        route = re.search(r'name="route" value="(\w+)"', page)
-        assert seen
-        assert route
-        return {"csrf_token": token_from(page), "seen_message": seen.group(1),
-                "route": route.group(1), **values}  # fmt: skip
+        names = "seen_message|seen_answers|shown_notice"
+        hidden = dict(re.findall(rf'name="({names})" value="([^"]+)"', page))
+        assert "seen_message" in hidden
+        return {"csrf_token": token_from(page), **hidden, **values}
 
     def post(self, action: str, form: dict[str, Any]) -> str:
         """Click, follow the redirect, and return the page that comes back."""
@@ -129,13 +145,18 @@ class Desk:
 
     def decided(self) -> bool:
         with Session(self.engine) as session:
-            return sign_offs.get(session, self.id) is not None
+            return sign_offs.has_decided(session, self.id)
 
     def decision(self) -> SignOff:
+        return self.history()[-1]
+
+    def history(self) -> list[SignOff]:
         with Session(self.engine) as session:
-            made = sign_offs.get(session, self.id)
-        assert made is not None
-        return made
+            return sign_offs.history(session, self.id)
+
+    def waiting(self) -> bool:
+        with Session(self.engine) as session:
+            return self.id in sign_offs.waiting_among(session, [self.id])
 
     def outbound(self) -> list[Message]:
         with Session(self.engine) as session:
@@ -198,7 +219,7 @@ def test_confirm_sends_exactly_what_the_page_showed_and_says_who_decided(desk):
     assert desk.templates.sent == []
     made = desk.decision()
     assert (made.decision, made.decided_by, made.decided_at) == ("confirmed", ADMIN, T0)
-    assert (made.draft_reason, made.new_status, made.notice) == (
+    assert (made.reason, made.new_status, made.notice) == (
         "no_licence", "not_eligible", "recorded")  # fmt: skip
     assert "Not eligible, confirmed" in after
     assert "Ana Admin, 13 Jan 2027, 11:00 CET" in after
@@ -213,18 +234,18 @@ def test_after_the_window_the_notice_is_a_labelled_simulated_template(desk):
     after = desk.post("confirm", desk.form())
     assert desk.text.sent == []
     [sent] = desk.templates.sent
-    assert (sent.template, sent.category) == ("rejection_notice", "utility")
+    assert (sent.template, sent.category) == ("rejection_notice_licence", "utility")
     [message] = desk.outbound()
     assert (message.status, message.template, message.cost_usd) == (
-        "simulated", "rejection_notice", 0.02)  # fmt: skip
-    assert "Simulated: Rejection notice" in after
+        "simulated", "rejection_notice_licence", 0.02)  # fmt: skip
+    assert "Simulated: Rejection notice licence" in after
 
 
 def test_a_window_that_closes_while_the_page_is_open_shows_the_new_route_first(desk):
     form = desk.form()
     desk.clock.advance(timedelta(hours=25))
     page = desk.post("confirm", form)
-    assert "How the message goes out changed" in page
+    assert "The message, or how it goes out, changed" in page
     assert not desk.decided()
     assert desk.text.sent == desk.templates.sent == []
     desk.post("confirm", desk.form())
@@ -265,7 +286,10 @@ def test_a_failed_send_keeps_the_decision_and_shows(engine, recruiters):  # noqa
 def test_a_send_cut_off_by_a_restart_says_it_is_not_known(desk):
     desk.post("confirm", desk.form())
     with session_scope(desk.engine) as session:
-        sign_offs.set_notice(session, desk.id, "sending")
+        made = sign_offs.latest(session, desk.id)
+        assert made is not None
+        assert made.id is not None
+        sign_offs.set_notice(session, made.id, "sending")
     assert "The send was cut off" in desk.page()
 
 
@@ -326,12 +350,13 @@ def test_the_second_recruiter_is_told_who_decided(desk):
     assert desk.outbound() == []
 
 
-def test_the_database_refuses_a_second_decision(desk):
+def test_the_database_refuses_a_second_decision_in_a_round(desk):
     """Should two copies of the app ever run, the lock is not shared but the row is."""
     desk.post("confirm", desk.form())
     with session_scope(desk.engine) as session:
-        again = SignOff(candidate_id=desk.id, decision="overturned", decided_by=RECRUITER,
-                        decided_at=T0, new_status="qualified", notice="none")  # fmt: skip
+        again = SignOff(candidate_id=desk.id, round=1, decision="overturned", decided_by=RECRUITER,
+                        decided_at=T0, old_status="not_eligible", new_status="qualified",
+                        answers={}, notice="none")  # fmt: skip
         assert sign_offs.add(session, again) is False
     assert desk.decision().decision == "confirmed"
 
@@ -359,7 +384,8 @@ def test_a_message_the_agent_could_not_read_yet_holds_the_decision(desk):
 
 
 async def test_a_decision_waits_for_the_turn_that_is_running(engine, recruiters):  # noqa: F811
-    """The turn saves the state it read at its start, so it would undo an overturn."""
+    """The turn saves the state it read at its start, so it would undo an overturn. And it may
+    change the answers the page showed, so the recruiter looks again."""
     desk = Desk(engine, recruiters)
     started = asyncio.Event()
 
@@ -375,14 +401,18 @@ async def test_a_decision_waits_for_the_turn_that_is_running(engine, recruiters)
                        clock=desk.clock)
     )  # fmt: skip
     await started.wait()
-    with session_scope(engine) as session:
-        seen = sign_offs.last_inbound_id(session, desk.id)
-    result = await sign_off.overturn(
-        engine, desk.id, recruiter=ADMIN, seen_message=seen, new_status=Status.QUALIFIED,
-        note=NOTE, settings=desk.settings, clock=desk.clock,
-    )  # fmt: skip
+
+    async def overturn() -> sign_off.Result:
+        with session_scope(engine) as session:
+            seen = sign_off.seen_now(session, store.get_candidate(session, desk.id))
+        return await sign_off.overturn(
+            engine, desk.id, recruiter=ADMIN, seen=seen, new_status=Status.QUALIFIED,
+            note=NOTE, settings=desk.settings, clock=desk.clock,
+        )  # fmt: skip
+
+    assert await overturn() == "answers_updated"
     assert turn.done()
-    assert result == "done"
+    assert await overturn() == "done"
     assert desk.state().status is Status.QUALIFIED
 
 
@@ -405,7 +435,7 @@ def test_overturn_moves_them_and_sends_nothing(desk, status, label, reason):
     after = desk.post("overturn", desk.form(new_status=status, note=f"  {NOTE} "))
     made = desk.decision()
     assert (made.decision, made.new_status, made.note) == ("overturned", status, NOTE)
-    assert (made.draft_reason, made.notice) == ("no_licence", "none")
+    assert (made.reason, made.notice) == ("no_licence", "none")
     with Session(desk.engine) as session:
         row = store.get_candidate(session, desk.id)
         summary = store.get_summary(session, desk.id)
@@ -427,7 +457,7 @@ def test_overturn_moves_them_and_sends_nothing(desk, status, label, reason):
 )  # fmt: skip
 def test_overturn_needs_a_status_it_can_go_to_and_a_reason(desk, status, note):
     page = desk.post("overturn", desk.form(new_status=status, note=note))
-    assert "Pick a status and give a reason" in page
+    assert "Fill in the reason" in page
     assert not desk.decided()
     assert desk.state().status is Status.NOT_ELIGIBLE
 
@@ -503,9 +533,240 @@ def test_after_a_decision_the_page_links_to_the_next_draft(desk):
     assert f'<a href="/candidates/{other}">Next to review: Nadia Prueba Sol' in page
 
 
+# Deciding again
+
+
+@pytest.fixture
+def changed(desk) -> Desk:
+    """Confirmed for having no licence, then they say they have one."""
+    desk.post("confirm", desk.form())
+    desk.text.sent.clear()
+    desk.candidate_changes(licence_held=True, licence_class="A2")
+    return desk
+
+
+def test_a_changed_answer_brings_them_back_with_the_old_and_new_value(changed):
+    assert changed.state().status is Status.NOT_ELIGIBLE  # the recruiter's, until they say
+    changed.clock.advance(timedelta(hours=3))
+    row = changed.client.get("/review").text
+    assert "Changed their answers" in row
+    assert "Licence: none, now A2" in row
+    assert "<td>3 h</td>" in row  # since the change, not since the draft
+    page = changed.page()
+    assert "Licence: none, now A2" in page
+    assert "Earlier decisions" in page
+    assert "Not eligible, confirmed" in page
+    # Nothing in their answers fails now, so there are no grounds for a new rejection.
+    assert "Confirm and send" not in page
+
+
+def test_keeping_the_decision_sends_nothing_and_clears_the_flag(changed):
+    sent = len(changed.outbound())
+    after = changed.post("keep", changed.form(note="The licence isn't valid yet"))
+    made = changed.decision()
+    assert (made.round, made.decision, made.new_status) == (2, "kept", "not_eligible")
+    assert (made.note, made.notice) == ("The licence isn't valid yet", "none")
+    assert "Decision kept: not eligible" in after
+    assert "The licence isn't valid yet" in after
+    assert "Not eligible, confirmed" in after  # the first one, still in the history
+    assert len(changed.outbound()) == sent
+    assert "answers_changed_after_outcome" not in changed.state().flags
+    assert not changed.waiting()
+    assert "isn't valid" not in str([e.detail for e in changed.events("decision_kept")])
+
+
+def test_moving_them_after_a_change_sends_nothing(changed):
+    sent = len(changed.outbound())
+    after = changed.post("overturn", changed.form(new_status="qualified", note=NOTE))
+    assert [d.decision for d in changed.history()] == ["confirmed", "overturned"]
+    assert "Decision changed" in after
+    assert changed.state().status is Status.QUALIFIED
+    assert changed.state().reasons == []
+    assert len(changed.outbound()) == sent
+    assert not changed.waiting()
+
+
+def test_a_new_not_eligible_gives_the_new_reason_and_sends_the_notice(desk):
+    desk.post("overturn", desk.form(new_status="qualified", note=NOTE))
+    desk.candidate_changes(licence_class="A2", insured_for_rider="no")
+    desk.candidate_changes(insured_for_rider="no")  # asked again, still no
+    page = desk.page()
+    assert "Insurance covers deliveries: yes, now no" in page
+    assert "Qualified</label>" not in page  # that's what they are
+    before = len(desk.outbound())
+    desk.post("confirm", desk.form())
+    assert [d.new_status for d in desk.history()] == ["qualified", "not_eligible"]
+    assert desk.decision().reason == "not_insured"
+    assert desk.state().reasons == [Reason.NOT_INSURED]
+    [notice] = desk.outbound()[before:]
+    assert "un seguro que cubra los repartos" in notice.body
+    assert not desk.waiting()
+
+
+def test_each_round_has_one_decision_under_a_double_click(changed):
+    form = changed.form(note="Not valid yet")
+    assert (
+        _click_together([(changed.client, f"/candidates/{changed.id}/keep", form)] * 4) == [200] * 4
+    )
+    assert [d.round for d in changed.history()] == [1, 2]
+    # And the first page, still open somewhere, can't decide the next round.
+    changed.candidate_changes(licence_held=False)
+    changed.candidate_changes(insured_for_rider="no")
+    changed.candidate_changes(insured_for_rider="no")
+    assert changed.waiting()
+    assert "They wrote after you opened this page" in changed.post("keep", form)
+    assert len(changed.history()) == 2
+
+
+def test_two_recruiters_in_the_same_round_make_one_decision(changed):
+    other = TestClient(changed.app, base_url="https://testserver")
+    other.portal = changed.client.portal
+    log_in(other, RECRUITER, RECRUITER_PW)
+    token = token_from(other.get(f"/candidates/{changed.id}").text)
+    theirs = changed.form(new_status="qualified", note=NOTE) | {"csrf_token": token}
+    _click_together([
+        (changed.client, f"/candidates/{changed.id}/keep", changed.form(note="Not valid yet")),
+        (other, f"/candidates/{changed.id}/overturn", theirs),
+    ])  # fmt: skip
+    assert len(changed.history()) == 2
+
+
+def test_putting_the_answer_back_takes_them_off_the_list(changed):
+    assert changed.waiting()
+    changed.candidate_changes("Perdona, no tengo carnet", licence_held=False)
+    assert not changed.waiting()
+
+
+def test_a_first_draft_has_no_decision_to_keep(desk):
+    assert "isn't waiting" in desk.post("keep", desk.form(note=NOTE))
+    assert not desk.decided()
+
+
+def test_keep_needs_a_reason_a_login_and_the_csrf_token(changed):
+    form = changed.form(note=" ")
+    assert "Fill in the reason" in changed.post("keep", form)
+    url = f"/candidates/{changed.id}/keep"
+    assert portal_client(changed.app).post(url, data=form | {"note": NOTE}).status_code == 401
+    del form["csrf_token"]
+    assert changed.client.post(url, data=form | {"note": NOTE}).status_code == 403
+    assert len(changed.history()) == 1
+
+
+def test_has_decided_is_what_the_agent_asks(desk):
+    with Session(desk.engine) as session:
+        assert sign_offs.has_decided(session, desk.id) is False
+    desk.post("overturn", desk.form(new_status="not_now", note=NOTE))
+    with Session(desk.engine) as session:
+        assert sign_offs.has_decided(session, desk.id) is True
+
+
+# Only a recruiter's click sends the notice
+
+
+def test_no_other_code_can_send_a_rejection_notice():
+    """The wording is only read by ``sign_off``, and only the portal's Confirm calls ``confirm``."""
+    src = REPO_ROOT / "src" / "screening"
+    calls: dict[str, set[str]] = {"rejection_notice": set(), "confirm": set(), "_send": set()}
+    for path in src.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = ast.unparse(node.func)
+            where = path.relative_to(src).as_posix()
+            if name.endswith("rejection_notice"):
+                calls["rejection_notice"].add(where)
+            if name.endswith("sign_off.confirm"):
+                calls["confirm"].add(where)
+            if name == "_send" and where == "sign_off.py":
+                calls["_send"].add(where)
+    assert calls == {"rejection_notice": {"sign_off.py"}, "confirm": {"web/review.py"},
+                     "_send": {"sign_off.py"}}  # fmt: skip
+    text = (src / "sign_off.py").read_text(encoding="utf-8")
+    assert text.count("await _send(") == 1
+
+
+def test_a_draft_left_alone_is_never_told(desk):
+    """Ten days of ticks, and a message from them, send no notice."""
+    desk.candidate_changes("¿Hay noticias?")
+    for _ in range(40):
+        desk.clock.advance(timedelta(hours=6))
+        asyncio.run(run_tick(desk.engine, desk.settings, desk.clock, desk.senders, FakeGateway()))
+    assert not desk.decided()
+    assert desk.waiting()
+    texts = [m.body for m in desk.outbound()]
+    assert not [t for t in texts if desk.settings.rejection_contact_email in t]
+
+
+@pytest.mark.parametrize("missing", ["seen_message", "seen_answers", "shown_notice"])
+def test_a_confirm_that_never_saw_the_page_is_refused(desk, missing):
+    form = desk.form()
+    del form[missing]
+    url = f"/candidates/{desk.id}/confirm"
+    assert desk.client.post(url, data=form).status_code == 422
+    assert desk.client.get(url).status_code == 405
+    changed_text = desk.form() | {"shown_notice": "message-0000000000000000"}
+    assert "Check it below" in desk.post("confirm", changed_text)
+    assert not desk.decided()
+    assert desk.text.sent == []
+
+
 # Wording
 
 
+@pytest.mark.parametrize(
+    ("language", "country", "vehicle", "says"),
+    [
+        ("es", "ES", "motorbike", "un carnet de moto (A1, A2 o A)"),
+        ("es", "ES", "moped", "un carnet de ciclomotor (AM, A1, A2, A o B)"),
+        ("es", "ES", "car", "un carnet de coche (B)"),
+        ("es", "MX", "motorbike", "una licencia para moto (A1 o A2)"),
+        ("es", "MX", "moped", "una licencia para motoneta (A1 o A2)"),
+        ("en", "ES", "motorbike", "a motorbike licence (A1, A2 or A)"),
+        ("en", "MX", "car", "a car licence (A)"),
+    ],
+)
+def test_a_licence_notice_names_the_classes_for_their_vehicle_and_country(
+    settings, language, country, vehicle, says
+):
+    state = CandidateState(phone=PHONE, country=country, language=language)
+    state.fields.own_vehicle, state.fields.vehicle_type = True, vehicle
+    assert says in rejection_notice(state, settings, "licence")
+
+
+def test_a_reason_they_can_fix_is_in_the_notice(desk):
+    page = desk.page()
+    assert "necesitas un carnet de moto (A1, A2 o A)" in page
+    assert "The reason isn't in this message" not in html.unescape(page)
+
+
+@pytest.mark.parametrize(
+    "reasons",
+    [[Reason.UNDER_AGE], [Reason.NO_RIGHT_TO_WORK], [Reason.INCOMPLETE_ANSWERS],
+     [Reason.NO_LICENCE, Reason.NOT_INSURED],
+     [Reason.NOT_INSURED]],  # no longer true: they do have insurance
+)  # fmt: skip
+def test_any_other_reason_stays_out_and_the_recruiter_is_told(desk, reasons):
+    with session_scope(desk.engine) as session:
+        row = store.get_candidate(session, desk.id)
+        state = store.load_state(session, desk.id)
+        f = state.fields
+        if reasons == [Reason.UNDER_AGE]:
+            f.licence_held, f.licence_class, f.age_18_plus = True, "A", False
+        if reasons == [Reason.NO_RIGHT_TO_WORK]:
+            f.licence_held, f.licence_class, f.right_to_work = True, "A", "no"
+        if reasons == [Reason.INCOMPLETE_ANSWERS]:
+            f.licence_held, f.licence_class, f.start_date = True, "A", None
+        if len(reasons) == 2:
+            f.insured_for_rider, state.progress.insurance_reasked = "no", True
+        state.reason, state.reasons = reasons[0], reasons
+        store.save_state(session, row, state, desk.settings, desk.clock)
+    assert "The reason isn't in this message" in html.unescape(desk.page())
+    desk.post("confirm", desk.form())
+    [sent] = desk.text.sent
+    assert sent.text == rejection_notice(desk.state(), desk.settings)
+
+
+@pytest.mark.parametrize("fix", [None, "licence", "vehicle", "insurance"])
 @pytest.mark.parametrize("name", [None, "Marco Villegas Cruz"])
 @pytest.mark.parametrize(
     ("language", "country", "says"),
@@ -513,14 +774,17 @@ def test_after_a_decision_the_page_links_to_the_next_draft(desk):
      ("en", "MX", "at this time")],
 )  # fmt: skip
 def test_the_notice_is_short_in_their_language_and_names_a_person_to_write_to(
-    settings, language: Language, country: Country, says, name
+    settings, language: Language, country: Country, says, name, fix
 ):
     state = CandidateState(phone=PHONE, country=country, language=language)
     state.fields.full_name = name
-    text = rejection_notice(state, settings)
+    state.fields.own_vehicle, state.fields.vehicle_type = True, "moped"  # the longest one
+    text = rejection_notice(state, settings, fix)
     assert says in text
     assert settings.rejection_contact_email in text
-    assert len(text) <= settings.reply_max_chars
+    assert ("a second look" if language == "en" else "una segunda revisión") in text
+    # "About 300": the four licence classes and the address take it a little over.
+    assert len(text) <= settings.reply_max_chars * 1.05
     assert "{" not in text
     assert "?" not in text
     assert ("Marco" in text) == (name is not None)

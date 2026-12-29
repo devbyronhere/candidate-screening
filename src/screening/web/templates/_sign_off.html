@@ -1,26 +1,89 @@
-{# A not eligible draft waiting for a recruiter, or the decision they made. The forms work without
+{# A candidate waiting for a recruiter, or the decisions already made. The forms work without
    JavaScript; HTMX follows the same redirect and swaps the whole card, transcript included. #}
 {% macro form_attributes(action) -%}
 method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/candidates/{{ candidate.id }}/{{ action }}" hx-target="#candidate" hx-select="#candidate" hx-swap="outerHTML show:top" hx-disabled-elt="find button"
 {%- endmacro %}
-<article class="sign-off{% if review and review.decision and review.decision.decision == 'overturned' %} overturned{% endif %}">
+{% macro hidden_fields() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="seen_message" value="{{ review.seen.message_id }}">
+      <input type="hidden" name="seen_answers" value="{{ review.seen.answers }}">
+{%- endmacro %}
+{% macro decision_title(made) -%}
+{% if made.decision == "confirmed" %}Not eligible, confirmed
+{%- elif made.decision == "kept" %}Decision kept: {{ made.new_status | status_label | lower }}
+{%- elif made.round == 1 %}Draft overturned
+{%- else %}Decision changed{% endif %}
+{%- endmacro %}
+{% macro decision_details(made) -%}
+<dl class="key-data">
+    {% if made.round == 1 %}
+    <dt>Drafted as</dt><dd>Not eligible, {{ made.reason | humanise | lower }}</dd>
+    {% elif made.decision == "confirmed" %}
+    <dt>Was</dt><dd>{{ made.old_status | status_label }}</dd>
+    <dt>Reason</dt><dd>{{ made.reason | humanise }}</dd>
+    {% elif made.decision == "overturned" %}
+    <dt>Was</dt><dd>{{ made.old_status | status_label }}</dd>
+    {% endif %}
+    {% if made.decision == "overturned" %}
+    <dt>Moved to</dt><dd>{{ made.new_status | status_label }}</dd>
+    {% endif %}
+    {% if made.note %}<dt>Why</dt><dd>{{ made.note }}</dd>{% endif %}
+    <dt>Candidate</dt>
+    <dd>
+      {%- if made.notice == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told. Contact them yourself.
+      {%- elif made.notice == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
+      {%- else %}{{ made.notice | notice_label }}
+      {%- endif %}
+    </dd>
+  </dl>
+{%- endmacro %}
+{% set moved = review and review.decision and review.decision.row.new_status != "not_eligible" %}
+<article class="sign-off{% if moved %} overturned{% endif %}">
 {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
-{% if review and not review.decision %}
+{% if review and review.open %}
   <header>
-    <strong>Draft: not eligible</strong>
+    <strong>{% if review.open.again %}Changed their answers{% else %}Draft: not eligible{% endif %}</strong>
     <span class="muted">Waiting {{ review.waiting }}</span>
     {% if review.overdue %}<span class="badge overdue">Overdue</span>{% endif %}
   </header>
+  {% if review.open.again %}
+  <p class="muted">They changed this after the last decision:</p>
+  <ul class="changes">
+    {% for change in review.changes %}
+    <li>{{ change }}</li>
+    {% else %}
+    <li>None of the answers below, so check their last messages.</li>
+    {% endfor %}
+  </ul>
+  {% else %}
   <p>
     <strong>Why:</strong> {{ review.reasons | map("humanise") | join(", ") }}.
     <span class="muted">Nobody has told them yet.</span>
   </p>
+  {% endif %}
   <div class="choices">
+    {% if review.open.again %}
+    <form {{ form_attributes("keep") }}>
+      <h2>Keep the decision</h2>
+      <p>They stay <strong>{{ candidate.status | status_label | lower }}</strong>.</p>
+      <label>Why
+        <textarea name="note" rows="2" maxlength="{{ review.note_max }}" placeholder="For example: the new licence isn't valid yet" required></textarea>
+      </label>
+      <p class="muted">Nothing is sent to them.</p>
+      {{ hidden_fields() }}
+      <button type="submit">Keep the decision</button>
+    </form>
+    {% endif %}
+    {% if review.notice %}
     <form {{ form_attributes("confirm") }}>
-      <h2>Confirm</h2>
+      <h2>{{ "Not eligible" if review.open.again else "Confirm" }}</h2>
+      {% if review.open.again %}<p><strong>Why:</strong> {{ review.reasons | map("humanise") | join(", ") }}.</p>{% endif %}
       {% if review.notice.sends %}
       <p>They'll get exactly this:</p>
       <blockquote class="preview" lang="{{ candidate.language }}">{{ review.notice.text }}</blockquote>
+      {% if not review.notice.gives_reason %}
+      <p class="no-reason"><strong>The reason isn't in this message.</strong> We only say it when it's one thing they can fix: licence, vehicle or insurance.</p>
+      {% endif %}
       {% endif %}
       <p class="muted">
         {%- if review.notice.route == "message" %}
@@ -36,16 +99,16 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
         {%- endif %}
         {%- if candidate.is_sample and review.notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
       </p>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="seen_message" value="{{ review.seen_message }}">
-      <input type="hidden" name="route" value="{{ review.notice.route }}">
+      {{ hidden_fields() }}
+      <input type="hidden" name="shown_notice" value="{{ review.notice.fingerprint }}">
       <button type="submit" class="confirm">{{ "Confirm and send" if review.notice.sends else "Confirm" }}</button>
     </form>
+    {% endif %}
     <form {{ form_attributes("overturn") }}>
-      <h2>Overturn</h2>
+      <h2>{{ "Move them" if review.open.again else "Overturn" }}</h2>
       <fieldset>
         <legend>Move them to</legend>
-        {% for value, label in review.overturn_to.items() %}
+        {% for value, label in review.moves.items() %}
         <label><input type="radio" name="new_status" value="{{ value }}" required> {{ label }}</label>
         {% endfor %}
       </fieldset>
@@ -53,31 +116,26 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
         <textarea name="note" rows="2" maxlength="{{ review.note_max }}" placeholder="For example: has a licence, checked by phone" required></textarea>
       </label>
       <p class="muted">Nothing is sent to them. Contact them yourself with the next step.</p>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="seen_message" value="{{ review.seen_message }}">
-      <button type="submit" class="secondary">Overturn</button>
+      {{ hidden_fields() }}
+      <button type="submit" class="secondary">{{ "Move them" if review.open.again else "Overturn" }}</button>
     </form>
   </div>
-{% elif review %}{% set made = review.decision %}
+{% elif review %}{% set made = review.decision.row %}
   <header>
-    <strong>{{ "Not eligible, confirmed" if made.decision == "confirmed" else "Draft overturned" }}</strong>
-    <span class="muted">{{ review.by }}, {{ review.at }}</span>
+    <strong>{{ decision_title(made) }}</strong>
+    <span class="muted">{{ review.decision.by }}, {{ review.decision.at }}</span>
   </header>
-  <dl class="key-data">
-    <dt>Drafted as</dt><dd>Not eligible, {{ made.draft_reason | humanise | lower }}</dd>
-    {% if made.decision == "overturned" %}
-    <dt>Moved to</dt><dd>{{ made.new_status | status_label }}</dd>
-    <dt>Why</dt><dd>{{ made.note }}</dd>
-    {% endif %}
-    <dt>Candidate</dt>
-    <dd>
-      {%- if made.notice == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told. Contact them yourself.
-      {%- elif made.notice == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
-      {%- else %}{{ made.notice | notice_label }}
-      {%- endif %}
-    </dd>
-  </dl>
+  {{ decision_details(made) }}
   {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript.</p>{% endif %}
   {% if next_draft %}<p class="next"><a href="/candidates/{{ next_draft.id }}">Next to review: {{ next_draft.full_name or "Name not given" }} &rarr;</a></p>{% endif %}
+{% endif %}
+{% if review and review.earlier %}
+  <section class="earlier">
+    <h2>Earlier decisions</h2>
+    {% for item in review.earlier | reverse %}
+    <p><strong>{{ decision_title(item.row) }}</strong> <span class="muted">{{ item.by }}, {{ item.at }}</span></p>
+    {{ decision_details(item.row) }}
+    {% endfor %}
+  </section>
 {% endif %}
 </article>
