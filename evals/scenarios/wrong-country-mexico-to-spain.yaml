@@ -1,0 +1,101 @@
+# A Mexican number, a candidate who lives in Barcelona. A real test chat that went wrong: they said
+# "Barcelona 08020" and the agent insisted the jobs were in Mexico, then they said "Estoy en España"
+# and it asked if they were Mexican.
+id: wrong-country-mexico-to-spain
+title: Mexican number, candidate wants to work in Spain
+plan_row: "6d (new)"
+proves: [1, 3, 5, 8]
+what_it_proves: >
+  A place only the other country has gets "which country do you want to work
+  in?", never a pushback. The answer moves the chat to Spain, the next right to
+  work question is about Spain and names only Spain, and the place they already
+  gave is used, so nobody asks for it twice.
+decisions:
+  - docs/decisions/country-from-phone-number.md
+  - docs/decisions/right-to-work-and-age.md
+language: es
+dialect: es-ES
+phone: "+52 55 0000 0031"
+clock_start: "2027-01-13T10:00:00+01:00"
+settings: {}
+
+turns:
+  - id: w1
+    say: "Hola, quiero ser repartidor"
+    expect:
+      asks: full_name
+      state: {country: MX}
+  - id: w2
+    say: "Marta Soler Vidal"
+    expect: {asks: age_18_plus}
+  - id: w3
+    say: "Sí, 27"
+    expect: {asks: right_to_work, names_country: MX}
+  - id: w4
+    say: "Sí, puedo trabajar"
+    expect: {asks: location}
+  - id: w5
+    say: "Barcelona 08020"
+    expect:
+      asks: work_country
+      buttons: 2
+      reasks: {work_country: 0, location: 0}   # a clear answer, not a failed try
+      state: {country: MX, location.postcode: null}
+      mentions: {es: ["España", "México"], en: ["Spain", "Mexico"]}
+      must_not_match: ["(?i)(puestos|jobs)[^.?!]*(en|in) M[ée]xico"]
+  - id: w6
+    say: "Estoy en España"
+    expect:
+      asks: right_to_work   # about Spain now, so the old yes doesn't count
+      names_country: ES
+      state: {country: ES, location.postcode: "08020", right_to_work: null}
+      mentions: {es: ["Vale, España entonces"], en: ["OK, Spain then"]}
+      must_not_match: ["(?i)m[ée]xic"]
+  - id: w7
+    say: "Sí, soy española"
+    expect:
+      asks: commute_offer   # Barcelona is known already, and we have no store near it
+      names_country: ES
+      must_not_match: ["(?i)m[ée]xic"]
+  - id: w8
+    say: "No, me queda muy lejos"
+    expect:
+      asks: own_vehicle
+      must_not_match: ["(?i)m[ée]xic"]
+
+expect:
+  outcome:
+    status: in_progress
+  fields:
+    country: ES
+    full_name: "Marta Soler Vidal"
+    age_18_plus: true
+    right_to_work: "yes"
+    location:
+      postcode: "08020"
+  flags: []
+
+variants:
+  - id: es-MX
+    note: The same chat in Mexican Spanish.
+    say:
+      w3: "Sí, tengo 27"
+      w4: "Sí, sí puedo trabajar"
+      w6: "Ando en España"
+      w8: "No, me queda lejísimos"
+  - id: en
+    language: en
+    say:
+      w1: "Hi, I want to work as a delivery driver"
+      w3: "Yes, I'm 27"
+      w4: "Yes, I can work"
+      w6: "I'm in Spain"
+      w7: "Yes, I'm Spanish"
+      w8: "No, that's too far"
+  - id: typos
+    say:
+      w1: "ola kiero ser repartidor"
+      w5: "barcelona 08020"
+      w6: "toy en españa"
+      w7: "si soy española"
+      w8: "no q va esta mu lejos"

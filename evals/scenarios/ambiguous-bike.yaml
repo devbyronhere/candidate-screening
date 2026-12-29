@@ -26,6 +26,7 @@ turns:
       asks: vehicle_type
       state: {vehicle_type: null}
       tags: [choice_question]
+      must_not_match: ["(?i)no (lo |te )?(he entendido|entend[íi])|didn't (quite )?(understand|get)"]
       mentions: {es: ["moto", "bici"], en: ["motorbike", "bicycle"]}
       reasks: {vehicle_type: 0}   # a clarifying choice is not a failed try
   - id: v2

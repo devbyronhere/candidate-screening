@@ -30,7 +30,7 @@
             "start_date_text": null,
             "experience_years": null,
             "experience_platforms": null,
-            "off_topic": null,
+            "off_topic": false,
             "confirmation": null,
             "plan_has_plan": null,
             "plan_ready_by_text": null,
@@ -49,11 +49,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2036,
+              "ms": 1580,
               "result": "ok",
               "input_tokens": 122,
               "output_tokens": 299,
-              "cache_read_tokens": 5320,
+              "cache_read_tokens": 10648,
               "cache_write_tokens": 0
             }
           ]
@@ -62,7 +62,7 @@
       "reply": [
         {
           "value": {
-            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Te ayudo con tu solicitud para repartidor. ¿Me dices tu nombre y apellido?",
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Para empezar, ¿me dices tu nombre y apellido? Por ejemplo, María López.",
             "asks": [
               "full_name"
             ],
@@ -75,11 +75,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1459,
+              "ms": 1208,
               "result": "ok",
-              "input_tokens": 488,
-              "output_tokens": 95,
-              "cache_read_tokens": 2776,
+              "input_tokens": 499,
+              "output_tokens": 92,
+              "cache_read_tokens": 3052,
               "cache_write_tokens": 0
             }
           ]
@@ -91,7 +91,7 @@
       "reply": [
         {
           "value": {
-            "text": "¿Me compartes tu nombre y apellido?",
+            "text": "No alcanzo a escuchar notas de voz, así que escríbeme por favor tu nombre y apellido. Por ejemplo, María López.",
             "asks": [
               "full_name"
             ],
@@ -104,11 +104,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2849,
+              "ms": 1057,
               "result": "ok",
-              "input_tokens": 584,
-              "output_tokens": 388,
-              "cache_read_tokens": 2776,
+              "input_tokens": 592,
+              "output_tokens": 80,
+              "cache_read_tokens": 3052,
               "cache_write_tokens": 0
             }
           ]
@@ -120,7 +120,7 @@
       "reply": [
         {
           "value": {
-            "text": "Para seguir, ¿me compartes tu nombre y apellido?",
+            "text": "Gracias. Solo puedo leer texto, así que escríbeme tu nombre y apellido, por ejemplo, María López. ¿Cuál es tu nombre y apellido?",
             "asks": [
               "full_name"
             ],
@@ -133,11 +133,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3190,
+              "ms": 1160,
               "result": "ok",
-              "input_tokens": 679,
-              "output_tokens": 366,
-              "cache_read_tokens": 2776,
+              "input_tokens": 717,
+              "output_tokens": 93,
+              "cache_read_tokens": 3052,
               "cache_write_tokens": 0
             }
           ]
@@ -189,42 +189,17 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2678,
+              "ms": 2210,
               "result": "ok",
-              "input_tokens": 502,
-              "output_tokens": 469,
-              "cache_read_tokens": 5320,
+              "input_tokens": 565,
+              "output_tokens": 398,
+              "cache_read_tokens": 10648,
               "cache_write_tokens": 0
             }
           ]
         }
       ],
-      "reply": [
-        {
-          "value": {
-            "text": "No alcancé a leer tu nombre. ¿Me compartes tu nombre y apellido? Por ejemplo, María López.",
-            "asks": [
-              "full_name"
-            ],
-            "language": "es",
-            "acknowledges": []
-          },
-          "alert": false,
-          "attempts": [
-            {
-              "call": "reply",
-              "model": "claude-haiku-5-5",
-              "attempt": 1,
-              "ms": 2796,
-              "result": "ok",
-              "input_tokens": 795,
-              "output_tokens": 346,
-              "cache_read_tokens": 2776,
-              "cache_write_tokens": 0
-            }
-          ]
-        }
-      ]
+      "reply": []
     },
     "t5": {
       "extract": [
@@ -277,11 +252,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2498,
+              "ms": 2099,
               "result": "ok",
-              "input_tokens": 612,
-              "output_tokens": 479,
-              "cache_read_tokens": 5320,
+              "input_tokens": 693,
+              "output_tokens": 467,
+              "cache_read_tokens": 10648,
               "cache_write_tokens": 0
             }
           ]
@@ -290,7 +265,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Kevin. ¿Tienes 18 años o más?",
+            "text": "Gracias, Kevin. Para este puesto se piden al menos 18 años. ¿Tienes 18 años o más?",
             "asks": [
               "age_18_plus"
             ],
@@ -303,11 +278,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2505,
+              "ms": 3437,
               "result": "ok",
-              "input_tokens": 950,
-              "output_tokens": 384,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1041,
+              "output_tokens": 575,
+              "cache_read_tokens": 3052,
               "cache_write_tokens": 0
             }
           ]
@@ -359,42 +334,17 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 2741,
+              "ms": 2266,
               "result": "ok",
-              "input_tokens": 713,
-              "output_tokens": 491,
-              "cache_read_tokens": 5320,
+              "input_tokens": 811,
+              "output_tokens": 425,
+              "cache_read_tokens": 10648,
               "cache_write_tokens": 0
             }
           ]
         }
       ],
-      "reply": [
-        {
-          "value": {
-            "text": "Jaja, no pasa nada. Solo necesito confirmar algo: ¿tienes 18 años o más? Responde Sí o No.",
-            "asks": [
-              "age_18_plus"
-            ],
-            "language": "es",
-            "acknowledges": []
-          },
-          "alert": false,
-          "attempts": [
-            {
-              "call": "reply",
-              "model": "claude-haiku-5-5",
-              "attempt": 1,
-              "ms": 1733,
-              "result": "ok",
-              "input_tokens": 1008,
-              "output_tokens": 82,
-              "cache_read_tokens": 2776,
-              "cache_write_tokens": 0
-            }
-          ]
-        }
-      ]
+      "reply": []
     },
     "t7": {
       "extract": [
@@ -447,11 +397,11 @@
               "call": "extract",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 3460,
+              "ms": 2600,
               "result": "ok",
-              "input_tokens": 810,
-              "output_tokens": 532,
-              "cache_read_tokens": 5320,
+              "input_tokens": 913,
+              "output_tokens": 536,
+              "cache_read_tokens": 10648,
               "cache_write_tokens": 0
             }
           ]
@@ -460,7 +410,7 @@
       "reply": [
         {
           "value": {
-            "text": "Gracias, Kevin. Para seguir, ¿eres ciudadano mexicano o tienes una tarjeta que te permita trabajar en México? Por ejemplo, la credencial de residente temporal o permanente.",
+            "text": "Gracias, Kevin. ¿Eres ciudadano mexicano o tienes una tarjeta que te permita trabajar en México? Por ejemplo, \"sí, soy mexicano\" o \"tengo permiso de residencia\".",
             "asks": [
               "right_to_work"
             ],
@@ -473,11 +423,11 @@
               "call": "reply",
               "model": "claude-haiku-5-5",
               "attempt": 1,
-              "ms": 1575,
+              "ms": 1170,
               "result": "ok",
-              "input_tokens": 1062,
-              "output_tokens": 108,
-              "cache_read_tokens": 2776,
+              "input_tokens": 1170,
+              "output_tokens": 116,
+              "cache_read_tokens": 3052,
               "cache_write_tokens": 0
             }
           ]

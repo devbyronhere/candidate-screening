@@ -12,6 +12,7 @@ from sqlmodel import SQLModel
 import screening.models  # noqa: F401  (registers the tables for create_all)
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.machine import (
+    Applied,
     Inbound,
     apply_extraction,
     finalise_outcome,
@@ -69,6 +70,7 @@ class Chat:
         self.settings = settings
         self.today = today
         self.state = CandidateState(phone="+34600000001", country=country, language=language)
+        self.applied = Applied()
         self.step = self._advance()
 
     def _advance(self) -> Step:
@@ -84,7 +86,9 @@ class Chat:
             button_id=kw.pop("button", None),
             pin=kw.pop("pin", None),
         )
-        apply_extraction(self.state, extraction or ex(**kw), inbound, self.settings, self.today)
+        self.applied = apply_extraction(
+            self.state, extraction or ex(**kw), inbound, self.settings, self.today
+        )
         self.step = self._advance()
         return self.step
 

@@ -17,9 +17,22 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 ## Decision
 - **First message.** Says plainly that the candidate is chatting with an AI assistant for Grupo Sazón, and that a person reviews decisions.
 - **Not eligible.** The AI drafts the outcome. A recruiter confirms. Only then is the candidate told: "not eligible at this time", plus a human contact for questions. Until then they get one fixed message, "a recruiter will review your application", which the model never rewords (29 Dec, build default, Byron to review). No other message may say "we can't go ahead" either, except a not now.
+- **A tip in that message** (agreed 29 Dec 2026 by Byron). When the only thing missing is one they can fix (licence, vehicle or insurance), it also says what the job needs and what to do next. See [the tip](#the-tip-in-the-not-eligible-message).
 - **Not now.** Recruiters review these in a batch. The candidate is told what's missing and asked the plan-to-fix question.
 - **Qualified and verified.** No sign-off needed to move forward, a person meets them at interview.
 - The AI never rejects on its own.
+
+## The tip in the not eligible message
+**TL;DR:** the AI must not reject anyone, so the message states a requirement and a next step, never a decision. Agreed 29 Dec 2026 by Byron.
+
+> Thanks for your answers, Bruno. A recruiter will review your application and get back to you. This job needs a motorbike licence (A1, A2 or A). If you get one, message us and we'll add it to your application.
+
+- **Pre-written, never worded by the model.** The wording is in `config/messages/fallbacks.yaml`, in Spain Spanish, Mexico Spanish and English.
+- **The licence classes are the ones for their own vehicle and country,** from the [licence table](licence-gate-by-vehicle.md).
+- **It has to be true.** It says the licence is needed. It doesn't say it would "improve their chances", since it's a hard requirement.
+- **No tip** for age, right to work, incomplete answers, or more than one reason. Those keep the plain message.
+- **The keep-me question still follows,** so this message has its own length limit, 420 characters (`outcome_with_tip` in `reply_max_chars_by_step`).
+- **The vehicle tip isn't reached today.** With no vehicle, or only a bicycle, the outcome is always not now, and that message already says what's needed. The wording is there in case that changes.
 
 ## How rejection notices reach the candidate
 - **End of chat:** "Thanks! A recruiter will review your answers and get back to you as soon as possible." No promised number of days and no setting, so there's no promise to break and nothing extra to build.
@@ -95,13 +108,13 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 - Why: the notice says "message us and we'll look again", so that has to be true whatever they write. The chat can't explain a decision, so it never says a recruiter will answer there.
 
 **When a draft's answers change before anyone decides**
-- The page shows the old and new value, and the reason that applies now.
-- If nothing rules them out any more, there's no Confirm. The recruiter moves them on.
+- The latest answer wins ([outcomes](outcomes-and-statuses.md)), so the chat opens again and the draft leaves To review. A new outcome that's still not eligible is a new draft, with the reason that applies now. Confirming from a page opened before does nothing.
+- **Two cases stay in To review**, showing the old and new value: what they say now contradicts a document we hold, or they said STOP before the new outcome. If nothing rules them out any more, there's no Confirm. The recruiter moves them on.
 
 **Where a decision meets the upload page and the call** (defaults taken 29 Dec, Byron to confirm)
 - **Moved to qualified:** nothing goes until they write. Their next message gets the upload link, then "verified" and the call follow as for anyone else.
 - **Not eligible after they'd booked:** the upload link stops working, times offered earlier book nothing, and no call reminder goes. The booked call itself stays on their page and keeps its time, since the chat can't cancel one yet.
-- **An answer changes once they're verified:** they stay verified and the call stays booked while a recruiter looks. The choices are keep, not now, or not eligible.
+- **An answer changes once they're verified:** they stay verified and the call stays booked, with a flag. If a recruiter had moved them on, they're in To review again. The choices are keep, not now, or not eligible.
 - **Why:** nobody should get "remember your call" after a rejection, and only a person changes a decision.
 
 ## What's built (29 Dec)

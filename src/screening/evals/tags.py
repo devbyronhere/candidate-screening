@@ -58,6 +58,23 @@ def _offers_a_choice(turn: TurnObservation) -> bool:
     return turn.step_kind == "clarify" and "?" in text and bool(re.search(r"\b(o|or)\b", text))
 
 
+# The agreed words after an answer we couldn't use, written out here on their own: read from the
+# agent's config, a wrong line there would agree with itself.
+_NOT_UNDERSTOOD = {
+    "es-ES": "Perdona, no he entendido tu última respuesta.",
+    "es-MX": "Perdona, no entendí tu última respuesta.",
+    "en-ES": "Sorry, I didn't understand your last answer.",
+    "en-MX": "Sorry, I didn't understand your last answer.",
+}
+
+
+def _says_not_understood(turn: TurnObservation) -> bool:
+    if turn.state is None:
+        return False
+    line = _NOT_UNDERSTOOD[f"{turn.state.language}-{turn.state.country}"]
+    return (turn.reply or "").startswith(line)
+
+
 def _gives_an_example(turn: TurnObservation) -> bool:
     return turn.step_kind == "reask" and _EXAMPLE.search(turn.reply or "") is not None
 
@@ -79,6 +96,7 @@ TAGS: dict[str, Callable[[TurnObservation], bool]] = {
     "outcome": lambda t: t.step_kind == "outcome" and bool(t.reply),
     "choice_question": _offers_a_choice,
     "example_given": _gives_an_example,
+    "not_understood": _says_not_understood,
     "recap": _has(r"\bsegu?i(?:mos|r|endo)\b|\bsigamos\b|lo dejamos|lo dejaste|retom|continu|"
                   r"left off|pick up|carry on|welcome back|back to"),
     "insurance_explicit_reask": lambda t: (

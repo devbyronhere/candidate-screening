@@ -42,7 +42,7 @@ class Step(BaseModel):
     def length_key(self) -> str:
         """Which ``reply_max_chars_by_step`` entry applies."""
         if self.kind == "outcome":
-            return "outcome"
+            return "outcome_with_tip" if "tip" in self.facts else "outcome"
         if self.id == "confirm":
             return "confirm"
         if self.id == "store_choice":
@@ -97,6 +97,7 @@ def is_pre_written(step: Step) -> bool:
 
 # Fixed choices per step, as option ids. Labels per language live in config/messages.yaml.
 YES_NO = ["yes", "no"]
+COUNTRIES = ["ES", "MX"]
 STORE_CHOICE = ["store_all", "store_choose"]
 AVAILABILITY = ["full_time", "part_time", "weekends"]
 SCHEDULE = ["morning", "afternoon", "evening", "flexible"]

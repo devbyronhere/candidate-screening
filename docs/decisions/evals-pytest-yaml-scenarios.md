@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Judgment + Evidence
 backed_by: [../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md]
-settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
+settings: [sim_evals_enabled, sim_runs_per_persona, sim_pass_bar, eval_turn_gap_seconds, eval_max_message_chars, eval_max_list_message_chars, eval_max_tip_message_chars, eval_max_emoji, eval_max_fallback_replies, eval_min_replayed_runs]
 ---
 # Run evals in pytest from YAML scenarios, simulated candidate opt-in
 

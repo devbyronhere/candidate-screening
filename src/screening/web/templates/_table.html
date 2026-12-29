@@ -31,7 +31,7 @@
           <td>{{ c.vehicle_type | value_label if c.vehicle_type else "" }}</td>
           <td>{{ c.postcode or "" }}</td>
           <td>{{ c.ready_by | date_label }}</td>
-          <td>{% for flag in c.flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
+          <td>{% if item.asked_to_stop %}<span class="badge flag stopped">{{ item.asked_to_stop }}</span> {% endif %}{% for flag in c.flags %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>
           <td>{{ item.last_activity }}</td>
         </tr>
         {% endfor %}

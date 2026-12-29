@@ -84,6 +84,19 @@ class PlanAnswer(_Model):
     ready_by: date | None = None
 
 
+# A message of theirs that Claude hasn't been able to read, for a recruiter to look at.
+UNREAD_FLAG = "message_not_read"
+
+
+class ToldOutcome(_Model):
+    """An outcome as the candidate heard it."""
+
+    status: Status
+    reason: Reason | None = None
+    reasons: list[Reason] = Field(default_factory=list)
+    ready_by: date | None = None
+
+
 class Progress(_Model):
     """What the conversation has done so far, beyond the field values."""
 
@@ -109,15 +122,39 @@ class Progress(_Model):
     start_date_relative: bool = False
     clarify_options: list[str] | None = None  # the vehicles an ambiguous answer could mean
     clarify_availability: list[Availability] | None = None  # the same for availability
-    location_unresolved: Literal["unknown", "ambiguous", "other_country"] | None = None
+    # "which_country": the place they named is only in the other country, so we ask which one they
+    # want to work in. "other_country": they named another one after telling us.
+    location_unresolved: (
+        Literal["unknown", "ambiguous", "which_country", "other_country"] | None
+    ) = None
+    place_elsewhere: str | None = None  # that place in their words, used if they move country
+    # What they wrote when they named the other country once verified, for a recruiter to read.
+    other_country_said: str | None = None
+    country_settled: bool = False  # they've answered which country they want to work in
+    previous_country: Country | None = None  # the one we had before they moved
+    ask_right_to_work_afresh: bool = False  # moved country, and not asked about the new one yet
     country_named: bool = False  # said which country the jobs are in, so they could correct it
     outcome_told: bool = False
+    # The outcome they had when something they said opened the chat again, until the new one, and
+    # whether their answers now say something else.
+    outcome_before_change: ToldOutcome | None = None
+    answers_differ: bool = False
+    has_some_experience: bool = False  # they've delivered before, and haven't said how long
     upload_link_sent: bool = False
     # Call times as in agent/booking.py: the list they last saw, in its order, and the one booked.
     call_slots_offered: list[str] = Field(default_factory=list)
     call_slot: str | None = None
     optional_done: list[str] = Field(default_factory=list)  # asked and answered, or skipped
     opted_out: bool = False
+    goodbye_sent: bool = False  # the one reply they get after opting out
+    # Every message up to this stored id has been read for an opt-out, or is in ``unread_tries``:
+    # the ones no turn could read yet, by stored id, with how many later turns have tried.
+    read_up_to: int | None = None
+    unread_tries: dict[int, int] = Field(default_factory=dict)
+    never_read: list[int] = Field(default_factory=list)  # given up on, for a recruiter to read
+    # We've just given up on one. It may have asked us to stop, so nothing goes out unprompted
+    # until they write something we can read.
+    wait_for_them: bool = False
 
 
 class MemoryItem(_Model):
@@ -167,6 +204,15 @@ class CandidateState(_Model):
     progress: Progress = Field(default_factory=Progress)
     memory: Memory = Field(default_factory=Memory)
     last_step: str | None = None
+
+    def outcome(self) -> ToldOutcome:
+        return ToldOutcome(
+            status=self.status, reason=self.reason, reasons=self.reasons, ready_by=self.ready_by
+        )
+
+    def set_outcome(self, outcome: ToldOutcome) -> None:
+        self.status, self.reason = outcome.status, outcome.reason
+        self.reasons, self.ready_by = list(outcome.reasons), outcome.ready_by
 
     def add_flag(self, flag: str) -> None:
         if flag not in self.flags:

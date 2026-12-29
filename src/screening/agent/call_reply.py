@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from screening.agent.common_answers import CommonAnswers
 from screening.agent.extraction import CallAnswer, CallMeaning, Extraction
 from screening.agent.optional import read_hours
 from screening.agent.state import CandidateState
@@ -96,6 +97,8 @@ def read_call_reply(
         return None
     offered = state.progress.call_slots_offered
     late = asked != BOOKING
+    if late and _answers_what_we_asked(text, asked):
+        return None
     if (row := _row_alone(text, state, late=late)) is not None:
         return CallReply("pick", offered[row - 1])
     if model is None:
@@ -294,9 +297,20 @@ _NUMBER_OF_HOURS = re.compile(
 )
 
 
+def _answers_what_we_asked(text: str, asked: str | None) -> bool:
+    """Once they've turned the list down: a plain yes or no is never about it, whatever we asked
+    since, and nor is anything on the common answers list for that question."""
+    listed = asked is not None and CommonAnswers.default().meaning(asked, text) is not None
+    return listed or bool(_YES_OR_NO.fullmatch(_plain(text))) or _answers_plainly(text, asked)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[,;.!¡]+(?=\s|$)|¡", " ", fold(text)).split())
+
+
 def _answers_plainly(text: str, asked: str | None) -> bool:
     """Whether the whole message is an answer to our own question, with nothing else in it."""
-    said = " ".join(re.sub(r"[,;.!¡]+(?=\s|$)|¡", " ", fold(text)).split())
+    said = _plain(text)
     if asked == _HOURS_STEP:
         return bool(_NUMBER_OF_HOURS.fullmatch(said))
     if asked in ("optional.vehicle_in_own_name", "keep_me"):

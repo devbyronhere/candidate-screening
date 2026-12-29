@@ -213,9 +213,9 @@ def _parsed(text: str, today: date) -> ResolvedDate | None:
     with warnings.catch_warnings():
         # dateparser warns about a pytz deprecation inside the library on some versions.
         warnings.simplefilter("ignore")
-        parsed = dateparser.parse(candidate, languages=["es", "en"], settings=parser_settings)  # type: ignore[arg-type]
+        parsed = dateparser.parse(candidate, languages=["es", "en"], settings=parser_settings)
         if parsed is None:
-            found = search_dates(candidate, languages=["es", "en"], settings=parser_settings)  # type: ignore[arg-type]
+            found = search_dates(candidate, languages=["es", "en"], settings=parser_settings)
             parsed = found[0][1] if found else None
     if parsed is None:
         return None

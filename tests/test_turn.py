@@ -130,7 +130,7 @@ async def test_candidate_text_cannot_close_its_tag(settings):
     state = _state(last_step="full_name")
     state.memory.notes.append(attack)
     state.memory.preferred_name = attack
-    gateway = FakeGateway()
+    gateway = FakeGateway([ex(off_topic=True)])
     await _turn(state, attack, gateway, settings, history=[HistoryMessage("candidate", attack)])
     extract = extract_user_message(gateway.extract_requests[0])
     reply = reply_user_message(gateway.reply_requests[0])
@@ -415,8 +415,8 @@ async def test_the_ai_notice_is_not_added_twice_or_later(settings):
     said = Reply(text=text, asks=["full_name"], language="en", acknowledges=[])
     assert (await _turn(state, "hello", FakeGateway(replies=[said]), settings)).text == text
     later = _state(last_step="full_name")
-    result = await _turn(later, "eh", FakeGateway(replies=[_reply("¿Tu nombre?", "full_name")]),
-                         settings)  # fmt: skip
+    gateway = FakeGateway([ex(off_topic=True)], [_reply("¿Tu nombre?", "full_name")])
+    result = await _turn(later, "eh", gateway, settings)
     assert result.text == "¿Tu nombre?"
 
 
@@ -648,7 +648,7 @@ async def test_stop_is_confirmed_without_the_model(settings):
 
 
 async def test_the_country_is_only_handed_over_when_it_has_to_be_said(settings):
-    gateway = FakeGateway()
+    gateway = FakeGateway([ex(off_topic=True)])
     await _turn(_state(last_step="full_name"), "hola", gateway, settings)
     assert "country_name" not in gateway.reply_requests[0].parts
 
@@ -672,3 +672,365 @@ def test_every_fallback_renders_with_no_leftover_placeholders(step_id, language,
     text = fallback_text(step, state)
     assert re.findall(r"\{(\w+)\}", text) in ([], ["upload_link"])
     assert Wording.default().has(step_id)
+
+
+_RIGHT_TO_WORK = {
+    ("ES", "es"): ("¿Eres español o tienes una tarjeta para trabajar en España?",
+                   "Ahora estás en España. ¿Eres ciudadano mexicano?", "trabajar en España"),
+    ("MX", "es"): ("¿Tienes nacionalidad mexicana o una tarjeta para trabajar en México?",
+                   "¿Puedes trabajar en España?", "trabajar en México"),
+    ("ES", "en"): ("Are you Spanish, or do you have a card to work in Spain?",
+                   "You're in Spain now. Can you work in Mexico?", "work in Spain"),
+    ("MX", "en"): ("Are you Mexican, or do you have a card to work in Mexico?",
+                   "Are you a Spanish citizen?", "work in Mexico"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("where", "texts"), _RIGHT_TO_WORK.items())
+async def test_the_right_to_work_question_never_names_the_other_country(settings, where, texts):
+    country, language = where
+    right, wrong, pre_written = texts
+    state = _state(last_step="right_to_work")
+    state.country, state.language = country, language
+    state.fields.full_name, state.fields.age_18_plus = "Ana López Ruiz", True
+
+    def said(text: str) -> Reply:
+        return Reply(text=text, asks=["right_to_work"], language=language, acknowledges=[])
+
+    asks = ex(questions=["?"])  # a question to us, so the model words the reply
+    good = await _turn(state, "?", FakeGateway([asks], [said(right)]), settings)
+    assert good.problems == []
+    regenerated = await _turn(state, "?", FakeGateway([asks], [said(wrong), said(right)]), settings)
+    assert regenerated.text == right
+    fallback = await _turn(state, "?", FakeGateway([asks], [said(wrong), said(wrong)]), settings)
+    assert fallback.used_fallback
+    assert fallback.problems == ["other_country_named"]
+    assert pre_written in fallback.text
+
+
+async def test_a_surname_that_is_a_country_is_not_the_other_country(settings):
+    state = _state(last_step="right_to_work")
+    state.country = "MX"
+    state.fields.full_name, state.fields.age_18_plus = "Ana España Ruiz", True
+    reply = _reply("Gracias, Ana España. ¿Puedes trabajar en México?", "right_to_work")
+    result = await _turn(state, "?", FakeGateway([ex()], [reply]), settings)
+    assert not result.used_fallback
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "text"),
+    [("ES", "es", "Ninguna"), ("MX", "es", "nada"), ("ES", "en", "None"), ("MX", "en", "no")],
+)
+async def test_none_to_the_experience_question_moves_on(settings, country, language, text):
+    from test_machine import _to_experience
+
+    state = _to_experience(settings).state
+    state.country, state.language = country, language
+    result = await _turn(state, text, FakeGateway([ex()]), settings)
+    assert result.state.fields.experience_years == 0
+    assert result.step is not None
+    assert result.step.id != "experience"
+
+
+LOCALES: list[tuple[Country, Language]] = [("ES", "es"), ("MX", "es"), ("ES", "en")]
+NOT_UNDERSTOOD = {
+    ("ES", "es"): "Perdona, no he entendido tu última respuesta.",
+    ("MX", "es"): "Perdona, no entendí tu última respuesta.",
+    ("ES", "en"): "Sorry, I didn't understand your last answer.",
+}
+
+
+def _asked(step_id: str, country: Country, language: Language) -> CandidateState:
+    """A candidate with everything before ``step_id`` answered."""
+    state = CandidateState(phone="+34600000001", country=country, language=language)
+    f = state.fields
+    f.full_name, f.age_18_plus, f.right_to_work = "Ana López Ruiz", True, "yes"
+    f.postcode, f.own_vehicle, f.vehicle_type = "28010", True, "motorbike"
+    f.licence_held, f.licence_class, f.insured_for_rider = True, "A1", "yes"
+    f.availability, f.preferred_schedule = "part_time", "evening"
+    f.shift_grid = {"mon": ["dinner"]}
+    state.progress.commute_answer = True
+    state.confirm("shift_grid")
+    state.last_step = step_id
+    if step_id == "location":
+        f.postcode = None
+    if step_id == "plan_to_fix.licence":
+        f.licence_held, f.licence_class = False, None
+    return state
+
+
+@pytest.mark.parametrize(("country", "language"), LOCALES)
+@pytest.mark.parametrize("step_id", ["start_date", "location", "plan_to_fix.licence"])
+async def test_an_answer_we_cant_use_is_asked_again_saying_so_with_an_example(
+    settings, step_id, country, language
+):
+    gateway = FakeGateway([ex()])
+    state = _asked(step_id, country, language)
+    result = await _turn(state, "asdf qwerty", gateway, settings)
+    assert result.step is not None
+    assert result.step.id == step_id
+    assert result.text.startswith(NOT_UNDERSTOOD[country, language])
+    assert ("Por ejemplo: " if language == "es" else "For example: ") in result.text
+    assert result.text.count("?") == 1
+    assert gateway.reply_requests == []  # pre-written, so it's said every time
+    assert not result.used_fallback
+    # A second miss moves on, as before.
+    again = await _turn(result.state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert again.step is not None
+    assert again.step.id != step_id
+    assert NOT_UNDERSTOOD[country, language] not in again.text
+
+
+SKIPPED = {
+    "es": "No pasa nada, un reclutador te lo preguntará.",
+    "en": "No problem, a recruiter will ask you about that.",
+}
+
+
+@pytest.mark.parametrize(("country", "language"), LOCALES)
+@pytest.mark.parametrize("model_works", [True, False])
+@pytest.mark.parametrize(
+    ("step_id", "next_id"),
+    [("location", "start_date"), ("plan_to_fix.licence", "start_date"),
+     ("start_date", "experience"), ("experience", "confirm")],
+)  # fmt: skip
+async def test_giving_up_on_a_question_says_a_recruiter_will_ask_it_once(
+    settings, step_id, next_id, model_works, country, language
+):
+    state = _asked(step_id, country, language)
+    if step_id == "experience":  # the last question, so the read-back is next
+        state.fields.start_date = CLOCK.now().date()
+    first = await _turn(state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert SKIPPED[language] not in first.text
+    said = {
+        "start_date": {"es": "¿Cuándo podrías empezar?", "en": "When could you start?"},
+        "experience": {"es": "¿Has repartido antes?", "en": "Have you done deliveries before?"},
+        "confirm": {"es": "{readback}\n¿Está bien?", "en": "{readback}\nIs that right?"},
+    }[next_id][language]
+    reply = Reply(text=said, asks=[next_id], language=language, acknowledges=[])
+    gateway = FakeGateway([ex()], [reply] if model_works else [None])
+    second = await _turn(first.state, "asdf qwerty", gateway, settings)
+    assert second.step is not None
+    assert second.step.id == next_id
+    assert second.used_fallback is not model_works
+    assert second.text.startswith(SKIPPED[language])
+    assert second.text.count("?") == 1
+    limit = settings.reply_max_chars_by_step.get(second.step.length_key, settings.reply_max_chars)
+    assert len(second.text) <= limit
+    # The model knows it's been said, and gets what's left of the limit.
+    request = gateway.reply_requests[0]
+    assert request.step["question_skipped"] is True
+    assert request.max_chars <= limit - len(SKIPPED[language])
+    third = await _turn(second.state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert SKIPPED[language] not in third.text
+
+
+@pytest.mark.parametrize("step_id", ["confirm", "keep_me"])
+async def test_no_such_line_when_there_is_nothing_left_to_ask(settings, step_id):
+    """A read-back keeps the answers they gave, and silence on consent is a no."""
+    state = _asked("experience", "ES", "es")
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    if step_id == "keep_me":
+        state = _not_now_state()
+        state.fields.keep_me, state.progress.keep_me_pending = "no", True
+    state.last_step = step_id
+    first = await _turn(state, "asdf qwerty", FakeGateway([ex()]), settings)
+    second = await _turn(first.state, "asdf qwerty", FakeGateway([ex()]), settings)
+    assert step_id in second.state.progress.gave_up
+    assert SKIPPED["es"] not in second.text
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "vehicle", "tip"),
+    [
+        ("ES", "es", "motorbike", "Para este puesto hace falta carnet de moto (A1, A2 o A). "
+         "Si te lo sacas, escríbenos y lo añadimos a tu solicitud."),
+        ("ES", "es", "car", "hace falta carnet de coche (B). Si te lo sacas"),
+        ("ES", "es", "moped", "hace falta carnet para ciclomotor (AM, A1, A2, A o B). Si te lo"),
+        ("MX", "es", "motorbike", "Para este puesto hace falta licencia de moto (A1 o A2). "
+         "Si la sacas, escríbenos y la agregamos a tu solicitud."),
+        ("MX", "es", "car", "hace falta licencia de carro (A o A2). Si la sacas"),
+        ("ES", "en", "motorbike", "This job needs a motorbike licence (A1, A2 or A). "
+         "If you get one, message us and we'll add it to your application."),
+    ],
+)  # fmt: skip
+async def test_a_not_eligible_draft_says_which_licence_the_job_needs(
+    settings, country, language, vehicle, tip
+):
+    state = _asked("plan_to_fix.licence", country, language)
+    state.fields.vehicle_type = vehicle
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    state.confirm("start_date")
+    state.confirm("readback")
+    gateway = FakeGateway([ex(plan_has_plan=False)])
+    result = await _turn(state, "no", gateway, settings)
+    assert result.state.status == Status.NOT_ELIGIBLE
+    assert gateway.reply_requests == []
+    assert tip in result.text
+    lines = result.text.split("\n")
+    assert len(lines) == 2  # then the consent question
+    assert ("¿Guardamos tus datos" if language == "es" else "Can we keep your details") in lines[1]
+    assert len(result.text) <= settings.reply_max_chars_by_step["outcome_with_tip"]
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "tip"),
+    [("ES", "es", "hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo "
+      "añadimos a tu solicitud."),
+     ("MX", "es", "hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo "
+      "agregamos a tu solicitud."),
+     ("ES", "en", "This job needs insurance that covers you for deliveries. If you get it, message "
+      "us and we'll add it to your application.")],
+)  # fmt: skip
+@pytest.mark.parametrize("also", [None, "right_to_work", "unanswered"])
+async def test_the_insurance_tip_only_comes_when_nothing_else_is_missing(
+    settings, also, country, language, tip
+):
+    state = _asked("plan_to_fix.insurance", country, language)
+    state.fields.start_date, state.fields.experience_years = CLOCK.now().date(), 1
+    state.fields.insured_for_rider, state.progress.insurance_reasked = "no", True
+    state.confirm("start_date")
+    state.confirm("readback")
+    if also == "right_to_work":
+        state.fields.right_to_work = "no"
+        state.progress.plans["right_to_work"] = PlanAnswer(has_plan=False)
+    if also == "unanswered":
+        state.fields.age_18_plus = None
+        state.progress.gave_up.append("age_18_plus")
+    result = await _turn(state, "no", FakeGateway([ex(plan_has_plan=False)]), settings)
+    assert result.state.status == Status.NOT_ELIGIBLE
+    assert (tip in result.text) is (also is None)
+    if also is not None:
+        assert len(result.text) <= settings.reply_max_chars
+
+
+@pytest.mark.parametrize(("country", "language"), LOCALES)
+@pytest.mark.parametrize(
+    ("step_id", "text", "said"),
+    [
+        ("full_name", "Brayan", {"full_name": "Brayan"}),
+        ("vehicle_type", "bike", {"vehicle_options": ["motorbike", "bicycle"]}),
+        ("experience", "un poco", {}),
+        ("experience", "Glovo", {"experience_platforms": ["Glovo"]}),
+        ("start_date", "¿Cuánto pagan?", {"questions": ["¿Cuánto pagan?"]}),
+        ("start_date", "idiota", {"off_topic": True}),
+    ],
+)
+async def test_a_clear_answer_never_gets_that_line(
+    settings, country, language, step_id, text, said
+):
+    state = _asked(step_id, country, language)
+    if step_id == "full_name":
+        state.fields.full_name = None
+    if step_id == "vehicle_type":
+        state.fields.vehicle_type = None
+    if step_id == "experience":
+        state.fields.start_date = CLOCK.now().date()
+    gateway = FakeGateway([ex(**said)])
+    result = await _turn(state, text, gateway, settings)
+    assert result.step is not None
+    assert result.step.id == step_id
+    assert NOT_UNDERSTOOD[country, language] not in result.text
+    assert len(gateway.reply_requests) >= 1  # the model words these
+
+
+SWITCHES = [
+    ("MX", "es", "Barcelona 08020", "Estoy en España", "Vale, España entonces.", "08020"),
+    ("ES", "es", "Monterrey 64000", "Estoy en México", "Va, México entonces.", "64000"),
+    ("MX", "en", "Barcelona 08020", "I'm in Spain", "OK, Spain then.", "08020"),
+    ("ES", "en", "Monterrey 64000", "Mexico", "OK, Mexico then.", "64000"),
+]
+
+
+@pytest.mark.parametrize(
+    ("country", "language", "place", "answer", "opening", "postcode"), SWITCHES
+)
+async def test_a_place_in_the_other_country_asks_which_one_then_its_own_right_to_work(
+    settings, country, language, place, answer, opening, postcode
+):
+    state = _asked("location", country, language)
+    gateway = FakeGateway([ex(location_text=place)])
+    asked = await _turn(state, place, gateway, settings)
+    assert asked.step is not None
+    assert (asked.step.id, asked.step.options) == ("work_country", ["ES", "MX"])
+    assert asked.buttons == (["España", "México"] if language == "es" else ["Spain", "Mexico"])
+    gateway.extractions.append(ex(location_text=answer))
+    moved = await _turn(asked.state, answer, gateway, settings)
+    assert moved.step is not None
+    assert moved.step.id == "right_to_work"
+    assert moved.text.startswith(opening)
+    assert moved.state.country != country
+    assert (moved.state.fields.postcode, moved.state.fields.right_to_work) == (postcode, None)
+    assert gateway.reply_requests == []  # neither message is the model's to write
+    # The chat it reads from here on still says the old country, so it's told that's over.
+    gateway.extractions.append(ex(right_to_work="yes"))
+    await _turn(moved.state, "yes", gateway, settings)
+    old = Wording.default().label("countries", country, language, moved.state.country)
+    assert gateway.reply_requests[0].step["previous_country"] == old
+
+
+@pytest.mark.parametrize(("country", "place"), [("MX", "Barcelona 08020"), ("ES", "Monterrey")])
+async def test_staying_in_the_country_we_had_asks_where_they_live(settings, country, place):
+    state = _asked("location", country, "es")
+    asked = await _turn(state, place, FakeGateway([ex(location_text=place)]), settings)
+    stay = await _turn(asked.state, "", FakeGateway(), settings, button=f"work_country:{country}")
+    assert stay.step is not None
+    assert (stay.step.id, stay.state.country) == ("location", country)
+    assert stay.state.fields.right_to_work == "yes"
+    assert stay.state.progress.attempts == {}
+    # The same place again is a failed try now, so the chat can't go round in circles.
+    again = await _turn(stay.state, place, FakeGateway([ex(location_text=place)]), settings)
+    assert again.step is not None
+    assert (again.step.id, again.step.name_country) == ("location", True)
+    assert again.state.progress.attempts == {"postcode": 1}
+
+
+async def test_naming_only_a_place_in_the_other_country_answers_which_country(settings):
+    place = "Barcelona 08020"
+    state = _asked("location", "MX", "es")
+    asked = await _turn(state, place, FakeGateway([ex(location_text=place)]), settings)
+    moved = await _turn(asked.state, place, FakeGateway([ex(location_text=place)]),
+                        settings)  # fmt: skip
+    assert (moved.state.country, moved.state.fields.postcode) == ("ES", "08020")
+
+
+async def test_a_reply_that_puts_the_jobs_in_the_other_country_is_blocked(settings):
+    wrong = _reply("Estos puestos son en México. ¿Tienes vehículo propio?", "own_vehicle")
+    right = _reply("¿Tienes vehículo propio?", "own_vehicle")
+    state = _asked("commute_offer", "ES", "es")
+    state.progress.commute_answer = None
+    state.fields.own_vehicle = state.fields.vehicle_type = None
+    gateway = FakeGateway([ex(confirmation="yes")], [wrong, right])
+    result = await _turn(state, "sí", gateway, settings)
+    assert result.text == "¿Tienes vehículo propio?"
+    # The second try is told which question to ask, or it asks about the right to work and the
+    # "sí" is stored as a vehicle.
+    hints = " ".join(gateway.reply_requests[1].fix)
+    assert "own_vehicle" in hints
+    assert "Spain" in hints
+    assert "right to work" not in hints
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "country"),
+    [
+        ("es", "Estoy en México", "MX"),
+        ("es", "Ando en Méjico jaja", "MX"),
+        ("en", "I'm in Mexico", "MX"),
+        ("es", "Soy de México", None),  # where they're from
+        ("es", "En México no", None),
+        ("en", "I don't want Mexico", None),
+        ("es", "España o México, me da igual", None),
+        ("es", "¿México?", None),
+    ],
+)
+async def test_a_country_named_outright_is_read_even_if_the_model_misses_it(
+    settings, language, text, country
+):
+    state = _asked("location", "ES", language)
+    place = "Monterrey 64000"
+    asked = await _turn(state, place, FakeGateway([ex(location_text=place)]), settings)
+    result = await _turn(asked.state, text, FakeGateway([ex()]), settings)
+    assert result.state.country == (country or "ES")
+    assert result.step is not None
+    assert result.step.id == ("right_to_work" if country else "work_country")

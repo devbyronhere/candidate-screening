@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any
 
 from screening.agent.booking import BookedCall
-from screening.agent.machine import CHANGE_FLAG
+from screening.agent.machine import CHANGE_FLAG, OTHER_COUNTRY_FLAG
 from screening.agent.rules import work_permit_upload_required
 from screening.agent.state import CandidateState, HoursRange
 from screening.agent.wording import Wording, format_experience, format_slot
@@ -139,16 +139,20 @@ _ANSWERS = {
 _ACT_ON = {
     "right_to_work_not_sure": "They aren't sure they have the right to work. Check it with them.",
     "insurance_not_sure": "They aren't sure their insurance covers deliveries. Check the policy.",
-    "answers_changed_after_outcome": "They changed an answer after hearing the outcome. "
-    "Check it still holds.",
+    "answers_changed_after_outcome": "What they say now doesn't match a document we hold or a "
+    "decision already made. Check which is right.",
     "failed_twice:booking": "They didn't pick a call time. Write to them to arrange it.",
     "no_offered_time_fits": "None of the call times we offered suit them. Write to them to find "
     "one.",
     "no_free_call_time": "There was no free call time to offer. Write to them to arrange the call.",
     "call_change_wanted": "They can't make the call at the time booked. Write to them to find "
     "another. The booking stays until you do.",
-    "uploads_done_failed": "Their photos are in, but we couldn't send the next message. "
-    "Write to them to arrange the call.",
+    "uploads_done_failed": "Their photos are in, but we didn't send the next message. "
+    "Read the chat, then write to them to arrange the call.",
+    "may_have_changed_an_answer": "Something they wrote after their outcome may change an answer. "
+    "Read the chat.",
+    "message_not_read": "We couldn't read one of their messages, and it may ask us to stop. Read "
+    "the chat before you write to them.",
     "message_blocked": "One of our messages was held back. Write to them.",
     "system_stalled": "We couldn't answer their last message. Write to them.",
 }  # fmt: skip
@@ -163,6 +167,12 @@ def _to_do(state: CandidateState) -> list[str]:
     if state.fields.commute_to:
         store = state.fields.commute_to
         lines.append(f"Long commute: they'd travel {store.km:g} km to {store.name}")
+    if OTHER_COUNTRY_FLAG in state.flags:
+        lines.append(
+            "After their outcome, they named the other country: "
+            f'"{state.progress.other_country_said}". Nothing was changed. '
+            "Check where they'll work."
+        )
     return lines + [text for flag, text in _ACT_ON.items() if flag in state.flags]
 
 

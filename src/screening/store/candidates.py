@@ -19,7 +19,7 @@ from screening.agent.cost import cost_usd, over_limit
 from screening.agent.machine import message_shown
 from screening.agent.redaction import redact
 from screening.agent.rules import country_from_phone
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, Progress
 from screening.agent.summary import summary_data, summary_text
 from screening.agent.turn import HistoryMessage, TurnResult
 from screening.clock import Clock
@@ -44,6 +44,9 @@ from screening.vocab import Attachment
 # The key for hashing phone numbers in logs and traces, from the host's secrets. No fallback: with
 # a key that's in the repo, anyone could turn a hash back into a phone number by trying them all.
 HASH_KEY_ENV = "PHONE_HASH_KEY"
+
+# The event for the moment they asked us to stop. The portal shows its date.
+OPTED_OUT = "opted_out"
 
 
 def phone_hash_key() -> bytes:
@@ -411,6 +414,28 @@ def turn_ran(session: Session, message_id: int) -> bool:
         TurnTrace.message_id == message_id, col(TurnTrace.stalled).is_(False)
     )
     return session.exec(query).first() is not None
+
+
+def missed_before(session: Session, message: Message, progress: Progress) -> dict[int, str]:
+    """What they typed before ``message`` that no turn could read, because each one stalled or
+    never ran, and that hasn't been read or given up on since. By id, oldest first."""
+    read = select(TurnTrace.message_id).where(
+        col(TurnTrace.message_id).is_not(None), col(TurnTrace.stalled).is_(False)
+    )
+    rows = session.exec(
+        select(Message)
+        .where(
+            Message.candidate_id == message.candidate_id,
+            Message.direction == "in",
+            col(Message.id) < message.id,
+            (col(Message.id) > (progress.read_up_to or 0))
+            | col(Message.id).in_(progress.unread_tries),
+            col(Message.button_id).is_(None),
+            col(Message.id).not_in(read),
+        )
+        .order_by(col(Message.id))
+    ).all()
+    return {m.id: m.body for m in rows if m.id is not None and m.body.strip()}
 
 
 def unanswered_inbound(session: Session, since: datetime) -> list[Message]:

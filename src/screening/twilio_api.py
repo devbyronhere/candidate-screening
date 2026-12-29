@@ -264,7 +264,7 @@ def _listed_message(item: Mapping[str, Any]) -> TwilioMessage:
 class TwilioSender:
     """Sends free text, and quick replies when the step has buttons, inside the 24 h window.
 
-    Templates never come here: on the sandbox they go to the simulated sender. Sends are spaced
+    Templates never come here: they're simulated, since no real sender for them is built. Sends go
     at least ``send_min_interval_seconds`` apart, the sandbox's limit. If Twilio refuses a quick
     reply once, every later one goes as text with the labels, so a sandbox that won't take our
     buttons costs one failed call, not one per message.

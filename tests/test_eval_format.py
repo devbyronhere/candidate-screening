@@ -52,7 +52,7 @@ def base(tmp_path: Path) -> Path:
 
 def test_every_real_scenario_file_loads_and_resolves():
     runs = all_runs()
-    assert len({r.scenario.id for r in runs}) == 30
+    assert len({r.scenario.id for r in runs}) == 33
     assert all(r.id.count("/") == 2 for r in runs)
 
 

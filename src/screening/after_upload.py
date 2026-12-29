@@ -18,7 +18,7 @@ from sqlalchemy.engine import Engine
 
 from screening.agent import booking
 from screening.agent.machine import mark_asked, next_step
-from screening.agent.nudges import plan_nudges, window_open
+from screening.agent.nudges import may_have_said_stop, plan_nudges, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import button_labels, nudge_text, question_text, safe_text
 from screening.call_desk import DatabaseCallDesk
@@ -27,6 +27,7 @@ from screening.conversation import phone_lock, step_buttons
 from screening.db import session_scope
 from screening.sending import Outbound, Senders, send_safely
 from screening.settings import Settings
+from screening.stall_retry import STALL_FLAG
 from screening.store import candidates as store
 from screening.store import due
 from screening.vocab import UTILITY, Status
@@ -112,6 +113,14 @@ def _prepare(
             store.save_state(session, row, state, settings, clock)
             due.mark_done(session, item, now, "opted_out")
             return "opted_out"
+        # Whatever we couldn't read may have asked us to stop, so a recruiter looks first. If it's
+        # read after all, that turn's reply has the times, and the flag goes.
+        waiting = due.pending_stall_retries(session, candidate_id)
+        if waiting or may_have_said_stop(state) or STALL_FLAG in state.flags:
+            state.add_flag(booking.UPLOADS_DONE_FAILED_FLAG)
+            store.save_state(session, row, state, settings, clock)
+            due.mark_done(session, item, now, "unread_message")
+            return "unread_message"
 
         today = local_date(clock, settings.country_timezones[state.country])
         step = next_step(state, settings, today)

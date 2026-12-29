@@ -4,7 +4,7 @@ status: agreed
 date: 2026-12-28
 basis: Evidence + Judgment
 backed_by: [../investigations/twilio-sandbox-limits.md, ../investigations/claude-api-for-extraction.md, ../investigations/observability-tools.md, ../investigations/observability-posthog.md]
-settings: [public_base_url, max_request_body_bytes]
+settings: [public_base_url, max_request_body_bytes, missed_message_max_tries]
 ---
 # Redacted logs, signed webhooks, secrets in env, candidate text as data
 
@@ -16,6 +16,25 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **No access log.** A portal search puts the candidate's name in the URL, and uvicorn logs every URL. Railway keeps its own request log, so check what it shows before real candidates use the portal.
 - **httpx logs warnings only.** Its info lines hold Twilio URLs, with the account SID and phone numbers in them.
 - **Request bodies stop at `max_request_body_bytes` (64 KB).** Anyone can post to the webhook and the login, and the signature can only be checked once the body is read, so a huge body could fill the server's memory. The bytes are counted as they arrive, since the length header can be missing or wrong.
+
+## STOP works without Claude (29 Dec)
+**TL;DR:** a clear "stop messaging me" is read by code, so it holds when Claude is down or misreads it. Compliance fix on 29 Dec 2026, Byron to review.
+
+| What they send | What happens |
+|---|---|
+| A clear form as the whole message: "STOP", "baja", "dame de baja", "unsubscribe" and the others under `any_step` in [config/common_answers.yaml](../../config/common_answers.yaml) | Saved in the same step as the message itself, at any point in the chat and after any outcome. No Claude call. Nudges and retries are cancelled, consent to keep their details goes to no, and they get one goodbye |
+| A longer one ("ya tengo trabajo, no me escribáis más") | Claude reads it. If Claude is down, they get "one moment", the message is retried, and no nudge goes out in between |
+| Claude still down after the last retry | A recruiter is flagged to read it. Still no nudges |
+| Anything after STOP | Read and saved, never answered |
+
+- **Saved with the message, not by its turn,** so it holds if the turn crashes, the app restarts, or the message is found too late to answer.
+- **A reply already being written is dropped** when STOP arrives, so the goodbye is the last thing they get.
+- **Left off the list** because it can be an answer or mean less than "stop everything": "no", "para", "alto", "cancelar", "ya no", "no me interesa".
+- **No unread message is skipped.** If they send a longer opt-out while Claude is down and then write again, every message nobody could read is read when Claude is back, oldest first, for an opt-out only, even if what they send next is a tap on an old button. Until all are read, no nudge or call reminder goes out and the candidate is flagged `message_not_read`.
+- **A message Claude can never read is left to a recruiter** after `missed_message_max_tries` (3) more turns (default taken, Byron to review). The flag stays, we stop trying, and the chat carries on. It may have been an opt-out, so no nudge, call reminder or template goes out until they write something we can read.
+- **STOP while an outcome is being worked out again** keeps the last outcome they heard ([outcomes](outcomes-and-statuses.md)).
+- **The portal shows it.** The list and the candidate page say "Asked us to stop" with the date, and the page says the app won't message them again. Where a rejection notice would go, it says why it can't. So a recruiter can spot a STOP sent by mistake.
+- **No way back in by chat yet.** Someone who said STOP by mistake has to be picked up by a recruiter. A way back in is on the [roadmap](../roadmap.md#2-next-features).
 
 ## How we got here (28 Dec)
 - **Byron's question:** start with plain logs (B) to make debugging easier, then move to A?

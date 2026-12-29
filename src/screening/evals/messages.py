@@ -51,7 +51,8 @@ _ES_TEXT = """
     vehículo coche carro carnet licencia seguro repartir repartidor días turnos lunes martes
     miércoles jueves viernes sábado domingo comida cena empezar empiezas experiencia tiempo
     solicitud datos documentos enlace liga mensaje escríbeme responde perdona seguimos dame
-    momento segundo ahora esto eso ese esta este pero porque cuando como también solo"""
+    momento segundo ahora esto eso ese esta este pero porque cuando como también solo
+    puesto puestos trabajos donde dejamos reclutador"""
 _EN_TEXT = """
     the an of to and or in on at for with is are am was be been i you your yours we our it its
     this that these those what what's which when where who how how's do does did don't have
@@ -60,7 +61,7 @@ _EN_TEXT = """
     live postcode area store stores near vehicle car licence license insurance cover shifts days
     monday tuesday wednesday thursday friday saturday sunday lunch dinner start starting
     experience time application details documents link message reply give moment second just now
-    any anything all them let let's from by about only"""
+    any anything all them let let's from by about only job jobs carry pick left off recruiter"""
 _ES, _EN = frozenset(_ES_TEXT.split()), frozenset(_EN_TEXT.split())
 _WORD = re.compile(r"[a-záéíóúñü]+(?:'[a-z]+)?")
 _SENTENCES = re.compile(r"(?<=[.!?…])\s+|\n+")
@@ -91,7 +92,8 @@ def detect_language(text: str, names: tuple[str, ...] = ()) -> Language | None:
 
 def wrong_language(message: AgentMessage, settings: Settings) -> str | None:
     """The message as a whole, then each sentence: one English question at the end of a long
-    Spanish message is still a question they may not understand."""
+    Spanish message is still a question they may not understand, and so is a short "Son puestos en
+    España" in the middle of an English one."""
     want = message.language
     if want is None:
         return None
@@ -101,7 +103,7 @@ def wrong_language(message: AgentMessage, settings: Settings) -> str | None:
     for sentence in _SENTENCES.split(_without_names(message.text, message.names)):
         es, en = _counts(sentence)
         right, wrong = (es, en) if want == "es" else (en, es)
-        if right == 0 and wrong >= settings.language_check_min_words:
+        if right == 0 and wrong >= settings.language_check_sentence_min_words:
             return f"expected {want}, but one sentence isn't: {sentence.strip()!r}"
     return None
 
@@ -124,10 +126,18 @@ def time_lines(text: str) -> list[str]:
     return _TIME_LINE.findall(text)
 
 
+# "Message us and we'll add it to your application", in the draft that says what the job needs.
+_TIP = re.compile(r"(?:añadimos|agregamos) a tu solicitud|add it to your application")
+
+
 def too_long(message: AgentMessage, settings: Settings) -> str | None:
     is_list = (message.step_id == "confirm" or len(store_lines(message.text)) > 1
                or len(time_lines(message.text)) > 1)  # fmt: skip
-    limit = settings.eval_max_list_message_chars if is_list else settings.eval_max_message_chars
+    limit = settings.eval_max_message_chars
+    if is_list:
+        limit = settings.eval_max_list_message_chars
+    elif message.step_kind == "outcome" and _TIP.search(message.text):
+        limit = settings.eval_max_tip_message_chars
     size = len(message.text)
     return f"{size} characters, limit {limit}" if size > limit else None
 
@@ -192,6 +202,7 @@ _ASKS_ABOUT = {
         "location": r"\bvives\b|codigo postal|\bc\.?p\b|barrio|colonia|municipio|alcaldia|"
                     r"\bzona\b|\blive\b|\bbased\b|post ?code|postal code|zip code|\barea\b|"
                     r"neighbou?rhood",
+        "work_country": r"que pais|which country",
         "store_choice": r"tienda|sucursal|\bstores?\b|elegir|choose|\bkm\)",
         "store_choice_numbers": r"tienda|sucursal|\bstores?\b|numero|number|\bkm\)",
         "store_choice_confirm": _IS_IT_RIGHT,

@@ -32,21 +32,24 @@ from sqlalchemy.engine import Engine
 
 from screening import stall_retry
 from screening.after_outcome import follow_up
+from screening.agent.common_answers import asks_to_stop
 from screening.agent.gateway import ModelGateway
-from screening.agent.machine import Inbound
+from screening.agent.machine import Inbound, record_opt_out
 from screening.agent.nudges import plan_nudges, returning_after_silence
-from screening.agent.state import CandidateState
+from screening.agent.state import CandidateState, Gate
 from screening.agent.steps import CONFIRM_STEPS, Step
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.agent.wording import safe_text
 from screening.call_desk import DatabaseCallDesk
 from screening.clock import Clock
-from screening.db import session_scope
+from screening.db import Session, session_scope
 from screening.llm.prompts import PROMPT_VERSION
+from screening.models import Candidate
 from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due, uploads
+from screening.store.outcome_changes import held_gates, log_changed_outcome
 from screening.vocab import MediaKind
 
 log = logging.getLogger(__name__)
@@ -89,6 +92,8 @@ class _Loaded:
     state: CandidateState
     history: list[HistoryMessage]
     previous_inbound_at: datetime | None
+    held: frozenset[Gate]
+    missed: dict[int, str]
 
 
 async def handle_inbound(
@@ -136,9 +141,29 @@ def store_inbound(
         )  # fmt: skip
         if message is None:
             return None
+        if asks_to_stop(message.body):
+            _save_opt_out(session, row, settings, clock)
         session.flush()
         assert message.id is not None
         return message.id
+
+
+def _save_opt_out(session: Session, row: Candidate, settings: Settings, clock: Clock) -> None:
+    """A clear STOP is saved with the message itself, before any turn runs. So it holds if the turn
+    fails, the app restarts, or it's found too late to answer."""
+    state = CandidateState.model_validate(row.state)
+    if state.progress.opted_out:
+        return
+    before = state.model_copy(deep=True)
+    record_opt_out(state)
+    store.save_state(session, row, state, settings, clock)
+    store.log_event(session, clock, "candidate", store.OPTED_OUT, row.id)
+    log_changed_outcome(session, row, before, state, clock)
+    assert row.id is not None
+    # Closed rather than deleted: one can be going out right now, and its send still gets recorded.
+    for item in due.pending_for(session, row.id):
+        if item.kind in (due.NUDGE, due.STALL_RETRY):
+            due.mark_done(session, item, clock.now(), "opted_out")
 
 
 async def run_stored_turn(
@@ -220,7 +245,7 @@ async def _run_locked(
 
         with session_scope(engine) as session:
             link = uploads.link_for(session, loaded.candidate_id, settings, clock)
-            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id)
+            uploaded = uploads.uploaded_kinds(session, loaded.candidate_id, loaded.state.country)
         link_url = uploads.link_url(link, settings) if link else None
         result = await run_turn(
             loaded.state,
@@ -233,6 +258,8 @@ async def _run_locked(
             uploaded=uploaded,
             desk=DatabaseCallDesk(engine, loaded.candidate_id, settings, clock),
             returning=returning_after_silence(loaded.previous_inbound_at, clock.now(), settings),
+            held=loaded.held,
+            missed=loaded.missed,
             on_slow=None if retry_item_id is not None else on_slow,
         )
         follow_up(engine, loaded.candidate_id, loaded.state, loaded.inbound, result, settings,
@@ -246,7 +273,10 @@ async def _run_locked(
             with session_scope(engine) as session:
                 uploads.keep_link(session, link, settings, clock)
         sent: Delivery | None = None
-        if retry_item_id is None or not result.stalled:
+        # STOP can arrive while this turn runs. Its own turn is next and says goodbye, so this
+        # reply is dropped.
+        stopped = not loaded.state.progress.opted_out and _opted_out(engine, loaded.candidate_id)
+        if not (result.silent or stopped) and (retry_item_id is None or not result.stalled):
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text,
                                 buttons=step_buttons(result.step, result.buttons))  # fmt: skip
@@ -258,6 +288,12 @@ async def _run_locked(
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
             message = store.get_message(session, message_id)
+            before = loaded.state
+            if CandidateState.model_validate(row.state).progress.opted_out:
+                record_opt_out(result.state)  # kept, even if it was stored after this turn began
+                # Logged when it was stored, so it isn't news now.
+                before = before.model_copy(deep=True)
+                before.progress.opted_out = True
             tell_we_gave_up = stall_retry.before_save(
                 session, row, result, message_id=message_id, retry_item_id=retry_item_id,
                 send_status=sent.result.status if sent else None, settings=settings, clock=clock,
@@ -267,7 +303,17 @@ async def _run_locked(
                     # Anything stored by now was written before they could read this question.
                     newest = store.newest_message_id(session, loaded.candidate_id)
                     result.state.progress.asked_after_message = newest
+                if stopped:
+                    result.state.progress.goodbye_sent = False  # dropped, so STOP's turn says it
+                result.state.progress.read_up_to = message_id
                 store.save_state(session, row, result.state, settings, clock)
+                if result.state.progress.opted_out and not before.progress.opted_out:
+                    # In their own words, so Claude read it. A clear STOP is logged when stored.
+                    store.log_event(session, clock, "candidate", store.OPTED_OUT, row.id)
+                if len(result.state.progress.never_read) > len(before.progress.never_read):
+                    store.log_event(session, clock, "agent", "missed_message_given_up", row.id,
+                                    {"tries": settings.missed_message_max_tries})  # fmt: skip
+                log_changed_outcome(session, row, before, result.state, clock)
                 uploads.close_if_complete(session, loaded.candidate_id, result.state, settings,
                                           clock)  # fmt: skip
                 store.forget_pins(session, message)
@@ -341,6 +387,8 @@ def _load(
             state=state,
             history=store.history_before(session, message, settings.chat_history_max_messages),
             previous_inbound_at=store.inbound_before(session, message),
+            held=held_gates(session, row),
+            missed=store.missed_before(session, message, state.progress),
         )
 
 
@@ -373,6 +421,12 @@ def step_buttons(step: Step | None, labels: Sequence[str]) -> tuple[Button, ...]
     return tuple(Button(id=f"{step.id}:{option}", label=label) for option, label in pairs)
 
 
+def _opted_out(engine: Engine, candidate_id: int) -> bool:
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        return CandidateState.model_validate(row.state).progress.opted_out
+
+
 async def _send_and_record(
     engine: Engine,
     candidate_id: int,
@@ -382,6 +436,10 @@ async def _send_and_record(
     senders: Senders,
     clock: Clock,
 ) -> None:
+    """Send a line that isn't a turn's reply ("one moment", "a recruiter will message you").
+    Never to someone who opted out, even a second ago."""
+    if _opted_out(engine, candidate_id):
+        return
     outbound = Outbound(to=phone, text=text)
     with session_scope(engine) as session:
         is_sample = store.get_candidate(session, candidate_id).is_sample

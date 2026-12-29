@@ -70,6 +70,7 @@ FIELD_LABELS: dict[str, str] = {
     "booking": "call time",
     # Questions that aren't an answer of their own, but can still be asked twice.
     "commute_offer": "commute",
+    "work_country": "country to work in",
     "store_choice_confirm": "store choice",
     "shift_grid_confirm": "days and shifts",
     "start_date_confirm": "start date",
@@ -88,6 +89,9 @@ FLAG_LABELS: dict[str, str] = {
     "insurance_not_sure": "Not sure: insurance",
     "message_blocked": "Message blocked, follow up",
     "system_stalled": "Reply got stuck, follow up",
+    "message_not_read": "A message wasn't read, check the chat",
+    "may_have_changed_an_answer": "May have changed an answer, check the chat",
+    "named_other_country": "Named the other country, check the chat",
     "cost_limit_reached": "Cost limit reached",
     "answers_changed_after_outcome": "Changed their answers",
     "wrote_after_notice": "Wrote after the message",
@@ -255,9 +259,16 @@ def local_time(moment: datetime | None, country: str, settings: Settings) -> str
     """A time in the candidate's country, since that is the day they were talking about."""
     if moment is None:
         return ""
+    # Ignored: the column is a plain str, and one that's no country just finds nothing.
     tz = settings.country_timezones.get(country)  # type: ignore[call-overload]
     local = moment.astimezone(ZoneInfo(tz)) if tz else moment
     return local.strftime("%d %b %Y, %H:%M %Z")
+
+
+def opted_out_label(moment: datetime | None, country: str, settings: Settings) -> str:
+    """Such as "Asked us to stop, 29 Dec 2026", or no date when we don't have one."""
+    when = local_time(moment, country, settings).partition(",")[0]
+    return f"Asked us to stop, {when}" if when else "Asked us to stop"
 
 
 def waiting_label(waited: timedelta) -> str:

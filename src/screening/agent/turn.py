@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
@@ -29,6 +29,7 @@ from screening.agent.checks import (
     check_reply,
     placeholders_for,
 )
+from screening.agent.common_answers import asks_to_stop
 from screening.agent.documents import missing_documents
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
@@ -43,17 +44,19 @@ from screening.agent.machine import (
 )
 from screening.agent.redaction import redact, redact_all, was_redacted
 from screening.agent.reply import Reply
-from screening.agent.state import CandidateState, MemoryItem
+from screening.agent.state import UNREAD_FLAG, CandidateState, Gate, MemoryItem
 from screening.agent.steps import Step, is_pre_written
 from screening.agent.wording import (
+    OpeningLine,
     Wording,
     button_labels,
+    example_day,
     fallback_text,
     reply_parts,
 )
 from screening.clock import Clock, Stopwatch, local_date
 from screening.settings import Settings
-from screening.vocab import Status
+from screening.vocab import Country, Status
 
 
 @dataclass(frozen=True)
@@ -86,6 +89,7 @@ class TurnResult:
     applied: Applied | None = None
     opening: str = ""  # what code put first in ``text``, such as "don't send your ID number"
     questions: list[str] = field(default_factory=list)  # what they asked us
+    silent: bool = False  # nothing goes to the candidate
 
 
 async def run_turn(
@@ -100,18 +104,23 @@ async def run_turn(
     uploaded: Collection[str] = (),
     desk: booking.CallDesk | None = None,
     returning: bool = False,
+    held: frozenset[Gate] = frozenset(),
+    missed: Mapping[int, str] | None = None,
     on_slow: Callable[[str], Awaitable[None]] | None = None,
 ) -> TurnResult:
     """Run one turn. ``on_slow`` sends the holding message if the turn runs long.
     ``returning`` means the candidate is back after a pause, so the reply opens with a recap.
     ``uploaded`` is which documents are in. ``desk`` books the recruiter call; without one, a
-    recruiter arranges it."""
+    recruiter arranges it.
+    ``held`` is for ``apply_extraction``: the gates a changed answer can't undo.
+    ``missed`` is their earlier messages nobody could read, by stored id. They're read for an
+    opt-out only."""
     stopwatch = Stopwatch()
-    holding = _start_holding(state, settings, on_slow)
+    holding = None if state.progress.opted_out else _start_holding(state, settings, on_slow)
     try:
         return await _run(
             state, inbound, history, gateway, settings, clock, stopwatch, upload_link, uploaded,
-            desk, returning,
+            desk, returning, held, missed,
         )  # fmt: skip
     finally:
         if holding is not None:
@@ -130,6 +139,8 @@ async def _run(
     uploaded: Collection[str],
     desk: booking.CallDesk | None,
     returning: bool,
+    held: frozenset[Gate],
+    missed: Mapping[int, str] | None,
 ) -> TurnResult:
     trace: list[TraceStep] = []
     attempts: list[Attempt] = []
@@ -147,12 +158,13 @@ async def _run(
         trace.append(TraceStep(name, int((stopwatch.elapsed() - started) * 1000), result))
 
     # 1. Read the message. A tap with no text needs no model, and nor does one on an older
-    # question: its label is no answer to this one.
+    # question: its label is no answer to this one. A clear STOP never waits for the model either:
+    # ``apply_extraction`` reads it, so it works when the model is down.
     started = stopwatch.elapsed()
     extraction: Extraction
-    answers = step_answered(state, inbound)
-    old_tap = inbound.button_id is not None and answers is None
-    if inbound.text.strip() and not (old_tap and state.last_step):
+    old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
+    read_by_code = (old_tap and state.last_step) or asks_to_stop(inbound.text)
+    if inbound.text.strip() and not read_by_code:
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -164,6 +176,7 @@ async def _run(
                 state=state,
                 text=on_its_own("hold", state),
                 stalled=True,
+                silent=state.progress.opted_out,
                 alert=result.alert,
                 attempts=attempts,
                 trace=trace,
@@ -173,31 +186,62 @@ async def _run(
         extraction = empty_extraction()
     mark("extract", started, "ok")
 
+    # An opt-out in an earlier message we couldn't read still counts. Nothing else in those is
+    # taken: they answered a question we may since have asked again.
+    unread: list[int] = []
+    stop = state.progress.opted_out or asks_to_stop(inbound.text)
+    for id_, text in () if stop else (missed or {}).items():
+        if extraction.opt_out:
+            break
+        started = stopwatch.elapsed()
+        earlier = await gateway.extract(
+            replace(_extract_request(state, Inbound(text=redact(text)), chat, today), asked=None),
+            stopwatch.remaining(settings.turn_budget_seconds),
+        )
+        attempts += earlier.attempts
+        mark("extract_missed", started, "ok" if earlier.value else earlier.failure or "failed")
+        if earlier.value is None:
+            unread.append(id_)
+        elif earlier.value.opt_out:
+            extraction = extraction.model_copy(update={"opt_out": True})
+
     # 2. Update the state and decide, all in code.
     started = stopwatch.elapsed()
     new_state = state.model_copy(deep=True)
+    says_something = bool(inbound.text.strip() or inbound.button_id or inbound.pin)
+    _note_unread(new_state, unread, settings, readable=says_something and not old_tap)
     applied = apply_extraction(
         new_state,
         extraction,
         inbound,
         settings,
         lambda country: local_date(clock, settings.country_timezones[country]),
+        held,
     )
+    if new_state.progress.opted_out:  # whatever the unread ones say, it can't ask for more
+        _forget_unread(new_state)
+        # A recruiter was to write to them about the call, and now nobody should.
+        new_state.set_flag(booking.UPLOADS_DONE_FAILED_FLAG, False)
+    if new_state.country != state.country:  # the photos we have are for the one they've left
+        uploaded = ()
     apply_memory_ops(new_state, extraction.memory_ops, clock.now(), settings)
     today = local_date(clock, settings.country_timezones[new_state.country])
-    unbooked = booking.settle(new_state, state, inbound, extraction, applied.call, desk, settings,
+    unbooked = booking.settle(new_state, state, inbound, extraction, applied, desk, settings,
                               returning=returning)  # fmt: skip
     if new_state.status is Status.QUALIFIED and not missing_documents(
         new_state, uploaded, settings
     ):  # what they changed was the last thing missing, so go straight on to the call
         new_state.status = Status.VERIFIED
-    step = next_step(new_state, settings, today)
+    step = next_step(new_state, settings, today, uploaded)
     if step.kind == "outcome":
-        finalise_outcome(new_state, settings, today)
+        finalise_outcome(new_state, settings, today, uploaded)
     step = booking.offer(step, new_state, desk, settings, unbooked)
     kept = booking.keep_call(new_state, applied.call, desk, clock.now())
     step = booking.tell_call(step, new_state, desk, clock.now(), change=applied.call_change,
                              kept=kept)  # fmt: skip
+    if applied.other_country and not new_state.progress.opted_out:
+        openings = ["other_country.recruiter_looks", *step.facts.get("openings", [])]
+        step = step.model_copy(update={"facts": step.facts | {"openings": openings}})
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
@@ -207,6 +251,12 @@ async def _run(
     # front of news of our own, such as the call they just booked.
     news = "openings" in step.facts
     returning = returning and step.kind not in ("outcome", "waiting") and not news
+
+    # After STOP they get one goodbye, whatever they write next.
+    if applied.silent or new_state.progress.goodbye_sent:
+        return TurnResult(
+            state=new_state, text="", attempts=attempts, trace=trace, applied=applied, silent=True
+        )
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
@@ -218,6 +268,9 @@ async def _run(
     # The limit is for the message as they get it, so what code adds counts and the model gets
     # what's left. Only the upload link doesn't.
     limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    if applied.skipped:
+        line = Wording.default().text("question_skipped", new_state.language, new_state.country)
+        opening = f"{opening} {line}".strip()
     inserted = sum(len(parts[key]) for key in PLACEHOLDERS if key in parts)
     max_chars = limit - len(opening) - inserted - len(consent)
     # Nothing left to ask, so there's nothing for the model to word, and left to itself it
@@ -232,7 +285,24 @@ async def _run(
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
     draft = step.outcome == Status.NOT_ELIGIBLE
-    pre_written = goodbye or draft or max_chars <= 0 or is_pre_written(step)
+    # The same goes for a second outcome with nothing left to ask, for asking which country they
+    # want to work in, for the first right to work question about a new one (the chat so far is
+    # about the old one, and the model has followed that) and for asking again after an answer we
+    # couldn't use, which has to say so.
+    told_again = step.id == "done" and step.kind == "outcome"
+    new_country = step.id == "right_to_work" and new_state.progress.ask_right_to_work_afresh
+    not_understood = applied.not_understood == step.id
+    asked_again = not_understood or applied.dont_know == step.id
+    pre_written = (
+        goodbye or draft or told_again or new_country or asked_again
+        or step.id == "work_country" or max_chars <= 0 or is_pre_written(step)
+        or applied.other_country  # left to itself, the model would say they've moved
+    )  # fmt: skip
+    code_opening: OpeningLine | None = None
+    if asked_again:
+        code_opening = "not_understood" if not_understood else "dont_know"
+    elif new_country and applied.country_changed:
+        code_opening = "country_switched"
     request = _reply_request(
         new_state,
         step,
@@ -244,6 +314,7 @@ async def _run(
         returning,
         settings,
         they_asked=they_asked,
+        question_skipped=applied.skipped,
     )
     reply: Reply | None = None
     problems: list[str] = []
@@ -278,7 +349,9 @@ async def _run(
         else:
             raw += consent
     else:
-        raw = fallback_text(step, new_state, bool(they_asked))
+        raw = fallback_text(
+            step, new_state, bool(they_asked), code_opening, example_day(today, settings)
+        )
         if returning:
             recap = Wording.default().text("recap_prefix", new_state.language, new_state.country)
             raw = f"{recap} {raw}"
@@ -287,6 +360,7 @@ async def _run(
     if step.upload_link:
         new_state.progress.upload_link_sent = True
     mark_asked(new_state, step)
+    new_state.progress.goodbye_sent = new_state.progress.opted_out
     return TurnResult(
         state=new_state,
         text=text,
@@ -344,6 +418,29 @@ def _without_stray_emoji(text: str, state: CandidateState, step: Step) -> str:
 def on_its_own(key: str, state: CandidateState) -> str:
     """A pre-written line sent as a whole message, which can be the first one they ever get."""
     return _with_ai_notice(Wording.default().text(key, state.language, state.country), state)
+
+
+def _note_unread(
+    state: CandidateState, unread: Sequence[int], settings: Settings, *, readable: bool
+) -> None:
+    """Count this turn's failed tries at earlier messages. One that has run out is left to a
+    recruiter, so it can't cost a call every turn or hold up the chat for good. ``readable`` is
+    whether what they've just sent says something: that ends the quiet after giving up."""
+    p = state.progress
+    if readable:
+        p.wait_for_them = False
+    tries = {id_: p.unread_tries.get(id_, 0) + 1 for id_ in unread}
+    p.unread_tries = {i: n for i, n in tries.items() if n < settings.missed_message_max_tries}
+    if given_up := [i for i in tries if i not in p.unread_tries]:
+        p.never_read += given_up
+        p.wait_for_them = True
+    state.set_flag(UNREAD_FLAG, bool(p.unread_tries or p.never_read))
+
+
+def _forget_unread(state: CandidateState) -> None:
+    p = state.progress
+    p.unread_tries, p.never_read, p.wait_for_them = {}, [], False
+    state.set_flag(UNREAD_FLAG, False)
 
 
 def _opening_line(state: CandidateState, step: Step, inbound: Inbound) -> str:
@@ -422,6 +519,7 @@ def _reply_request(
     returning: bool,
     settings: Settings,
     they_asked: list[str],
+    question_skipped: bool,
 ) -> ReplyRequest:
     memory = redact_all(state.memory.model_dump(mode="json", exclude={"next_item_number"}))
     memory["items"] = [i for i in memory["items"] if i["status"] == "open"]
@@ -431,7 +529,9 @@ def _reply_request(
             "facts": json.loads(json.dumps(step.facts, default=str)),
             "first_message": state.last_step is None,
             "returning": returning,
-        },
+            "question_skipped": question_skipped,
+        }
+        | _previous_country(state),
         parts=parts,
         placeholders=sorted(placeholders_for(step, state, settings)),
         allowed_facts=facts,
@@ -444,8 +544,23 @@ def _reply_request(
     )
 
 
+def _previous_country(state: CandidateState) -> dict[str, str]:
+    """Once they've moved country, every later reply is told so: the chat it reads still says the
+    jobs are in the old one."""
+    was = state.progress.previous_country
+    if was is None:
+        return {}
+    name = Wording.default().label("countries", was, state.language, state.country)
+    return {"previous_country": name}
+
+
 def _with_fix(request: ReplyRequest, problems: list[str]) -> ReplyRequest:
-    hints = [FIX_HINTS.get(p, p) for p in problems]
+    country: Country = "ES" if request.country == "ES" else "MX"
+    name = Wording.default().label("countries", country, "en", country)
+    hints = [
+        FIX_HINTS.get(p, p).replace("{country}", name).replace("{step_id}", request.step["id"])
+        for p in problems
+    ]
     return ReplyRequest(**{**request.__dict__, "fix": hints})
 
 

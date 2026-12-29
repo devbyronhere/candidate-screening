@@ -8,8 +8,8 @@ text_sender:
   decision: docs/decisions/sender-interface-and-simulated-templates.md
 
 twilio_whatsapp_from:
-  value: "whatsapp:+14155238886"
-  reason: The Twilio WhatsApp sandbox number every sandbox account shares; swap for our own sender in production.
+  value: "whatsapp:+16067558767"
+  reason: Our own registered WhatsApp sender. It has to be the number candidates write to, or replies fail.
   decision: docs/decisions/twilio-webhook-ack-then-reply.md
 
 public_base_url:
@@ -19,7 +19,7 @@ public_base_url:
 
 send_min_interval_seconds:
   value: 3
-  reason: The sandbox sends at most one message every 3 seconds, so sends closer than this wait their turn.
+  reason: Sends closer than this wait their turn. It was set for the sandbox, which takes one message every 3 seconds, and is kept as a safe default, since our own sender allows far more.
   decision: docs/decisions/twilio-webhook-ack-then-reply.md
 
 twilio_http_timeout_seconds:

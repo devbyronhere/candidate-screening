@@ -101,7 +101,7 @@ def open_upload(
         candidate=candidate,
         state=state,
         required=required_documents(state, settings),
-        uploaded=uploaded_kinds(session, link.candidate_id),
+        uploaded=uploaded_kinds(session, link.candidate_id, state.country),
         closed=complete and settings.upload_link_single_use,
     )
 
@@ -123,8 +123,9 @@ def add_document(
     replaced = row.stored_name if row is not None else None
     if row is None:
         row = Document(candidate_id=candidate_id, kind=kind, stored_name=stored_name,
-                       uploaded_at=clock.now())  # fmt: skip
+                       country=upload.state.country, uploaded_at=clock.now())  # fmt: skip
     row.stored_name = stored_name
+    row.country = upload.state.country
     row.uploaded_at = clock.now()
     session.add(row)
     log_event(session, clock, "candidate", "document_uploaded", candidate_id, {"kind": kind})
@@ -140,7 +141,7 @@ def close_if_complete(
     A turn that carried on by itself has them verified already, so nothing is queued."""
     if state.status not in (Status.QUALIFIED, Status.VERIFIED):
         return
-    if missing_documents(state, uploaded_kinds(session, candidate_id), settings):
+    if missing_documents(state, uploaded_kinds(session, candidate_id, state.country), settings):
         return
     links = session.exec(
         select(UploadLink).where(
@@ -156,8 +157,9 @@ def close_if_complete(
         due.add_uploads_done(session, candidate_id, clock.now())
 
 
-def uploaded_kinds(session: Session, candidate_id: int) -> set[str]:
-    return {d.kind for d in documents(session, candidate_id)}
+def uploaded_kinds(session: Session, candidate_id: int, country: str) -> set[str]:
+    """What we hold for ``country``. A Spanish licence says nothing about a Mexican one."""
+    return {d.kind for d in documents(session, candidate_id) if d.country == country}
 
 
 def documents(session: Session, candidate_id: int) -> Sequence[Document]:

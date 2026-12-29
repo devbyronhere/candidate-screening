@@ -82,6 +82,7 @@ Every setting named so far:
 | `llm_max_retries` | 1 | Judgment | SDK retries for network, timeout, 429 and 5xx errors ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `llm_retries_by_failure` | See the table in the decision | Judgment | Retry count and next step per kind of failure ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `stalled_turn_retry_minutes` | 1, 5, 15 | Judgment | Delays for retrying a turn whose extraction failed ([timeouts and fallback](model-timeouts-and-fallback.md)) |
+| `missed_message_max_tries` | 3 | Judgment | Later turns that try again to read a message nobody could, before a recruiter does (added 29 Dec, [STOP](logging-security-privacy.md#stop-works-without-claude-29-dec)) |
 | `stall_suspect_hours` | 2 | Judgment | Silence after a fallback that flags a suspected stall ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `outage_stall_threshold` | 3 in an hour | Judgment | Stalls that trigger the outage banner ([timeouts and fallback](model-timeouts-and-fallback.md)) |
 | `chat_history_max_messages` | 40 | Judgment | Messages sent to the reply call; a screening is about 20 to 30, the memory covers older ones ([agent architecture](agent-architecture-state-machine.md)) |
@@ -89,9 +90,10 @@ Every setting named so far:
 | `memory_note_max_chars` | 300 | Judgment | Where one stored note, question or memory item is cut (moved out of the code 29 Dec, [agent architecture](agent-architecture-state-machine.md)) |
 | `max_questions_per_message` | 1 | Judgment | Up to 2 pairs short, closed questions; kept at 1 for v1, A/B test later ([agent architecture](agent-architecture-state-machine.md)) |
 | `reply_max_chars` | 300 | Judgment | Default length limit checked on every reply ([agent architecture](agent-architecture-state-machine.md)) |
-| `reply_max_chars_by_step` | Read-back 500, store lists 500, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts the whole message, lists included, links not ([reply checks](reply-checks-and-allowed-facts.md)) |
+| `reply_max_chars_by_step` | Read-back 500, store lists 500, a not eligible message with a tip 420, others use `reply_max_chars` | Judgment | Some steps are naturally longer; counts the whole message, lists included, links not ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `reply_checks` | Enforce: schema, asks, length, ID requests, ID numbers, outcome before sign-off, invented money, times, dates and URLs, language. Shadow: step words, other numbers | Judgment | Mode per reply check: off, shadow (log only) or enforce ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `language_check_min_chars`, `language_check_min_words`, `language_check_min_ratio` | 40, 3, 2 | Judgment | When a reply counts as being in the wrong language: long enough to tell, with at least 3 common words of the other language and more than twice as many as the right one (moved out of the code 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
+| `language_check_sentence_min_words` | 2 | Judgment | The same count for one sentence, with the same ratio, so a short one in the wrong language is caught inside a longer message (added 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `public_job_facts` | Empty | Judgment | Client-approved facts the agent may state (pay range, contract hours, shift times); empty means "a recruiter will tell you" ([reply checks](reply-checks-and-allowed-facts.md)) |
 | `llm_max_tokens` | 2,048 | Evidence | Output budget per call; Haiku 5.5 thinking counts toward it. Raised from 1,024 on 29 Dec, which cut off 5.6% of recorded extraction tries ([Claude calls](claude-calls-json-outputs-two-step.md)) |
 | `llm_effort` | Medium | Evidence + Judgment | Effort sent on every call. Medium is Haiku 5.5's own default, sent explicitly so it's visible; the latency test decides whether low is enough (added in the build, [Claude calls](claude-calls-json-outputs-two-step.md)) |
@@ -104,6 +106,7 @@ Every setting named so far:
 | `country_timezones` | Spain Europe/Madrid, Mexico America/Mexico_City | Evidence | Which local date "today" and "next Monday" mean (added in the build, [start date](start-date-and-ready-soon.md)) |
 | `max_field_attempts` | 2 | Assumption | Failed tries on one field before the agent moves on and flags it (added in the build, [open questions](../open-questions.md#build-assumptions-28-dec)) |
 | `max_redirects_per_field` | 1 | Judgment | Polite redirects for rude or off-topic input before it counts as a failed try (added 29 Dec, [open questions](../open-questions.md#build-assumptions-28-dec)) |
+| `example_date_days_ahead` | 14 | Judgment | How far off the date in an example is, never past `start_date_max_days` (added 29 Dec, [reply checks](reply-checks-and-allowed-facts.md)) |
 | `month_part_days` | Start 1, middle 15, end 25 | Assumption | The day a month with no day stands for, like "early March" (added 29 Dec, [start date](start-date-and-ready-soon.md)) |
 | `experience_platforms` | Each platform with the names people use for it: Glovo, Uber Eats, Just Eat, Rappi, DiDi Food, Deliveroo | Evidence | Delivery apps recognised in the experience answer; anything else is stored as "other" (added in the build, [screening questions](screening-questions.md)) |
 | `sqlite_busy_timeout_ms` | 5,000 | Judgment | How long a second writer waits for SQLite's single write lock before failing (added in the build, [database](database-sqlite-sqlmodel.md)) |
@@ -142,9 +145,10 @@ Every setting named so far:
 | `eval_turn_gap_seconds` | 30 | Judgment | How far the eval clock moves before a scenario turn that sets no gap ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_message_chars` | 300 | Judgment | Longest agent message an eval accepts ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_list_message_chars` | 500 | Judgment | The same for a store list or the read-back ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_max_tip_message_chars` | 420 | Judgment | The same for a not eligible message that says what the job needs (added 29 Dec, [sign-off](human-sign-off-on-outcomes.md)) |
 | `eval_max_emoji` | 1 | Judgment | Most emoji in the hello or an outcome message; none anywhere else ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `eval_max_fallback_replies` | 1 | Judgment | Most pre-written replies in a live or recorded eval run before it fails, since past that it says little about the model (added 29 Dec, [eval runner](evals-pytest-yaml-scenarios.md)) |
-| `eval_min_replayed_runs` | 128 | Judgment | The suite fails if fewer runs have a cassette. 128 is every run recorded in the live rounds on 29 Dec that passes, upload and booking included. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
+| `eval_min_replayed_runs` | 136 | Judgment | The suite fails if fewer runs have a cassette. 121 passed in the final live round on 29 Dec, 12 were added from three newer scenarios and 4 from the upload and booking ones, and one needs recording again. Raise it with each recording round ([eval runner](evals-pytest-yaml-scenarios.md)) |
 | `sim_runs_per_persona` | 5 | Judgment | Simulated runs per persona ([simulated candidate](../investigations/simulated-candidate-evals.md)) |
 | `sim_pass_bar` | 80% | Judgment | Share of runs a persona must pass |
 | `trace_store_allowed_facts` | On | Judgment | Save the allowed facts snapshot with each trace, for exact replay ([turn traces](turn-traces-and-event-log.md)) |

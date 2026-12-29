@@ -41,7 +41,7 @@ from screening.after_upload import carry_on
 from screening.agent import booking
 from screening.agent.gateway import ModelGateway
 from screening.agent.machine import CHANGE_FLAG, mark_asked, pending_step
-from screening.agent.nudges import Phase, still_wanted, window_open
+from screening.agent.nudges import Phase, may_have_said_stop, still_wanted, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import format_slot, nudge_text, safe_text
 from screening.call_desk import DatabaseCallDesk
@@ -222,6 +222,9 @@ async def _send_nudge(
         delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
                                      safe_text=safe_text(state))  # fmt: skip
         if pending is not None and pending.id == booking.BOOKING and pending.options:
+            # Read again: a STOP is saved the moment it arrives, which can be during the send.
+            session.refresh(row)
+            state = CandidateState.model_validate(row.state)
             newest = store.newest_message_id(session, item.candidate_id)
             state.progress.asked_after_message = newest
             mark_asked(state, pending)
@@ -273,6 +276,11 @@ async def _send_call_reminder(
             return finish("too_late")
         if CHANGE_FLAG in state.flags:  # they can't make it, so a recruiter is finding a new time
             return finish("change_wanted")
+        # Whatever we couldn't read may have asked us to stop, or said they can't make it.
+        if due.pending_stall_retries(session, item.candidate_id):
+            return None  # it's about to be read, so look again on the next tick
+        if may_have_said_stop(state) or stall_retry.STALL_FLAG in state.flags:
+            return finish("unread_message")
         call = booking.booked_call(booked.starts_at, booked.country, settings)
         call_time = format_slot(call.slot, state.language, call.country)
         still_open = window_open(row.last_inbound_at, now, settings)
@@ -344,7 +352,7 @@ def make_senders(
 ) -> Senders:
     """The senders the app runs with, picked by ``text_sender``. Free text goes through Twilio,
     or is only recorded (tests, evals, and a local run with ``allow_recording`` and no Twilio
-    account). Templates are simulated, since the sandbox can't send ours."""
+    account). Templates are simulated, since no real template sender is built."""
     if not settings.simulated_templates:
         raise RuntimeError(
             "simulated_templates is off but no real template sender exists yet; turn it on "

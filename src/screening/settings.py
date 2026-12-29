@@ -33,6 +33,8 @@ from screening.vocab import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
+# Word lists, not settings: agent/common_answers.py reads and checks this one.
+_NOT_SETTINGS = frozenset({"common_answers.yaml"})
 
 MonthPart = Literal["start", "middle", "end"]
 
@@ -80,6 +82,7 @@ class ReplyChecks(_Frozen):
     invented_urls: CheckMode
     upload_link: CheckMode
     country_named: CheckMode
+    other_country: CheckMode
     step_words: CheckMode
     language: CheckMode
     other_numbers: CheckMode
@@ -164,6 +167,7 @@ class Settings(_Frozen):
 
     # Stalled turns
     stalled_turn_retry_minutes: tuple[Annotated[float, Field(gt=0)], ...]
+    missed_message_max_tries: int = Field(ge=1)
 
     # Language and country
     default_language: Language
@@ -179,6 +183,7 @@ class Settings(_Frozen):
     bicycles_allowed: bool
     insurance_reask_enabled: bool
     start_date_max_days: int = Field(gt=0)
+    example_date_days_ahead: int = Field(gt=0)
     month_part_days: dict[MonthPart, Annotated[int, Field(ge=1, le=28)]]
     max_field_attempts: int = Field(ge=1)
     max_redirects_per_field: int = Field(ge=0)
@@ -209,6 +214,7 @@ class Settings(_Frozen):
     language_check_min_chars: int = Field(ge=0)
     language_check_min_words: int = Field(gt=0)
     language_check_min_ratio: float = Field(gt=0)
+    language_check_sentence_min_words: int = Field(gt=0)
     public_job_facts: tuple[str, ...]
     interactive_messages_enabled: bool
 
@@ -296,6 +302,7 @@ class Settings(_Frozen):
     eval_turn_gap_seconds: float = Field(ge=0)
     eval_max_message_chars: int = Field(gt=0)
     eval_max_list_message_chars: int = Field(gt=0)
+    eval_max_tip_message_chars: int = Field(gt=0)
     eval_max_emoji: int = Field(ge=0)
     eval_max_fallback_replies: int = Field(ge=0)
     eval_min_replayed_runs: int = Field(ge=0)
@@ -356,7 +363,7 @@ class _Entry(BaseModel):
 
 def read_entries(config_dir: Path = CONFIG_DIR) -> dict[str, _Entry]:
     """Read every setting entry from config/*.yaml, checking each has a reason and a decision."""
-    files = sorted(config_dir.glob("*.yaml"))
+    files = sorted(p for p in config_dir.glob("*.yaml") if p.name not in _NOT_SETTINGS)
     if not files:
         raise SettingsError(f"no settings files in {config_dir}")
     entries: dict[str, _Entry] = {}

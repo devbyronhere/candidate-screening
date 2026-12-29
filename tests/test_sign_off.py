@@ -26,7 +26,7 @@ from screening.agent.wording import rejection_notice
 from screening.clock import FixedClock, SystemClock
 from screening.conversation import handle_inbound
 from screening.db import session_scope
-from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Event, Message, SignOff
+from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Document, Event, Message, SignOff
 from screening.scheduler import run_tick
 from screening.sending import (
     LoggedMessage,
@@ -41,7 +41,7 @@ from screening.sending import (
 from screening.settings import REPO_ROOT, Settings, load_settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
-from screening.vocab import Country, Language, Reason, Status, VehicleType
+from screening.vocab import Country, DocumentKind, Language, Reason, Status, VehicleType
 from screening.web.app import create_app
 from screening.web.labels import NOTICE_LABELS, waiting_label
 from test_web import (  # noqa: F401
@@ -126,6 +126,12 @@ class Desk:
             store.save_state(session, row, made, self.settings, self.clock)
             assert row.id is not None
             return row.id
+
+    def holds(self, kind: DocumentKind) -> None:
+        """A photo they sent before their answers changed."""
+        with session_scope(self.engine) as session:
+            session.add(Document(candidate_id=self.id, kind=kind, stored_name=f"{kind}.jpg",
+                                 country="ES", uploaded_at=self.clock.now()))  # fmt: skip
 
     def candidate_writes(self, text: str = "¿Hola?") -> None:
         with session_scope(self.engine) as session:
@@ -278,7 +284,7 @@ def test_a_window_that_closes_while_the_page_is_open_shows_the_new_route_first(d
 def test_nothing_goes_to_someone_who_said_stop(desk):
     desk.id = desk.draft("whatsapp:+34600000002", opted_out=True)
     page = desk.page()
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert "Confirm and send" not in page
     after = desk.post("confirm", desk.form())
     assert desk.outbound() == []
@@ -553,7 +559,7 @@ def test_a_cut_off_notice_is_refused_like_a_failed_one(cut_off):
         row = store.get_candidate(session, cut_off.id)
         store.save_state(session, row, state, cut_off.settings, cut_off.clock)
     page = check(cut_off)
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert "Send it</button>" not in page
     cut_off.candidate_changes(licence_held=True, licence_class="A2")
     assert "/send-again" not in cut_off.page()  # a new decision is due first
@@ -705,7 +711,7 @@ def test_no_retry_to_someone_who_said_stop(failed):
         store.save_state(session, row, state, failed.settings, failed.clock)
     before = len(failed.outbound())
     page = failed.page()
-    assert "They said STOP, so nothing will be sent." in page
+    assert "They asked us to stop, so the app can't send them this message." in page
     assert ">Try again</button>" not in page
     failed.post("retry-notice", form)
     # Even with everything else on the form up to date.
@@ -1034,9 +1040,10 @@ def test_a_later_message_does_not_restart_the_wait(desk):
     assert "Overdue" in desk.client.get("/review").text
 
 
-def test_changing_an_answer_does_not_restart_an_undecided_draft_s_wait(desk):
+def test_contradicting_a_document_does_not_restart_an_undecided_draft_s_wait(desk):
+    desk.holds("insurance")
     desk.clock.advance(timedelta(hours=25))
-    desk.candidate_changes(licence_held=True, licence_class="A2")
+    desk.candidate_changes("Ya no tengo seguro", insured_for_rider="no")
     assert "Overdue" in desk.client.get("/review").text
 
 

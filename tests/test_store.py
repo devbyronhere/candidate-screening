@@ -352,6 +352,27 @@ def test_the_sign_off_migration_is_not_undone_once_there_are_decisions(tmp_path:
     engine.dispose()
 
 
+def test_photos_already_there_get_the_country_their_candidate_is_in(tmp_path: Path, settings):
+    url = f"sqlite:///{tmp_path / 'photos.db'}"
+    _alembic(url, "upgrade", "f2a6c91e47d8")  # the schema before a photo had a country
+    engine = make_engine(settings, url)
+    with engine.begin() as connection:
+        for id_, country in ((1, "ES"), (2, "MX")):
+            connection.execute(text(
+                "INSERT INTO candidate (id, phone, phone_hash, country, language, status, flags,"
+                " state, created_at, updated_at, waiting_since, is_sample) VALUES (:id, :id, :id,"
+                " :country, 'es', 'qualified', '[]', '{}', '2027-01-13', '2027-01-13',"
+                " '2027-01-13', 0)"), {"id": id_, "country": country})  # fmt: skip
+            connection.execute(text(
+                "INSERT INTO document (candidate_id, kind, stored_name, uploaded_at)"
+                " VALUES (:id, 'licence', :id, '2027-01-13')"), {"id": id_})  # fmt: skip
+    _alembic(url, "upgrade", "head")
+    _alembic(url, "check")
+    with engine.connect() as connection:
+        rows = connection.execute(text("SELECT candidate_id, country FROM document ORDER BY 1"))
+        assert [tuple(row) for row in rows] == [(1, "ES"), (2, "MX")]
+
+
 def test_migrations_run_on_a_database_with_a_conversation_in_it(tmp_path: Path, settings):
     """Rebuilding a table drops the old one, which SQLite refuses while a trace points at a
     message and foreign keys are on."""
