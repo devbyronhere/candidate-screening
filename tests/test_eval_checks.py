@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -21,7 +22,14 @@ from screening.evals.cassette import (
     ReplayGateway,
     TurnCalls,
 )
-from screening.evals.checks import agent_messages, matches, observed_fields, score
+from screening.evals.checks import (
+    _check_after_upload,
+    _check_booking_list,
+    agent_messages,
+    matches,
+    observed_fields,
+    score,
+)
 from screening.evals.format import load_scenario, resolve_runs
 from screening.evals.messages import fold
 from screening.evals.runner import RunResult, ScheduledSend, TranscriptLine, TurnObservation, play
@@ -333,6 +341,91 @@ def test_a_holding_line_is_expected_in_the_language_so_far(tmp_path, settings):
     assert score(result).ok
     result.transcript[1] = TranscriptLine(T0, "out", "Just a second, please", "recorded", None)
     assert [c.name for c in score(result).of("failed")] == ["language"]
+
+
+def _booked_result(tmp_path: Path, settings) -> RunResult:
+    """Two times offered, the first one booked, and everything the recruiter should then see."""
+    result = _result(tmp_path, settings, "{}", "{asks: booking}")
+    state = _state()
+    state.fields.shift_grid = {"mon": ["dinner"], "fri": ["dinner"]}
+    state.progress.call_slots_offered = ["2027-01-13T1200", "2027-01-13T1230"]
+    first = result.turns[0]
+    first.state = state
+    first.reply = "¿Qué hora?\n1. mié 13 ene, 12:00\n2. mié 13 ene, 12:30"
+    first.local_now = datetime(2027, 1, 13, 10, 0, tzinfo=ZoneInfo("Europe/Madrid"))
+    result.final_state = state
+    result.call_starts_at = datetime(2027, 1, 13, 11, 0, tzinfo=UTC)
+    result.call_reminders = 1
+    result.in_queue = True
+    result.summary = "Call: Wednesday at 12:00\nHours: wants 12, their shifts come to about 7"
+    return result
+
+
+AFTER_UPLOAD = {
+    "booking": {"booked": True, "slot": "first_offered", "reminder_scheduled": True},
+    "recruiter": {"in_queue": True, "queue_shows_booking": True},
+    "derived": {"grid_hours": 7.0},
+    "summary": {"includes": ["booking_time", "hours_line"]},
+}
+
+
+def _failed_after_upload(result: RunResult) -> set[str]:
+    checks = [
+        c for key, want in AFTER_UPLOAD.items() for c in _check_after_upload(key, want, result)
+    ]
+    assert {c.status for c in checks} <= {"passed", "failed"}
+    return {c.name for c in checks if c.status == "failed"}
+
+
+@pytest.mark.parametrize(
+    ("broken", "caught"),
+    [
+        ({}, set()),
+        ({"call_starts_at": None},
+         {"booking.booked", "booking.slot", "recruiter.queue_shows_booking", "summary.includes"}),
+        ({"call_starts_at": datetime(2027, 1, 13, 11, 30, tzinfo=UTC)},
+         {"booking.slot", "summary.includes"}),
+        ({"call_reminders": 0}, {"booking.reminder_scheduled"}),
+        ({"call_reminders": 2}, {"booking.reminder_scheduled"}),
+        ({"in_queue": False}, {"recruiter.in_queue", "recruiter.queue_shows_booking"}),
+        ({"summary": "Call: Wednesday at 12:00"}, {"summary.includes"}),
+        ({"summary": "Hours: about 7"}, {"summary.includes"}),
+    ],
+)  # fmt: skip
+def test_the_booking_checks_can_fail(tmp_path, settings, broken, caught):
+    result = _booked_result(tmp_path, settings)
+    for name, value in broken.items():
+        setattr(result, name, value)
+    assert _failed_after_upload(result) == caught
+
+
+def test_the_hours_the_shifts_come_to_are_checked(tmp_path, settings):
+    result = _booked_result(tmp_path, settings)
+    assert result.final_state is not None
+    result.final_state.fields.shift_grid = {"mon": ["dinner"]}
+    assert _failed_after_upload(result) == {"derived.grid_hours", "summary.includes"}
+
+
+@pytest.mark.parametrize(
+    ("offered", "caught"),
+    [
+        (["2027-01-13T1200", "2027-01-13T1230"], set()),
+        ([], {"max_rows", "slot_minutes", "within_hours", "all_after_now"}),
+        (["2027-01-13T1200"], {"max_rows"}),  # the message still shows two
+        (["2027-01-13T1200", "2027-01-13T1245"], {"slot_minutes"}),
+        (["2027-01-14T0930", "2027-01-14T1000"], {"within_hours"}),
+        (["2027-01-14T1700", "2027-01-14T1800"], {"within_hours"}),
+        (["2027-01-12T1200", "2027-01-13T1200"], {"all_after_now"}),
+    ],
+)
+def test_the_call_list_checks_can_fail(tmp_path, settings, offered, caught):
+    turn = _booked_result(tmp_path, settings).turns[0]
+    assert turn.state is not None
+    turn.state.progress.call_slots_offered = offered
+    rules = {"max_rows": 10, "slot_minutes": 30, "within_hours": ["10:00", "18:00"],
+             "all_after_now": True}  # fmt: skip
+    failed = {c.name for c in _check_booking_list(rules, turn) if c.status == "failed"}
+    assert failed == {f"booking_list.{name}" for name in caught}
 
 
 def test_a_hand_written_cassette_says_so_on_the_scorecard(tmp_path, settings):

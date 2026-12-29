@@ -88,7 +88,7 @@ OPTIONAL_STEPS = ("optional.vehicle_in_own_name", "optional.hours_per_week")
 # Never worded by the model: these messages carry call times, which have to be exactly the ones that
 # are free, so there's nothing to gain from a rewrite and a wrong time to lose.
 _PRE_WRITTEN_STEPS = frozenset({"booking", *OPTIONAL_STEPS})
-_PRE_WRITTEN_VARIANTS = frozenset({"separately", "booked"})
+_PRE_WRITTEN_VARIANTS = frozenset({"separately", "again", "booked"})
 
 
 def is_pre_written(step: Step) -> bool:

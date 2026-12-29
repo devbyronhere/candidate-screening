@@ -9,17 +9,25 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from argon2 import PasswordHasher
 from sqlmodel import Session, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
-from screening.agent.booking import call_times, pick_offer, read_slot, slot_id
+from screening.agent.booking import (
+    booked_call,
+    call_times,
+    none_fit,
+    pick_offer,
+    read_slot,
+    slot_id,
+)
 from screening.agent.machine import Inbound
 from screening.agent.nudges import plan_nudges, stage
-from screening.agent.optional import read_hours, read_yes_no
+from screening.agent.optional import read_hours, read_yes_no, wants_another_time
 from screening.agent.state import CandidateState, HoursRange
 from screening.agent.summary import summary_text
-from screening.agent.wording import format_slot
+from screening.agent.wording import format_slot, nudge_text
 from screening.call_desk import DatabaseCallDesk
 from screening.clock import FixedClock
 from screening.conversation import InboundResult, handle_inbound
@@ -30,7 +38,10 @@ from screening.sending import RecordingSender, Senders, SimulatedTemplateSender
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due
-from screening.vocab import Country, Status
+from screening.vocab import Country, MediaKind, Status
+from screening.web.app import create_app
+from test_turn import _at_the_read_back
+from test_web import SECRET, log_in, portal_client
 
 # A Wednesday, 11:00 in Madrid and 04:00 in Mexico City.
 T0 = datetime(2027, 1, 13, 10, 0, tzinfo=UTC)
@@ -67,13 +78,19 @@ class Chat:
             return row.id
 
     async def says(
-        self, text: str, phone: str = ANA, button_id: str | None = None, **extracted
+        self,
+        text: str,
+        phone: str = ANA,
+        button_id: str | None = None,
+        file: MediaKind | None = None,
+        **extracted,
     ) -> InboundResult:
         self._sid += 1
         self.clock.advance(timedelta(minutes=1))
+        inbound = Inbound(text=text, button_id=button_id, media_count=1 if file else 0,
+                          media_kind=file)  # fmt: skip
         result = await handle_inbound(
-            self.engine, phone=phone, inbound=Inbound(text=text, button_id=button_id),
-            twilio_sid=f"SM{self._sid}",
+            self.engine, phone=phone, inbound=inbound, twilio_sid=f"SM{self._sid}",
             gateway=FakeGateway(extractions=[ex(**extracted)], replies=[None]),
             senders=self.senders, settings=self.settings, clock=self.clock,
         )  # fmt: skip
@@ -88,6 +105,12 @@ class Chat:
         with Session(self.engine) as session:
             row = session.exec(select(Candidate).where(Candidate.phone == phone)).one()
             return CandidateState.model_validate(row.state)
+
+    def summary(self) -> str:
+        with Session(self.engine) as session:
+            stored = store.get_summary(session, 1)
+            assert stored is not None
+            return stored.text
 
     def bookings(self) -> list[Booking]:
         with Session(self.engine) as session:
@@ -196,6 +219,65 @@ OFFERED = ["2027-01-13T1200", "2027-01-13T1730", "2027-01-14T1000", "2027-01-14T
 )
 def test_an_answer_is_read_or_asked_again_but_never_guessed(said, slot):
     assert read_slot(said, OFFERED, TODAY) == slot
+
+
+# Ten rows, so every small number is also a row, and the afternoon has a time for "4" and "2".
+FULL_LIST = [
+    "2027-01-13T1200", "2027-01-13T1330", "2027-01-13T1430", "2027-01-13T1600", "2027-01-13T1730",
+    "2027-01-14T1000", "2027-01-14T1030", "2027-01-14T1100", "2027-01-14T1530", "2027-01-14T1700",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("said", "slot"),
+    [
+        # Another time, or no exact one
+        ("jueves a las 10 y cuarto", None),
+        ("a las 10 y cuarto", None),
+        ("quarter past 10", None),
+        ("half past 2", None),
+        ("half past 10 on Thursday", None),
+        ("después de las 4", None),
+        ("a partir de las 4", None),
+        ("antes de las 11", None),
+        ("sobre las 4", None),
+        ("after 4", None),
+        ("around 4 pm", None),
+        ("entre las 10 y las 11", None),
+        ("a las 10 de la noche", None),
+        ("10 pm", None),
+        ("a las 5 de la mañana", None),
+        ("a las 12 de la noche", None),
+        ("a las 4 o a las 5", None),
+        ("el jueves a las 10 trabajo", None),
+        # A question about a time
+        ("¿El jueves a las 10 es hora de Madrid?", None),
+        ("a las 4 es hora de Madrid?", None),
+        ("Is Thursday at 10 Madrid time?", None),
+        ("¿La 3 es hoy?", None),
+        ("¿La llamada dura 5 minutos?", None),
+        # Really that time
+        ("4 de la tarde", FULL_LIST[3]),
+        ("a las 4", FULL_LIST[3]),
+        ("las 4", FULL_LIST[3]),
+        ("4pm", FULL_LIST[3]),
+        ("hoy a las 4:00 pm", FULL_LIST[3]),
+        ("10 y media", FULL_LIST[6]),
+        ("jueves a las 10 y media", FULL_LIST[6]),
+        ("a las 10 de la mañana", FULL_LIST[5]),
+        ("thursday at 10 am please", FULL_LIST[5]),
+        ("jueves 14 de enero a las 10:00 (hora de Madrid)", FULL_LIST[5]),
+        ("jue 14 ene, 10:00", FULL_LIST[5]),
+        ("mejor el jueves a las 11", FULL_LIST[7]),
+        # Asking for one is picking it
+        ("¿Puede ser el jueves a las 10?", FULL_LIST[5]),
+        ("¿puede ser la 3?", FULL_LIST[2]),
+        ("Can I have the second one?", FULL_LIST[1]),
+        ("could we do Thursday at 10?", FULL_LIST[5]),
+    ],
+)
+def test_a_time_books_only_that_time_and_a_question_books_nothing(said, slot):
+    assert read_slot(said, FULL_LIST, TODAY) == slot
 
 
 def test_a_weekday_and_an_hour_pick_that_day(settings):
@@ -311,11 +393,92 @@ async def test_two_answers_we_cant_match_leave_it_to_a_recruiter(chat: Chat):
     assert "didn't pick a call time" in summary_text(state, chat.settings)
 
 
+async def test_an_answer_an_hour_later_is_told_we_didnt_understand_but_a_hello_isnt(chat: Chat):
+    await chat.offered()
+    chat.clock.advance(timedelta(hours=3))
+    hello = await chat.says("Hola, ya estoy aquí")
+    assert hello.step_kind == "ask"
+    assert "no lo he entendido" not in hello.reply
+    assert not chat.state().progress.attempts.get("booking")
+    chat.clock.advance(timedelta(hours=3))
+    unclear = await chat.says("por la tarde")
+    assert unclear.step_kind == "reask"
+    assert "no lo he entendido" in unclear.reply
+    assert chat.state().progress.attempts["booking"] == 1
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Ninguna me viene bien", "ninguna", "No puedo ninguna de esas", "no me van bien esas horas",
+     "None of those work for me", "I can't do any of those", "those times don't suit me"],
+)  # fmt: skip
+async def test_none_of_the_times_fit_is_a_clear_answer(chat: Chat, said):
+    await chat.offered()
+    result = await chat.says(said)
+    assert "no lo he entendido" not in result.reply
+    assert "un reclutador te escribirá" in result.reply
+    assert result.step_id == "optional.vehicle_in_own_name"
+    assert chat.state().flags == ["no_offered_time_fits"]
+    assert "None of the call times we offered" in chat.summary()
+    assert chat.bookings() == []
+
+
+def test_what_is_not_a_no_to_every_time():
+    for said in (
+        "ninguna preferencia",
+        "¿ninguna el viernes?",
+        "la 3",
+        "I don't have any questions",
+    ):
+        assert not none_fit(said), said
+
+
+async def test_a_question_about_a_time_never_books_it(chat: Chat):
+    await chat.offered()
+    asked = ["¿es hora de Madrid?"]
+    for said in ("¿El jueves a las 10 es hora de Madrid?", "el jueves a las 10 es hoy"):
+        result = await chat.says(said, questions=asked)
+        assert result.step_id == "booking"
+    assert chat.bookings() == []
+    assert not chat.state().progress.attempts.get("booking")
+    await chat.says("¿Puede ser el jueves a las 10?", questions=["¿puede ser el jueves a las 10?"])
+    assert chat.state().progress.call_slot == "2027-01-14T1000"
+
+
+async def test_an_old_list_books_nothing_once_they_move_to_the_other_country(chat: Chat):
+    """The rows they saw were Madrid times, and "3" would now be a Mexico City one."""
+    await chat.offered()
+    result = await chat.says("la 3", location_text="Ciudad de México")
+    assert chat.bookings() == []
+    assert result.step_id == "booking"
+
+
 async def test_a_question_instead_of_a_time_isnt_a_failed_try(chat: Chat):
     await chat.offered()
     result = await chat.says("¿cuánto dura?", questions=["¿cuánto dura la llamada?"])
     assert result.step_id == "booking"
     assert not chat.state().progress.attempts.get("booking")
+
+
+@pytest.mark.parametrize("stage_of", [Status.VERIFIED, Status.QUALIFIED])
+async def test_no_link_is_promised_for_later_once_they_have_been_told_the_outcome(
+    engine, stage_of: Status
+):
+    """An ID number or a photo in the chat, from someone who finished uploading, and from someone
+    whose link comes in this same message."""
+    chat = Chat(engine, make_settings(public_base_url="https://jobs.example.test"))
+    chat.verified(right_to_work_basis="citizen")
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, 1)
+        state = CandidateState.model_validate(row.state)
+        state.status = stage_of
+        store.save_state(session, row, state, chat.settings, chat.clock)
+    for sent in (await chat.says("mi DNI es 00000000T"), await chat.says("", file="document"),
+                 await chat.says("", file="other")):  # fmt: skip
+        assert "no lo guardamos" in sent.reply or "ni guardamos archivos" in sent.reply
+        assert "más adelante" not in sent.reply
+        assert "siguiente fase" not in sent.reply
+        assert ("/u/" in sent.reply) is (stage_of is Status.QUALIFIED)
 
 
 async def test_a_call_time_never_becomes_a_start_date(chat: Chat):
@@ -334,6 +497,41 @@ async def test_with_no_free_time_a_recruiter_arranges_it(engine):
     assert "Un reclutador te escribirá" in result.reply
     assert result.buttons == []
     assert stage(chat.state()) is None  # it isn't their turn, so no nudges
+    assert chat.state().flags == ["no_free_call_time"]
+    assert "no free call time" in chat.summary()
+    chat.clock.advance(timedelta(hours=14))  # the next morning there are times again
+    assert "Responde con su número" in (await chat.says("hola")).reply
+    assert chat.state().flags == []
+
+
+async def test_nobody_is_told_we_have_documents_we_never_asked_for(engine):
+    settings = make_settings(require_licence_upload=False, call_slots_days_ahead=0)
+    chat = Chat(engine, settings)
+    chat.clock.advance(timedelta(hours=9))
+    chat.verified(right_to_work_basis="citizen")
+    assert "documentos" not in (await chat.says("hola")).reply
+    for language in ("es", "en"):
+        state = chat.state()
+        state.language = language
+        said = nudge_text("template.book_call", state)
+        assert "document" not in said
+
+
+async def test_with_nothing_to_upload_the_read_back_leads_straight_to_a_call(engine):
+    """Every upload off: qualified is verified at once, and the same message offers the times."""
+    settings = make_settings(require_licence_upload=False)
+    chat = Chat(engine, settings)
+    ready = _at_the_read_back(settings)
+    ready.fields.right_to_work_basis = "citizen"
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, ANA, settings, chat.clock)
+        store.save_state(session, row, ready, settings, chat.clock)
+    told = await chat.says("sí", confirmation="yes")
+    assert "Cumples los requisitos" in told.reply
+    assert "Responde con su número" in told.reply
+    assert chat.state().status is Status.VERIFIED
+    await chat.says("2")
+    assert len(chat.bookings()) == 1
 
 
 # --- The reminder ------------------------------------------------------------------------------
@@ -384,6 +582,80 @@ async def test_stop_keeps_the_call_but_sends_nothing_more(chat: Chat):
     assert await chat.tick() == [("call_reminder", "not_wanted")]
     assert (len(chat.text.sent), chat.templates.sent) == (before, [])
     assert len(chat.bookings()) == 1
+
+
+CHANGES = ["No puedo a esa hora, me ha surgido algo", "mejor el jueves a las 12",
+           "¿Puedo cambiar la hora de la llamada?", "Al final no puedo", "I can't make it",
+           "Can we do another time?", "no podré el jueves"]  # fmt: skip
+
+
+@pytest.mark.parametrize("said", CHANGES)
+async def test_a_change_of_mind_is_flagged_and_never_read_as_an_answer(chat: Chat, said):
+    await _booked(chat, "2027-01-14T1000")
+    # At the first optional question, the second, the keep-me question, and the end.
+    for answer in (None, "sí", "20", "no"):
+        if answer:
+            await chat.says(answer, confirmation=answer if answer == "no" else None)
+        before = chat.state()
+        result = await chat.says(said, confirmation="no", questions=["¿?"] if "?" in said else [])
+        after = chat.state()
+        assert "un reclutador te escribirá para buscar otra hora" in result.reply
+        assert "Tu llamada es el" not in result.reply
+        assert "no lo he entendido" not in result.reply
+        assert after.fields == before.fields
+        assert after.progress.optional_done == before.progress.optional_done
+        assert after.progress.attempts == before.progress.attempts
+        assert after.last_step == before.last_step
+    assert chat.state().flags == ["call_change_wanted"]
+    assert len(chat.bookings()) == 1  # kept until a recruiter changes it
+    assert "(Madrid time), but they can't make it" in chat.summary()
+    assert "Tu llamada es el" not in (await chat.says("vale")).reply
+
+
+@pytest.mark.parametrize(
+    "said", ["no puedo los lunes", "mejor de lunes a viernes", "no puedo trabajar el jueves",
+             "a partir de las 18:00", "20 horas, no puedo más", "no, de mi padre"],
+)  # fmt: skip
+def test_what_is_not_a_change_to_the_call(said):
+    assert not wants_another_time(said)
+
+
+async def test_no_reminder_for_a_call_they_said_they_cant_make(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("no puedo a esa hora")
+    chat.clock.advance(timedelta(hours=22))
+    assert ("call_reminder", "change_wanted") in await chat.tick()
+
+
+async def test_once_the_call_has_happened_we_stop_saying_it_is_coming(chat: Chat):
+    await _booked(chat, "2027-01-14T1000")
+    for answer in ("sí", "20", "no"):
+        last = await chat.says(answer, confirmation=answer if answer == "no" else None)
+    assert "Tu llamada es el jueves 14 de enero a las 10:00" in last.reply
+    chat.clock.advance(timedelta(hours=24))
+    assert "Tu llamada" not in (await chat.says("gracias")).reply
+
+
+async def test_the_call_keeps_its_own_time_after_a_change_of_country(chat: Chat, settings):
+    """Booked for 10:00 in Madrid. Living in Mexico now doesn't make it 10:00 there."""
+    await _booked(chat, "2027-01-14T1000")
+    await chat.says("ahora vivo en Ciudad de México", location_text="Ciudad de México")
+    assert chat.state().country == "MX"
+    for answer in ("20", "no"):
+        last = await chat.says(answer, confirmation=answer if answer == "no" else None)
+    chat.clock.advance(timedelta(hours=22))
+    await chat.tick()
+    for text in (last.reply, chat.text.sent[-1].text):
+        assert "a las 10:00 (hora de Madrid)" in text
+    assert "10:00 (Madrid time)" in chat.summary()
+    login = {"username": "ana", "name": "Ana", "admin": True,
+             "password_hash": PasswordHasher().hash("ana-test-password")}  # fmt: skip
+    app = create_app(make_settings(recruiters=[login]), chat.engine, chat.clock,
+                     session_secret=SECRET)  # fmt: skip
+    with portal_client(app) as browser:
+        log_in(browser, "ana", "ana-test-password")
+        for page in ("/", "/candidates/1"):
+            assert "14 Jan 2027, 10:00 CET" in browser.get(page).text
 
 
 def test_a_call_too_soon_for_a_reminder_gets_none(engine):
@@ -464,6 +736,35 @@ async def test_optional_means_optional(chat: Chat):
     assert state.flags == []
 
 
+async def test_a_question_back_gets_the_optional_question_again(chat: Chat):
+    await chat.offered()
+    await chat.says("5")
+    again = await chat.says("¿Por qué lo preguntáis?", questions=["¿Por qué lo preguntáis?"])
+    assert again.step_id == "optional.vehicle_in_own_name"
+    await chat.says("no")
+    assert chat.state().fields.vehicle_in_own_name is False
+
+
+async def test_an_unclear_answer_to_the_keep_me_question_is_said_to_be_unclear(chat: Chat):
+    await chat.offered()
+    for said in ("5", "sí", "20"):
+        first = await chat.says(said)
+    assert first.reply.startswith("¡Gracias! Aparte")
+    second = await chat.says("mmm")
+    assert second.step_id == "keep_me"
+    assert "no lo he entendido" in second.reply
+    assert "Aparte" not in second.reply
+    assert "¿Guardamos tus datos" in second.reply
+    assert (await chat.says("sí", confirmation="yes")).step_id == "done"
+
+
+async def test_no_recap_in_front_of_the_news_that_the_call_is_booked(chat: Chat):
+    """They were quiet for hours because they were uploading, not because they had gone."""
+    await chat.offered()
+    chat.clock.advance(timedelta(hours=3))
+    assert (await chat.says("5")).reply.startswith("¡Hecho!")
+
+
 async def test_the_questions_can_be_switched_off(engine):
     chat = Chat(engine, make_settings(optional_questions=[]))
     await chat.offered()
@@ -478,6 +779,14 @@ async def test_the_questions_can_be_switched_off(engine):
         ("de 12 a 20 horas", HoursRange(min=12, max=20)),
         ("mínimo 15", HoursRange(min=15)),
         ("todas las que pueda", HoursRange()),
+        ("20h", HoursRange(min=20, max=20)),
+        ("unas 20hrs", HoursRange(min=20, max=20)),
+        ("12-20h", HoursRange(min=12, max=20)),
+        ("de 12 a 20h", HoursRange(min=12, max=20)),
+        ("17,5h", HoursRange(min=17.5, max=17.5)),
+        ("2000", None),
+        ("a las 12", None),  # a time of day
+        ("desde las 18:00", None),
         ("4 horas al día", None),
         ("300", None),
         ("no sé", None),
@@ -497,7 +806,7 @@ def test_the_summary_sets_the_hours_next_to_the_shifts(settings):
     state = CandidateState(phone=ANA, country="ES", language="es", status=Status.VERIFIED)
     state.fields.shift_grid = {"mon": ["dinner"], "fri": ["dinner"], "sat": ["lunch", "dinner"]}
     state.fields.hours_per_week = HoursRange(min=12, max=20)
-    state.progress.call_slot = "2027-01-14T1000"
-    text = summary_text(state, settings)
+    call = booked_call(datetime(2027, 1, 14, 9, tzinfo=UTC), "ES", settings)
+    text = summary_text(state, settings, call)
     assert "Call: Thursday 14 January at 10:00 (Madrid time)" in text
     assert "Hours: wants 12 to 20 a week, the shifts they picked come to about 14" in text

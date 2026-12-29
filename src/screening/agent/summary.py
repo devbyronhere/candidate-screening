@@ -10,6 +10,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from screening.agent.booking import BookedCall
+from screening.agent.machine import CHANGE_FLAG
 from screening.agent.rules import work_permit_upload_required
 from screening.agent.state import CandidateState, HoursRange
 from screening.agent.wording import Wording, format_experience, format_slot
@@ -49,9 +51,10 @@ def summary_data(state: CandidateState, settings: Settings) -> dict[str, Any]:
     }
 
 
-def summary_text(state: CandidateState, settings: Settings) -> str:
+def summary_text(state: CandidateState, settings: Settings, call: BookedCall | None = None) -> str:
     """A short plain-English summary for the portal and the export, with no stored ids in it. The
-    portal lists the flags itself, so only the ones to act on are here, as sentences."""
+    portal lists the flags itself, so only the ones to act on are here, as sentences. ``call`` is
+    the booked call, from the bookings."""
     f, country = state.fields, state.country
     w = Wording.default()
 
@@ -67,8 +70,9 @@ def summary_text(state: CandidateState, settings: Settings) -> str:
     if state.ready_by:
         status += f", ready by {_day(state.ready_by)}"
     lines.append(f"Status: {status}")
-    if state.progress.call_slot:
-        lines.append(f"Call: {format_slot(state.progress.call_slot, 'en', country)}")
+    if call is not None:
+        cant = ", but they can't make it" if CHANGE_FLAG in state.flags else ""
+        lines.append(f"Call: {format_slot(call.slot, 'en', call.country)}{cant}")
     if f.vehicle_type or f.own_vehicle is False:
         vehicle = option(f.vehicle_type) if f.vehicle_type else "None of their own"
         if f.vehicle_type and f.own_vehicle is False:

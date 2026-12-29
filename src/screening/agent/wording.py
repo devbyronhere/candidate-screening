@@ -169,14 +169,17 @@ def _name_part(state: CandidateState) -> str:
     return f", {name}" if name else ""
 
 
-def nudge_text(key: str, state: CandidateState, pending: Step | None = None) -> str:
+def nudge_text(
+    key: str, state: CandidateState, pending: Step | None = None, call_time: str = ""
+) -> str:
     """A nudge or template, pre-written so it can never invent anything. ``key`` is
     ``nudge.<rule id>`` or ``template.<template name>``. ``pending`` is the question they left
-    unanswered, for a nudge that asks it again; without it, that nudge's open version goes."""
+    unanswered, for a nudge that asks it again; without it, that nudge's open version goes.
+    ``call_time`` is for the reminder of a booked call."""
     w = Wording.default()
     values = {"name": _name_part(state)}
-    if slot := state.progress.call_slot:
-        values["call_time"] = format_slot(slot, state.language, state.country)
+    if call_time:
+        values["call_time"] = call_time
     if pending is not None:
         values["question"] = question_text(pending, state)
     elif w.has(f"{key}.open"):
@@ -227,7 +230,7 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
         rows = (format_slot(s, lang, country, short=True) for s in f["call_times"])
         parts["call_times"] = "\n".join(f"{i}. {row}" for i, row in enumerate(rows, 1))
     if "call" in f:
-        parts["call_time"] = format_slot(f["call"], lang, country)
+        parts["call_time"] = format_slot(f["call"], lang, f.get("call_country", country))
     if "own_vehicle" in f:
         vehicle = f["own_vehicle"] or "other"
         parts["your_vehicle"] = w.label("your_vehicle", vehicle, lang, country)

@@ -29,6 +29,7 @@ from screening.agent.optional import (
     only_side_notes,
     optional_answered,
     read_optional,
+    wants_another_time,
     without_lookalikes,
 )
 from screening.agent.reach import MOTOR_VEHICLES, in_area, nearest_store, refresh_reach
@@ -115,6 +116,11 @@ class Applied:
     country_changed: bool = False
     clarifying: bool = False  # an ambiguous answer we haven't offered the choices for yet
     refused_readback: bool = False  # "no" to the read-back; we ask what to change next
+    call_change: bool = False  # they can't make the booked call, so a recruiter finds a new time
+
+
+# The booking stays as it is until a recruiter changes it.
+CHANGE_FLAG = "call_change_wanted"
 
 
 # --- Applying the extraction ----------------------------------------------------------------------
@@ -176,6 +182,11 @@ def apply_extraction(
         applied.language_changed = True
     if asked == "booking":
         ex = without_lookalikes(ex)  # code reads the time (agent/booking.py)
+    elif p.call_slot is not None and wants_another_time(inbound.text):
+        # About the call, so it answers nothing: "no puedo a esa hora" isn't a no to our question.
+        applied.call_change = True
+        state.add_flag(CHANGE_FLAG)
+        ex, asked = only_side_notes(ex), None
     elif asked in OPTIONAL_STEPS:
         read = read_optional(state, asked, inbound.text, inbound.button_id, ex)
         # A question back, or a voice note we can't hear, gets the question again.
@@ -1004,9 +1015,12 @@ def _after_outcome(state: CandidateState, settings: Settings) -> Step:
         return step
     if (state.fields.keep_me is None or p.keep_me_pending) and "keep_me" not in p.gave_up:
         facts = {"retention_months": settings.retention_months}
+        kind = "ask"
         if state.status is Status.VERIFIED:
-            facts |= _after_booking(state) | {"variant": "separately"}
-        return Step(id="keep_me", kind="ask", options=YES_NO, facts=facts)
+            again = state.last_step == "keep_me"  # "Thanks! Separately" is only true once
+            facts |= _after_booking(state) | {"variant": "again" if again else "separately"}
+            kind = "reask" if again and p.attempts.get("keep_me") else "ask"
+        return Step(id="keep_me", kind=kind, options=YES_NO, facts=facts)
     if state.status is Status.VERIFIED and p.call_slot is not None:
         return Step(id="done", kind="waiting", facts={"variant": "booked", "call": p.call_slot})
     return Step(id="done", kind="waiting")

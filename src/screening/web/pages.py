@@ -13,6 +13,7 @@ from starlette.responses import PlainTextResponse, RedirectResponse, Response
 
 from screening import storage
 from screening.db import session_scope
+from screening.models import Booking
 from screening.store import bookings, uploads
 from screening.store import candidates as store
 from screening.store import portal as portal_store
@@ -148,6 +149,11 @@ def logout_everywhere(request: Request, portal: PortalDep) -> Response:
     return RedirectResponse(LOGIN_PATH, status_code=303)
 
 
+def _call_time(portal: Portal, booking: Booking | None) -> str:
+    """In the country it was booked for, which may not be where they live now."""
+    return portal.local_time(booking.starts_at, booking.country) if booking else ""
+
+
 def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
     limit = portal.settings.portal_list_limit
     with session_scope(portal.engine) as session:
@@ -158,11 +164,11 @@ def _table_context(portal: Portal, filters: Filters) -> dict[str, Any]:
             search=filters.q or None,
             limit=limit,
         )
-        calls = bookings.call_starts(session, [row.id for row in rows if row.id is not None])
+        calls = bookings.bookings_for(session, [row.id for row in rows if row.id is not None])
         candidates = [
             {
                 "row": row,
-                "call": portal.local_time(calls.get(row.id or 0), row.country),
+                "call": _call_time(portal, calls.get(row.id or 0)),
                 "last_activity": portal.local_time(row.updated_at, row.country),
             }
             for row in rows
@@ -235,7 +241,7 @@ def candidate_detail(request: Request, portal: PortalDep, candidate_id: int) -> 
         "stores": stores,
         "messages": messages,
         "photos": photos,
-        "call": portal.local_time(booked.starts_at if booked else None, row.country),
+        "call": _call_time(portal, booked),
         "last_activity": portal.local_time(row.updated_at, row.country),
     }
     return render(request, portal, "detail.html", context)

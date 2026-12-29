@@ -14,6 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from screening.agent.booking import booked_call
 from screening.agent.cost import cost_usd, over_limit
 from screening.agent.machine import message_shown
 from screening.agent.redaction import redact
@@ -25,6 +26,7 @@ from screening.clock import Clock
 from screening.models import (
     BUTTON_ID_MAX_LENGTH,
     NAME_SEARCH_MAX_LENGTH,
+    Booking,
     Candidate,
     CandidateStore,
     Event,
@@ -146,7 +148,9 @@ def _save_summary(
     assert row.id is not None
     summary = session.get(Summary, row.id) or Summary(candidate_id=row.id, text="", data={},
                                                       generated_at=clock.now())  # fmt: skip
-    summary.text = summary_text(state, settings)
+    booking = session.get(Booking, row.id)
+    call = booked_call(booking.starts_at, booking.country, settings) if booking else None
+    summary.text = summary_text(state, settings, call)
     summary.data = summary_data(state, settings)
     summary.generated_at = clock.now()
     session.add(summary)

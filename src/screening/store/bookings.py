@@ -28,9 +28,9 @@ def booking_for(session: Session, candidate_id: int) -> Booking | None:
     return session.get(Booking, candidate_id)
 
 
-def call_starts(session: Session, candidate_ids: Collection[int]) -> dict[int, datetime]:
+def bookings_for(session: Session, candidate_ids: Collection[int]) -> dict[int, Booking]:
     rows = session.exec(select(Booking).where(col(Booking.candidate_id).in_(candidate_ids)))
-    return {b.candidate_id: b.starts_at for b in rows}
+    return {b.candidate_id: b for b in rows}
 
 
 def book(

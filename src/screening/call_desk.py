@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
-from screening.agent.booking import call_times
+from screening.agent.booking import BookedCall, booked_call, call_times
 from screening.clock import Clock
 from screening.db import session_scope
 from screening.settings import Settings
@@ -34,6 +34,11 @@ class DatabaseCallDesk:
         with session_scope(self.engine) as session:
             gone = bookings.taken(session, country, now)
         return [t for t in call_times(country, now, self.settings) if t not in gone]
+
+    def booked(self) -> BookedCall | None:
+        with session_scope(self.engine) as session:
+            row = bookings.booking_for(session, self.candidate_id)
+            return booked_call(row.starts_at, row.country, self.settings) if row else None
 
     def claim(self, country: Country, start: datetime) -> bool:
         """Checked against the times we offer, so an old list or a made-up button id can't book

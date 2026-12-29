@@ -192,13 +192,16 @@ async def _run(
     if step.kind == "outcome":
         finalise_outcome(new_state, settings, today)
     step = booking.offer(step, new_state, desk, settings, unbooked)
+    step = booking.tell_call(step, new_state, desk, clock.now(), change=applied.call_change)
     if step.upload_link and not upload_link:
         # No link to give: from here on nothing offers one, and the wording says a recruiter
         # sends it.
         step = step.model_copy(update={"upload_link": False})
     mark("decide", started, step.id)
-    # "Let's pick up where we left off" only when there's something left to pick up.
-    returning = returning and step.kind not in ("outcome", "waiting")
+    # "Let's pick up where we left off" only when there's something left to pick up, and never in
+    # front of news of our own, such as the call they just booked.
+    news = "openings" in step.facts
+    returning = returning and step.kind not in ("outcome", "waiting") and not news
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
@@ -215,6 +218,8 @@ async def _run(
     # Nothing left to ask, so there's nothing for the model to word, and left to itself it
     # promises things ("a recruiter will write"). A question of theirs still gets a real reply.
     they_asked = [q.strip() for q in extraction.questions if q.strip()]
+    if applied.call_change:  # "can I change it?" is answered by what we say about it
+        they_asked = []
     goodbye = step.id == "done" and (new_state.progress.opted_out or not they_asked)
     # Not eligible is a draft until a recruiter signs off, so its message is never the model's to
     # word: it says a recruiter will review, and nothing that reads as a no.
@@ -337,11 +342,19 @@ def _opening_line(state: CandidateState, step: Step, inbound: Inbound) -> str:
     if was_redacted(inbound.text):
         # Pre-written, so it's said every time and never asks for the number. Only someone who
         # qualified gets the link itself, which follows in the reply: until then we have no reason
-        # to hold their documents.
-        key = "id_boundary.link" if step.upload_link else "id_boundary.no_link"
+        # to hold their documents. After that no link is coming, so none is mentioned.
+        if step.upload_link:
+            key = "id_boundary.link"
+        elif not state.progress.outcome_told or state.status is Status.QUALIFIED:
+            key = "id_boundary.no_link"
+        else:
+            key = "id_boundary.after"
         return Wording.default().text(key, state.language, state.country)
     if inbound.media_count:
-        return Wording.default().text(f"media.{inbound.attachment}", state.language, state.country)
+        w, key = Wording.default(), f"media.{inbound.attachment}"
+        if state.progress.outcome_told and w.has(f"{key}.after"):
+            key = f"{key}.after"  # "if you go through to the next step" is behind them
+        return w.text(key, state.language, state.country)
     return ""
 
 

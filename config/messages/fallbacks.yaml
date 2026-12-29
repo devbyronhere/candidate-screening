@@ -26,6 +26,11 @@ id_boundary.no_link:
   es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos. Los documentos irán por un enlace seguro, más adelante."
   es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos. Los documentos irán por una liga segura, más adelante."
   en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it. Documents will go through a secure link later on."
+# For someone whose documents are in already, or who won't be asked for any: no link is coming.
+id_boundary.after:
+  es: "Por tu seguridad, los números de documento no van por este chat: lo he quitado y no lo guardamos."
+  es-MX: "Por tu seguridad, los números de documento no van por este chat: lo quité y no lo guardamos."
+  en: "To keep you safe, ID numbers stay out of this chat: I've removed it and we haven't kept it."
 
 # Opens the reply when the candidate sent something we can't read. We never open it, so the wording
 # can't say what was in it, and every file is deleted (docs/decisions/whatsapp-boundary.md).
@@ -41,6 +46,14 @@ media.other:
   es: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos un enlace seguro si pasas a la siguiente fase."
   es-MX: "Solo puedo leer texto, y no abrimos ni guardamos archivos. Si era un documento, te enviaremos una liga segura si pasas a la siguiente fase."
   en: "I can only read text, and we don't open or keep files. If it was a document, we'll send you a secure link if you go through to the next step."
+# Once they've been told the outcome there's no "next step" to wait for. If they still have
+# something to upload, the link follows in the same message.
+media.document.after:
+  es: "Por tu seguridad, no mandes documentos por aquí: no abrimos ni guardamos archivos."
+  en: "To keep you safe, please don't send documents here: we don't open or keep files."
+media.other.after:
+  es: "Solo puedo leer texto, y no abrimos ni guardamos archivos."
+  en: "I can only read text, and we don't open or keep files."
 
 # Goes out instead of a message that still has an unfilled placeholder in it, which means a bug.
 # The candidate is flagged `message_blocked`, so the recruiter really does write.
@@ -207,10 +220,11 @@ upload.no_link:
   es: "Ya tenemos tus respuestas. Un reclutador te mandará un enlace seguro para subir tus documentos."
   es-MX: "Ya tenemos tus respuestas. Un reclutador te mandará una liga segura para subir tus documentos."
   en: "We have your answers. A recruiter will send you a secure link to upload your documents."
-# Sent once their photos are in and no call time can be offered.
+# Sent when no call time can be offered. It doesn't mention documents: they may not have been asked
+# for any.
 booking:
-  es: "¡Gracias! Ya tenemos tus documentos. Un reclutador te escribirá para acordar la llamada."
-  en: "Thanks! We have your documents. A recruiter will message you to arrange the call."
+  es: "¡Gracias! Un reclutador te escribirá para acordar la llamada."
+  en: "Thanks! A recruiter will message you to arrange the call."
 # {call_times} is the numbered list of free times.
 booking.first:
   es: "¡Gracias! Ahora reservamos tu llamada con un reclutador. ¿Qué hora te viene bien? Responde con su número:\n{call_times}"
@@ -227,10 +241,15 @@ booking.slot_taken:
 booking.confirmed:
   es: "¡Hecho! Tu llamada con un reclutador es el {call_time}."
   en: "Done! Your call with a recruiter is on {call_time}."
-# After two answers we couldn't match to a time.
+# None of the times fit, or two answers we couldn't match to one.
 booking.later:
   es: "Sin problema, un reclutador te escribirá para acordar la llamada."
   en: "No problem, a recruiter will message you to arrange the call."
+# They have a call booked and say they can't make it.
+booking.change:
+  es: "Vale, un reclutador te escribirá para buscar otra hora."
+  es-MX: "Está bien, un reclutador te escribirá para buscar otra hora."
+  en: "OK, a recruiter will message you to find another time."
 call_time:
   es: "{weekday} {date} a las {clock} (hora de Madrid)"
   es-MX: "{weekday} {date} a las {clock} (hora de Ciudad de México)"
@@ -265,6 +284,10 @@ keep_me:
 keep_me.separately:
   es: "¡Gracias! Aparte, por si este puesto no sale: {keep_me}"
   en: "Thanks! Separately, in case this role doesn't work out: {keep_me}"
+# The second time they see it.
+keep_me.again:
+  es: "{keep_me}"
+  en: "{keep_me}"
 done:
   es: "¡Gracias! Si necesitas algo, escríbeme."
   en: "Thanks! If you need anything, just message me."
@@ -303,10 +326,11 @@ template.resume_application.open:
 template.upload_reminder:
   es: "Hola{name}, ya casi está: solo falta que subas tus documentos para hablar con un reclutador de Grupo Sazón. Es un minuto: {upload_link}"
   en: "Hi{name}, you're almost there: just upload your documents to speak to a Grupo Sazón recruiter. It takes a minute: {upload_link}"
-# They uploaded after the window closed, so the times can only be listed once they write back.
+# Their call isn't booked and the window has closed, so the times can only be listed once they write
+# back. It doesn't mention documents: they may not have been asked for any.
 template.book_call:
-  es: "Hola{name}, ya tenemos tus documentos. Escríbeme por aquí y buscamos hora para tu llamada con un reclutador de Grupo Sazón."
-  en: "Hi{name}, we have your documents. Message me here and we'll find a time for your call with a Grupo Sazón recruiter."
+  es: "Hola{name}, el siguiente paso es tu llamada con un reclutador de Grupo Sazón. Escríbeme por aquí y buscamos hora."
+  en: "Hi{name}, the next step is your call with a Grupo Sazón recruiter. Message me here and we'll find a time."
 # Before a booked call: the first inside the window, the second as a template after it.
 nudge.call_reminder:
   es: "Recuerda{name}: tu llamada con un reclutador de Grupo Sazón es el {call_time}. Ten el teléfono a mano."
