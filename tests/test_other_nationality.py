@@ -144,6 +144,99 @@ def test_citizenship_where_the_job_is_still_counts(settings, country, text):
     assert claimed_nationality(text, country, settings) != "other"
 
 
+# The citizenship that counts belongs to someone else, or they don't have it (any more, or yet).
+NOT_THEIRS = [
+    ("ES", "Soy mexicano, casado con una ciudadana española"),
+    ("ES", "soy mexicano casado con una española"),
+    ("ES", "soy mexicano, mi mujer, ciudadana española"),
+    ("ES", "soy mexicana, hija de ciudadano español"),
+    ("ES", "soy mexicana y ella tiene nacionalidad española"),
+    ("ES", "soy mexicano, tengo esposa española"),
+    ("ES", "soy mexicano, tengo tarjeta de familiar de ciudadano de la UE"),
+    ("ES", "soy mexicano, casado con una chica con doble nacionalidad"),
+    ("ES", "I'm Mexican, married to a Spanish citizen"),
+    ("ES", "I'm Mexican and I have a Spanish wife"),
+    ("ES", "I'm Mexican, my husband has Spanish nationality"),
+    ("ES", "soy mexicano y la española la tiene mi mujer"),
+    ("MX", "soy español, casado con una ciudadana mexicana"),
+    ("MX", "soy española, hija de ciudadano mexicano"),
+    ("MX", "I'm Spanish, married to a Mexican citizen"),
+    ("ES", "soy mexicano, me falta la nacionalidad española"),
+    ("ES", "soy mexicano, en dos años tendré la nacionalidad española"),
+    ("ES", "soy mexicano y puedo pedir la nacionalidad española"),
+    ("ES", "soy mexicano, la nacionalidad española no la tengo"),
+    ("ES", "soy mexicano, la nacionalidad española, todavía no"),
+    ("ES", "soy mexicano, tengo la nacionalidad española pendiente"),
+    ("ES", "soy mexicano, tengo la nacionalidad española, en trámite"),
+    ("ES", "soy mexicano, tengo solicitada la nacionalidad española"),
+    ("ES", "soy mexicano, perdí la nacionalidad española"),
+    ("ES", "soy mexicano, me falta la doble nacionalidad"),
+    ("ES", "I'm Mexican, I will get Spanish citizenship next year"),
+    ("MX", "soy español, me falta la nacionalidad mexicana"),
+    ("MX", "soy español, he solicitado la nacionalidad mexicana"),
+    ("MX", "I'm Spanish, waiting for Mexican citizenship"),
+]
+
+
+@pytest.mark.parametrize(("country", "text"), NOT_THEIRS)
+def test_a_citizenship_that_is_not_theirs_does_not_count(settings, country, text):
+    assert claimed_nationality(text, country, settings) == "other"
+
+
+@pytest.mark.parametrize(("country", "text"), NOT_THEIRS)
+async def test_nor_does_it_verify_them_on_the_licence_photo(settings, country, text):
+    held = frozenset({"licence"})
+    state = _qualified(settings, **CITIZEN)
+    if country == "MX":
+        state.country, state.phone = "MX", "+525500000001"
+        state.fields.postcode, state.fields.licence_class = "06700", "A"
+    result = await _says(state, text, settings, ("licence",), held, **CITIZEN)
+    assert result.state.status is not Status.VERIFIED
+    assert result.step is not None
+    assert result.step.id == "right_to_work"
+
+
+@pytest.mark.parametrize(
+    ("country", "first", "text"),
+    [
+        ("ES", "soy mexicano", "sí, estoy casado con una ciudadana española"),
+        ("ES", "soy mexicano", "sí, tarjeta de familiar de ciudadano de la UE"),
+        ("ES", "soy mexicano", "sí, mi mujer es española"),
+        ("ES", "soy mexicano", "me falta la nacionalidad española"),
+        ("ES", "soy mexicano", "la española la estoy esperando"),
+        ("ES", "I'm Mexican", "yes, my wife is a Spanish citizen"),
+        ("ES", "I'm Mexican", "yes, I applied for Spanish citizenship"),
+        ("MX", "soy español", "sí, estoy casado con una ciudadana mexicana"),
+        ("MX", "soy español", "me falta la nacionalidad mexicana"),
+    ],
+)
+async def test_nor_does_it_settle_our_second_question(settings, country, first, text):
+    asked = await _says(_state(country), first, settings, **CITIZEN)
+    yes = await _says(asked.state, text, settings, **CITIZEN)
+    assert yes.state.fields.right_to_work_basis is None
+    assert "work_permit" in required_documents(yes.state, settings)
+
+
+@pytest.mark.parametrize(
+    ("country", "text"),
+    [
+        ("ES", "soy mexicano y tengo la nacionalidad española"),
+        ("ES", "soy mexicano, casado, y tengo nacionalidad española"),
+        ("ES", "estoy casado con una mexicana y soy español"),
+        ("ES", "soy mexicano, tengo la nacionalidad española desde 2010"),
+        ("ES", "soy mexicano, tengo la nacionalidad española por mi madre"),
+        ("ES", "tengo doble nacionalidad, mexicana y española"),
+        ("ES", "I'm Mexican with a Spanish passport"),
+        ("ES", "soy mexicano con doble nacionalidad española"),
+        ("ES", "Mexicana, y también tengo la española"),
+        ("MX", "soy español y tengo la nacionalidad mexicana"),
+        ("MX", "I'm Spanish and I'm a Mexican citizen"),
+    ],
+)
+def test_their_own_second_citizenship_still_counts(settings, country, text):
+    assert claimed_nationality(text, country, settings) == "here"
+
+
 def test_the_words_are_a_setting():
     settings = make_settings(nationality_words={"ES": ["x"], "EU": ["y"], "MX": ["azteca"]})
     assert claimed_nationality("soy azteca", "ES", settings) == "other"
