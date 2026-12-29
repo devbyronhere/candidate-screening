@@ -253,7 +253,8 @@ async def test_an_answer_that_leaves_nothing_to_upload_moves_them_on(
     engine, upload_settings, clock, senders, phone
 ):
     """The licence is in and the permit isn't, then they say they're a citizen after all."""
-    path = qualified(engine, upload_settings, clock, right_to_work_basis="permit")
+    path = qualified(engine, upload_settings, clock, right_to_work="yes",
+                     right_to_work_basis="permit")  # fmt: skip
     send(phone, path, photo())
     assert candidate(engine).status == "qualified"
     result = await says(engine, upload_settings, clock, senders, "Perdona, tengo nacionalidad",

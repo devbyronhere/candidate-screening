@@ -1,0 +1,2017 @@
+{
+  "scenario": "answer-changed-after-outcome",
+  "path": "main",
+  "variant": "typos",
+  "source": "recorded",
+  "turns": {
+    "happy-path-spain-moped:t1": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1743,
+              "result": "ok",
+              "input_tokens": 133,
+              "output_tokens": 300,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 10648
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Hola, soy el asistente virtual (IA) de Grupo Sazón. Vamos a ver si encajas para ser repartidor. ¿Cuál es tu nombre y apellido? Por ejemplo, María García.",
+            "asks": [
+              "full_name"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1582,
+              "result": "ok",
+              "input_tokens": 510,
+              "output_tokens": 107,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 3052
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t2": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": "Lucía Ferrer Gil",
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "full_name",
+                "source_text": "Lucía Ferrer Gil",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1665,
+              "result": "ok",
+              "input_tokens": 286,
+              "output_tokens": 350,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Tienes 18 años o más?",
+            "asks": [
+              "age_18_plus"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2178,
+              "result": "ok",
+              "input_tokens": 686,
+              "output_tokens": 257,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t3": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": true,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "age_18_plus",
+                "source_text": "Sí",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1652,
+              "result": "ok",
+              "input_tokens": 384,
+              "output_tokens": 332,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Eres ciudadana o ciudadano español, de la UE, del EEE o de Suiza, o tienes una tarjeta que te permite trabajar en España?",
+            "asks": [
+              "right_to_work"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2621,
+              "result": "ok",
+              "input_tokens": 709,
+              "output_tokens": 346,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t4": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": "yes",
+            "right_to_work_basis": "citizen",
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "right_to_work",
+                "source_text": "Sí, soy española",
+                "confidence": "high"
+              },
+              {
+                "field": "right_to_work_basis",
+                "source_text": "Sí, soy española",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2551,
+              "result": "ok",
+              "input_tokens": 512,
+              "output_tokens": 532,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias por confirmarlo, Lucía. Los puestos son en España. ¿En qué código postal o barrio vives? Así buscamos las tiendas que te queden más cerca.",
+            "asks": [
+              "location"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3405,
+              "result": "ok",
+              "input_tokens": 813,
+              "output_tokens": 561,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t5": {
+      "extract": [
+        {
+          "value": {
+            "language": null,
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": "28010",
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "location_text",
+                "source_text": "28010",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1627,
+              "result": "ok",
+              "input_tokens": 647,
+              "output_tokens": 329,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias. Estas tiendas te quedan cerca:\n{stores}\n¿Quieres que te incluyamos en todas o prefieres elegir?",
+            "asks": [
+              "store_choice"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4113,
+              "result": "ok",
+              "input_tokens": 1639,
+              "output_tokens": 666,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t6": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": "all",
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "store_choice",
+                "source_text": "Todas",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2037,
+              "result": "ok",
+              "input_tokens": 892,
+              "output_tokens": 411,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Tienes algún vehículo propio? Puede ser un coche, una moto o un ciclomotor.",
+            "asks": [
+              "own_vehicle"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2576,
+              "result": "ok",
+              "input_tokens": 1256,
+              "output_tokens": 383,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t7": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": true,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "own_vehicle",
+                "source_text": "Sí",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2865,
+              "result": "ok",
+              "input_tokens": 1001,
+              "output_tokens": 557,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Genial, Lucía. ¿De qué tipo es tu vehículo?",
+            "asks": [
+              "vehicle_type"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3133,
+              "result": "ok",
+              "input_tokens": 1360,
+              "output_tokens": 517,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t8": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": "moped",
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "vehicle_type",
+                "source_text": "Un ciclomotor de 50cc",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2479,
+              "result": "ok",
+              "input_tokens": 1096,
+              "output_tokens": 521,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Qué carné de conducir tienes?\n{options}",
+            "asks": [
+              "licence_class"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3805,
+              "result": "ok",
+              "input_tokens": 1556,
+              "output_tokens": 619,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t9": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": true,
+            "licence_class": "AM",
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "licence_class",
+                "source_text": "El AM",
+                "confidence": "high"
+              },
+              {
+                "field": "licence_held",
+                "source_text": "El AM",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1862,
+              "result": "ok",
+              "input_tokens": 1233,
+              "output_tokens": 362,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Tu vehículo está asegurado para hacer repartos? Por ejemplo, si tu seguro cubre el trabajo de repartidor.",
+            "asks": [
+              "insured_for_rider"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1639,
+              "result": "ok",
+              "input_tokens": 1526,
+              "output_tokens": 97,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t10": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": "yes",
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "insured_for_rider",
+                "source_text": "Sí, el seguro me cubre a mí y también para reparto",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2337,
+              "result": "ok",
+              "input_tokens": 1384,
+              "output_tokens": 353,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Perfecto, gracias por confirmarlo, Lucía. ¿Qué disponibilidad tienes para trabajar?",
+            "asks": [
+              "availability"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2214,
+              "result": "ok",
+              "input_tokens": 1636,
+              "output_tokens": 313,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t11": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": "part_time",
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "availability",
+                "source_text": "Media jornada",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3129,
+              "result": "ok",
+              "input_tokens": 1487,
+              "output_tokens": 708,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Qué franja horaria te viene mejor para repartir? {options}",
+            "asks": [
+              "preferred_schedule"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3666,
+              "result": "ok",
+              "input_tokens": 1765,
+              "output_tokens": 630,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t12": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": "evening",
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "preferred_schedule",
+                "source_text": "Por las noches",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2440,
+              "result": "ok",
+              "input_tokens": 1604,
+              "output_tokens": 494,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Genial, Lucía. ¿Qué días te vienen bien para repartir? Dime también si prefieres almuerzo, cena o ambos en cada día.",
+            "asks": [
+              "shift_grid"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3219,
+              "result": "ok",
+              "input_tokens": 1776,
+              "output_tokens": 490,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t13": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": {
+              "mon": [
+                "dinner"
+              ],
+              "tue": null,
+              "wed": [
+                "dinner"
+              ],
+              "thu": [
+                "dinner"
+              ],
+              "fri": null,
+              "sat": [
+                "lunch",
+                "dinner"
+              ],
+              "sun": null
+            },
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "shift_grid",
+                "source_text": "Lunes, miércoles y jueves en la cena, y el sábado comida y cena",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3136,
+              "result": "ok",
+              "input_tokens": 1742,
+              "output_tokens": 685,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Perfecto, Lucía. Tengo esta disponibilidad: {grid}. ¿Es correcta?",
+            "asks": [
+              "shift_grid_confirm"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3197,
+              "result": "ok",
+              "input_tokens": 2024,
+              "output_tokens": 553,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t14": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": "yes",
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "confirmation",
+                "source_text": "Sí, eso es",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1684,
+              "result": "ok",
+              "input_tokens": 1951,
+              "output_tokens": 332,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Perfecto, lo tengo anotado. ¿Cuándo podrías empezar a repartir? Por ejemplo, la próxima semana.",
+            "asks": [
+              "start_date"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2986,
+              "result": "ok",
+              "input_tokens": 1950,
+              "output_tokens": 499,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t15": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": "El lunes que viene",
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "start_date_text",
+                "source_text": "El lunes que viene",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2365,
+              "result": "ok",
+              "input_tokens": 2045,
+              "output_tokens": 469,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Perfecto, Lucía. Podrías empezar a repartir el 18 de enero. ¿Es correcta esa fecha?",
+            "asks": [
+              "start_date_confirm"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2935,
+              "result": "ok",
+              "input_tokens": 2140,
+              "output_tokens": 469,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t16": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": "yes",
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "confirmation",
+                "source_text": "Sí",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2281,
+              "result": "ok",
+              "input_tokens": 2156,
+              "output_tokens": 434,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. ¿Has repartido antes? Si es así, dime cuánto tiempo y con qué apps.",
+            "asks": [
+              "experience"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2839,
+              "result": "ok",
+              "input_tokens": 2140,
+              "output_tokens": 423,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t17": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": 1.0,
+            "experience_platforms": [
+              "Glovo"
+            ],
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "experience_years",
+                "source_text": "Un año en Glovo",
+                "confidence": "high"
+              },
+              {
+                "field": "experience_platforms",
+                "source_text": "Un año en Glovo",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1784,
+              "result": "ok",
+              "input_tokens": 2246,
+              "output_tokens": 373,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias, Lucía. Esto es lo que tengo anotado:\n{readback}\n¿Está todo correcto?",
+            "asks": [
+              "confirm"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2728,
+              "result": "ok",
+              "input_tokens": 2803,
+              "output_tokens": 433,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "happy-path-spain-moped:t18": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": "yes",
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [],
+            "memory_ops": [],
+            "evidence": [
+              {
+                "field": "confirmation",
+                "source_text": "Todo bien",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2490,
+              "result": "ok",
+              "input_tokens": 2562,
+              "output_tokens": 492,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Perfecto, Lucía, ya tenemos tu solicitud completa. Cumples los requisitos, así que el siguiente paso son tus documentos. Te enviaremos un enlace seguro para subirlos.",
+            "asks": [],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1593,
+              "result": "ok",
+              "input_tokens": 2516,
+              "output_tokens": 100,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        },
+        {
+          "value": {
+            "text": "¡Buenas noticias, Lucía! Cumples los requisitos para seguir con el proceso. Un reclutador te enviará un enlace seguro para subir tus documentos.",
+            "asks": [
+              "upload"
+            ],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 3041,
+              "result": "ok",
+              "input_tokens": 2553,
+              "output_tokens": 560,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "c1": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [],
+            "questions": [
+              "Si la candidata no tuviera carnet, ¿qué pasaría con su solicitud?"
+            ],
+            "memory_ops": [],
+            "evidence": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 2253,
+              "result": "ok",
+              "input_tokens": 2676,
+              "output_tokens": 463,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Eso te lo dirá un reclutador. Ya tienes el enlace seguro para subir tus documentos cuando lo recibas, así que no te preocupes por eso ahora. ¿Tienes algún otro dato que quieras cambiar antes de que te lo envíen?",
+            "asks": [],
+            "language": "es",
+            "acknowledges": []
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 1544,
+              "result": "ok",
+              "input_tokens": 2645,
+              "output_tokens": 120,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "c2": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": false,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [
+              "The candidate now says they do not have a driving licence, which changes their earlier answer of AM."
+            ],
+            "questions": [],
+            "memory_ops": [
+              {
+                "op": "add",
+                "id": null,
+                "words": "la vdd al final no tngo carnet",
+                "interpretation": "Candidate now says they do not have a driving licence. This replaces the earlier answer of AM.",
+                "field": "licence_held",
+                "time_frame": null,
+                "flag": null
+              }
+            ],
+            "evidence": [
+              {
+                "field": "licence_held",
+                "source_text": "la vdd al final no tngo carnet",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4146,
+              "result": "ok",
+              "input_tokens": 2826,
+              "output_tokens": 862,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias por decírmelo, Lucía. Para este puesto necesitas un carné de conducir: AM (ciclomotor), A1 (moto 125cc), A2 (moto media), A (cualquier moto) o B (coche). ¿Piensas sacarte alguno? Si es así, dime para cuándo.",
+            "asks": [
+              "plan_to_fix.licence"
+            ],
+            "language": "es",
+            "acknowledges": [
+              "m1"
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4536,
+              "result": "ok",
+              "input_tokens": 3111,
+              "output_tokens": 853,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    },
+    "c3": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": null,
+            "licence_class": null,
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": false,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [
+              "Candidate says they do not plan to get a driving licence."
+            ],
+            "questions": [],
+            "memory_ops": [
+              {
+                "op": "add",
+                "id": null,
+                "words": "no, no me lo voy a sacar",
+                "interpretation": "Candidate does not plan to obtain a driving licence.",
+                "field": "plan_to_fix.licence",
+                "time_frame": null,
+                "flag": null
+              }
+            ],
+            "evidence": [
+              {
+                "field": "plan_has_plan",
+                "source_text": "no, no me lo voy a sacar",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4060,
+              "result": "ok",
+              "input_tokens": 3051,
+              "output_tokens": 898,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": []
+    },
+    "c4": {
+      "extract": [
+        {
+          "value": {
+            "language": "es",
+            "full_name": null,
+            "age_18_plus": null,
+            "right_to_work": null,
+            "right_to_work_basis": null,
+            "location_text": null,
+            "store_choice": null,
+            "store_numbers": null,
+            "own_vehicle": null,
+            "vehicle_type": null,
+            "vehicle_options": null,
+            "licence_held": true,
+            "licence_class": "AM",
+            "licence_years_held": null,
+            "insured_for_rider": null,
+            "availability": null,
+            "availability_options": null,
+            "preferred_schedule": null,
+            "shift_grid": null,
+            "start_date_text": null,
+            "experience_years": null,
+            "experience_platforms": null,
+            "off_topic": false,
+            "confirmation": null,
+            "plan_has_plan": null,
+            "plan_ready_by_text": null,
+            "keep_me": null,
+            "opt_out": null,
+            "preferred_name": null,
+            "contact_time": null,
+            "notes": [
+              "Candidate corrected an earlier answer: now says they do have the AM licence (ciclomotor), replacing their previous statement that they had no licence."
+            ],
+            "questions": [],
+            "memory_ops": [
+              {
+                "op": "update",
+                "id": "m1",
+                "words": "perdon me e liado, si tngo el am",
+                "interpretation": "Candidate now says they have an AM licence. This replaces the earlier answer of no licence.",
+                "field": "licence_held",
+                "time_frame": null,
+                "flag": null
+              },
+              {
+                "op": "resolve",
+                "id": "m2",
+                "words": null,
+                "interpretation": "Candidate no longer lacks a licence, so the earlier note about not planning to obtain one no longer applies.",
+                "field": "licence_held",
+                "time_frame": null,
+                "flag": null
+              }
+            ],
+            "evidence": [
+              {
+                "field": "licence_held",
+                "source_text": "si tngo el am",
+                "confidence": "high"
+              },
+              {
+                "field": "licence_class",
+                "source_text": "am",
+                "confidence": "high"
+              }
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "extract",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 6526,
+              "result": "ok",
+              "input_tokens": 3204,
+              "output_tokens": 1294,
+              "cache_read_tokens": 10648,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ],
+      "reply": [
+        {
+          "value": {
+            "text": "Gracias por aclararlo, Lucía. Con el AM cumples los requisitos para seguir con el proceso. Un reclutador te enviará un enlace seguro para subir tus documentos.",
+            "asks": [
+              "upload"
+            ],
+            "language": "es",
+            "acknowledges": [
+              "m1"
+            ]
+          },
+          "alert": false,
+          "attempts": [
+            {
+              "call": "reply",
+              "model": "claude-haiku-5-5",
+              "attempt": 1,
+              "ms": 4923,
+              "result": "ok",
+              "input_tokens": 3325,
+              "output_tokens": 947,
+              "cache_read_tokens": 3052,
+              "cache_write_tokens": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

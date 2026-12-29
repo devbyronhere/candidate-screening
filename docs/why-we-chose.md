@@ -82,7 +82,8 @@
   - Splitting qualified from verified shows who still owes an upload.
   - A human confirms every rejection, as GDPR art. 22 expects.
 - **Unanswered gates (29 Dec, Byron reviewing):** I chose a not eligible draft, flagged `incomplete:<field>`, because qualified means every gate passed and a gate nobody answered wasn't. A recruiter decides, and the candidate only hears that a recruiter will review it. A one-word name is kept and flagged, because a first name is better than none.
-- **An answer changed after the outcome (29 Dec, Byron to decide):** I chose to keep the status and flag it because a person signs off outcomes, so code shouldn't quietly undo what the candidate was told.
+- **The latest answer wins, after the outcome too (agreed 29 Dec):** I chose to work the outcome out again because the most recent thing they tell us is the truth, and a recruiter calling someone with no licence wastes both their time. A document we hold or a recruiter's decision outweighs it, so then it's only flagged, even when the new answers would give the same outcome as before. The first build only flagged every change.
+- **Compared with what they were told (29 Dec, Byron to review):** I chose to compare a change with the outcome they heard, not one worked out again today, because "I can start now" weeks later deserves an answer. If they say STOP halfway, they keep the last outcome they heard, because half-asked questions can't decide a new one.
 - **Would change if:** the client wants unverified leads in the queue too. Then add a toggle.
 - **Detail:** [Outcomes and statuses](decisions/outcomes-and-statuses.md)
 
@@ -94,6 +95,7 @@
   - Lookup data ships in the repo, so nothing the candidate types goes to a third party.
 - **Not:** city only (too coarse in Madrid and Mexico City), named zones (confusing near borders), or radius from home (keeps the home location).
 - **A city with no store (29 Dec, Byron to review):** I chose to take "Barcelona" as an answer and offer the nearest store because asking again got them marked as missing answers, when they had told us clearly.
+- **No distance limit on the commute offer (agreed 29 Dec):** I chose to ask however far the nearest store is because they might relocate for the job, or have family near it to stay with, and we can't know. I passed on a 50 km limit.
 - **Would change if:** the client has real store delivery areas, or hires per city.
 - **Detail:** [Match candidates to stores by straight-line distance](decisions/store-matching-by-distance.md)
 
@@ -113,7 +115,7 @@
   - What matters most is the required information and a booked call. The recruiter can ask the rest on the call.
   - No call can be booked before uploads, so recruiters never call an unverified candidate.
   - In the window nudges are free. After it, one template (about USD 0.02), and the reply opens a new window.
-- **The silence nudge (agreed 29 Dec, Byron reviewing):** I chose to ask the pending question again ("We can carry on whenever you like. Are you 18 or over?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
+- **The silence nudge (agreed 29 Dec):** I chose to open with a statement and ask the pending question again ("Let's carry on, Lucía! Are you 18 or older?") because the next message is read as its answer, and a "yes" to "shall we carry on?" would have been saved as "yes, I'm 18". The last nudge and the after-window template now do the same, for the same reason.
 - **How booking reads an answer (built 29 Dec, Byron reviewing):** I chose Claude to read what they mean and code to decide, because people answer in too many ways for word patterns, and a call booked at the wrong time costs a recruiter and a candidate their afternoon. Code books only a row that agrees with every day and time in their words, and asks again otherwise. A database constraint decides who gets a time, so it's never booked twice.
 - **When no time fits, or they can't make the call (29 Dec, default taken, Byron to confirm):** I chose to hand it to a recruiter with a flag and tell the candidate so, because rebooking in the chat isn't built, and offering much the same list again, or saving "I can't at that time" as an answer to another question, is worse. The booked call stays, marked as needing a change.
 - **Would change if:** pilot data shows heavy drop-off at the upload. Then let people book first, confirmed once uploads are done.
@@ -145,7 +147,9 @@
   - Licence rules and everyday words (coche vs carro, móvil vs celular) differ by country.
   - The number is free, early information.
   - Migrants keep home numbers, so naming the country catches a wrong guess in one message.
-- **A bare postcode doesn't switch the country (29 Dec, Byron to review):** I chose to ask again because Spain and Mexico both use five digits, so one typo would have moved someone and wiped their answers. Naming a city or country still switches.
+- **"Which country do you want to work in?" (agreed 29 Dec):** I chose to ask when they give a place only the other country has because insisting on our guess is wrong, and switching on a typo would wipe their answers.
+- **The model reads the country, code only a bare place name (29 Dec, Byron to review):** I chose this because "Mi hermano vive en España" isn't a move. When the two disagree we ask again, because moving wipes answers. After two unclear answers we keep the country from their number, because the chat has to go on.
+- **Code writes the first question after a switch (agreed 29 Dec):** I chose pre-written wording because a live chat moved to Spain and then asked if they could work in Mexico. The model was following its own earlier messages, so it's also told about the change, and a check blocks the old country.
 - **Would change if:** one WhatsApp number per country, or country-specific ad links.
 - **Detail:** [Infer the country from the phone number](decisions/country-from-phone-number.md)
 
@@ -154,8 +158,20 @@
 - **Because:**
   - A good candidate starting in two months shouldn't be lost, or called too early.
   - Only time-based blockers move automatically. "I'll have my A1 by March" gets a check-in, because it has to be proven.
+- **"Whenever" means as soon as possible (agreed 29 Dec):** I chose to take it as today, "whenever lol" included, because someone who says it is free to start, and asking again only slows them down.
 - **Would change if:** the client hires further ahead, for example for a new store opening.
 - **Detail:** [Start date decides "ready soon"](decisions/start-date-and-ready-soon.md)
+
+### A list of common short answers, read by code · Agreed
+- **I chose:** one config list of short answers and what they mean, per question and language. A whole-message match beats the model.
+- **Because:**
+  - The model read "None" and "cuando sea" differently from run to run. A fixed phrase should always mean the same thing.
+  - It only covers the question just asked, and only phrases with one possible meaning, so it can't guess.
+  - Anyone can read it and add to it without touching code.
+- **A second group, matched anywhere (29 Dec, Byron to review):** I chose to look for "no sé", "gracias" and "bastante" inside a message because they only decide how we ask again, never an answer, so a wrong match does no harm.
+- **Not:** examples in the prompt alone (the model can still vary), or matching a phrase inside a longer message ("no, tengo dos años" contains "no").
+- **Would change if:** real chats show a listed phrase being used to mean something else.
+- **Detail:** [A list of common short answers](decisions/common-answers-list.md)
 
 ## Documents
 
@@ -208,6 +224,7 @@
   - The EU AI Act treats hiring as high-risk, applying from 2 Dec 2027. Building to it now avoids a redesign.
   - Mexico's 2025 data law expects a clear notice and a way to reach a person.
 - **One fixed message for a draft (29 Dec, Byron to review):** I chose pre-written words because a live run had the model say "we can't go ahead" before anyone had signed off.
+- **A tip in that message (agreed 29 Dec):** I chose to say what the job needs and what to do ("This job needs a motorbike licence. If you get one, message us") because it's useful and it's true, and it isn't a decision. Only for a licence, vehicle or insurance, since those are things they can fix.
 - **One at a time, never in bulk (29 Dec):** I chose to send the notice only after a recruiter opened the candidate and saw the exact message, because a click on a list isn't a person looking at the case. The notice names an email address because the bot answers the WhatsApp number.
 - **The reason in the notice (29 Dec):** I chose to say why only for a licence, vehicle or insurance, because they can fix those and come back. Age, right to work and mixed cases are sensitive or need a conversation, so a person explains. A lawyer should check the wording before real use.
 - **Deciding again (29 Dec):** I chose to send someone who changes an answer after a decision back to the recruiter because a person made the last call, so a person makes the next one. Every decision stays in the history.
@@ -273,9 +290,13 @@
 - **Not:** A/B tests for guards. They'd let real bad replies reach half the candidates. Shadow mode runs on everyone and changes nothing.
 - **How it evolved:** Byron's example "¿Tienes carnet? ¿De qué tipo?" showed the question-mark count was too strict, and a sweep found the ID-photo block would have stopped the licence upload ask. Then asking whether both the language detector and word lists were needed led to the off, shadow and enforce modes.
 - **Guaranteed by code, 29 Dec (Byron to review):** I chose to have code add the AI notice when the model forgets it, and to stop any message with an unfilled placeholder at the one place every message leaves from, because a check that only asks the model to try again can still miss.
-- **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for.
+- **Language check, moved to enforce 29 Dec (Byron to review):** I chose to block a reply in the wrong language because recorded chats sent Spanish questions to an English candidate, which is the evidence the decision asked for. It now reads each sentence as well as the whole message, because "Son puestos en España" got through in the middle of an English one.
 - **Country named and whole-message limits, 29 Dec (Byron to review):** I chose to enforce naming the country once, and to count lists towards the length limit, because live evals caught the model leaving the country out and sending messages over the design's 300 characters.
 - **Only the approved amount, 29 Dec (Byron to review):** I chose to allow just the amounts in an approved pay fact because one approved "9 €/hora" used to let any other amount through. The word "sueldo" alone passes, because blocking it left pay questions with no answer.
+- **Saying "I didn't understand" (agreed 29 Dec):** I chose a pre-written line plus an example because a candidate who gets the same question twice should know why, and the model often skipped it.
+- **Only when it's true, with an example that works (29 Dec, Byron to review):** I chose "No problem" for "I don't know yet" because we did understand. Example dates are worked out from today, because people copy examples and a fixed date would one day be too far off.
+- **Saying when we skip a question (agreed 29 Dec):** I chose a fixed line, "No problem, a recruiter will ask you about that", because moving on without a word looks like we ignored them.
+- **Two questions in one message (agreed 29 Dec):** I chose not to block it because it's rare, and counting question marks also blocks natural replies.
 - **Would change if:** shadow data shows a shadow check catches real problems, or an enforced check fires on good replies.
 - **Detail:** [Reply checks and allowed facts](decisions/reply-checks-and-allowed-facts.md)
 
@@ -514,6 +535,7 @@
   - Reviewers will ask, and these controls are cheap.
   - A failed signature check returns 403 and stores nothing.
 - **Tightened after a security review (29 Dec, Byron to review):** I turned the access log off because a portal search puts a candidate's name in the URL. I capped request bodies at 64 KB because the signature can only be checked once the body is read, so a huge one could fill the memory. I removed the planned switch for message text in logs because nothing used it, and the transcript is in the portal anyway.
+- **STOP read by code (29 Dec, Byron to review):** I chose a list of clear forms ("STOP", "dame de baja", "unsubscribe") that code reads without Claude because someone who asks us to stop has to be heard even when the model is down. It's saved with the message, gets one goodbye, and nothing goes out after it. A longer opt-out needs Claude, so any message missed while it was down is read once it's back, because writing again shouldn't cancel a "stop".
 - **Not:** a hosted tool in the MVP. Another processor of personal data, so it waits for the pilot (Sentry plus Langfuse, next block).
 - **Would change if:** a client data agreement allowing an observability service.
 - **Detail:** [Redacted logs, signed webhooks, secrets in env](decisions/logging-security-privacy.md)

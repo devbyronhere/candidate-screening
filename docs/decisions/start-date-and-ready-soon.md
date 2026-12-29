@@ -17,7 +17,7 @@ settings: [start_date_max_days, start_date_auto_promote, month_part_days]
 ## Decision
 - **Check:** start date within 30 days passes. Later means not now, reason "start date too far".
 - **Reading the date.** Code turns their words into a date, day first ("5/3" is 5 March). A day we worked out ("el lunes que viene", "a finales de febrero") is said back to confirm. "Now" or a named day isn't. A month with no day uses `month_part_days` (assumption, added 29 Dec).
-- **"Now" has to be a real answer** (29 Dec, build default, Byron to review). "Ya" and "whenever suits you" count. A joke, a shrug or a dodge ("whenever lol") is no answer, so it's asked again.
+- **"Whenever" means as soon as possible** (agreed 29 Dec 2026 by Byron). "Ya", "asap", "cuando sea" and "whenever lol" all start today, laugh or no laugh. They're on the [common answers list](common-answers-list.md). Real nonsense ("the 47th of Nevruary") is still asked again.
 - **Closing message in the chat** sets expectations without a hard promise:
   ```
   Thanks, Ana! You're on our list for a 15 March start. We'll message you closer to the date to check you're still available.
@@ -26,6 +26,9 @@ settings: [start_date_max_days, start_date_auto_promote, month_part_days]
 - **The check-in is about their own application,** so it doesn't need the talent pool yes. It's past the 24 h window, so it's a paid utility template (about USD 0.02).
 - **Only time-based blockers move automatically.** A claim like "I'll have my A1 by March" gets a check-in question, never an automatic move, because it has to be proven.
 - Recruiters can still contact a not-now candidate earlier, for example when the pipeline is dry.
+
+## How we got here
+- **"Is 'whenever lol' an answer?" (29 Dec)** The build first took it as a joke and asked again. Byron reversed that: someone who says "whenever" is free to start, and asking twice only slows them down.
 
 ## What would change it
 - If recruiters want a longer runway, raise `start_date_max_days`.

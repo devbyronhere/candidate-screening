@@ -26,7 +26,7 @@ turns:
     say: "Por donde vive mi tía, cerca del metro"
     expect:
       asks: location
-      tags: [location_request_button]
+      tags: [location_request_button, not_understood, example_given]
       state: {location.postcode: null}
       judge: "Asks for a postcode or to share their location, with a one-tap way to share it. Doesn't guess a neighbourhood."
   - id: l2

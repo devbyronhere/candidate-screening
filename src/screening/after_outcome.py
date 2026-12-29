@@ -49,9 +49,11 @@ def follow_up(
     """Finish a turn that came after the outcome. Changes ``result`` in place, before it's sent.
     ``retried`` is a message the model couldn't read at first: they're flagged for it already, and
     haven't heard anything about it yet."""
-    if result.stalled or not before.progress.outcome_told:
+    if result.stalled:
         return
     _keep_first_answers(before, result.state)
+    if not before.progress.outcome_told:
+        return
     if result.state.progress.opted_out or _nothing_new(inbound, result, settings):
         return
     with session_scope(engine) as session:
@@ -61,11 +63,12 @@ def follow_up(
 
 
 def _keep_first_answers(before: CandidateState, state: CandidateState) -> None:
-    """A draft has no decision to compare with, so remember what it was drafted on."""
-    changed = OUTCOME_CHANGED_FLAG in state.flags
-    if not changed:
+    """A draft has no decision to compare with, so remember what it was drafted on, until there's a
+    new outcome that fits their answers. While the chat is open again too: STOP before the new
+    outcome leaves a recruiter with the old one."""
+    if state.progress.outcome_told and OUTCOME_CHANGED_FLAG not in state.flags:
         state.progress.answers_before_change = None
-    elif state.progress.answers_before_change is None:
+    elif before.progress.outcome_told and state.progress.answers_before_change is None:
         state.progress.answers_before_change = answers_of(before)
 
 

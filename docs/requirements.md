@@ -5,7 +5,7 @@
 **How strong is the proof?**
 - **Unit tests** run on every push with a fake model. They prove our rules, not Claude's reading.
 - **Scenarios** run whole chats. In the final live round, 121 of 125 runs passed. Every scenario linked below as proof passed in all its wordings, except several fields in one message and ambiguous bike (3 of 4 each). Details on the [eval scorecard](eval-scorecard.md).
-- **All 121 replay** on every push, from recorded Claude answers, and so do 4 upload and booking runs recorded later.
+- **136 runs replay** on every push, from recorded Claude answers: 120 of those, 12 from three scenarios added since, and 4 upload and booking runs.
 
 ## Phase 1: process design
 All in [Process design at a glance](design.md#process-design-at-a-glance), with a Built or Designed only status per stage.

@@ -300,12 +300,12 @@ def test_nudge_times_count_from_the_last_message(tmp_path, settings):
     result.run.turns[1].expect.update({"nudge_at": ["+60m"], "template_after": "+24h",
                                        "template": "resume_application"})  # fmt: skip
     result.turns[1].scheduled = [
-        ScheduledSend(T0 + timedelta(minutes=60), None, "Seguimos cuando quieras."),
+        ScheduledSend(T0 + timedelta(minutes=60), None, "¡Sigamos!"),
         ScheduledSend(T0 + timedelta(hours=25), "resume_application", "Hola"),
     ]
     assert score(result).ok
     result.turns[1].scheduled = [
-        ScheduledSend(T0 + timedelta(minutes=90), None, "Seguimos cuando quieras."),
+        ScheduledSend(T0 + timedelta(minutes=90), None, "¡Sigamos!"),
         ScheduledSend(T0 + timedelta(hours=20), "other", "Hola"),
     ]
     names = {c.name for c in score(result).of("failed")}

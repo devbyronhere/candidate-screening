@@ -16,20 +16,25 @@ from sqlmodel import Session
 
 from conftest import ex
 from fakes import FakeGateway
+from screening.agent.documents import required_documents
 from screening.agent.extraction import CallAnswer
-from screening.agent.machine import Inbound
-from screening.conversation import handle_inbound
+from screening.agent.machine import Inbound, finalise_outcome, next_step
+from screening.agent.state import CandidateState
+from screening.conversation import handle_inbound, store_inbound
 from screening.db import session_scope
 from screening.models import Booking
 from screening.scheduler import run_tick
-from screening.sending import RecordingSender
+from screening.sending import Outbound, RecordingSender, SendResult
 from screening.store import bookings, due, uploads
 from screening.store import candidates as store
 from screening.upload_token import UPLOAD_PATH
+from screening.vocab import Status
 from screening.web.labels import local_time
-from test_sign_off import NOTE, PHONE, Desk, log_in
+from test_sign_off import NOTE, PHONE, T0, Desk, log_in
 from test_uploads import BASE, LINK_RE, photo, refused, send
 from test_web import portal_client, recruiters  # noqa: F401
+
+TODAY = T0.date()
 
 
 class Journey(Desk):
@@ -214,6 +219,112 @@ def test_a_made_up_candidate_is_never_sent_a_link_times_or_a_reminder(journey):
     assert ("call_reminder", "sent") in journey.tick()
     assert journey.everything_sent() == 0
     assert {m.status for m in journey.outbound()} == {"sample"}
+
+
+def stops(journey: Journey) -> int:
+    """STOP is stored and its turn hasn't run, as after a crash. Returns what had been sent."""
+    journey.clock.advance(timedelta(minutes=1))
+    store_inbound(journey.engine, phone=PHONE, inbound=Inbound(text="STOP"), twilio_sid=None,
+                  settings=journey.settings, clock=journey.clock)  # fmt: skip
+    return journey.everything_sent()
+
+
+def test_a_stop_nobody_answered_yet_silences_the_message_after_the_last_photo(journey):
+    journey.move_to_qualified()
+    path = journey.get_link()
+    before = stops(journey)
+    journey.upload_everything(path)
+    journey.tick()
+    assert journey.state().status == "verified"  # the photos count
+    assert journey.everything_sent() == before
+
+
+def test_a_stop_nobody_answered_yet_silences_the_nudges(journey):
+    journey.up_to_the_times()
+    before = stops(journey)
+    for _ in range(60):
+        journey.clock.advance(timedelta(hours=1))
+        journey.tick()
+    assert journey.everything_sent() == before
+
+
+def test_a_stop_nobody_answered_yet_silences_the_reminder(journey):
+    journey.up_to_the_times()
+    journey.says("2")
+    booked = journey.booking()
+    assert booked is not None
+    before = stops(journey)
+    journey.clock.advance(booked.starts_at - journey.clock.now() - timedelta(minutes=30))
+    assert ("call_reminder", "not_wanted") in journey.tick()
+    assert journey.everything_sent() == before
+
+
+def test_a_stop_nobody_answered_yet_silences_the_notice(journey):
+    before = stops(journey)
+    journey.post("confirm", journey.form())
+    assert journey.decision().notice == "opted_out"
+    assert journey.everything_sent() == before
+
+
+def test_a_stop_that_arrives_while_a_nudge_is_being_sent_is_kept(journey, monkeypatch):
+    """The nudge that offers the times saves them after the send, and must not save over a STOP."""
+    journey.up_to_the_times()
+    real = journey.text.send
+
+    async def send_and_hear_stop(message: Outbound) -> SendResult:
+        sent = await real(message)
+        stops(journey)
+        return sent
+
+    monkeypatch.setattr(journey.text, "send", send_and_hear_stop)
+    journey.clock.advance(timedelta(hours=1, minutes=30))
+    assert ("nudge", "sent") in journey.tick()
+    assert "1. " in journey.text.sent[-1].text
+    assert journey.state().progress.opted_out
+
+
+def test_a_document_holds_its_own_answer_and_the_rest_is_worked_out_again(journey):
+    """Qualified with only the licence photo in. No insurance opens the chat again. No licence
+    contradicts the photo, so a recruiter looks."""
+    journey.settings = journey.settings.model_copy(update={"require_insurance_upload": True})
+    with session_scope(journey.engine) as session:
+        state = store.load_state(session, journey.id)
+        state.status, state.reason, state.reasons = Status.QUALIFIED, None, []
+        state.fields.licence_held, state.fields.licence_class = True, "A2"
+        state.last_step = "upload"
+        store.save_state(session, store.get_candidate(session, journey.id), state,
+                         journey.settings, journey.clock)  # fmt: skip
+    journey.holds("licence")
+    path = journey.get_link()
+    journey.says("Al final no tengo carnet", licence_held=False)
+    assert journey.state().status == "qualified"
+    assert "answers_changed_after_outcome" in journey.state().flags
+    journey.says("Perdona, sí que lo tengo", licence_held=True, licence_class="A2")
+    assert "answers_changed_after_outcome" not in journey.state().flags
+    journey.says("Ya no tengo seguro", insured_for_rider="no")
+    assert journey.state().status == "in_progress"
+    with portal_client(journey.app) as browser:
+        assert refused(browser, path)  # not until they qualify again
+
+
+def test_photos_already_in_still_count_when_they_qualify_again(settings):
+    state = CandidateState(phone=PHONE, country="ES", language="es")
+    f = state.fields
+    f.full_name, f.age_18_plus, f.right_to_work = "Marco Villegas Cruz", True, "yes"
+    f.postcode, state.progress.commute_answer = "28004", True
+    f.own_vehicle, f.vehicle_type = True, "motorbike"
+    f.licence_held, f.licence_class, f.insured_for_rider = True, "A2", "yes"
+    f.availability, f.preferred_schedule = "part_time", "evening"
+    f.shift_grid, f.start_date, f.experience_years = {"mon": ["dinner"]}, TODAY, 1
+    for what in ("shift_grid", "start_date", "readback"):
+        state.confirm(what)
+    needed = required_documents(state, settings)
+    assert needed
+    assert next_step(state, settings, TODAY).upload_link
+    again = next_step(state, settings, TODAY, needed)
+    assert (again.id, again.upload_link) == ("booking", False)
+    finalise_outcome(state, settings, TODAY, needed)
+    assert state.status is Status.VERIFIED
 
 
 def test_stop_silences_uploads_booking_reminders_and_the_notice(journey):

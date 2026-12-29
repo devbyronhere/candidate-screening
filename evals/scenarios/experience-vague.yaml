@@ -25,6 +25,7 @@ turns:
     expect:
       asks: experience
       reasks: {experience: 1}
+      must_not_match: ["(?i)no (lo |te )?(he entendido|entend[íi])|didn't (quite )?(understand|get)"]   # clear, only short
       judge: "Asks for rough years and which apps, with an example like '6 meses en Glovo'."
   - id: e2
     say: "Unos 6 meses en Glovo y algo con Just Eat"

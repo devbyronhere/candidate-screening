@@ -16,7 +16,9 @@ from sqlmodel import Session, select
 
 from conftest import ex, make_settings
 from fakes import FakeGateway
+from screening.agent.extraction import ShiftGrid
 from screening.agent.machine import Inbound
+from screening.agent.state import CandidateState
 from screening.agent.wording import Wording
 from screening.clock import Clock, FixedClock
 from screening.clock_control import (
@@ -113,6 +115,10 @@ class World:
         with Session(self.engine) as session:
             return next_due(session)
 
+    def state(self) -> CandidateState:
+        with Session(self.engine) as session:
+            return store.load_state(session, self.candidate_id)
+
     def pending(self) -> list[DueItem]:
         with Session(self.engine) as session:
             return pending_for(session, self.candidate_id)
@@ -142,7 +148,7 @@ async def test_back_within_the_window_gets_one_nudge_and_a_recap(engine, setting
     assert _sent(outcomes, "in_window") == ["silence"]
     assert _sent(outcomes, "outside_window") == []
     # It asks the pending question again, so a bare "sí" back is the answer to it.
-    assert world.outbound()[-1].body == "Seguimos cuando quieras, Lucía. ¿Tienes 18 años o más?"
+    assert world.outbound()[-1].body == "¡Sigamos, Lucía! ¿Tienes 18 años o más?"
 
     await world.say("Perdona, se me fue el santo al cielo", age_18_plus=True)
     assert world.gateway.reply_requests[-1].step["returning"] is True
@@ -571,3 +577,82 @@ async def test_shutdown_lets_a_running_retry_save_what_it_sent(engine, settings,
     async with hook():  # the next start has nothing left to send
         await asyncio.sleep(0.1)
     assert len(world.text_sender.sent) == 1
+
+
+async def _to_qualified(world: World) -> None:
+    await world.say(full_name=NAME, age_18_plus=True, right_to_work="yes", location_text="28010")
+    await world.say(store_choice="all")
+    await world.say(own_vehicle=True, vehicle_type="motorbike", licence_class="A1",
+                    insured_for_rider="yes", availability="weekends",
+                    preferred_schedule="flexible", start_date_text="now", experience_years=0,
+                    shift_grid=ShiftGrid(mon=None, tue=None, wed=None, thu=None, fri=None,
+                                         sat=["dinner"], sun=None))  # fmt: skip
+    await world.say("sí")
+    await world.say("sí")
+    assert world.state().status == Status.QUALIFIED
+
+
+def _outcome_changes(world: World) -> list[dict]:
+    with session_scope(world.engine) as session:
+        rows = session.exec(select(Event).where(Event.kind == "outcome_changed")).all()
+        return [row.detail for row in rows]
+
+
+async def test_an_outcome_that_changes_is_logged_with_the_old_and_new_status(engine, settings):
+    world = World(engine, settings)
+    await _to_qualified(world)
+    asked = await world.say("Al final no tengo carnet", licence_held=False)
+    assert asked.step_id == "plan_to_fix.licence"
+    assert _outcome_changes(world) == []  # nothing decided yet
+    await world.say("no")
+    assert world.state().status == Status.NOT_ELIGIBLE
+    assert _outcome_changes(world) == [
+        {"from": "qualified", "to": "not_eligible", "reason": "no_licence"}
+    ]
+
+
+async def test_after_stop_a_changed_answer_is_saved_and_nothing_is_sent(engine, settings):
+    world = World(engine, settings)
+    await _to_qualified(world)
+    await world.inbound("STOP", "SM-stop")  # read by code, so no extraction is used up
+    sent = len(world.text_sender.sent)
+    world.gateway.extractions.append(ex(licence_held=False))
+    assert await world.inbound("Ya no tengo carnet", "SM-after-stop") is None
+    assert len(world.text_sender.sent) == sent
+    assert world.state().status == Status.NOT_NOW
+    assert _outcome_changes(world) == [
+        {"from": "qualified", "to": "not_now", "reason": "no_licence"}
+    ]
+
+
+async def test_once_a_recruiter_has_decided_a_changed_answer_is_only_flagged(
+    engine, settings, monkeypatch
+):
+    asked_about: list[int] = []
+
+    def decided(session: Session, candidate_id: int) -> bool:
+        asked_about.append(candidate_id)
+        return True
+
+    monkeypatch.setattr("screening.store.sign_offs.has_decided", decided)
+    world = World(engine, settings)
+    await _to_qualified(world)
+    await world.say("Al final no tengo carnet", licence_held=False)
+    assert set(asked_about) == {world.candidate_id}
+    assert world.state().status == Status.QUALIFIED
+    assert "answers_changed_after_outcome" in world.state().flags
+    assert _outcome_changes(world) == []
+
+
+async def test_a_verified_candidate_keeps_the_status_and_is_flagged(engine, settings):
+    world = World(engine, settings)
+    await _to_qualified(world)
+    with session_scope(world.engine) as session:
+        row = store.get_candidate(session, world.candidate_id)
+        state = store.load_state(session, world.candidate_id)
+        state.status = Status.VERIFIED
+        store.save_state(session, row, state, world.settings, world.clock)
+    await world.say("Al final no tengo carnet", licence_held=False)
+    assert world.state().status == Status.VERIFIED
+    assert "answers_changed_after_outcome" in world.state().flags
+    assert _outcome_changes(world) == []

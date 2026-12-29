@@ -127,7 +127,7 @@ You can cut here. To finish the chat, so the portal shows him as qualified:
 
 **With the sample data:** Bruno's 24 hour window has closed, so the page shows his notice as a simulated template before you confirm. Either notice is then saved in the transcript as "Sample, not sent". Nuria only missed her start date, so she's the one to overturn.
 
-**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "carry on whenever you like" nudge arrives on the phone for real.
+**Extra, if you have time:** leave a fourth chat half finished, open the **Test clock panel** and press **Next event**. The "Let's carry on!" nudge arrives on the phone for real.
 
 ## 6. Evals (4:10 to 4:40)
 **On screen:** a terminal, then the [scorecard](eval-scorecard.md).

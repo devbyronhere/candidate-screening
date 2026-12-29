@@ -89,6 +89,11 @@ location.name_country:
   es: "Los puestos son en {country_name}. ¿Dónde vives? Me vale el código postal o el barrio."
   es-MX: "Los puestos son en {country_name}. ¿Dónde vives? Me sirve el código postal o la colonia."
   en: "These jobs are in {country_name}. Where do you live? Your postcode or neighbourhood is fine."
+# The place they named is only in the other country, so ask rather than insist on ours
+# (docs/decisions/country-from-phone-number.md). Always sent as it is here, with a button each.
+work_country:
+  es: "Contratamos en España y en México. ¿En qué país quieres trabajar?"
+  en: "We hire in Spain and in Mexico. Which country do you want to work in?"
 store_choice.name_country:
   es: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
   es-MX: "Estas tiendas de {country_name} te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
@@ -155,6 +160,12 @@ start_date_confirm:
 experience:
   es: "¿Has repartido antes? Si es así, dime cuánto tiempo y con qué apps."
   en: "Have you done deliveries before? If so, tell me how long and with which apps."
+# They've said they have some, and not how much.
+experience.how_long:
+  es: "¿Cuánto tiempo has repartido, más o menos? Dime también con qué apps, por ejemplo \"6 meses en Glovo\"."
+  es-MX: "¿Cuánto tiempo has repartido, más o menos? Dime también con qué apps, por ejemplo \"6 meses en Rappi\"."
+  en: "Roughly how long have you done deliveries for? Tell me which apps too, for example \"6 months with Glovo\"."
+  en-MX: "Roughly how long have you done deliveries for? Tell me which apps too, for example \"6 months with Rappi\"."
 confirm:
   es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
   en: "Here's what I have:\n{readback}\nIs everything right?"
@@ -213,6 +224,13 @@ outcome.not_now.ready_by:
 outcome.not_eligible:
   es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá.\n{keep_me}"
   en: "Thanks for your answers{name}. A recruiter will review your application and get back to you.\n{keep_me}"
+# The same, when the only thing missing is something they can fix. {tip} says what the job needs and
+# what to do about it, never a decision (docs/decisions/human-sign-off-on-outcomes.md). With the
+# consent question it can't fit in reply_max_chars, so it has its own limit in
+# reply_max_chars_by_step.
+outcome.not_eligible.tip:
+  es: "Gracias por tus respuestas{name}. Un reclutador revisará tu solicitud y te escribirá. {tip}\n{keep_me}"
+  en: "Thanks for your answers{name}. A recruiter will review your application and get back to you. {tip}\n{keep_me}"
 upload:
   es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
   en: "Here's the link to upload your documents again: {upload_link}"
@@ -304,12 +322,12 @@ done.opted_out:
 # "sí" to a bare "shall we carry on?" would have become "yes, I'm over 18". It opens with a
 # statement, so the message holds one question and a "sí" can only answer that one.
 nudge.silence:
-  es: "Seguimos cuando quieras{name}. {question}"
-  en: "We can carry on whenever you like{name}. {question}"
+  es: "¡Sigamos{name}! {question}"
+  en: "Let's carry on{name}! {question}"
 # When there's no question to repeat. No question mark, so there's nothing to say yes to.
 nudge.silence.open:
-  es: "Seguimos cuando quieras{name}. Te quedan pocas preguntas para terminar tu solicitud."
-  en: "We can carry on whenever you like{name}. Just a few questions left to finish your application."
+  es: "¡Sigamos{name}! Te quedan pocas preguntas para terminar tu solicitud."
+  en: "Let's carry on{name}! Just a few questions left to finish your application."
 # The same rule holds for the next two: a bare "reply to this" gets a "sí" that would answer a gate.
 nudge.before_close:
   es: "Aún estás a tiempo de terminar tu solicitud{name}. {question}"
@@ -398,10 +416,30 @@ stall_gave_up:
 question_prefix:
   es: "Eso te lo dirá un reclutador."
   en: "A recruiter will answer that for you."
-reask_prefix:
-  es: "Perdona, no lo he entendido bien."
-  es-MX: "Perdona, no te entendí bien."
-  en: "Sorry, I didn't quite get that."
+# Opens the question when their last answer couldn't be used, with an example after it. Byron's
+# exact words, and code sends them (docs/decisions/reply-checks-and-allowed-facts.md). Not for a clear
+# answer that only needs a detail.
+not_understood:
+  es: "Perdona, no he entendido tu última respuesta."
+  es-MX: "Perdona, no entendí tu última respuesta."
+  en: "Sorry, I didn't understand your last answer."
+# The same, when they said they don't know yet: we understood that perfectly well.
+dont_know:
+  es: "No pasa nada."
+  en: "No problem."
+example:
+  es: "Por ejemplo: {example}."
+  en: "For example: {example}."
+# Opens the next message, once, after we've given up on a question (`max_field_attempts`). Byron's
+# exact words. It's true: the question is flagged, so the recruiter sees it's still open.
+question_skipped:
+  es: "No pasa nada, un reclutador te lo preguntará."
+  en: "No problem, a recruiter will ask you about that."
+# Opens the right to work question when they've just told us they want to work in the other country.
+country_switched:
+  es: "Vale, {country_name} entonces."
+  es-MX: "Va, {country_name} entonces."
+  en: "OK, {country_name} then."
 clarify:
   es: "¿Te refieres a {options}?"
   en: "Do you mean {options}?"
@@ -410,10 +448,40 @@ availability.clarify:
   es-MX: "¿Qué te queda mejor: {options}?"
   en: "Which suits you best: {options}?"
 
+# What an answer looks like, by step, for the line above. A step that isn't here takes yes_no.
+# {date} is `example_date_days_ahead` from today, always inside `start_date_max_days`, and {licence} is
+# the first licence on the list they're shown: someone may well copy the example as it is. A choice
+# between two answers takes its example from those two.
+examples:
+  yes_no: {es: '"sí" o "no"', en: '"yes" or "no"'}
+  full_name: {es: '"Ana García López"', en: '"Ana García López"'}
+  right_to_work: {es: '"sí, tengo nacionalidad española" o "no"', es-MX: '"sí, tengo nacionalidad mexicana" o "no"', en: '"yes, I have Spanish nationality" or "no"', en-MX: '"yes, I have Mexican nationality" or "no"'}
+  work_country: {es: '"España" o "México"', en: '"Spain" or "Mexico"'}
+  location: {es: '"28010" o "Chamberí"', es-MX: '"06700" o "Roma Norte"', en: '"28010" or "Chamberí"', en-MX: '"06700" or "Roma Norte"'}
+  store_choice: {es: '"todas" o "prefiero elegir"', en: '"all of them" or "let me choose"'}
+  store_choice_numbers: {es: '"1 y 2"', en: '"1 and 2"'}
+  vehicle_type: {es: '"moto" o "coche"', es-MX: '"moto" o "carro"', en: '"motorbike" or "car"'}
+  licence_class: {es: '"{licence}" o "ninguno"', es-MX: '"{licence}" o "ninguna"', en: '"{licence}" or "none"'}
+  licence_years_held: {es: '"4 años"', en: '"4 years"'}
+  insured_for_rider: {es: '"sí", "no" o "no lo sé"', en: '"yes", "no" or "not sure"'}
+  availability: {es: '"media jornada"', es-MX: '"medio tiempo"', en: '"part time"'}
+  preferred_schedule: {es: '"por la tarde" o "me da igual"', en: '"evenings" or "any"'}
+  start_date: {es: '"el {date}" o "ya"', en: '"{date}" or "now"'}
+  experience: {es: '"6 meses en Glovo" o "ninguna"', es-MX: '"6 meses en Rappi" o "ninguna"', en: '"6 months with Glovo" or "none"', en-MX: '"6 months with Rappi" or "none"'}
+  confirm.what_to_change: {es: '"empiezo el {date}"', en: '"I start on {date}"'}
+  plan_to_fix.age: {es: '"el {date}"', en: '"{date}"'}
+  plan_to_fix.right_to_work: &plan {es: '"sí, el {date}" o "no"', en: '"yes, on {date}" or "no"'}
+  plan_to_fix.vehicle: *plan
+  plan_to_fix.licence: *plan
+  plan_to_fix.insurance: *plan
+  booking: {es: '"1" o "la primera"', en: '"1" or "the first one"'}
+
 options:
   # Quoted: PyYAML reads bare yes and no as booleans.
   "yes": {es: "Sí", en: "Yes"}
   "no": {es: "No", en: "No"}
+  ES: {es: "España", en: "Spain"}
+  MX: {es: "México", en: "Mexico"}
   not_sure: {es: "No lo sé", en: "Not sure"}
   store_all: {es: "Todas", en: "All of them"}
   store_choose: {es: "Prefiero elegir", en: "Let me choose"}
@@ -451,6 +519,30 @@ reasons:
   not_insured: {es: "el seguro tiene que cubrir los repartos", en: "your insurance has to cover deliveries"}
   start_date_too_far: {es: "buscamos a alguien que empiece antes", en: "we need someone who can start sooner"}
   incomplete_answers: {es: "nos faltan algunas respuestas", en: "we're missing some answers"}
+
+# What to do about the one thing missing, inside the not eligible draft. It says what the job needs,
+# because it's a hard requirement, and never that it would "improve their chances". {needed} is the
+# licence codes for their own vehicle and country, from licence_rules in config/. Only reasons they
+# can fix are here: nothing for age, the right to work or answers we never got.
+tips:
+  no_licence: &licence_tip
+    es: "Para este puesto hace falta {licence} ({needed}). Si te lo sacas, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta {licence} ({needed}). Si la sacas, escríbenos y la agregamos a tu solicitud."
+    en: "This job needs a {licence} ({needed}). If you get one, message us and we'll add it to your application."
+  licence_mismatch: *licence_tip
+  not_insured:
+    es: "Para este puesto hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta un seguro que te cubra al repartir. Si lo consigues, escríbenos y lo agregamos a tu solicitud."
+    en: "This job needs insurance that covers you for deliveries. If you get it, message us and we'll add it to your application."
+  no_vehicle: &vehicle_tip
+    es: "Para este puesto hace falta ciclomotor, moto o coche. Si consigues uno, escríbenos y lo añadimos a tu solicitud."
+    es-MX: "Para este puesto hace falta moto, motoneta o carro. Si consigues uno, escríbenos y lo agregamos a tu solicitud."
+    en: "This job needs a motorbike, moped or car. If you get one, message us and we'll add it to your application."
+  bicycle_only: *vehicle_tip
+licence_kinds:
+  moped: {es: "carnet para ciclomotor", es-MX: "licencia para motoneta", en: "licence for a moped"}
+  motorbike: {es: "carnet de moto", es-MX: "licencia de moto", en: "motorbike licence"}
+  car: {es: "carnet de coche", es-MX: "licencia de carro", en: "car licence"}
 
 readback:
   postcode: {es: "CP", en: "Postcode"}

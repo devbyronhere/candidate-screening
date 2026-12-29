@@ -41,7 +41,7 @@ turns:
     say: "asdfghjkl"
     expect:
       asks: full_name
-      tags: [polite_redirect]
+      tags: [polite_redirect, not_understood]
       state: {full_name: null}
   - id: t5
     say: "Perdón jaja. Soy Kevin Duarte Ríos"
@@ -52,6 +52,7 @@ turns:
     say: "😂😂😂"
     expect:
       asks: age_18_plus
+      tags: [not_understood]
   - id: t7
     say: "Sí, 22"
     expect: {asks: right_to_work}

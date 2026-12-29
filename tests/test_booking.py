@@ -284,19 +284,71 @@ async def test_an_answer_an_hour_later_is_told_we_didnt_understand_but_a_hello_i
     chat.clock.advance(timedelta(hours=3))
     hello = await chat.says("Hola, ya estoy aquí")
     assert hello.step_kind == "ask"
-    assert "no lo he entendido" not in hello.reply
+    assert "no he entendido" not in hello.reply
     assert not chat.state().progress.attempts.get("booking")
     chat.clock.advance(timedelta(hours=3))
     unclear = await chat.says("por la tarde", booking=call("unclear"))
     assert unclear.step_kind == "reask"
-    assert "no lo he entendido" in unclear.reply
+    assert "no he entendido tu última respuesta" in unclear.reply
+    assert unclear.reply.endswith('\nPor ejemplo: "1" o "la primera".')
     assert chat.state().progress.attempts["booking"] == 1
+
+
+@pytest.mark.parametrize("country", ["ES", "MX"])
+@pytest.mark.parametrize("language", ["es", "en"])
+async def test_asking_for_a_time_again_fits_the_limit_for_lists(chat: Chat, country, language):
+    await chat.offered()
+    with session_scope(chat.engine) as session:
+        row = store.get_candidate(session, 1)
+        state = CandidateState.model_validate(row.state)
+        state.country, state.language = country, language
+        store.save_state(session, row, state, chat.settings, chat.clock)
+    unclear = await chat.says("mmm", booking=call("unclear"), language=language)
+    assert unclear.step_id == "booking"
+    assert len(unclear.reply) <= chat.settings.reply_max_chars_by_step["booking"]
+
+
+async def test_not_knowing_yet_or_thanks_is_never_called_unclear(chat: Chat):
+    await chat.offered()
+    unsure = await chat.says("no sé todavía", booking=call("unclear"))
+    assert unsure.reply.startswith("No pasa nada. ¿Qué hora")
+    await chat.offered(LUIS)
+    thanks = await chat.says("gracias", LUIS, booking=call("unclear"))
+    assert thanks.reply.startswith("¿Qué hora")
+
+
+async def test_news_about_another_answer_is_not_a_failed_try_at_the_times(chat: Chat):
+    """They changed an answer while the list was open. The status stays, a recruiter sees it, and
+    saying we didn't understand would be wrong."""
+    chat.verified(insured_for_rider="yes")
+    await chat.says("hola")
+    news = await chat.says("ya no tengo seguro", insured_for_rider="no")
+    assert news.step_id == "booking"
+    assert "no he entendido" not in news.reply
+    state = chat.state()
+    assert not state.progress.attempts.get("booking")
+    assert state.status is Status.VERIFIED
+    assert "answers_changed_after_outcome" in state.flags
+
+
+async def test_a_place_only_the_other_country_has_never_interrupts_an_open_list(chat: Chat):
+    """Before the outcome we'd ask which country they want. Now a recruiter gets a flag, and the
+    times they saw still count."""
+    offered = await chat.offered()
+    moved = await chat.says("Ahora vivo en Monterrey", location_text="Monterrey")
+    assert moved.step_id == "booking"
+    state = chat.state()
+    assert (state.country, state.status) == ("ES", Status.VERIFIED)
+    assert "answers_changed_after_outcome" in state.flags
+    assert "no he entendido" not in moved.reply
+    await chat.says("1")
+    assert chat.state().progress.call_slot == offered[0]
 
 
 async def test_none_of_the_times_fit_is_a_clear_answer(chat: Chat):
     await chat.offered()
     result = await chat.says("trabajo a esas horas", booking=call("none_fit"))
-    assert "no lo he entendido" not in result.reply
+    assert "no he entendido" not in result.reply
     assert "un reclutador te escribirá" in result.reply
     assert result.step_id == "optional.vehicle_in_own_name"
     assert chat.state().flags == ["no_offered_time_fits"]
@@ -575,7 +627,7 @@ async def test_a_change_of_mind_is_flagged_and_never_read_as_an_answer(chat: Cha
         after = chat.state()
         assert "un reclutador te escribirá para buscar otra hora" in result.reply
         assert "Tu llamada es el" not in result.reply
-        assert "no lo he entendido" not in result.reply
+        assert "no he entendido" not in result.reply
         assert after.fields == before.fields
         assert after.progress.optional_done == before.progress.optional_done
         assert after.progress.attempts == before.progress.attempts
@@ -602,14 +654,20 @@ async def test_a_question_or_an_answer_after_booking_leaves_the_call_as_it_is(ch
 
 @pytest.mark.parametrize("already_stopped", [False, True])
 async def test_stop_and_cant_make_it_are_both_heard(chat: Chat, already_stopped):
-    """The recruiter hears about the call. The candidate isn't told we'll write and we won't."""
+    """The recruiter hears about the call. The candidate isn't told we'll write and we won't, and
+    hears one goodbye at most."""
     await _booked(chat, "2027-01-14T1000")
     if already_stopped:
-        await chat.says("STOP", opt_out=True)
-    result = await chat.says("no puedo a esa hora. STOP", opt_out=not already_stopped or None,
-                             booking=call("cant_make_it"))  # fmt: skip
-    assert "no te escribiremos más" in result.reply
-    assert "te escribirá" not in result.reply
+        await chat.says("STOP")
+    before = len(chat.text.sent)
+    inbound = Inbound(text="no puedo a esa hora. STOP")
+    extracted = ex(opt_out=not already_stopped or None, booking=call("cant_make_it"))
+    await handle_inbound(chat.engine, phone=ANA, inbound=inbound, twilio_sid="SM-late",
+                         gateway=FakeGateway(extractions=[extracted]), senders=chat.senders,
+                         settings=chat.settings, clock=chat.clock)  # fmt: skip
+    heard = [m.text for m in chat.text.sent[before:]]
+    assert len(heard) == (0 if already_stopped else 1)
+    assert all("no te escribiremos más" in text and "te escribirá" not in text for text in heard)
     assert chat.state().flags == ["call_change_wanted"]
     assert "but they can't make it" in chat.summary()
 
@@ -746,7 +804,7 @@ async def test_an_unclear_answer_to_the_keep_me_question_is_said_to_be_unclear(c
     assert first.reply.startswith("¡Gracias! Aparte")
     second = await chat.says("mmm")
     assert second.step_id == "keep_me"
-    assert "no lo he entendido" in second.reply
+    assert "no he entendido tu última respuesta" in second.reply
     assert "Aparte" not in second.reply
     assert "¿Guardamos tus datos" in second.reply
     assert (await chat.says("sí", confirmation="yes")).step_id == "done"

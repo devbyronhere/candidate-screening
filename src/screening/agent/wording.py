@@ -7,11 +7,11 @@ fill the fallback messages in config/messages/fallbacks.yaml.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from functools import cache
 from itertools import groupby
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -48,6 +48,9 @@ class Wording:
     def has(self, key: str) -> bool:
         return key in self._data
 
+    def has_label(self, group: str, item: str) -> bool:
+        return item in self._data[group]
+
     def _pick(self, entry: dict[str, str], language: Language, country: Country) -> str:
         return entry.get(f"{language}-{country}") or entry[language]
 
@@ -60,6 +63,10 @@ class Wording:
     def label(self, group: str, item: str, language: Language, country: Country) -> str:
         entry = self._data[group].get(item)
         return self._pick(entry, language, country) if entry else item
+
+    def labels(self, group: str) -> list[str]:
+        """Every label of a group, in every language."""
+        return [text for entry in self._data[group].values() for text in entry.values()]
 
     def option(self, option_id: str, language: Language, country: Country) -> str:
         return self.label("options", option_id, language, country)
@@ -252,8 +259,8 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
     if f.get("ready_by"):
         parts["ready_by"] = format_date(date.fromisoformat(f["ready_by"]), lang, today)
     if f.get("needed_licences"):
-        *most, last = [w.option(c, lang, country) for c in f["needed_licences"]]
-        parts["needed"] = joiner.join([", ".join(most), last] if most else [last])
+        labels = [w.option(c, lang, country) for c in f["needed_licences"]]
+        parts["needed"] = _one_of(labels, joiner)
     if "retention_months" in f:
         months = parts["retention_months"] = str(f["retention_months"])
         parts["keep_me"] = w.text("keep_me", lang, country, retention_months=months)
@@ -267,12 +274,23 @@ def code_parts(step: Step, state: CandidateState) -> dict[str, str]:
         parts["your_vehicle"] = w.label("your_vehicle", vehicle, lang, country)
     if step.kind == "outcome" and f.get("reason"):
         parts["reason_text"] = w.label("reasons", f["reason"], lang, country)
+        if "tip" in f:
+            # The codes alone: the vehicle is named right before them.
+            tip = w.label("tips", f["reason"], lang, country)
+            kind = w.label("licence_kinds", f["tip"]["vehicle"] or "", lang, country)
+            needed = _one_of(f["tip"]["classes"], joiner)
+            parts["tip"] = tip.format(licence=kind, needed=needed)
     if step.options and "call_times" not in f:
         labels = [w.option(o, lang, country) for o in step.options]
         parts["options"] = ", ".join(labels)
         if step.kind == "clarify":  # "motorbike or bicycle", inside a sentence
             parts["options"] = joiner.join(label.lower() for label in labels)
     return parts
+
+
+def _one_of(items: list[str], joiner: str) -> str:
+    """ "A1, A2 o A"."""
+    return joiner.join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
 
 
 # WhatsApp allows at most three quick-reply buttons; longer option sets go in the text.
@@ -299,11 +317,41 @@ def reply_parts(step: Step, state: CandidateState, settings: Settings) -> dict[s
     return parts
 
 
+# What code opens a pre-written question with, when there's something to say first.
+OpeningLine = Literal["not_understood", "dont_know", "country_switched"]
+
+
+def example_day(today: date, settings: Settings) -> date:
+    """The date an example gives. People copy it, so it's always one we can take."""
+    return today + timedelta(
+        days=min(settings.example_date_days_ahead, settings.start_date_max_days)
+    )
+
+
+def example_text(step: Step, state: CandidateState, example_date: date) -> str:
+    """An answer they could copy: "Por ejemplo: "el 27 de enero" o "ya"."."""
+    w = Wording.default()
+    lang, country = state.language, state.country
+    if step.kind == "clarify":  # one of the two we've just offered
+        labels = [w.option(o, lang, country).split(" (")[0].lower() for o in step.options]
+        joiner = f" {w.label('joiners', 'or', lang, country)} "
+        example = joiner.join(f'"{label}"' for label in labels)
+    else:
+        key = f"{step.id}.{step.reask_reason}" if step.reask_reason else step.id
+        group = next((k for k in (key, step.id) if w.has_label("examples", k)), "yes_no")
+        licence = next((o for o in step.options if o != "none"), "")
+        example = w.label("examples", group, lang, country).format(
+            date=format_date(example_date, lang), licence=licence
+        )
+    return w.text("example", lang, country, example=example)
+
+
 def question_text(step: Step, state: CandidateState) -> str:
     """The pre-written question or message for a step on its own, with nothing opening it."""
     w = Wording.default()
     parts = code_parts(step, state) | {"name": _name_part(state)}
     parts.setdefault("upload_link", "{upload_link}")
+    parts.setdefault("keep_me", "")  # answered already, so a second outcome doesn't ask
     key = step.id
     if step.id == "booking" and step.kind == "outcome":
         key = "booking.again" if "call_times" in step.facts else "booking"
@@ -311,6 +359,8 @@ def question_text(step: Step, state: CandidateState) -> str:
         key = f"outcome.{step.outcome.value}"
         if "ready_by" in parts and w.has(f"{key}.ready_by"):
             key = f"{key}.ready_by"
+        elif "tip" in parts:
+            key = f"{key}.tip"
     elif step.kind == "clarify":
         key = f"{step.id}.clarify" if w.has(f"{step.id}.clarify") else "clarify"
     elif step.reask_reason is not None:
@@ -322,22 +372,38 @@ def question_text(step: Step, state: CandidateState) -> str:
     if not step.upload_link and w.has(f"{key}.no_link"):
         key = f"{key}.no_link"
     keys = [*step.facts.get("openings", []), key]
-    return " ".join(w.text(k, state.language, state.country, **parts) for k in keys)
+    return " ".join(w.text(k, state.language, state.country, **parts) for k in keys).strip()
 
 
-def fallback_text(step: Step, state: CandidateState, they_asked: bool = False) -> str:
+def fallback_text(
+    step: Step,
+    state: CandidateState,
+    they_asked: bool = False,
+    code_opening: OpeningLine | None = None,
+    example_date: date | None = None,
+) -> str:
     """The pre-written message for a step, with a link placeholder left for code to fill. When
-    they asked something it says a recruiter will answer, since pre-written words can't."""
+    they asked something it says a recruiter will answer, since pre-written words can't.
+    ``not_understood`` and ``dont_know`` say so and add an example of what to write, for which
+    ``example_date`` is the date to give."""
     w = Wording.default()
     opening: list[str] = []
     if state.last_step is None and step.kind != "waiting":
         opening.append("ai_notice")
-    if they_asked and step.kind not in ("outcome", "waiting") and step.id != "done":
+    elif code_opening is not None:
+        opening.append(code_opening)
+    if they_asked and step.kind != "waiting" and not state.progress.opted_out:
         opening.append("question_prefix")
-    elif state.last_step is not None and step.kind == "reask" and step.reask_reason is None:
-        # With a reason, their answer was understood: the question itself says why we ask again.
-        opening.append("reask_prefix")
-    if step.kind == "plan":
+    asked_again = code_opening in ("not_understood", "dont_know")
+    if step.kind == "plan" and not asked_again:
         opening.append("plan_lead")
-    lines = [w.text(key, state.language, state.country) for key in opening]
-    return " ".join([*lines, question_text(step, state)])
+    country = w.label("countries", state.country, state.language, state.country)
+    lines = [w.text(k, state.language, state.country, country_name=country) for k in opening]
+    lines.append(question_text(step, state))
+    if asked_again and step.id != "shift_grid":  # that question always has one
+        assert example_date is not None, "asking again needs a date for its example"
+        example = example_text(step, state, example_date)
+        if "call_times" in step.facts:  # the times are a list, so it goes on a line of its own
+            return f"{' '.join(lines)}\n{example}"
+        lines.append(example)
+    return " ".join(lines)

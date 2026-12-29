@@ -139,8 +139,8 @@ _ANSWERS = {
 _ACT_ON = {
     "right_to_work_not_sure": "They aren't sure they have the right to work. Check it with them.",
     "insurance_not_sure": "They aren't sure their insurance covers deliveries. Check the policy.",
-    "answers_changed_after_outcome": "They changed an answer after hearing the outcome. "
-    "Check it still holds.",
+    "answers_changed_after_outcome": "What they say now doesn't match a document we hold or a "
+    "decision already made. Check which is right.",
     "failed_twice:booking": "They didn't pick a call time. Write to them to arrange it.",
     "no_offered_time_fits": "None of the call times we offered suit them. Write to them to find "
     "one.",

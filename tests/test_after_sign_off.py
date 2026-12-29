@@ -288,38 +288,84 @@ def test_someone_a_recruiter_told_is_not_said_to_have_got_a_message(told):
 # A draft whose answers changed before anyone decided
 
 
-def test_a_first_draft_that_no_longer_fails_cannot_be_confirmed(desk):  # noqa: F811
-    old = desk.form()
-    desk.candidate_changes(licence_held=True, licence_class="A2")
-    page = html.unescape(desk.page())
+@pytest.fixture
+def drafted(desk) -> Desk:  # noqa: F811
+    """The draft with every other question answered, so a change leads to a new outcome."""
+    with session_scope(desk.engine) as session:
+        state = store.load_state(session, desk.id)
+        f = state.fields
+        f.availability, f.preferred_schedule = "part_time", "evening"
+        f.shift_grid, f.experience_years = {"mon": ["dinner"]}, 1
+        state.confirm("shift_grid")
+        state.confirm("readback")
+        store.save_state(session, store.get_candidate(session, desk.id), state, desk.settings,
+                         desk.clock)  # fmt: skip
+    return desk
+
+
+def test_a_first_draft_that_no_longer_fails_opens_the_chat_and_cannot_be_confirmed(drafted):
+    old = drafted.form()
+    drafted.candidate_changes(licence_held=True, licence_class="A2")
+    assert drafted.state().status is Status.QUALIFIED
+    assert not drafted.waiting()
+    after = html.unescape(drafted.post("confirm", old))
+    assert "isn't waiting for a review" in after
+    assert not drafted.decided()
+    assert drafted.state().status is Status.QUALIFIED
+
+
+def test_a_first_draft_is_out_of_to_review_until_its_new_outcome(drafted):
+    old = drafted.form()
+    drafted.candidate_changes(licence_held=True, licence_class="A2", insured_for_rider="no")
+    assert drafted.state().status is Status.IN_PROGRESS
+    assert not drafted.waiting()
+    drafted.post("confirm", old)
+    assert not drafted.decided()
+    for _ in range(2):  # insurance is asked again in plain words, then if they plan to get it
+        drafted.candidate_changes("no", insured_for_rider="no")
+    drafted.candidate_changes("no", plan_has_plan=False)
+    assert drafted.waiting()
+    assert "un seguro que cubra los repartos" in html.unescape(drafted.page())
+    drafted.post("confirm", drafted.form())
+    assert drafted.decision().reason == "not_insured"
+
+
+def test_a_first_draft_put_back_reads_as_before(drafted):
+    drafted.candidate_changes(licence_held=True, licence_class="A2")
+    drafted.candidate_changes("Que no, no tengo carnet", licence_held=False)
+    drafted.candidate_changes("no", plan_has_plan=False)
+    page = html.unescape(drafted.page())
+    assert "Licence: none" not in page
+    assert "Changed their answers" not in page
+    assert "Confirm and send" in page
+
+
+def test_a_first_draft_that_contradicts_a_document_stays_for_the_recruiter(drafted):
+    old = drafted.form()
+    drafted.holds("licence")
+    drafted.candidate_changes(licence_held=True, licence_class="A2")
+    assert drafted.state().status is Status.NOT_ELIGIBLE
+    page = html.unescape(drafted.page())
     assert "Licence: none, now A2" in page
     assert "Confirm and send" not in page
     assert "No licence" not in page.split("Summary")[0].split("sign-off")[-1]
-    assert "Licence: none, now A2" in desk.client.get("/review").text
-    seen = desk.form(shown_notice=old["shown_notice"])
-    desk.post("confirm", seen)
-    assert not desk.decided()
-    desk.post("overturn", desk.form(new_status="qualified", note=NOTE))
-    assert desk.state().status is Status.QUALIFIED
+    assert "Licence: none, now A2" in drafted.client.get("/review").text
+    drafted.post("confirm", drafted.form(shown_notice=old["shown_notice"]))
+    assert not drafted.decided()
+    drafted.post("overturn", drafted.form(new_status="qualified", note=NOTE))
+    assert drafted.state().status is Status.QUALIFIED
 
 
-def test_a_first_draft_that_fails_for_another_reason_now_says_that_one(desk):  # noqa: F811
-    desk.candidate_changes(licence_held=True, licence_class="A2", insured_for_rider="no")
-    desk.candidate_changes(insured_for_rider="no")
-    page = html.unescape(desk.page())
+def test_stop_before_the_new_outcome_leaves_the_draft_and_what_changed(drafted):
+    drafted.candidate_changes(licence_held=True, licence_class="A2", insured_for_rider="no")
+    drafted.candidate_changes("STOP")
+    assert drafted.state().status is Status.NOT_ELIGIBLE
+    assert drafted.waiting()
+    page = html.unescape(drafted.page())
     assert "Licence: none, now A2" in page
     assert "Insurance covers deliveries: yes, now no" in page
-    assert "un seguro que cubra los repartos" in page
-    desk.post("confirm", desk.form())
-    assert desk.decision().reason == "not_insured"
-
-
-def test_a_first_draft_put_back_reads_as_before(desk):  # noqa: F811
-    desk.candidate_changes(licence_held=True, licence_class="A2")
-    desk.candidate_changes(licence_held=False)
-    page = html.unescape(desk.page())
-    assert "Licence: none" not in page
-    assert "Confirm and send" in page
+    drafted.post("confirm", drafted.form())
+    assert drafted.decision().notice == "opted_out"
 
 
 # What the notice says

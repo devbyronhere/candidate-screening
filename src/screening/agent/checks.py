@@ -24,7 +24,7 @@ from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.agent.wording import Wording, reply_parts
 from screening.settings import Settings
-from screening.vocab import Language, Status
+from screening.vocab import Country, Language, Status
 
 PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
 _PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
@@ -119,6 +119,20 @@ _URL_RE = re.compile(
 _RECRUITER_RE = re.compile(r"\b(recruiter|reclutador(a)?|seleccionador(a)?)\b", re.IGNORECASE)
 _SECURE_LINK_RE = re.compile(r"\b(enlace|liga|link)\b", re.IGNORECASE)
 
+# A country, or the nationality that goes with it.
+_COUNTRY_RE: dict[Country, re.Pattern[str]] = {
+    "ES": re.compile(r"\b(espa[nñ]a|espa[nñ]ol(a|es|as)?|spain|spanish)\b", re.IGNORECASE),
+    "MX": re.compile(r"\b(m[eé]xico|mexican[oa]?s?)\b", re.IGNORECASE),
+}
+
+# "Estos puestos son en", right before a country, unless it says they're not there: "no en México",
+# "no son en México", "aren't in Mexico".
+_JOBS_ARE_IN = re.compile(
+    r"\b(puestos?|trabajos?|vacantes?|jobs?|positions?|roles?)\b[^.?!\n]{0,25}\b(en|in)\s+$",
+    re.IGNORECASE,
+)
+_NOT_IN = re.compile(r"(?:\b(?:no|not)|n['\u2019]t)(?:\s+\w+){0,2}\s+(?:en|in)\s+$", re.IGNORECASE)
+
 # Shadow: words a message for each step is expected to use, besides its option labels.
 _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "full_name": ("nombre", "llamas", "name"),
@@ -134,17 +148,26 @@ _STEP_WORDS: dict[str, tuple[str, ...]] = {
     "start_date": ("empezar", "cuándo", "start", "when"),
     "experience": ("repartido", "experiencia", "apps", "experience", "delivered", "deliveries"),
 }
+# Common words that exist in one of the two languages only, so not "no", "me", "a" or "has".
 _ES_WORDS = frozenset(
     ["el", "la", "de", "que", "y", "en", "los", "las", "por", "para", "con", "una", "tu", "tus",
      "es", "te", "qué", "cómo", "o", "más", "si", "sí", "gracias", "tienes", "puedes", "quieres",
-     "cuándo", "dónde", "años", "correcto", "trabajar", "responde"]
+     "cuándo", "dónde", "años", "correcto", "trabajar", "responde", "son", "del", "al", "un", "lo",
+     "se", "está", "están", "estas", "este", "puesto", "puestos", "trabajo", "tienda", "tiendas",
+     "cerca", "reclutador", "vale", "donde", "dejamos", "seguimos", "ejemplo", "dime", "cuánto"]
 )  # fmt: skip
 _EN_WORDS = frozenset(
     ["the", "and", "you", "your", "to", "of", "for", "with", "is", "are", "what", "how", "do",
-     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work"]
+     "have", "or", "thanks", "which", "when", "where", "would", "can", "like", "right", "work",
+     "in", "on", "at", "an", "it", "we", "if", "this", "these", "that", "there", "job", "jobs",
+     "store", "stores", "near", "recruiter", "let", "left", "off", "up", "tell", "example", "will"]
 )  # fmt: skip
 # Only Spanish opens a question or an exclamation, so one of these settles it at any length.
 _ES_MARKS = ("¿", "¡")
+# Two or more capitalised words in a row, with the small ones a Spanish name has between them.
+_PROPER_NOUN_RE = re.compile(
+    r"\b[A-ZÁÉÍÓÚÑ][\wáéíóúñü]*(?:\s+(?:(?:de|del|la|las|los|el|y)\s+)*[A-ZÁÉÍÓÚÑ][\wáéíóúñü]*)+"
+)
 
 
 @dataclass
@@ -307,6 +330,30 @@ def check_country_named(reply: Reply, step: Step, state: CandidateState, **_: ob
     return None if any(name.lower() in text for name in names) else "country_not_named"
 
 
+def check_other_country(
+    reply: Reply, step: Step, state: CandidateState, facts: AllowedFacts, **_: object
+) -> str | None:
+    """The right to work question is about one country. Right after a switch the chat so far is
+    still about the old one, and a "sí" to a question about it would be stored for the new one. So
+    once the other country comes up, the question itself has to name the right one and only that:
+    "Sorry, I asked about Mexico by mistake. Can you work in Spain?" is fine. Their own name can
+    be a country's ("Ana España"), so that comes out first. In any other message, only saying the
+    jobs are in the other country is wrong."""
+    text = _without_placeholders(reply.text)
+    for own in [*(state.fields.full_name or "").split(), *facts.words]:
+        text = re.sub(rf"\b{re.escape(own)}\b", " ", text, flags=re.IGNORECASE)
+    other: Country = "MX" if state.country == "ES" else "ES"
+    for match in _COUNTRY_RE[other].finditer(text):
+        lead = text[: match.start()]
+        if _JOBS_ARE_IN.search(lead) and not _NOT_IN.search(lead):
+            return "other_country_named"
+    if step.id != "right_to_work" or not _COUNTRY_RE[other].search(text):
+        return None
+    question = " ".join(s for s in _SENTENCE_RE.split(text) if "?" in s)
+    right = _COUNTRY_RE[state.country].search(question) and not _COUNTRY_RE[other].search(question)
+    return None if right else "other_country_named"
+
+
 def check_id_requests(reply: Reply, **_: object) -> str | None:
     """Sentence by sentence, so an upload link somewhere in the message doesn't excuse asking for
     a photo in the chat. A sentence may name a document only when it sends them to the link and
@@ -384,23 +431,41 @@ def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: objec
 def check_language(
     reply: Reply, state: CandidateState, facts: AllowedFacts, settings: Settings, **_: object
 ) -> str | None:
+    """The message as a whole, then each sentence on its own: "Son puestos en España." in the middle
+    of an English message is lost in the count of the whole."""
     if reply.language != state.language:
         return "wrong_language"
-    text = _without_placeholders(reply.text)
-    for name in facts.words:
-        text = text.replace(name, " ")
+    text = _without_names(_without_placeholders(reply.text), state, facts)
     if state.language == "en" and any(mark in text for mark in _ES_MARKS):
         return "wrong_language"
-    if len(text) < settings.language_check_min_chars:
-        return None
-    tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
-    es = sum(t in _ES_WORDS for t in tokens)
-    en = sum(t in _EN_WORDS for t in tokens)
-    right, wrong = (es, en) if state.language == "es" else (en, es)
-    enough = wrong >= settings.language_check_min_words
-    return (
-        "wrong_language" if enough and wrong > settings.language_check_min_ratio * right else None
-    )
+
+    def mostly_the_other(part: str, min_words: int) -> bool:
+        tokens = re.findall(r"[^\W\d]+", part.lower())
+        es = sum(t in _ES_WORDS for t in tokens)
+        en = sum(t in _EN_WORDS for t in tokens)
+        right, wrong = (es, en) if state.language == "es" else (en, es)
+        return wrong >= min_words and wrong > settings.language_check_min_ratio * right
+
+    if len(text) >= settings.language_check_min_chars and mostly_the_other(
+        text, settings.language_check_min_words
+    ):
+        return "wrong_language"
+    sentences = _SENTENCE_RE.split(text)
+    least = settings.language_check_sentence_min_words
+    return "wrong_language" if any(mostly_the_other(s, least) for s in sentences) else None
+
+
+def _without_names(text: str, state: CandidateState, facts: AllowedFacts) -> str:
+    """The text without what's spelt the same in both languages: people, places, stores, delivery
+    apps and the options and licences we list. A place they named isn't on any list of ours, so any
+    run of capitalised words goes too ("Las Rozas de Madrid")."""
+    w = Wording.default()
+    names = [*facts.words, *w.labels("platforms"), *w.labels("countries"),
+             state.fields.full_name or "", *(state.fields.full_name or "").split(),
+             state.memory.preferred_name or ""]  # fmt: skip
+    for name in sorted({n for n in names if n}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", text, flags=re.IGNORECASE)
+    return _PROPER_NOUN_RE.sub(" ", text)
 
 
 def check_other_numbers(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
@@ -421,6 +486,7 @@ CHECKS: dict[str, Callable[..., str | None]] = {
     "invented_urls": check_invented_urls,
     "upload_link": check_upload_link,
     "country_named": check_country_named,
+    "other_country": check_other_country,
     "step_words": check_step_words,
     "language": check_language,
     "other_numbers": check_other_numbers,
@@ -452,6 +518,7 @@ def check_reply(
     return result
 
 
+# What the second try is told. Code fills in {country} and {step_id}; {upload_link} stays as it is.
 FIX_HINTS = {
     "empty_text": "Write a short message.",
     "unknown_placeholder": "Use only the placeholders you were given.",
@@ -472,6 +539,8 @@ FIX_HINTS = {
     "recruiter_link_missing": "There is no link to give yet. Say a recruiter will send them a "
     "secure link to upload their documents.",
     "country_not_named": "Say in passing which country the jobs are in, using country_name.",
+    "other_country_named": "The jobs for this candidate are in {country}. Ask only the question "
+    "for the step {step_id}, and don't name any other country or its nationality.",
     "wrong_language": "Write the whole message in the given language, whatever the chat so far "
     "or the candidate's name looks like.",
 }

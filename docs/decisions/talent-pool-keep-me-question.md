@@ -25,7 +25,7 @@ Can we keep your details for up to {retention_months} months and contact you if 
 - `{retention_months}` comes from the `retention_months` setting. Default 12, labelled Assumption, to be set by the client's DPO.
 - **Built 29 Dec:** code adds this wording after the outcome, and the model never writes it. Until then the model reworded it ("shall we keep you in mind?"), so a yes wasn't the consent agreed here. The Yes and No buttons stand in for "Reply YES or NO", which keeps the whole message under 300 characters.
 - In Spanish (our translation, for the DPO to check): "¿Guardamos tus datos hasta {retention_months} meses y te escribimos si sale un puesto de repartidor? Puedes decir STOP cuando quieras. No afecta a esta solicitud."
-- **STOP gets its own reply:** "Done. We won't message you again or keep your details for other openings."
+- **STOP gets its own reply:** "Done. We won't message you again or keep your details for other openings." Once, and nothing after it. Code reads a clear STOP itself, so it works when Claude is down ([how](logging-security-privacy.md#stop-works-without-claude-29-dec)).
 - Everyone gets it: qualified, verified, not now and not eligible.
 - Qualified candidates get a prefix: "Separately: if this role doesn't work out..." so it doesn't sound like a rejection.
 - Asked at the end, separate from the application, so the answer can't affect the outcome.

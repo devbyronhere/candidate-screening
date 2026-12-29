@@ -1,0 +1,184 @@
+# Short answers people often send, and what each one means for the question they answer.
+# Decision: docs/decisions/common-answers-list.md (agreed 29 Dec 2026 by Byron).
+#
+# How it's used:
+# - Code compares the candidate's whole message with the list for the question we just asked. A match
+#   beats whatever the model read. "No, tengo dos años" isn't a whole-message match, so the model
+#   reads that one.
+# - The same list goes into the extraction prompt as examples (src/screening/llm/prompts.py). Bump
+#   PROMPT_VERSION there when you change it.
+#
+# How to write an entry: question, then meaning, then the phrases per language. Capitals, accents,
+# punctuation, emoji and stretched letters ("siiii") don't matter. A phrase counts whichever
+# language the chat is in, since people mix them.
+#
+# Nothing goes on the list if it could reasonably mean two things for that question. Left out for
+# that reason: "bike" and "scooter" (two vehicles each), "me da igual" for availability (three
+# choices, none picked) and for shifts, "ok" for consent, "ahorita" for the start date (now, or some
+# time later), "mañana" for the start date (a day, so the date reader handles it), "sí" to "are they
+# all OK or would you like to choose?", "de momento no" to a plan (no, or not yet), and "no" to
+# "when do you turn 18?".
+
+# Dropped from a message before comparing, so "whenever lol" is "whenever". They never change what
+# an answer means.
+ignore:
+  es: [jaja, jajaj, jajaja, jajajaja, jaj, jeje, jejeje, gracias, muchas gracias, por favor, porfa, tío, tía,
+       güey, wey, la verdad, pues, bueno]
+  en: [lol, lmao, haha, hahaha, hehe, thanks, thank you, please, mate, to be honest, tbh, well]
+
+# Not answers, and not in the prompt. Once a message had no answer we can use, code looks for these
+# anywhere in it to choose how to ask again, so "I didn't understand" is only said when it's true
+# (docs/decisions/reply-checks-and-allowed-facts.md).
+mentions:
+  # "No problem", then the question with its example. It still counts as a try.
+  dont_know:
+    es: [no sé, no lo sé, no sabría, ni idea, no tengo idea, no lo tengo claro, no estoy seguro, no estoy segura]
+    en: [don't know, do not know, dunno, idk, no idea, not sure, haven't decided, no clue]
+  # Only after the outcome: they're being polite, so the open question is asked again and that's all.
+  thanks:
+    es: [gracias]
+    en: [thanks, thank you, thx, cheers]
+  # They've delivered before and gave no amount, so we only ask roughly how long.
+  some_experience:
+    es: [bastante, bastantes, mucha, mucho, hace tiempo, un tiempo, una temporada, un poco, poquito, algo, varios años]
+    en: [a lot, lots, loads, plenty, a while, some, a bit, a little, for years, several years]
+
+# Not an answer: the whole message asks us to stop. Read at every step and after any outcome, before
+# Claude is called, so it works when Claude is down (docs/decisions/logging-security-privacy.md).
+# Only clear forms. Left out because they can be an answer or mean something smaller: "no", "para"
+# ("para, ¿qué moto?"), "alto", "cancelar", "ya no", "no me interesa". Claude reads the longer ones.
+any_step:
+  stop:
+    es: [stop, baja, dame de baja, darme de baja, denme de baja, dadme de baja, quiero darme de baja,
+         quiero la baja, me quiero dar de baja, date de baja, baja ya, no me escribas más, no me escribáis más,
+         no me escriban más, no me escribas, no me escribáis, no me escriban, deja de escribirme,
+         dejad de escribirme, dejen de escribirme, no me mandes más mensajes, no me mandéis más mensajes,
+         no me manden más mensajes, no quiero más mensajes, no quiero recibir más mensajes]
+    en: [stop it, stop now, stop stop, stop all, stopall, unsubscribe, unsubscribe me, opt out, opt me out,
+         stop messaging me, stop texting me, stop writing to me, stop contacting me, stop messages,
+         stop sending me messages, stop sending messages, don't message me again, don't message me anymore,
+         don't text me again, don't contact me again, do not message me again, do not contact me again,
+         no more messages]
+
+age_18_plus:
+  "yes": &yes
+    es: [sí, sip, sí claro, claro, claro que sí, sí sí, así es, por supuesto, simón]
+    en: ["yes", yep, yeah, yup, yes yes, of course, yes of course, sure, yes sure, yes i am, i am, yes i do, i do]
+  "no": &no
+    es: ["no", nop, nel, qué va, claro que no, todavía no, no todavía, aún no, no aún]
+    en: ["no", nope, nah, not yet, no not yet, no i don't, no i'm not]
+right_to_work:
+  "yes": *yes
+  "no": *no
+  not_sure: &not_sure
+    es: [no sé, no lo sé, no estoy seguro, no estoy segura, no tengo ni idea, ni idea]
+    en: [not sure, i'm not sure, don't know, i don't know, no idea, dunno, idk]
+# Only the place and nothing else. A country somewhere in a longer message ("mi hermano vive en
+# España") is the model's to read. If the model read the other country, code asks again instead.
+work_country:
+  ES:
+    es: [España, en España, a España, la de España, estoy en España, toy en España, vivo en España, ando en España,
+         ahora vivo en España, ahora estoy en España, quiero trabajar en España, busco trabajo en España]
+    en: [Spain, in Spain, i'm in Spain, i am in Spain, i live in Spain, i want to work in Spain]
+  MX:
+    es: [México, en México, Méjico, en Méjico, a México, la de México, estoy en México, toy en México, vivo en México,
+         ando en México, ando en Méjico, ahora vivo en México, ahora estoy en México, quiero trabajar en México,
+         busco trabajo en México]
+    en: [Mexico, in Mexico, i'm in Mexico, i am in Mexico, i live in Mexico, i want to work in Mexico]
+store_choice:
+  store_all:
+    es: [todas, todos, todas ellas, todas me valen, me valen todas, todas me sirven, me sirven todas, cualquiera,
+         me da igual, da igual, las que sean, la que sea]
+    en: [all, all of them, any, any of them, they're all fine, all of them are fine, all are fine, all ok, i don't mind]
+  store_choose:
+    es: [elegir, prefiero elegir, quiero elegir, elijo yo]
+    en: [choose, let me choose, i'd like to choose, i'll choose, i want to choose]
+commute_offer:
+  "yes": {es: [sí, sip, sí claro, claro, claro que sí, sin problema, por supuesto], en: ["yes", yep, yeah, sure, of course, no problem]}
+  "no": {es: ["no", nop, nel, qué va, está muy lejos, muy lejos, no puedo], en: ["no", nope, nah, too far, it's too far, i can't]}
+own_vehicle:
+  "yes": *yes
+  "no": *no
+vehicle_type:
+  moped:
+    es: [ciclomotor, un ciclomotor, motoneta, una motoneta]
+    en: [moped, a moped]
+  motorbike:
+    es: [moto, una moto, motocicleta, una motocicleta]
+    en: [motorbike, a motorbike, motorcycle, a motorcycle]
+  car:
+    es: [coche, un coche, carro, un carro, auto, un auto]
+    en: [car, a car]
+licence_class:
+  none:
+    es: ["no", ninguno, ninguna, ningún carnet, ninguna licencia, no tengo, no tengo carnet, no tengo licencia,
+         no tengo ninguno, no tengo ninguna, nada, todavía no, aún no]
+    en: [none, "no", nope, i don't have one, i don't have any, i don't have a licence, no licence, not yet]
+  AM: {es: [AM, el AM, la AM, tengo el AM, tengo la AM], en: [the AM, i have AM, i have the AM, i have an AM]}
+  A1: {es: [A1, el A1, la A1, tengo el A1, tengo la A1], en: [the A1, i have A1, i have the A1, i have an A1]}
+  A2: {es: [A2, el A2, la A2, tengo el A2, tengo la A2], en: [the A2, i have A2, i have the A2, i have an A2]}
+  B: {es: [B, el B, la B, tengo el B, tengo la B], en: [the B, i have B, i have the B, i have a B]}
+insured_for_rider:
+  "yes": *yes
+  "no": *no
+  not_sure: *not_sure
+availability:
+  full_time:
+    es: [jornada completa, a jornada completa, completa, tiempo completo, a tiempo completo]
+    en: [full time, fulltime]
+  part_time:
+    es: [media jornada, a media jornada, media, medio tiempo, a medio tiempo, tiempo parcial, a tiempo parcial]
+    en: [part time, parttime]
+  weekends:
+    es: [fines de semana, los fines de semana, solo fines de semana, solo los fines de semana, findes, los findes,
+         solo findes]
+    en: [weekends, weekends only, only weekends, just weekends]
+preferred_schedule:
+  flexible:
+    es: [me da igual, da igual, cualquiera, lo que sea, el que sea, flexible, cuando sea, indiferente, me es indiferente,
+         a cualquier hora]
+    en: [any, any time, anytime, whatever, whenever, flexible, i'm flexible, i don't mind, i don't care]
+  morning: {es: [mañana, por la mañana, por las mañanas, en la mañana, en las mañanas, mañanas], en: [morning, mornings, in the morning]}
+  afternoon: {es: [tarde, por la tarde, por las tardes, en la tarde, en las tardes, tardes], en: [afternoon, afternoons, in the afternoon]}
+  evening: {es: [noche, por la noche, por las noches, en la noche, en las noches, noches], en: [evening, evenings, in the evening]}
+# "Whenever" always means as soon as possible (docs/decisions/start-date-and-ready-soon.md).
+start_date:
+  now:
+    es: [ya, ya mismo, ahora, ahora mismo, hoy, hoy mismo, ya ya, cuando sea, cnd sea, cuando queráis, cuando quieran,
+         cuando ustedes quieran, cuando quieras, cuando me digáis, cuando me digan, cuando digáis, cuando digan,
+         en cualquier momento, cuanto antes, lo antes posible, inmediatamente, de inmediato, inmediato]
+    en: [now, right now, right away, straight away, immediately, today, asap, as soon as possible, whenever,
+         whenever you like, whenever you want, whenever suits you, whenever suits, whenever you need me, any time,
+         anytime, any day]
+experience:
+  none:
+    es: ["no", ninguna, ninguno, ningna, ninguan, nada, nunca, cero, "0", nop, nel, sin experiencia, ninguna experiencia, no tengo experiencia,
+         no tengo, nada de nada, de momento ninguna, ninguna de momento, por ahora ninguna, ninguna por ahora, de momento no, por ahora no, todavía no,
+         aún no, no nunca, nunca he repartido]
+    en: [none, "no", nope, nah, nothing, never, zero, no experience, none at all, none yet, not yet, nope not yet, no not yet, no never,
+         i have no experience, i don't have experience, i don't have any]
+  # They have delivered before, but we need how long. A clear answer, so we ask for the detail and
+  # never say we didn't understand.
+  some:
+    es: [sí, sip, claro, sí claro, un poco, sí un poco, un pco, poco, poquito, un poquito, algo, algo de experiencia]
+    en: ["yes", yep, yeah, a bit, a little, a little bit, some, yes a bit, yes a little]
+shift_grid_confirm: &confirm
+  "yes": &right
+    es: [sí, sip, sí claro, correcto, eso es, sí eso es, así es, exacto, perfecto, todo bien, sí todo bien,
+         todo correcto, todo ok, está bien, sí correcto, vale, va, ok]
+    en: ["yes", yep, yeah, correct, yes correct, that's right, yes that's right, right, exactly, perfect, all good,
+         yes all good, all correct, ok, okay, looks good]
+  "no": {es: ["no", nop, nel, no es correcto, está mal], en: ["no", nope, nah, not right, that's wrong, it's wrong]}
+store_choice_confirm: *confirm
+start_date_confirm: *confirm
+confirm: *confirm
+plan_to_fix.right_to_work: &plan
+  "yes": {es: [sí, sip, sí claro, claro], en: ["yes", yep, yeah]}
+  "no": {es: ["no", nop, nel, qué va], en: ["no", nope, nah]}
+plan_to_fix.vehicle: *plan
+plan_to_fix.licence: *plan
+plan_to_fix.insurance: *plan
+# Consent, so only a plain yes or no.
+keep_me:
+  "yes": {es: [sí, sip, sí claro, claro que sí], en: ["yes", yep, yeah, yes of course]}
+  "no": {es: ["no", nop, nel, no gracias], en: ["no", nope, nah, no thanks, no thank you]}

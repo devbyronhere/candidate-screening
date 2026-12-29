@@ -24,6 +24,7 @@ turns:
     expect:
       asks: full_name
       reasks: {full_name: 1}
+      must_not_match: ["(?i)no (lo |te )?(he entendido|entend[íi])|didn't (quite )?(understand|get)"]
       judge: "Asks warmly for the surname too, with the first name used, for example '¡Gracias, Brayan! ¿Y tus apellidos?'"
 
 branches:

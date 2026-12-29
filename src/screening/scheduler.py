@@ -222,6 +222,9 @@ async def _send_nudge(
         delivery = await send_safely(sender, outbound, is_sample=row.is_sample,
                                      safe_text=safe_text(state))  # fmt: skip
         if pending is not None and pending.id == booking.BOOKING and pending.options:
+            # Read again: a STOP is saved the moment it arrives, which can be during the send.
+            session.refresh(row)
+            state = CandidateState.model_validate(row.state)
             newest = store.newest_message_id(session, item.candidate_id)
             state.progress.asked_after_message = newest
             mark_asked(state, pending)

@@ -26,7 +26,7 @@ from screening.agent.wording import rejection_notice
 from screening.clock import FixedClock, SystemClock
 from screening.conversation import handle_inbound
 from screening.db import session_scope
-from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Event, Message, SignOff
+from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Document, Event, Message, SignOff
 from screening.scheduler import run_tick
 from screening.sending import (
     LoggedMessage,
@@ -41,7 +41,7 @@ from screening.sending import (
 from screening.settings import REPO_ROOT, Settings, load_settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
-from screening.vocab import Country, Language, Reason, Status, VehicleType
+from screening.vocab import Country, DocumentKind, Language, Reason, Status, VehicleType
 from screening.web.app import create_app
 from screening.web.labels import NOTICE_LABELS, waiting_label
 from test_web import (  # noqa: F401
@@ -126,6 +126,12 @@ class Desk:
             store.save_state(session, row, made, self.settings, self.clock)
             assert row.id is not None
             return row.id
+
+    def holds(self, kind: DocumentKind) -> None:
+        """A photo they sent before their answers changed."""
+        with session_scope(self.engine) as session:
+            session.add(Document(candidate_id=self.id, kind=kind, stored_name=f"{kind}.jpg",
+                                 uploaded_at=self.clock.now()))  # fmt: skip
 
     def candidate_writes(self, text: str = "¿Hola?") -> None:
         with session_scope(self.engine) as session:
@@ -1034,9 +1040,10 @@ def test_a_later_message_does_not_restart_the_wait(desk):
     assert "Overdue" in desk.client.get("/review").text
 
 
-def test_changing_an_answer_does_not_restart_an_undecided_draft_s_wait(desk):
+def test_contradicting_a_document_does_not_restart_an_undecided_draft_s_wait(desk):
+    desk.holds("insurance")
     desk.clock.advance(timedelta(hours=25))
-    desk.candidate_changes(licence_held=True, licence_class="A2")
+    desk.candidate_changes("Ya no tengo seguro", insured_for_rider="no")
     assert "Overdue" in desk.client.get("/review").text
 
 

@@ -15,6 +15,11 @@ eval_max_list_message_chars:
   reason: The same limit for a store list or the read-back, which hold several lines of facts.
   decision: docs/decisions/evals-pytest-yaml-scenarios.md
 
+eval_max_tip_message_chars:
+  value: 420
+  reason: The same limit for a not eligible draft that says what the job needs. Byron's wording plus the fixed consent question can't fit in 300. Only a message with that wording gets it, so every other outcome is still held to 300.
+  decision: docs/decisions/human-sign-off-on-outcomes.md
+
 eval_max_emoji:
   value: 1
   reason: At most one emoji, and only in the hello and the outcome message. Everywhere else the limit is none.
@@ -26,6 +31,6 @@ eval_max_fallback_replies:
   decision: docs/decisions/evals-pytest-yaml-scenarios.md
 
 eval_min_replayed_runs:
-  value: 128
-  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. 128 is every run recorded in the live rounds on 29 Dec that passes, the upload and booking ones included. Raise it with every recording round.
+  value: 136
+  reason: The suite fails if fewer runs than this have a cassette, so coverage can't drop without anyone noticing. 121 runs passed in the final live round on 29 Dec, and 12 from three newer scenarios and 4 from the upload and booking ones were added. One has no valid recording, happy-path-spain-moped in English, because the old one has a Spanish sentence and the new one asked two questions in one message. Raise it with every recording round.
   decision: docs/decisions/evals-pytest-yaml-scenarios.md

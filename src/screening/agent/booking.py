@@ -19,9 +19,17 @@ from datetime import date, datetime, timedelta
 from typing import Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
-from screening.agent.call_reply import BOOKING, SLOT_ID, CallReply, list_is_open
+from screening.agent.call_reply import BOOKING, SLOT_ID, list_is_open
 from screening.agent.extraction import Extraction
-from screening.agent.machine import CHANGE_FLAG, Inbound, failed_try, step_answered
+from screening.agent.machine import (
+    CHANGE_FLAG,
+    OUTCOME_CHANGED_FLAG,
+    Applied,
+    Inbound,
+    failed_try,
+    no_usable_answer,
+    step_answered,
+)
 from screening.agent.state import CandidateState
 from screening.agent.steps import Step
 from screening.settings import Settings
@@ -157,18 +165,20 @@ def settle(
     before: CandidateState,
     inbound: Inbound,
     ex: Extraction,
-    reply: CallReply | None,
+    applied: Applied,
     desk: CallDesk | None,
     settings: Settings,
     *,
     returning: bool,
 ) -> Unbooked | None:
     """Book the call if this message picks a time, and say what went wrong if it tried to.
-    ``reply`` is what it means for the call (agent/call_reply.py).
+    ``applied.call`` is what it means for the call (agent/call_reply.py).
 
-    A hello after a silence, a question or a voice note isn't a try, so none of them counts
-    towards giving up and leaving the call to a recruiter. Nor is "none of those": it's clear, so a
-    recruiter takes over at once. "unclear" is the one place that says we didn't understand."""
+    A hello after a silence, a question, a voice note or news about another answer ("ya no tengo
+    seguro") isn't a try, so none of them counts towards giving up and leaving the call to a
+    recruiter. Nor is "none of those": it's clear, so a recruiter takes over at once. "unclear" is
+    the one place that says we didn't understand."""
+    reply = applied.call
     p = state.progress
     asked = step_answered(before, inbound)
     if desk is None or not list_is_open(before, asked) or p.opted_out:
@@ -199,8 +209,12 @@ def settle(
     asks = means == "question" or (means is None and any(q.strip() for q in ex.questions))
     if asks or inbound.media_count or not inbound.text.strip() or (means is None and returning):
         return None
+    changed = OUTCOME_CHANGED_FLAG in state.flags and OUTCOME_CHANGED_FLAG not in before.flags
+    if means is None and (applied.learned or changed):
+        return None
     if not late:
         failed_try(state, BOOKING, settings)
+    no_usable_answer(applied, BOOKING, inbound.text)
     return "unclear"
 
 

@@ -49,10 +49,10 @@ Claude reads the message into JSON. Code decides whether each value is accepted.
 |---|---|---|---|
 | **Qualified** | Every must-have passes | "You meet the requirements", with a secure upload link | Upload, verified, booked call. With no public address set, a recruiter follows up |
 | **Not now** | Fails one but could fix it | What's missing and when to try again | Kept for later if they say yes |
-| **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application". Never a rejection from the AI | Saved as a draft. A recruiter confirms it, and only then is the candidate told, or overturns it |
+| **Not eligible** | Fails one with no plan to fix it | "A recruiter will review your application", plus what the job needs if it's one thing they can fix. Never a rejection from the AI | Saved as a draft. A recruiter confirms it, and only then is the candidate told, or overturns it |
 
 ### Tone and length
-- One question per message, under 300 characters (500 for store lists and the read-back).
+- One question per message, under 300 characters (500 for store lists and the read-back, 420 for an outcome that says what the job needs).
 - Buttons for short choices. One emoji at most, and only in the hello and the outcome.
 - Plain words: "A1 (125cc bike)", not "A1". Spain and Mexico get their own vocabulary.
 - Bad news is short, kind and says what's next.
@@ -122,7 +122,7 @@ A friendly dispatcher, not a recruiter or a bot. Quick, warm, direct, and on the
 | Availability | full-time, part-time, weekends | Free text gets mapped to one. If it fits two ("part time, only weekends"), a short choice question asks which, never a guess. The read-back at the end is the confirmation, there's no separate one ([details](decisions/screening-questions.md)) | No |
 | Preferred schedule | morning, afternoon, evening, flexible | Plus concrete days and shifts, read back to confirm. Checking them against each store's real shifts is designed, not built: there's no store shift data yet | Not today. Designed as yes, if no overlap |
 | Experience | Years (0 is fine) and platforms | "a bit": ask for rough years | No |
-| Start date | A date, or "now" | Relative dates ("next Monday") become a real date and get confirmed. Later than `start_date_max_days` means not now | Yes |
+| Start date | A date, "now" or "whenever" (which means now) | Relative dates ("next Monday") become a real date and get confirmed. Later than `start_date_max_days` means not now | Yes |
 
 The extractor returns one JSON object every turn, with each field's value, a confidence level and the raw text it came from. Our own validator, not the model, decides whether a value is accepted.
 
@@ -131,8 +131,10 @@ The extractor returns one JSON object every turn, with each field's value, a con
 | Case | What the agent does |
 |---|---|
 | **Goes quiet mid-chat** | Free nudges inside the window (default: after 60 min of silence, and 2 h before it closes), then one utility template after it. Their reply opens a new window. Which stages get chased, and when, are settings ([journey and re-prompts](decisions/journey-order-booking-and-reprompts.md)). The silence nudge asks the pending question again. On return it picks up at the next missing field, with a one-line recap |
-| **Invalid answer** | Says what it needs, gives an example, asks again. After 2 failed tries on the same field, it moves on and flags the field for the recruiter. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
+| **Invalid answer** | Says it didn't understand their last answer, asks again with an example ([reply checks](decisions/reply-checks-and-allowed-facts.md)). After 2 failed tries on the same field, it says a recruiter will ask about that, moves on and flags the field. A gate left unanswered counts as not passed: a not eligible draft for the recruiter to decide ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Ambiguous answer** | Asks a choice question ("motorbike or bicycle?"), never guesses on a gate field |
+| **Lives in the other country** | Asks which country they want to work in, then asks the right to work for that one ([country](decisions/country-from-phone-number.md)) |
+| **Changes an answer after the outcome** | The latest answer wins and the outcome is worked out again, unless a document or a recruiter decision contradicts it ([outcomes](decisions/outcomes-and-statuses.md)) |
 | **Switches language** | Replies in the language of the candidate's latest message. Mixed Spanish and English gets a reply in the main language. Stored data is language-neutral |
 | **Sends a photo or ID number in chat** | Never opens a file, and cuts the number out before storing the message. Gives a short reason and says documents go through a secure link ([WhatsApp boundary](decisions/whatsapp-boundary.md)) |
 | **Asks a question the agent can't answer** | Says a recruiter will answer, and notes it in the summary |

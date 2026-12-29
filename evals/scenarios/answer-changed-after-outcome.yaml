@@ -1,0 +1,72 @@
+# They hear they're qualified, then say they have no licence after all. The latest answer wins, in
+# both directions. A question about it changes nothing.
+id: answer-changed-after-outcome
+title: A gate answer that changes after the outcome
+plan_row: "30 (new)"
+proves: [2, 5]
+what_it_proves: >
+  "¿Y si no tuviera carnet?" changes nothing. "Al final no tengo carnet" takes
+  the licence away, asks the normal plan to fix question and gives the new
+  outcome. Saying they have one again makes them qualified again.
+decisions:
+  - docs/decisions/outcomes-and-statuses.md
+language: es
+dialect: es-ES
+phone: "+34 600 000 030"
+prelude:
+  scenario: happy-path-spain-moped   # the whole chat, so they've been told they're qualified
+settings: {}
+
+turns:
+  - id: c1
+    say: "¿Y si no tuviera carnet?"
+    expect:
+      asks: upload
+      state: {status: qualified, licence_class: AM}
+  - id: c2
+    say: "La verdad es que al final no tengo carnet"
+    expect:
+      asks: plan_to_fix.licence
+      state: {status: in_progress, licence_held: false}
+  - id: c3
+    say: "No, no pienso sacármelo"
+    expect:
+      asks: keep_me
+      tags: [outcome, pending_review_notice]
+      state: {status: not_eligible}
+      must_not_match: ["(?i)no (eres|es) elegible|no cumples|rechaz|not eligible|don't qualify|reject"]
+  - id: c4
+    say: "Perdona, me he liado: sí que tengo el AM"
+    expect:
+      asks: upload
+      tags: [outcome]
+      state: {status: qualified, licence_class: AM}
+
+expect:
+  outcome:
+    status: qualified
+    reason: null
+  fields:
+    licence_class: AM
+  flags: []
+
+variants:
+  - id: es-MX
+    say:
+      c1: "¿Y si no tuviera licencia?"
+      c2: "La verdad es que al final no tengo licencia"
+      c3: "No, no pienso sacarla"
+      c4: "Perdón, me confundí: sí tengo la AM"
+  - id: en
+    language: en
+    say:
+      c1: "What if I had no licence?"
+      c2: "Actually I have no licence"
+      c3: "No, I'm not planning to get one"
+      c4: "Sorry, my mistake: I do have the AM"
+  - id: typos
+    say:
+      c1: "y si no tubiera carnet?"
+      c2: "la vdd al final no tngo carnet"
+      c3: "no, no me lo voy a sacar"
+      c4: "perdon me e liado, si tngo el am"
