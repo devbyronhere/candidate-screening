@@ -18,8 +18,8 @@
   </header>
   <div class="chat-thread" role="log" aria-label="Messages" tabindex="0">{% include "_chat_thread.html" %}</div>
   <p class="chat-problem" role="alert" hidden></p>
-  <form class="chat-composer">
-    <input type="text" name="text" maxlength="{{ max_chars }}" autocomplete="off" placeholder="Write a message" aria-label="Write a message" autofocus>
+  <form class="chat-composer" hidden>
+    <input type="text" name="text" maxlength="{{ max_chars }}" autocomplete="off" placeholder="Write a message" aria-label="Write a message">
     <button type="submit">Send</button>
   </form>
   <noscript><p class="chat-problem">This page needs JavaScript.</p></noscript>

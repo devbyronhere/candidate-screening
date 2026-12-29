@@ -193,7 +193,9 @@ async def test_from_qualified_to_verified_and_back_in_the_chat(
         assert "Carnet de conducir" in page.text
         assert "Lucía" not in page.text  # whoever has the link learns nothing about them
         assert send(browser, path, photo()).status_code == 303
-        assert "¡Listo!" in browser.get(path).text
+        done = browser.get(path).text
+        assert "¡Listo!" in done
+        assert "Volver a WhatsApp" in done
 
     assert candidate(engine).status == "verified"
     assert isinstance(senders.text, RecordingSender)

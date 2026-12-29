@@ -8,6 +8,6 @@
     <p>{{ t.text }}</p>
   </div>
   {% endfor %}
-  <a class="button" href="{{ whatsapp_url }}">WhatsApp</a>
+  {% if whatsapp_url %}<a class="button" href="{{ whatsapp_url }}">WhatsApp</a>{% endif %}
 </div>
 {% endblock %}

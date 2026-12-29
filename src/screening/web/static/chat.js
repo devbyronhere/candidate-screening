@@ -25,11 +25,18 @@ if (chat) {
 
   let following = true; // reading the newest message, not scrolled up to an older one
 
+  let lastTop = 0;
+
   const toBottom = () => {
     thread.scrollTop = thread.scrollHeight;
   };
+  // Only moving up stops the following: a message or a resize that leaves the thread short of the
+  // bottom isn't the person reading back.
   thread.addEventListener("scroll", () => {
-    following = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+    const left = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
+    if (left < 80) following = true;
+    else if (thread.scrollTop < lastTop) following = false;
+    lastTop = thread.scrollTop;
   });
   // Opening the test clock panel makes the chat shorter: keep the newest message in sight.
   new ResizeObserver(() => {
@@ -41,7 +48,10 @@ if (chat) {
     const follow = jump || following;
     shown = html;
     thread.innerHTML = html;
-    if (follow) toBottom();
+    if (follow) {
+      following = true;
+      toBottom();
+    }
   };
 
   const fail = (text) => {
@@ -120,6 +130,8 @@ if (chat) {
     if (button) send("", button.dataset.button);
   });
   document.addEventListener("visibilitychange", poll);
+  form.hidden = false; // it can't send without this script, so the page hides it until now
+  input.focus();
   toBottom();
   loop();
 }

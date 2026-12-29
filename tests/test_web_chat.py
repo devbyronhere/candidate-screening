@@ -40,6 +40,7 @@ from screening.store import candidates as store
 from screening.vocab import Status
 from screening.web.app import create_app
 from screening.web.app import main as app_main
+from screening.web.webhook import Webhook
 from test_samples import press_confirm
 from test_scheduler import World
 from test_turn import _at_the_read_back
@@ -147,8 +148,11 @@ def test_a_chat_goes_the_whole_way_from_hello_to_a_booked_call(site: Site):
 
     # The photo goes in on the upload page, and the call times turn up in the chat by themselves.
     assert upload(site.browser, link.group(1), photo()).status_code == 303
-    assert f'href="{chat}"' in site.browser.get(link.group(1)).text  # "back to the chat"
+    done = site.browser.get(link.group(1)).text
+    assert f'href="{chat}">Volver al chat</a>' in done
+    assert "WhatsApp" not in done
     page = site.look(chat)
+    assert "data-button" not in page  # they type the number of a time
     assert "¡Gracias! Ahora reservamos tu llamada" in page
     assert link.group(0) in page  # still a link, as it would be on WhatsApp
     site.say(chat, "1")
@@ -371,6 +375,52 @@ def test_nudges_and_simulated_templates_turn_up_by_themselves(site: Site):
     assert page.count('class="bubble theirs') == 3
     assert page.count("Simulated WhatsApp template") == 1
     assert site.whatsapp.sent == []
+
+
+def test_a_nudge_brings_its_questions_buttons_and_a_tap_answers_it(site: Site):
+    chat = site.start()
+    site.say(chat, "hola")
+    buttons = re.findall(r'data-button="([^"]+)"', site.say(chat, NAME, full_name=NAME))
+    assert buttons == ["age_18_plus:yes", "age_18_plus:no"]
+    for hours in (2, 30):  # the free nudge, then the template
+        site.clock.advance(timedelta(hours=hours))
+        asyncio.run(run_tick(site.engine, site.settings, site.clock, site.senders, site.gateway))
+        assert re.findall(r'data-button="([^"]+)"', site.look(chat)) == buttons
+    site.say(chat, button=buttons[0])
+    assert _state(site, chat).fields.age_18_plus is True
+
+
+def test_no_buttons_sit_under_a_rejection(site: Site):
+    chat = site.start()
+    site.say(chat, "hola")
+    assert "data-button" in site.say(chat, NAME, full_name=NAME)
+    row = site.candidate(chat)
+    assert row.id is not None
+    with session_scope(site.engine) as session:
+        state = store.load_state(session, row.id)
+        state.status = Status.NOT_ELIGIBLE
+        store.save_state(session, store.get_candidate(session, row.id), state, site.settings,
+                         site.clock)  # fmt: skip
+    asyncio.run(press_confirm(site.engine, row.id, site.senders, site.settings, site.clock))
+    page = site.look(chat)
+    assert "no cumples los requisitos" in page
+    assert "data-button" not in page
+
+
+def test_the_message_box_waits_for_the_script(site: Site):
+    """Without it, Send would lose the message and put it in the address."""
+    page = site.browser.get(site.start()).text
+    assert '<form class="chat-composer" hidden>' in page
+    assert "<noscript>" in page
+
+
+@pytest.mark.parametrize("connected", [False, True])
+def test_a_dead_upload_link_offers_whatsapp_only_when_its_connected(site: Site, connected: bool):
+    site.app.state.webhook = Webhook("token", site.processor) if connected else None
+    response = site.browser.get("/u/made-up")
+    assert response.status_code == 404
+    assert ("wa.me" in response.text) == connected
+    assert ("WhatsApp" in response.text) == connected
 
 
 def test_dots_show_while_the_agent_is_writing(site: Site):
