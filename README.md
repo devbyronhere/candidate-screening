@@ -151,7 +151,6 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 - **The demo isn't on WhatsApp.** In our live test on 29 Dec messages arrived and the app answered, but WhatsApp blocked the replies (Twilio error 63051, sender or account locked). Meta gave no reason. Our best guess is that the business is made up. So the demo runs on a web chat, and WhatsApp waits for a real, verified client ([what going live needs](docs/decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs)).
 - **The portal can't show a failed delivery.** "Sent on WhatsApp" means Twilio accepted the message, not that it arrived.
 - **One call at a time per country.** Each half hour can be booked once in Spain and once in Mexico, however many recruiters are free. Candidates can't cancel a booked call in the chat: a recruiter is flagged.
-- **Switching country partway through the photos loses answers.** Someone qualified but not verified starts the postcode, right to work and licence questions again. A verified person keeps everything, and a recruiter gets a flag.
 - **Moving someone to qualified doesn't message them.** A recruiter who does it in the portal has to phone.
 - **STOP is final.** There's no way back in by chat, and a "message not read" flag can't be cleared in the portal.
 - **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer or writes back. A notice that fails or is cut off waits in To review for a recruiter to send it again: nothing retries it automatically.

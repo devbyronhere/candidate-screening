@@ -105,7 +105,7 @@ ad link ─► WhatsApp chat (24 h window open)
 
 **"How do you guess the country? What about a Venezuelan living in Madrid?"**
 - The number's prefix sets the starting country: +34 Spain, +52 Mexico, other Europe to Spain, Latin America and +1 to Mexico. The agent then says it out loud ("These jobs are in Mexico") so a wrong guess is caught in one message. Naming Madrid, Mexico City or a country moves them. A place we only know in the other country gets "Spain or Mexico, which do you want to work in?", because a typo shouldn't wipe their answers.
-- Once someone is verified, naming the other country changes nothing by itself: we hold their documents, so a recruiter gets a flag and looks first.
+- Once we hold one of their documents, or a recruiter has decided on them, naming the other country changes nothing by itself. A recruiter gets a flag and looks first.
 - That exact case is eval scenario 6c.
 - **Alternative:** ask the country. **Why not:** one more question for what I expect is the common case, a +34 or +52 number (not measured). Basis is Judgment plus an Assumption on foreign prefixes.
 - Links: [country from phone](decisions/country-from-phone-number.md), [eval scenarios](../evals/scenarios.md).

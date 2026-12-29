@@ -172,7 +172,8 @@ def record_opt_out(state: CandidateState) -> None:
     if p.outcome_before_change is not None and not p.outcome_told:
         state.set_outcome(p.outcome_before_change)
         p.outcome_before_change, p.outcome_told = None, True
-        state.set_flag(OUTCOME_CHANGED_FLAG, p.answers_differ)
+        if p.answers_differ:  # or it's there already, for a document that says otherwise
+            state.add_flag(OUTCOME_CHANGED_FLAG)
 
 
 def apply_extraction(
@@ -195,8 +196,9 @@ def apply_extraction(
     f, p = state.fields, state.progress
     asked = step_answered(state, inbound)
     here = today(state.country) if callable(today) else today
+    was_against = _against_what_we_hold(state, held, settings, here)
     call = None
-    if inbound.button_id is None or p.call_slot is None:  # a tap answers our question
+    if inbound.button_id is None or asked == BOOKING:  # a tap answers our question
         call = read_call_reply(state, inbound.text, ex, asked, here, settings)
     # Before anything else, whatever this message is: the opt-out can come from an earlier one
     # nobody had read.
@@ -223,14 +225,20 @@ def apply_extraction(
     ):
         state.language = ex.language
         applied.language_changed = True
-    verified = state.status is Status.VERIFIED
-    if verified and (said := _names_the_other_country(state, ex, inbound, settings)):
-        # We hold their documents for this country. Anything else in the message ("ahora vivo en
-        # México y tengo la A1") is about the other one, so none of it is taken.
-        applied.other_country = True
-        p.other_country_said = said
-        state.add_flag(OTHER_COUNTRY_FLAG)
-        ex, asked, inbound = only_side_notes(ex), None, replace(inbound, pin=None)
+    fixed_here = bool(held) or state.status is Status.VERIFIED
+    if fixed_here and _names_the_other_country(state, ex, inbound, asked, settings):
+        # A document we hold, or a recruiter's decision, is about this country. Anything else in the
+        # message ("ahora vivo en México y tengo la A1") is about the other one, so none is taken.
+        reading = asking.read(inbound.text) if inbound.text.strip() else "tells"
+        if reading == "tells" or (before is None and reading == "unclear"):
+            applied.other_country = True
+            p.other_country_said = inbound.shown[: settings.memory_note_max_chars]
+            state.add_flag(OTHER_COUNTRY_FLAG)
+            p.location_unresolved = p.place_elsewhere = None
+            ex, asked = only_side_notes(ex), None
+            inbound = replace(inbound, pin=None, button_id=None)
+        elif before is None:  # "¿puedo trabajar en México?", with the chat open again
+            ex = ex.model_copy(update={"location_text": None})
     if asked == BOOKING:
         ex = without_lookalikes(ex)
     elif applied.call is not None:
@@ -390,10 +398,26 @@ def apply_extraction(
     if before is not None:
         _take_later_plan(state, before, ex, settings, today)
         _rework_outcome(state, before, applied, settings, today, held)
+    else:
+        # The chat is open again: the new outcome comes later, and a recruiter still has to know
+        # that an answer goes against a document we hold.
+        against = _against_what_we_hold(state, held, settings, today)
+        if against or was_against:
+            state.set_flag(OUTCOME_CHANGED_FLAG, bool(against))
     return applied
 
 
 OUTCOME_CHANGED_FLAG = "answers_changed_after_outcome"
+
+
+def _against_what_we_hold(
+    state: CandidateState, held: frozenset[Gate], settings: Settings, today: date
+) -> set[Gate]:
+    """The gates we hold something for that their answers now fail."""
+    if not held:
+        return set()
+    now = gates.evaluate(state, settings, today)
+    return {g for g in held if now[g].status == "fail"}
 
 
 def _take_later_plan(
@@ -456,7 +480,7 @@ def _rework_outcome(
     if which_country and (p.opted_out or "area" in held):
         p.location_unresolved = p.place_elsewhere = None  # nobody to ask
     # Something we hold already says otherwise, so a second change doesn't undo it either.
-    contradicted = bool(changed) and any(gates_now[g].status == "fail" for g in held)
+    contradicted = bool(changed and _against_what_we_hold(state, held, settings, today))
     if changed & held or contradicted or ("area" in held and (which_country or lost_stores)):
         # The recruiter may have decided against what the answers say, so two answers can work out
         # the same and still matter: no start date, which they let through, and now no insurance.
@@ -785,28 +809,28 @@ def _apply_location(
 
 _COUNTRY_OF_BUTTON: dict[str, Country] = {"ES": "ES", "MX": "MX"}
 
-# Said once verified. They stay where their documents are from until a recruiter has looked.
+# Said once we hold a document or a recruiter has decided. They stay until a recruiter has looked.
 OTHER_COUNTRY_FLAG = "named_other_country"
 
 
 def _names_the_other_country(
-    state: CandidateState, ex: Extraction, inbound: Inbound, settings: Settings
-) -> str | None:
-    """What they wrote, when it puts them in the other country: its name, a place that's only
-    there, or a pin. A question ("¿puedo trabajar en México?") doesn't."""
+    state: CandidateState, ex: Extraction, inbound: Inbound, asked: str | None, settings: Settings
+) -> bool:
+    """Whether the message has the other country in it: its name or button, a place that's only
+    there, or a pin."""
     gazetteer = Gazetteer.default()
     if inbound.pin is not None and settings.location_pin_allowed:
         lookup = LocationLookup(gazetteer.nearest(*inbound.pin))
-    elif ex.location_text and asking.read(inbound.text) == "tells":
+    elif asked == "work_country" and inbound.button_id in _COUNTRY_OF_BUTTON:
+        lookup = LocationLookup(None, country=_COUNTRY_OF_BUTTON[inbound.button_id])
+    elif ex.location_text:
         lookup = gazetteer.lookup(
             ex.location_text, state.country, fuzzy_cutoff=settings.location_fuzzy_cutoff
         )
     else:
-        return None
+        return False
     named = lookup.place.country if lookup.place else lookup.country
-    if not lookup.other_country and named in (None, state.country):
-        return None
-    return inbound.shown[: settings.memory_note_max_chars]
+    return lookup.other_country or named not in (None, state.country)
 
 
 def _other(country: Country) -> Country:

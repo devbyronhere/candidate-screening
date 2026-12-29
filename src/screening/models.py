@@ -248,6 +248,7 @@ class Document(SQLModel, table=True):
     candidate_id: int = Field(foreign_key="candidate.id", index=True)
     kind: str = Field(max_length=16)
     stored_name: str = Field(max_length=48, unique=True)
+    country: str = Field(max_length=2)  # the one it was sent for, and the only one it counts in
     uploaded_at: datetime = _time()
 
 

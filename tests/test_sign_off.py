@@ -131,7 +131,7 @@ class Desk:
         """A photo they sent before their answers changed."""
         with session_scope(self.engine) as session:
             session.add(Document(candidate_id=self.id, kind=kind, stored_name=f"{kind}.jpg",
-                                 uploaded_at=self.clock.now()))  # fmt: skip
+                                 country="ES", uploaded_at=self.clock.now()))  # fmt: skip
 
     def candidate_writes(self, text: str = "¿Hola?") -> None:
         with session_scope(self.engine) as session:
