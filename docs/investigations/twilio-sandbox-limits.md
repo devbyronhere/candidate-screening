@@ -4,11 +4,13 @@ question: Which parts of our WhatsApp design work on the Twilio sandbox, and wha
 date: 2026-12-27
 strength: Strong
 status: on-site needed
-feeds_decisions: [../decisions/twilio-webhook-ack-then-reply.md, ../decisions/sender-interface-and-simulated-templates.md, ../decisions/interactive-messages-with-text-fallback.md, ../decisions/logging-security-privacy.md]
+feeds_decisions: [../decisions/twilio-webhook-ack-then-reply.md, ../decisions/sender-interface-and-simulated-templates.md, ../decisions/interactive-messages-with-text-fallback.md, ../decisions/logging-security-privacy.md, ../decisions/web-chat-for-the-demo.md]
 supersedes: none
 superseded_by: none
 ---
 # What the Twilio WhatsApp sandbox allows
+
+**Note, 29 Dec:** this comes from Twilio's docs. We never got to use a sandbox: its link sends our account to the new console, which doesn't have one. So nothing below was tested, and the demo runs on a web chat ([decision](../decisions/web-chat-for-the-demo.md)).
 
 ## At a glance
 - **Question:** what works on the sandbox, and what must the demo fake?

@@ -6,11 +6,9 @@
 **To-dos for Byron, in order:**
 - [ ] **Go through the decisions review page:** the 14 calls from the code review, each built as recommended. Mark agree, change or discuss.
 - [ ] **Review the ATS choices** in [ATS integration](decisions/ats-integration.md), still marked proposed: Fountain, the outbox, asking for an email on the upload page.
-- [x] **Pick the WhatsApp number** (29 Dec): our own number, in [config/twilio.yaml](../config/twilio.yaml).
-- [ ] **Appeal Meta's lock on our WhatsApp number.** In the live test on 29 Dec, messages reached the app and were answered end to end. Twilio accepted the replies, then WhatsApp didn't deliver them (error 63051, sender or account locked, no reason given). Nothing in our code fixes this ([troubleshooting](setup-twilio-and-deploy.md#if-it-doesnt-work)).
-- [ ] **Decide how to film the chats:** WhatsApp if the lock is lifted in time, or a labelled test chat page. The [demo script](demo-script.md) works either way.
+- [x] **Decide how to film the chats** (29 Dec): on a web chat page. WhatsApp stays the production channel, switched off for the demo, because our replies were blocked ([decision](decisions/web-chat-for-the-demo.md)).
 - [ ] **Finish the deploy** ([checklist](setup-twilio-and-deploy.md)). It's live on Railway since 29 Dec, on the free trial. Before review, move to the paid Hobby plan ([why](decisions/hosting-railway-always-on.md)) and point it at the final branch.
-- [ ] **Practise:** one run of each chat in the [demo script](demo-script.md). Once the number is unlocked, the smoke test in the checklist too.
+- [ ] **Practise:** one run of each chat in the [demo script](demo-script.md).
 - [ ] **Record the video** from the [demo script](demo-script.md) and add its link to the [requirements map](requirements.md#deliverables).
 - [ ] **Get the final branch (sign-off, uploads, booking and these docs) onto `main`,** or Orbio opens the repo on the old version. Then give Orbio access.
 - [ ] **Submit:** repo link, video link, and the demo login in the hand-in notes.
@@ -28,7 +26,7 @@
 | Question | Options or draft | Blocks |
 |---|---|---|
 | Can a candidate upload optional documents after the required ones? `upload_link_single_use` closes the link once every required slot is in, but the [upload page](decisions/documents-via-upload-page.md) also has optional slots | Draft: the link closes once every slot, required and optional, is in or the candidate taps "done"; the recruiter can send a fresh link | Upload token rules |
-| Do our buttons arrive when sent from our own number? | Not known yet: nothing from our number is delivered while Meta has it locked. Check it in the smoke test after that, and record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
+| Do our buttons arrive on a real phone in WhatsApp? | Not known: our replies were blocked, so none arrived. Part of [going live](decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs). Record the result here ([buttons and lists](decisions/interactive-messages-with-text-fallback.md)) | Whether `interactive_messages_enabled` stays on |
 | Distance defaults: per vehicle or per country? [Store matching](decisions/store-matching-by-distance.md) sets them per vehicle (car 12 km), the [comparable chains](investigations/comparable-chains-rider-ops.md) note talks per country (moto 10 km Spain, 12 km Mexico) | Draft: keep per vehicle, add an optional per-country override | Shape of `max_distance_km_by_vehicle` in config |
 | How many eval scenarios does gate item 9 need? The gate says about 15, [evals/scenarios.md](../evals/scenarios.md) has 19 rows | Met on either count: 25 files ran in the final live round, and 21 passed in every wording FINAL-RUN. Draft: change the gate to "the scenario set in evals/scenarios/ passes" | Gate item 9 wording in CLAUDE.md and the [core-first gate](decisions/core-first-gate.md) |
 | 15 flow rules the eval scenarios found unclear (store list before vehicle, which reason wins, keep-me timing for people who never upload, and more) | Each is listed with the assumption used in the open points table of [evals/scenarios/README.md](../evals/scenarios/README.md) | The scenarios that depend on them |
@@ -39,7 +37,7 @@
 
 | Question or gap | What the code does now | Where it lives |
 |---|---|---|
-| Which number replies come from | **Settled (29 Dec):** our own number, in `config/twilio.yaml`. It has to be the number candidates write to, or replies fail. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
+| Which number replies come from | **On WhatsApp:** the one in `config/twilio.yaml`. Ours can't deliver replies, so a real client's verified number goes there ([web chat for the demo](decisions/web-chat-for-the-demo.md)). It has to be the number candidates write to, or replies fail. The webhook logs a warning when a message arrives for another number | `config/twilio.yaml`, `web/webhook.py` |
 | Failed sends aren't retried | Stored as failed with Twilio's error code and logged. Retries are on the [roadmap](roadmap.md) | `twilio_api.py` |
 | A restart mid-turn | Built (29 Dec). At start-up, each candidate's latest message from the last 24 h with no trace gets a retry row due now, so the first tick answers it, opening with "perdona la espera". Only the latest: an older one the candidate wrote past is never answered after a newer one | `stall_retry.py` (`queue_interrupted`), `scheduler.py` (`start_scheduler`) |
 | Stalled-turn retries: when the delays count from, and what the candidate hears | Built (29 Dec). Draft: `stalled_turn_retry_minutes` (1, 5, 15) are minutes after the stall, not between tries, so the last try is 15 min in. A failed try sends nothing. **Settled (Byron, 29 Dec, final):** giving up sends one "a recruiter will message you" line, inside the 24 hour window only ([timeouts and fallback](decisions/model-timeouts-and-fallback.md)). Still for Byron to agree: counting the delays from the stall | `config/stalls.yaml`, `stall_retry.py` |
@@ -206,7 +204,7 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | **Default taken 29 Dec, Byron to confirm:** once told, the same rejection can't be sent again unless their answers or the reasons change. The page says "They already got this message" and offers Keep the decision or moving them on | Asking "why?" shouldn't get someone rejected twice | `sign_off.py` (`_told_the_same`) |
 | **Default taken 29 Dec, Byron to confirm:** notices use the first name only, and no name when the text would pass 300 characters | A 60 character name took the licence notice to 344 | `agent/wording.py` (`rejection_notice`) |
 | **Byron to confirm:** a name with a curly brace in it is left out of messages, and a notice with a gap in its text is held back, never swapped for other words | The recruiter approved exact words | `agent/wording.py`, `sign_off.py` |
-| **Known gap:** a notice Twilio accepted reads "Sent on WhatsApp" and leaves To review, even if WhatsApp fails to deliver it later | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
+| **Known gap:** any message Twilio accepts reads "Sent on WhatsApp", even if WhatsApp never delivers it. Our live test showed it with ordinary replies. A rejection notice also leaves To review, so nobody knows the candidate wasn't told | Knowing better needs Twilio's status callback, on the [roadmap](roadmap.md) | `web/labels.py` |
 | **Byron to confirm:** the sign-off migration can't be undone once there are decisions | Undoing it would make everyone rejected look like a draft nobody has told | `migrations/` |
 | Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
 | **Byron to confirm:** someone moved to qualified gets the upload link when they next write, not straight away | The page tells the recruiter to contact them, and nothing is sent by a move | `sign_off.py` (`overturn`), `agent/machine.py` |
@@ -276,7 +274,7 @@ Settle the gaps and strengthen thin reasoning, so every block in [why we chose i
 - [ ] **Store vehicles:** say whether the Spain "B licence held 3 years" rule for 125cc applies to store-supplied motos ([vehicle supply](decisions/vehicle-supply-per-store.md)).
 
 ### Live checks still to do
-- [ ] Day-one Twilio test: stop the server, send a WhatsApp message to our number, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
-- [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI; time a WhatsApp message round trip to the 200.
+- [ ] Twilio test, once WhatsApp is on for a real client: stop the server, send a message to the number, confirm it's listable through the Messages API; check which webhook retry settings Twilio accepts ([inbound delivery](investigations/twilio-inbound-delivery.md)).
+- [ ] Railway setup checks ([hosting](decisions/hosting-railway-always-on.md)): EU West (Amsterdam) selectable on Hobby; scheduled volume backups available on Hobby; a 10 MB upload goes through; serverless is off; deploys only from `main` after CI. Once WhatsApp is on, time a message's round trip to the 200.
 - [x] Ship trimmed GeoNames CSVs for the two metro areas, with credit, plus the Madrid barrio hand table ([location data](investigations/location-data-and-stores.md)). Done in `src/screening/data/`.
 - [ ] The latency test (about 60 calls, under $1), to check the timeouts against real numbers ([timeouts](decisions/model-timeouts-and-fallback.md)). First real calls are done ([live findings](live-eval-findings.md)).

@@ -13,7 +13,7 @@
 **Not built yet, so say so** ([roadmap](roadmap.md)):
 - automatic data deletion, which must come before any real candidate
 - the ranked queue and score, and the recruiters' daily nudge
-- real WhatsApp templates, and retrying a failed send
+- real WhatsApp templates, retrying a failed send, and showing when a sent message never arrived
 - the simulated candidate, the tone judge and the report command
 - an admin panel, and moving "not now" people back by themselves near their date
 
@@ -27,10 +27,8 @@
 
 **The three weakest spots, be ready for these**
 1. **The upload gate has no drop-off data behind it.** We added a step before the recruiter call with zero public evidence on how many people it loses. Defence: it's a setting, and pilot drop-off is the first thing to measure. ([upload drop-off](investigations/document-upload-drop-off.md))
-2. **The demo simulates the paid half of WhatsApp.** We have our own number, but Meta hasn't approved any templates of ours, so anything after the 24 h window (nudges, reminders, late rejection notices) is logged instead of sent. The code that sends real ones isn't built either. Defence: the timing is real, there's one sender interface to plug it into, and the portal labels each one "simulated". ([sender interface](decisions/sender-interface-and-simulated-templates.md))
+2. **The demo isn't on WhatsApp.** A web chat stands in, because replies from our number were blocked. Messages after the 24 h window (nudges, reminders, late rejection notices) are simulated too: Meta hasn't approved any templates of ours, and the code to send them isn't built. Defence: the agent, rules and portal are the same ones, the timing is real, and everything simulated is labelled. Full answer: ["Why isn't this on WhatsApp?"](#compliance-and-whatsapp)
 3. **Accuracy is proven only by our own scenarios.** No real conversations yet, and we wrote both sides of the scripts. Defence: we wrote the expected answers, not a model, and code does the checking. ([evals](decisions/evals-with-claude-as-baseline.md))
-
-**Also say it straight if asked about the live WhatsApp test (29 Dec):** messages from a phone reached the app on Railway and got answered by the code. Then Meta locked our new number, so Twilio accepted the replies and WhatsApp didn't deliver them. An appeal is planned ([open questions](open-questions.md#now-29-dec)).
 
 ---
 
@@ -122,7 +120,20 @@ ad link ─► WhatsApp chat (24 h window open)
 
 ## Compliance and WhatsApp
 
-**TL;DR:** the WhatsApp number is the whole intake channel. Lose it and screening stops. So the policy is treated as a hard rule.
+**TL;DR:** the WhatsApp number is the whole intake channel. Lose it and screening stops. So the policy is treated as a hard rule. The demo runs on a web chat, and WhatsApp stays the production channel.
+
+**"Why isn't this on WhatsApp?"**
+> "It's built for WhatsApp, and I tested it there. My number was online, messages arrived and the app answered them. Then WhatsApp blocked the replies. Twilio's error says the sender or the account is locked, and Meta didn't say why. My best guess is that the business is made up, but I can't confirm that. So the demo is a web page with the same agent behind it."
+- **If pushed on the sandbox:** I looked. Twilio's link sent my account to its new console, which doesn't have one. The trial also refused a tester from another country.
+- **What the web chat doesn't prove:** delivery, buttons on a real phone, or templates after 24 hours. Say so before they do.
+- **Never say** it was always the plan, or that WhatsApp can't work.
+- Links: [web chat for the demo](decisions/web-chat-for-the-demo.md).
+
+**"What would it take to go live?"**
+> "On WhatsApp, four things: a real, verified business, an approved display name, approved templates with the code to send them, and delivery receipts, so the portal shows when a message didn't arrive. Then one full chat on a real phone. The slow part is Meta's check, which can take weeks, so I'd start it on day one."
+- **If the client already has a verified number,** that wait goes away.
+- **WhatsApp isn't the only gate.** Before any real candidate: automatic data deletion, a signed data agreement for the model, and a lawyer's check of the rejection wording.
+- Links: [going live](decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs), [roadmap](roadmap.md#1-production-ready-before-a-pilot-with-real-candidates).
 
 **"Why not just collect the licence photo in the chat? It's easier."**
 - The WhatsApp Business Policy says "Don't share or ask people to share ... personal ID card numbers, or other sensitive identifiers". A licence photo carries the number.
@@ -335,7 +346,7 @@ These come from the technical review and [technical-design.md](technical-design.
 - Links: [hosting](decisions/hosting-railway-always-on.md), research: [Railway vs Fly](investigations/hosting-railway-vs-fly.md), [Fly vs Vercel](investigations/hosting-fly-vs-vercel.md).
 
 **"How do you demo templates you can't send yet?"**
-- One sender interface. In-window messages go to Twilio, from our own WhatsApp number (locked by Meta for now, see the top of this page). Templates go through a simulated sender that logs the rendered template, category and cost, labelled "simulated" in the portal. A test clock jumps "25 hours later" in seconds.
+- One sender interface. In production, in-window messages go through Twilio. In the demo they show in the web chat. Templates go through a simulated sender that logs the rendered template, category and cost, labelled "simulated" in the portal. A test clock jumps "25 hours later" in seconds.
 - I kept them simulated because Meta has to approve each template first, and the timing logic is the part worth showing.
 - To go live: get the templates approved, then build the real template sender. Switching `simulated_templates` off before that stops the app at start-up, on purpose.
 - Links: [sender interface and simulated templates](decisions/sender-interface-and-simulated-templates.md), [in-app scheduler](decisions/scheduler-in-app-due-items.md), [buttons with text fallback](decisions/interactive-messages-with-text-fallback.md), research: [Twilio sandbox](investigations/twilio-sandbox-limits.md).

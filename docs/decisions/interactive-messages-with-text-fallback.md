@@ -8,7 +8,7 @@ settings: [interactive_messages_enabled, quick_reply_keep_seconds]
 ---
 # WhatsApp buttons, with a text fallback
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that they're refused. Still to check: whether they arrive. The first live test couldn't show it, because Meta locked our new number and no reply was delivered ([open questions](../open-questions.md#now-29-dec)).
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: buttons cut typing and misreads, and the text fallback behind a setting covers the risk that they're refused. Still to check: whether they arrive in WhatsApp. Our live test couldn't show it, because WhatsApp blocked the replies. In the demo, the [web chat](web-chat-for-the-demo.md) stands in.
 
 **Built (29 Dec):** quick replies go through Twilio's Content API: the sender makes a `twilio/quick-reply` content item for the text and buttons, sends its `ContentSid`, and deletes the item `quick_reply_keep_seconds` (60) later. If Twilio refuses one, that reply and every later one go as text with the labels on a last line (`Sí / No`), so a number that can't send our buttons costs one failed call. Labels over 20 characters or more than 3 buttons go as text too. Other steps with more than 3 options put them in the text.
 
@@ -27,7 +27,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 - **Decision:** use quick replies (up to 3 buttons) through Twilio's Content API. A setting, `interactive_messages_enabled`, switches them to plain text with the options on the last line (`Sí / No`). List pickers (up to 10 rows) were part of the plan and aren't built.
 - **Why:** tapping is easier for candidates, and the store choice and yes or no questions are designed around it. The setting means a refusal costs nothing.
 - **Basis:** Evidence for the limits (3 buttons of 20 characters, 10 rows of 24), Assumption that our buttons arrive ([Twilio limits](../investigations/twilio-sandbox-limits.md)).
-- **What would change it:** the first live send. If buttons are refused, the default flips to off.
+- **What would change it:** the first WhatsApp send that arrives. If buttons are refused, the default flips to off.
 
 ## Options
 | Option | Pros | Cons | Best for |
@@ -38,7 +38,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 
 ## Chosen and why
 **A.**
-- Still to do: check on the first live send that the buttons arrive. Record the result in [open questions](../open-questions.md).
+- Still to do, when WhatsApp goes [live](web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs): check that the buttons arrive on a real phone. Record the result in [open questions](../open-questions.md).
 - Typed answers are always accepted, even when buttons are shown, so a candidate who types "moto" still moves on.
 - There is no location request button in Twilio, so we ask in text and read the pin (Evidence).
 - What a tapped list row sends back is undocumented (Weak evidence), which is why lists wait.

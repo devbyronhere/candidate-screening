@@ -72,7 +72,7 @@ settings: [send_rejection_notices, rejection_confirm_target_hours, rejection_con
 **When the notice fails to send**
 - The candidate stays in **To review**, marked "Not told", until a recruiter sends it again or marks that they told them another way.
 - **Try again** shows the exact text and how it goes now, then sends it once. The decision doesn't change. The page shows who tried, when and how it went.
-- **Known gap:** "Sent on WhatsApp" means Twilio accepted it. If WhatsApp fails to deliver it later, nobody is told until Twilio's status callback is built ([roadmap](../roadmap.md)).
+- **Known gap:** "Sent on WhatsApp" means Twilio accepted it, on a notice or any other message. If WhatsApp fails to deliver it later, nobody is told until Twilio's status callback is built ([roadmap](../roadmap.md)).
 - Refused after a STOP, with notices off, if they wrote since the page opened, or once a newer decision replaced this one.
 - Why: someone who was rejected should always hear it, and nothing goes without a person's click, so there are no automatic retries.
 

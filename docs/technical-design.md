@@ -1,8 +1,8 @@
 # Technical design
 
-**TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite lives on a Railway volume. Messages go out from our own WhatsApp number. Templates after the 24 hour window go through a simulated sender behind the same interface.
+**TL;DR:** one FastAPI service on one always-on Railway service in Amsterdam. Our code runs the conversation as a state machine. Claude only reads messages into fields and words the replies. Twilio's webhook gets a 200 at once and the reply goes out through the REST API afterwards. SQLite lives on a Railway volume. WhatsApp, through Twilio, is the production channel. It's off for the demo, where a [web chat](decisions/web-chat-for-the-demo.md) stands in. Templates after the 24 hour window go through a simulated sender behind the same interface.
 
-**[Not built yet](roadmap.md):** recruiter nudges, Twilio's status callback, send retries and tappable list messages. Everything else below is built, unless it says otherwise. It's been live on Railway since 29 Dec, on the free trial. WhatsApp messages reach it, but replies aren't delivered while Meta has our new number locked ([open questions](open-questions.md#now-29-dec)).
+**[Not built yet](roadmap.md):** recruiter nudges, Twilio's status callback, send retries and tappable list messages. Everything else below is built, unless it says otherwise. It's been live on Railway since 29 Dec, on the free trial. In a live test WhatsApp messages reached it and were answered, but the replies were blocked ([what happened](decisions/web-chat-for-the-demo.md#how-we-got-here)).
 
 Status: agreed, with later changes noted in each decision. Each choice links to its decision record in [decisions/](decisions/README.md). The conversation itself is in [design.md](design.md), the risks in [risks.md](risks.md).
 
@@ -10,7 +10,7 @@ Status: agreed, with later changes noted in each decision. Each choice links to 
 
 ```mermaid
 flowchart LR
-  C[Candidate on WhatsApp] <--> T[Twilio<br>our WhatsApp number]
+  C[Candidate on WhatsApp] <--> T[Twilio<br>production channel, off for the demo]
   R[Recruiter on phone] --> P
   C --> U
 

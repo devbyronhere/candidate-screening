@@ -4,11 +4,13 @@ question: Which channel should candidates in Spain and Mexico use to apply, and 
 date: 2026-12-26
 strength: Moderate
 status: on-site needed
-feeds_decisions: [../decisions/whatsapp-first-24h-window.md, ../decisions/journey-order-booking-and-reprompts.md]
+feeds_decisions: [../decisions/whatsapp-first-24h-window.md, ../decisions/journey-order-booking-and-reprompts.md, ../decisions/web-chat-for-the-demo.md]
 supersedes: none
 superseded_by: none
 ---
 # Channels, WhatsApp vs SMS vs others
+
+**Note, 29 Dec:** WhatsApp is still the production pick. The demo runs on a web chat, because replies from our number were blocked and our Twilio account has no sandbox ([decision](../decisions/web-chat-for-the-demo.md)).
 
 ## At a glance
 - **Question:** WhatsApp, SMS or something else for driver applicants, and how do its rules shape the flow?

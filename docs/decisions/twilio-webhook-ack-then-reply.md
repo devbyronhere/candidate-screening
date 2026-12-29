@@ -8,7 +8,9 @@ settings: [send_min_interval_seconds, twilio_whatsapp_from, twilio_http_timeout_
 ---
 # Answer Twilio's webhook at once, reply through the REST API
 
-Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec, tested offline. In the first live test, the same day, messages came in and were answered, but Meta had locked our new number, so the replies weren't delivered ([open questions](../open-questions.md#now-29-dec)).
+Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, as recommended. Reason: a model turn can run past Twilio's 15 second webhook limit, so answering at once and replying through the API is the only way that never drops a reply. Built on 29 Dec.
+
+**This is the production path, switched off for the demo.** In a live test on 29 Dec two messages came in and were answered, but WhatsApp blocked the replies, so the demo uses a [web chat](web-chat-for-the-demo.md).
 
 ## What was built (29 Dec)
 **TL;DR:** option A as written, plus the catch-up job and restart recovery. Send retries and the status callback are not built yet.
@@ -18,8 +20,8 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
 | Route | `POST /twilio/whatsapp` (`web/webhook.py`): signature check, store by `MessageSid`, 200 with empty TwiML, turn in a background task. Outside the portal login and the CSRF check |
 | Turn on a stored id | `run_stored_turn` in `conversation.py`, a plain function on a message id. Skips a message that already has a trace, so a rerun sends nothing |
 | Taps, pins, media | `ButtonPayload` becomes the tap's id; `Latitude` and `Longitude` stay on the message only until its turn is saved; media is counted and its type noted, nothing more (see [WhatsApp boundary](whatsapp-boundary.md)) |
-| Our number (29 Dec) | Replies go from our own registered WhatsApp sender, `twilio_whatsapp_from`, not the shared sandbox. It has to be the number candidates write to, or replies fail |
-| Spacing between sends | The Twilio sender waits `send_min_interval_seconds` (3) between any two sends. Set for the sandbox limit and kept as a safe default, since our own sender allows far more |
+| The number (29 Dec) | Replies go from the registered WhatsApp sender in `twilio_whatsapp_from`. A client's verified number goes there. It has to be the number candidates write to, or replies fail |
+| Spacing between sends | The Twilio sender waits `send_min_interval_seconds` (3) between any two sends. Set for the sandbox limit and kept as a safe default, since a registered sender allows far more |
 | Catch-up job | `inbound.py`: at start-up and every `inbound_reconcile_minutes` (5), lists inbound messages to our number since the last run, minus `inbound_reconcile_overlap_minutes` (10), and stores and answers any `MessageSid` we don't have. The checkpoint is a database row in real time. The very first run only sets it, so a fresh database never replays an account's history. Runs as its own loop in the app, not a scheduler due item, since it needs no rows and no test clock |
 | Run command | `uv run screening-serve` runs migrations, then uvicorn with the scheduler and the catch-up inside |
 | Restart recovery | `stall_retry.py` (`queue_interrupted`): at start-up, each candidate's latest message from the last 24 h with no trace gets a stall retry row due now, so the first tick runs it through `run_stored_turn`, the same path as a [stalled turn](model-timeouts-and-fallback.md). A stalled trace doesn't count as answered, so a stalled message can be rerun |
@@ -71,7 +73,7 @@ Status: agreed by Byron on 28 Dec 2026 on the technical decisions review page, a
   - **No duplicates:** handling is keyed on `MessageSid` (already unique in the data model), because Twilio retries, a fallback URL, Meta's redelivery and the catch-up job can all deliver the same message twice.
   - **Not built yet: webhook retries tuned** with Twilio's URL settings, as a setting (`twilio_webhook_overrides`, for example retry up to 3 times on connect failure, timeout or 5xx, within 15 s). Which combinations Twilio accepts still needs checking.
   - **Production only, not built yet:** a fallback URL on separate hosting that just stores the payload. The sandbox doesn't offer one.
-- **Proposed, not built yet: delivery status** ([roadmap](../roadmap.md)). Twilio's status callback (sent, delivered, read, failed) would go to a second small webhook and into the event log. A failed delivery would be treated like a failed send.
+- **Proposed, not built yet: delivery status** ([roadmap](../roadmap.md)). Twilio's status callback (sent, delivered, read, failed) would go to a second small webhook and into the event log. A failed delivery would be treated like a failed send. Until then the portal says "Sent on WhatsApp" for anything Twilio accepts, as it did for the replies WhatsApp blocked in our live test.
 - **In a pilot,** the [observability tool](../investigations/observability-tools.md) would alert on crashes in background turns, which is exactly the silent failure this design risks.
 
 **Since the scheduler decision (28 Dec):** option C here and the scheduler's worker are one move, done together for the pilot, after Postgres and the private bucket. Same reasoning as the [scheduler](scheduler-in-app-due-items.md): not now, because a worker would force Postgres, a queue and a second service on hand-in day. The turn runs as a plain function on a stored message id, so it can become a queue task without rewriting.

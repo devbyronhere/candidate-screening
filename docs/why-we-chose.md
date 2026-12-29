@@ -38,6 +38,17 @@
 - **Would change if:** Grupo Sazón has a large opted-in list, or a market uses another app more.
 - **Detail:** [Design the flow around the WhatsApp 24 hour window](decisions/whatsapp-first-24h-window.md)
 
+### Web chat for the demo, WhatsApp for production · Agreed
+- **I chose:** a web chat page for the demo, with WhatsApp kept as the production channel and switched off for now.
+- **Because:**
+  - Replies from our WhatsApp number were blocked. Messages arrived, the app answered, Twilio accepted the replies, then marked them undelivered (error 63051, sender or account locked).
+  - Nothing in our code fixes that, and Meta gave no reason or date.
+  - The brief asks for a screening conversation and doesn't name WhatsApp. The same agent, checks and portal sit behind both.
+- **What to say:** "WhatsApp is still the right channel for these candidates, and the code for it is built. Our replies got blocked, probably because the business is made up, though Meta never said why. So I'm showing the same agent on a web page."
+- **Not:** waiting on Meta on hand-in day, or the Twilio sandbox, which our account doesn't have.
+- **Would change if:** there's a verified business number whose replies arrive.
+- **Detail:** [Web chat for the demo, WhatsApp for production](decisions/web-chat-for-the-demo.md)
+
 ### What stays in WhatsApp and what leaves it · Agreed
 - **I chose:** the conversation stays in WhatsApp. Document photos and ID numbers never go through it.
 - **Because:**
@@ -434,14 +445,14 @@
 - **Detail:** [Host on one always-on Railway service](decisions/hosting-railway-always-on.md)
 
 ### One sender interface, simulated templates, test clock · Agreed
-- **I chose:** all outbound messages go through one interface. In-window messages go through Twilio from our own WhatsApp number, templates after the window are simulated and labelled, and a clock fast-forwards the 24 h window.
-- **Where the live test stands (29 Dec):** incoming messages work. Meta locked the new number, so replies aren't delivered until it's lifted ([open questions](open-questions.md#now-29-dec)).
+- **I chose:** all outbound messages go through one interface. In production, in-window messages go through Twilio on WhatsApp. Templates after the window are simulated and labelled, and a clock fast-forwards the 24 h window.
+- **For the demo (29 Dec):** WhatsApp is switched off and a web chat stands in ([why](decisions/web-chat-for-the-demo.md)).
 - **Because:**
-  - After the window only templates Meta has approved can go, and ours haven't been submitted. The shared sandbox I started on can't send our own at all.
+  - After the window only templates Meta has approved can go, and ours haven't been submitted. Twilio's shared sandbox can't send our own at all.
   - The sending code for real templates isn't built either, so turning `simulated_templates` off stops the app at start-up instead of failing quietly.
   - The test clock lets "25 hours later" run in seconds in evals and the demo. In the demo it's an admin panel in the portal: **Next event** jumps to whatever is due next and fires it, plus presets and a custom amount.
   - I left the test clock on in config because the hand-in is the demo. Production sets `test_clock_enabled` to false (29 Dec, agreed, Byron is reviewing it).
-- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge goes out as a normal message. After 24 hours only Meta-approved templates are allowed, and ours aren't approved yet, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
+- **What to say:** "Inside 24 hours WhatsApp lets us message freely, so that nudge is a normal message. After 24 hours only Meta-approved templates are allowed, and ours aren't approved yet, so the app shows exactly what it would have sent. The timing logic is real; only the delivery is mocked."
 - **Not:** showing only in-window behaviour. It hides nudges and reminders, which are gate item 4.
 - **Would change if:** Meta approves our templates. Then build the real template sender behind the same interface ([roadmap](roadmap.md)).
 - **Detail:** [One sender interface, simulated templates, test clock](decisions/sender-interface-and-simulated-templates.md)

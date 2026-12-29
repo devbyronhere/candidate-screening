@@ -17,7 +17,7 @@ Got longer? [Requirements map](docs/requirements.md) shows where each brief item
 | **Screening agent** | All 7 brief fields plus age, right to work, vehicle and insurance. Several answers in one message, re-asks, corrections, language switches. STOP works even when Claude is down | Matching against each store's real shifts |
 | **Outcomes** | Qualified, not now (with a date), not eligible (a draft, told only once a recruiter confirms). Worked out again if an answer changes later | Moving "not now" people back by themselves near their date |
 | **After qualifying** | A secure upload page for the licence photo, "verified" once it's in, then a recruiter call booked in the chat, with a reminder | Changing or cancelling a call in the chat, several calls at once |
-| **WhatsApp** | Our own number through Twilio, buttons with a text fallback, catch-up for missed messages | Real templates after 24 hours: these are simulated and labelled |
+| **WhatsApp** | The production channel, through Twilio: buttons with a text fallback, catch-up for missed messages. Off for the demo, where a [web chat](docs/decisions/web-chat-for-the-demo.md) stands in | Real templates after 24 hours: these are simulated and labelled. Showing when a sent message never arrived |
 | **Silent candidates** | Two free nudges, then one template, then stop. They resume where they left off. Upload and booking are chased too. Silence never counts as an answer | Check-ins with "not now" people |
 | **Recruiter portal** | Login, list with call times, filters, name search, summary, uploaded photos, transcript. Confirm or overturn each not eligible draft, and decide again if an answer changes | Ranked queue, daily WhatsApp nudge to recruiters |
 | **Evals** | 33 scripted scenarios in several wordings, exact checks, replay with no key. 29 run today, 4 wait for features or runner support | Tone judge, simulated candidates |
@@ -119,7 +119,7 @@ More in the [technical design](docs/technical-design.md).
 ## Top 5 improvements
 From the [roadmap](docs/roadmap.md), in the order I'd do them:
 1. **Data protection, before any real candidate:** delete data when its keep period ends, sign model and hosting agreements, and have a lawyer check the rejection wording.
-2. **Approved WhatsApp templates** and the code to send them, plus retries for failed sends.
+2. **WhatsApp on a verified client number,** with approved templates and the code to send them, delivery status, and retries for failed sends.
 3. **Real recruiter calendars:** several calls at once, and changing or cancelling one in the chat.
 4. **Postgres, a worker and monitoring,** in that order.
 5. **Faster reviews:** a daily WhatsApp nudge to recruiters, so they confirm while the notice is still free.
@@ -132,7 +132,8 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 - **People are the real limit.** 13 recruiters need several calls bookable at once, a ranked queue and quick sign-offs more than they need faster servers.
 
 ## Known limitations
-- **Replies from our WhatsApp number aren't delivered yet.** The app has been live on Railway since 29 Dec and messages reach it, but Meta locked the new number, so Twilio accepts our replies and WhatsApp drops them. An appeal is planned.
+- **The demo isn't on WhatsApp.** In our live test on 29 Dec messages arrived and the app answered, but WhatsApp blocked the replies (Twilio error 63051, sender or account locked). Meta gave no reason. Our best guess is that the business is made up. So the demo runs on a web chat, and WhatsApp waits for a real, verified client ([what going live needs](docs/decisions/web-chat-for-the-demo.md#what-going-live-on-whatsapp-needs)).
+- **The portal can't show a failed delivery.** "Sent on WhatsApp" means Twilio accepted the message, not that it arrived.
 - **One call at a time per country.** Each half hour can be booked once in Spain and once in Mexico, however many recruiters are free. Candidates can't cancel a booked call in the chat: a recruiter is flagged.
 - **Switching country partway through the photos loses answers.** Someone qualified but not verified starts the postcode, right to work and licence questions again. A verified person keeps everything, and a recruiter gets a flag.
 - **Moving someone to qualified doesn't message them.** A recruiter who does it in the portal has to phone.
