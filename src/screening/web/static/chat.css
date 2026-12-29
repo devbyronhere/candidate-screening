@@ -27,9 +27,11 @@
    pushes it off the screen. */
 body:has(.chat) { display: flex; flex-direction: column; height: 100dvh; }
 body:has(.chat) > header { padding-block: 0; }
-body:has(.chat) > main { flex: 1; min-height: 20rem; padding-block: 0.5rem 1rem; }
+body:has(.chat) > main { flex: 1; min-height: 16rem; padding-block: 0.5rem 1rem; }
 body:has(.chat) .clock-panel { margin-bottom: 0.25rem; }
 body:has(.chat) .clock-message { margin-bottom: 0.5rem; font-size: 0.875rem; }
+body:has(.chat) .clock-actions .custom-jump { width: auto; flex-wrap: nowrap; }
+body:has(.chat) .clock-actions .custom-jump > * { flex: 0 1 auto; }
 body:has(.chat) .clock-actions :is(button, input) { width: auto; height: auto; margin: 0; padding: 0.3rem 0.7rem; font-size: 0.875rem; }
 
 .chat {

@@ -3,7 +3,7 @@
 Everyone already stored came in through WhatsApp. Older messages have no quick replies kept.
 
 Revision ID: a4d7e2b90c63
-Revises: f2a6c91e47d8
+Revises: a4c8e15d7b32
 Create Date: 2026-12-29 23:45:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a4d7e2b90c63"
-down_revision: str | None = "f2a6c91e47d8"
+down_revision: str | None = "a4c8e15d7b32"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
