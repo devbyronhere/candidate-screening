@@ -234,6 +234,7 @@ class Settings(_Frozen):
     inbound_reconcile_minutes: float = Field(gt=0)
     inbound_reconcile_overlap_minutes: float = Field(ge=0)
     inbound_reconcile_page_size: int = Field(gt=0, le=1000)
+    notice_lookup_slack_seconds: float = Field(ge=0)
     server_host: str
     server_port: int = Field(gt=0, lt=65536)
     max_request_body_bytes: int = Field(gt=0)

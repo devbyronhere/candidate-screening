@@ -103,9 +103,9 @@ class SignOff(SQLModel, table=True):
     answers: dict[str, Any] = _json()  # what the outcome rested on, to show what changes later
     note: str | None = Field(default=None, max_length=SIGN_OFF_NOTE_MAX_LENGTH)
     # What happened to the candidate's notice: "none" (not confirmed), "off", "opted_out", or how
-    # the send went. "sending" is saved before the send, so one that never finished can be seen.
-    # A "failed" one can be sent again, or become "contacted" when a recruiter told them. Who tried
-    # and when is in the event log.
+    # the send went. "sending" is saved before the send, and stays if it was cut off, so we don't
+    # know whether it arrived. That one and a "failed" one can be sent again, or become "contacted"
+    # when a recruiter told them. Who did what, and when, is in the event log.
     notice: str = Field(max_length=16)
 
 

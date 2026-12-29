@@ -3,7 +3,7 @@
 {% block content %}
 {% with tab = "review" %}{% include "_tabs.html" %}{% endwith %}
 <h1>To review</h1>
-<p class="muted">Drafts the agent marked not eligible, people who changed an answer after a decision, and people whose message failed. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
+<p class="muted">Drafts the agent marked not eligible, people who changed an answer after a decision, and people whose message failed or may not have arrived. Nobody is told until you confirm. Longest wait first, overdue after {{ target_hours }} h.</p>
 {% if waiting %}
 <div class="overflow-auto">
   <table class="striped candidates">
@@ -21,7 +21,7 @@
       {% for item in waiting %}{% set c = item.row %}
       <tr>
         <td><a href="/candidates/{{ c.id }}">{{ c.full_name or "Name not given" }}</a></td>
-        <td>{% if item.untold %}<span class="badge failed">Not told</span> The message failed{% if item.again %}<br>{% endif %}{% endif %}{% if item.again %}<span class="badge changed">Changed their answers</span>{% for change in item.changes %}<br>{{ change }}{% endfor %}{% elif not item.untold %}{{ c.reason | humanise }}{% endif %}</td>
+        <td>{% if item.untold %}{% if item.untold == "failed" %}<span class="badge failed">Not told</span> The message failed{% else %}<span class="badge unknown">Not known</span> The message may not have arrived{% endif %}{% if item.again %}<br>{% endif %}{% endif %}{% if item.again %}<span class="badge changed">Changed their answers</span>{% for change in item.changes %}<br>{{ change }}{% endfor %}{% elif not item.untold %}{{ c.reason | humanise }}{% endif %}</td>
         <td>{{ item.waiting }}{% if item.overdue %} <span class="badge overdue">Overdue</span>{% endif %}</td>
         <td>{{ COUNTRY_LABELS.get(c.country, c.country) }}</td>
         <td>{% for flag in c.flags if not (item.again and flag == "answers_changed_after_outcome") %}<span class="badge flag">{{ flag | flag_label }}</span> {% endfor %}</td>

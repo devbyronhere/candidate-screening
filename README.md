@@ -127,7 +127,7 @@ From the [roadmap](docs/roadmap.md), in the order I'd do them:
 
 ## Known limitations
 - **"Qualified" is where the journey stops today.** The agent says a recruiter will send a secure upload link, and nothing in the portal sends one yet.
-- **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer. A notice that fails to send waits in To review for a recruiter to try again: nothing retries it automatically.
+- **A sign-off has no undo.** A recruiter can only decide again once the candidate changes an answer. A notice that fails or is cut off waits in To review for a recruiter to send it again: nothing retries it automatically.
 - **The contact address in the rejection notice is made up** (`rejection_contact_email`). Set a real one, and have a lawyer check the wording, before real candidates.
 - **No real conversations yet.** We wrote the scenarios and the expected answers ourselves.
 - **Templates are simulated,** because the Twilio sandbox can't send ours. The transcript labels them.

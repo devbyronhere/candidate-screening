@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from sqlmodel import Session, select
 from starlette.testclient import TestClient
@@ -22,17 +23,19 @@ from screening import sign_off
 from screening.agent.machine import Inbound
 from screening.agent.state import CandidateState, PlanAnswer
 from screening.agent.wording import rejection_notice
-from screening.clock import FixedClock
+from screening.clock import FixedClock, SystemClock
 from screening.conversation import handle_inbound
 from screening.db import session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Event, Message, SignOff
 from screening.scheduler import run_tick
 from screening.sending import (
+    LoggedMessage,
     Outbound,
     RecordingSender,
     Senders,
     SendResult,
     SimulatedTemplateSender,
+    may_have_gone,
 )
 from screening.settings import REPO_ROOT, Settings, load_settings
 from screening.store import candidates as store
@@ -302,21 +305,246 @@ def test_a_failed_send_keeps_the_decision_and_shows(engine, recruiters):  # noqa
     assert len(desk.outbound()) == 1
 
 
-def test_a_send_cut_off_by_a_restart_says_it_is_not_known_and_offers_no_retry(desk):
-    """It may have arrived."""
+# A send that was cut off: it may have arrived
+
+
+class DroppedSender(RecordingSender):
+    """The connection drops while we wait for Twilio's answer, until told not to."""
+
+    dropping = True
+
+    async def send(self, message: Outbound) -> SendResult:
+        result = await super().send(message)
+        if self.dropping:
+            raise httpx.ReadTimeout("no answer")
+        return result
+
+
+class FakeLog:
+    """Twilio's own list of what it took from us. ``status`` None means it never got the notice."""
+
+    def __init__(self, sender: RecordingSender) -> None:
+        self.sender = sender
+        self.status: str | None = None
+        self.text: str | None = None  # another text than ours
+        self.age = timedelta(0)
+        self.asked = 0
+        self.down = False
+
+    async def sent_to(self, to: str) -> list[LoggedMessage]:
+        self.asked += 1
+        if self.down:
+            raise httpx.ConnectError("down")
+        if self.status is None:
+            return []
+        body = self.text or self.sender.sent[0].text
+        return [LoggedMessage(body, self.status, SystemClock().now() - self.age)]
+
+
+@pytest.fixture
+def cut_off(engine, recruiters) -> Iterator[Desk]:  # noqa: F811
+    """Confirmed, and the connection dropped halfway. The next send works."""
+    desk = Desk(engine, recruiters, text=DroppedSender())
+    desk.senders.log = FakeLog(desk.text)
+    with desk.client:
+        log_in(desk.client)
+        desk.post("confirm", desk.form())
+        assert desk.decision().notice == "sending"
+        desk.text.dropping = False
+        yield desk
+
+
+def check(desk: Desk) -> str:
+    """Press Send again: the page that opens."""
+    response = desk.client.get(f"/candidates/{desk.id}/send-again")
+    assert response.status_code == 200
+    return html.unescape(response.text)
+
+
+def check_form(desk: Desk) -> dict[str, Any]:
+    page = check(desk)
+    names = "seen_message|seen_answers|shown_notice|shown_try|checked"
+    return {"csrf_token": token_from(page),
+            **dict(re.findall(rf'name="({names})" value="([^"]+)"', page))}  # fmt: skip
+
+
+def test_not_known_says_why_to_check_first(cut_off):
+    page = html.unescape(cut_off.page())
+    assert "We don't know if this message arrived, because the send was cut off halfway." in page
+    assert "so they aren't rejected twice" in page
+    assert "Not known if it arrived" in page  # in the transcript too, never "Not sent"
+    assert ">Not sent<" not in page
+    assert "Not known" in cut_off.client.get("/review").text
+    assert cut_off.waiting()
+
+
+def test_a_restart_halfway_is_not_known_too(desk):
+    desk.post("confirm", desk.form())
+    desk.set_notice("sending")
+    assert "We don't know if this message arrived" in html.unescape(desk.page())
+    assert "/send-again" in desk.page()
+    # No WhatsApp account is connected, so the page says who can look, where and for what.
+    page = check(desk)
+    assert "Ask whoever has your company's Twilio login" in page
+    assert "+34600000001 around 13 Jan 2027, 11:00 CET" in page
+
+
+@pytest.mark.parametrize(
+    ("error", "maybe"),
+    [("ReadTimeout", True), ("RemoteProtocolError", True), ("twilio_503", True),
+     ("ConnectError", False), ("ConnectTimeout", False), ("twilio_63016", False),
+     ("twilio_400", False)],
+)  # fmt: skip
+def test_which_failed_sends_may_have_gone(error, maybe):
+    assert may_have_gone(SendResult(status="failed", sent_via="twilio", error=error)) is maybe
+
+
+def test_send_again_opens_a_check_and_sends_nothing(cut_off):
+    page = check(cut_off)
+    assert "We don't know if the first message arrived" in page
+    assert "they'd be rejected twice" in page
+    assert "it has no record of the message, so it never went out" in page
+    assert "They'll get exactly this" in page
+    assert "Yes, I checked and it didn't arrive. Send it" in page
+    assert ">Cancel</a>" in page
+    assert len(cut_off.text.sent) == 1
+    assert cut_off.decision().notice == "sending"
+
+
+def test_yes_it_did_not_arrive_sends_it_once_and_records_who(cut_off):
+    form = check_form(cut_off)
+    url = f"/candidates/{cut_off.id}/retry-notice"
+    assert _click_together([(cut_off.client, url, form)] * 4) == [200] * 4
+    assert len(cut_off.text.sent) == 2
+    assert cut_off.decision().notice == "recorded"
+    [event] = cut_off.events("notice_retried")
+    assert (event.actor, event.detail["was"], event.detail["arrival"]) == (
+        ADMIN, "sending", "not_there")  # fmt: skip
+    assert "Sent again" in cut_off.page()
+    assert not cut_off.waiting()
+
+
+def test_without_the_check_it_opens_the_check_instead(cut_off):
+    form = check_form(cut_off)
+    del form["checked"]
+    assert "We don't know if the first message arrived" in cut_off.post("retry-notice", form)
+    assert len(cut_off.text.sent) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "says", "can_send"),
+    [
+        ("delivered", "it was delivered", False),
+        ("read", "it was delivered", False),
+        ("sent", "isn't confirmed as delivered yet", False),
+        ("queued", "isn't confirmed as delivered yet", False),
+        ("undelivered", "it couldn't be delivered", True),
+        ("failed", "it couldn't be delivered", True),
+        (None, "it has no record of the message", True),
+    ],
+)
+def test_the_check_shows_what_twilio_says(cut_off, status, says, can_send):
+    form = check_form(cut_off)
+    cut_off.senders.log.status = status
+    page = check(cut_off)
+    assert says in page
+    assert ("Send it</button>" in page) is can_send
+    assert ">It arrived</button>" in page
+    # Twilio is asked again on the click, so an older page can't reject them twice.
+    after = cut_off.post("retry-notice", form)
+    assert len(cut_off.text.sent) == (2 if can_send else 1)
+    assert ("Don't send it again" in after) is not can_send
+
+
+def test_no_clear_answer_says_who_can_look(cut_off):
+    log = cut_off.senders.log
+    log.status, log.text = "delivered", "Some other message"
+    assert "we couldn't get a clear answer from it" in check(cut_off)
+    log.age = timedelta(hours=2)  # from before this send, so it isn't ours
+    assert "it has no record of the message" in check(cut_off)
+    log.down = True
+    page = check(cut_off)
+    assert "Ask whoever has your company's Twilio login" in page
+    # A person can still have looked by hand.
+    cut_off.post("retry-notice", check_form(cut_off))
+    assert len(cut_off.text.sent) == 2
+
+
+def test_it_arrived_counts_as_sent_and_leaves_to_review(cut_off):
+    after = cut_off.post("arrived", check_form(cut_off))
+    assert cut_off.decision().notice == "sent"
+    assert "Found it arrived" in after
+    assert "Ana Admin" in after
+    assert cut_off.events("notice_arrived")[0].actor == ADMIN
+    assert len(cut_off.text.sent) == 1
+    assert not cut_off.waiting()
+
+
+def test_a_second_send_that_is_cut_off_needs_a_new_check(cut_off):
+    form = check_form(cut_off)
+    cut_off.text.dropping = True
+    cut_off.post("retry-notice", form)
+    assert cut_off.decision().notice == "sending"
+    assert "cut off too" in cut_off.page()
+    cut_off.post("retry-notice", form)  # the same page again
+    assert len(cut_off.text.sent) == 2
+    assert cut_off.waiting()
+
+
+def test_a_cut_off_notice_is_refused_like_a_failed_one(cut_off):
+    form = check_form(cut_off)
+    cut_off.candidate_writes("¿Por qué?")
+    assert "They wrote after you opened this page" in cut_off.post("retry-notice", form)
+    with session_scope(cut_off.engine) as session:
+        state = store.load_state(session, cut_off.id)
+        state.progress.opted_out = True
+        row = store.get_candidate(session, cut_off.id)
+        store.save_state(session, row, state, cut_off.settings, cut_off.clock)
+    page = check(cut_off)
+    assert "They said STOP, so nothing will be sent." in page
+    assert "Send it</button>" not in page
+    cut_off.candidate_changes(licence_held=True, licence_class="A2")
+    assert "/send-again" not in cut_off.page()  # a new decision is due first
+    assert "no longer applies" in cut_off.post("retry-notice", form)
+    assert "no longer applies" in cut_off.post("arrived", form)
+    assert len(cut_off.text.sent) == 1
+
+
+def test_a_message_that_comes_in_while_twilio_is_asked_stops_the_send(cut_off):
+    """It could be a STOP."""
+    form = check_form(cut_off)
+    ask = cut_off.senders.log.sent_to
+
+    async def slow(to: str) -> list[LoggedMessage]:
+        cut_off.candidate_writes("STOP")
+        return await ask(to)
+
+    cut_off.senders.log.sent_to = slow
+    assert "They wrote after you opened this page" in cut_off.post("retry-notice", form)
+    assert len(cut_off.text.sent) == 1
+
+
+def test_the_check_is_only_for_a_notice_that_was_cut_off(desk):
+    url = f"/candidates/{desk.id}/send-again"
+    assert desk.client.get(url, follow_redirects=False).status_code == 303
     desk.post("confirm", desk.form())
     desk.set_notice("failed")
-    form = desk.form()
-    desk.set_notice("sending")
-    page = desk.page()
-    assert "The send was cut off" in page
-    assert "/retry-notice" not in page
-    sent = len(desk.outbound())
-    desk.post("retry-notice", form)
-    desk.post("contacted", form)
-    assert len(desk.outbound()) == sent
-    assert desk.decision().notice == "sending"
-    assert not desk.waiting()
+    assert desk.client.get(url, follow_redirects=False).status_code == 303
+    # A clear failure didn't arrive, so nobody can say it did.
+    desk.post("arrived", desk.form())
+    assert desk.decision().notice == "failed"
+    assert desk.client.get("/candidates/9999/send-again").status_code == 404
+    stranger = portal_client(desk.app)
+    assert stranger.get(url, follow_redirects=False).headers["location"].startswith("/login")
+
+
+def test_marking_it_arrived_needs_a_login_and_the_csrf_token(cut_off):
+    form = check_form(cut_off)
+    url = f"/candidates/{cut_off.id}/arrived"
+    assert portal_client(cut_off.app).post(url, data=form).status_code == 401
+    del form["csrf_token"]
+    assert cut_off.client.post(url, data=form).status_code == 403
+    assert cut_off.decision().notice == "sending"
 
 
 # A notice that failed
@@ -371,7 +599,7 @@ def test_a_retry_that_fails_too_can_be_tried_again_but_never_by_the_same_click(f
     url = f"/candidates/{failed.id}/retry-notice"
     assert _click_together([(failed.client, url, form)] * 4) == [200] * 4
     assert len(failed.events("notice_retried")) == 1
-    assert "failed again" in failed.page()
+    assert "11:00 CET, failed</dd>" in failed.page()
     assert failed.waiting()
     failed.text.failing = False
     failed.post("retry-notice", failed.form())
@@ -403,8 +631,8 @@ def test_the_database_lets_only_one_retry_through(failed):
     """Should two copies of the app ever run, the lock is not shared but the row is."""
     made = failed.decision()
     with session_scope(failed.engine) as session:
-        assert sign_offs.claim_failed_notice(session, made.id, "sending")
-        assert not sign_offs.claim_failed_notice(session, made.id, "sending")
+        assert sign_offs.claim_notice(session, made.id, "failed", "sending")
+        assert not sign_offs.claim_notice(session, made.id, "failed", "sending")
 
 
 def test_no_retry_once_they_wrote_after_the_page_was_opened(failed):

@@ -61,7 +61,10 @@ table.candidates .flag { white-space: normal; }
 .sign-off .key-data + .choices, .sign-off .problem + .choices { margin-top: 1.25rem; }
 .sign-off .choices textarea { font-size: 0.9rem; margin-bottom: 0.5rem; }
 .sign-off .choices fieldset { margin-bottom: 0.5rem; }
-.sign-off .choices form { display: flex; flex-direction: column; margin: 0; }
+.sign-off .choices a[role="button"] { margin-top: auto; }
+.sign-off .where-to-look { padding: 0.6rem 0.9rem; border-left: 3px solid #2f6fb5; background: #eef4fb; color: #1d3f63; }
+.badge.unknown { background: #fff3cd; color: #5c4400; }
+.sign-off .choices form, .sign-off .choices .choice { display: flex; flex-direction: column; margin: 0; }
 .sign-off .choices h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
 .sign-off .choices p { margin-bottom: 0.75rem; }
 .sign-off .choices label { margin-bottom: 0.25rem; }

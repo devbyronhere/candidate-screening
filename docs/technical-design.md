@@ -102,6 +102,7 @@ A refusal, a non `end_turn` stop or JSON that fails validation counts as a failu
 - Overturn ─► `sign_off` row and the new status saved together. Nothing is sent.
 - An answer changed after a decision puts them back on the list. Keep, overturn or confirm ─► a new `sign_off` row for the next round, and the flag clears.
 - A failed notice keeps them on the list. Try again ─► sent once more, same decision. I've told them ─► settled, nothing sent. Both go in `event` with who and when.
+- A notice that was cut off stays on the list too. Send again ─► look in Twilio's log ─► a page with the answer ─► the recruiter sends it, or marks that it arrived.
 - One decision per round: it takes the same per-candidate lock as a turn, and candidate plus round is unique. A page opened before the candidate's latest message or answers can't decide.
 
 ## Data model

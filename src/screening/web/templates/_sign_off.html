@@ -1,46 +1,15 @@
 {# A candidate waiting for a recruiter, or the decisions already made. The forms work without
    JavaScript; HTMX follows the same redirect and swaps the whole card, transcript included. #}
-{% macro form_attributes(action) -%}
-method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/candidates/{{ candidate.id }}/{{ action }}" hx-target="#candidate" hx-select="#candidate" hx-swap="outerHTML show:top" hx-disabled-elt="find button"
-{%- endmacro %}
-{% macro hidden_fields() -%}
-<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="seen_message" value="{{ review.seen.message_id }}">
-      <input type="hidden" name="seen_answers" value="{{ review.seen.answers }}">
-{%- endmacro %}
+{% from "_sign_off_macros.html" import form_attributes, hidden_fields, notice_preview with context %}
 {% macro decision_title(made) -%}
 {% if made.decision == "confirmed" %}Not eligible, confirmed
 {%- elif made.decision == "kept" %}Decision kept: {{ made.new_status | status_label | lower }}
 {%- elif made.round == 1 %}Draft overturned
 {%- else %}Decision changed{% endif %}
 {%- endmacro %}
-{# The exact text, the reason line, and how it will go. The same for a first send and a retry. #}
-{% macro notice_preview(notice) -%}
-{% if notice.sends %}
-      <p>They'll get exactly this:</p>
-      <blockquote class="preview" lang="{{ candidate.language }}">{{ notice.text }}</blockquote>
-      {% if not notice.gives_reason %}
-      <p class="no-reason"><strong>The reason isn't in this message.</strong> We only say it when it's one thing they can fix: licence, vehicle or insurance.</p>
-      {% endif %}
-      {% endif %}
-      <p class="muted">
-        {%- if notice.route == "message" %}
-        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
-        {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
-        {%- elif notice.route == "template" %}
-        <span class="badge simulated">Simulated template</span>
-        Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % notice.cost_usd }}. It's logged here, not delivered.
-        {%- elif notice.route == "opted_out" %}
-        They said STOP, so nothing will be sent.
-        {%- else %}
-        Rejection notices are switched off, so nothing will be sent.
-        {%- endif %}
-        {%- if candidate.is_sample and notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
-      </p>
-{%- endmacro %}
 {% macro notice_result(status) -%}
 {% if status == "failed" %}<span class="badge failed">Not sent</span> The message failed, so they haven't been told.
-      {%- elif status == "sending" %}<span class="badge failed">Not known</span> The send was cut off. Check the transcript, and contact them yourself if it isn't there.
+      {%- elif status == "sending" %}<span class="badge unknown">Not known</span> We don't know if this message arrived, because the send was cut off halfway. The transcript here can't show it either way. Check before you contact them or send it again, so they aren't rejected twice.
       {%- else %}{{ status | notice_label }}
       {%- endif %}
 {%- endmacro %}
@@ -62,8 +31,8 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
     <dt>Candidate</dt>
     <dd>{{ notice_result(made.notice) }}</dd>
     {% for t in item.tries %}
-    <dt>{{ "Told them" if t.status == "contacted" else "Tried again" }}</dt>
-    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed again{% elif t.status == "sending" %}, result not known{% elif t.status != "contacted" %}. {{ t.status | notice_label }}{% endif %}</dd>
+    <dt>{{ {"contacted": "Told them", "arrived": "Found it arrived"}.get(t.status, "Sent again") }}</dt>
+    <dd>{{ t.by }}, {{ t.at }}{% if t.status == "failed" %}, failed{% elif t.status == "sending" %}, cut off too{% elif t.status not in ("contacted", "arrived") %}. {{ t.status | notice_label }}{% endif %}</dd>
     {% endfor %}
   </dl>
 {%- endmacro %}
@@ -139,6 +108,13 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
   {% if review.wrote_since %}<p class="problem">They've written since. Read their last message in the transcript.</p>{% endif %}
   {% if review.untold %}
   <div class="choices">
+    {% if review.untold.not_known %}
+    <div class="choice">
+      <h2>Find out if it arrived</h2>
+      <p>We'll look in Twilio's message log first. Nothing is sent until you confirm on the next page.</p>
+      <a href="/candidates/{{ candidate.id }}/send-again" role="button">Send again</a>
+    </div>
+    {% else %}
     <form {{ form_attributes("retry-notice") }}>
       <h2>{{ "Try again" if review.untold.notice.sends else "It can't be sent again" }}</h2>
       {{ notice_preview(review.untold.notice) }}
@@ -149,6 +125,7 @@ method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/can
       <button type="submit">Try again</button>
       {% endif %}
     </form>
+    {% endif %}
     <form {{ form_attributes("contacted") }}>
       <h2>Or tell them yourself</h2>
       <p>Call or write to them another way, then mark it here. Until then they stay in To review.</p>

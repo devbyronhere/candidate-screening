@@ -168,7 +168,10 @@ New settings this added, each in `config/defaults.yaml` with its reason and deci
 | An "ok" to the notice isn't taken as a yes to the keep-me question before it. If they never answered it, their next message gets it asked again | Consent has to be clear | `sign_off.py` |
 | Overturning to qualified clears the reason; to not now keeps it. Flags stay | The flags are what to ask on the call | `sign_off.py` |
 | A failed notice is never tried again on its own. A recruiter can press **Try again**, or **I've told them**, and until then the candidate stays in To review (Byron asked for the button, 29 Dec) | Nobody is left untold, and a person decides on every send | `sign_off.py` (`retry_notice`, `mark_contacted`) |
-| A notice cut off mid-send ("Not known") has no Try again and isn't in To review | It may have arrived, so the page says to check the transcript | `sign_off.py` |
+| A notice cut off mid-send ("Not known") stays in To review too. **Send again** first asks Twilio's log and makes the recruiter confirm (Byron asked for this, 29 Dec) | It may have arrived, and nobody should be rejected twice | `sign_off.py` (`find_arrival`, `mark_arrived`) |
+| Sending again isn't offered when Twilio's log shows the message as delivered or on its way | A recruiter can't know better than the log. If it fails later, the page says so next time | `sign_off.py`, `send_again.html` |
+| A timeout, a dropped connection or a Twilio server error counts as "Not known", not "Not sent". Only a refusal, or never connecting, is "Not sent" | Twilio may have accepted it before the line dropped | `sending.py` (`may_have_gone`) |
+| After a restart mid-send, **It arrived** doesn't add the message to the transcript. The sign-off box shows who said so | We only keep a hash of what was being sent | `sign_off.py` |
 | Keeping a decision whose notice failed still leaves them in To review | Keeping it isn't a new decision, and they still haven't been told | `store/sign_offs.py` (`untold`) |
 
 ### Sample candidates (29 Dec)

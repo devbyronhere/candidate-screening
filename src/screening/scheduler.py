@@ -262,7 +262,7 @@ def make_senders(
         return Senders(text=RecordingSender(), template=template)
     if client is None:
         raise RuntimeError("text_sender is twilio but no Twilio account is set")
-    return Senders(text=TwilioSender(client, settings), template=template)
+    return Senders(text=TwilioSender(client, settings), template=template, log=client)
 
 
 def start_scheduler(

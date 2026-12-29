@@ -6,12 +6,16 @@ No HTTP here: the portal calls these (docs/decisions/human-sign-off-on-outcomes.
     keep           ──► save that it was looked at again      commit, nothing sent
     retry_notice   ──► save who tried again  commit ──► send ──► save how it went  commit
     mark_contacted ──► save that a recruiter told them       commit, nothing sent
+    mark_arrived   ──► save that it did arrive               commit, nothing sent
 
-``confirm``, and ``retry_notice`` when that send failed, are the only ways a rejection notice goes
-out: one candidate, one recruiter's click, on a page that showed them the exact text. The decision
-is saved before the send, so a failed send never loses it and a second click finds it and sends
-nothing. The candidate's phone lock is held throughout, so a turn can't write its older copy of the
-state over a decision.
+A send can go, fail, or be cut off (a restart, or a connection that dropped), and then nobody here
+knows whether it arrived. ``find_arrival`` asks Twilio, and a recruiter confirms before it's resent.
+
+``confirm``, and ``retry_notice`` when that didn't clearly go, are the only ways a rejection notice
+goes out: one candidate, one recruiter's click, on a page that showed them the exact text. The
+decision is saved before the send, so a failed send never loses it and a second click finds it and
+sends nothing. The candidate's phone lock is held throughout, so a turn can't write its older copy
+of the state over a decision.
 
 A decision made on an old page is refused: if the candidate wrote since, their answers were
 updated, or the notice would now differ from the one shown, the recruiter looks again first.
@@ -21,9 +25,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy.engine import Engine
@@ -33,15 +38,17 @@ from screening.agent.machine import OUTCOME_CHANGED_FLAG
 from screening.agent.nudges import window_closes_at, window_open
 from screening.agent.state import CandidateState
 from screening.agent.wording import rejection_notice, safe_text
-from screening.clock import Clock, local_date
+from screening.clock import Clock, SystemClock, local_date
 from screening.conversation import phone_lock
 from screening.db import Session, session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Candidate, SignOff
-from screening.sending import Outbound, Senders, send_safely
+from screening.sending import Outbound, Senders, may_have_gone, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
 from screening.store import due, sign_offs
 from screening.vocab import Reason, Status
+
+log = logging.getLogger(__name__)
 
 CATEGORY = "utility"  # Meta's category for an update on something the person asked for
 
@@ -75,6 +82,8 @@ Result = Literal[
     "notice_changed",  # it would go another way, or say something else, than the page said
     "reason_needed",
     "already_retried",  # someone else tried the failed notice again, or told them
+    "check_first",  # it may have arrived, and the recruiter hasn't said they checked
+    "it_arrived",  # Twilio's log has it, so it isn't sent again
     "decision_replaced",  # the failed notice belongs to a decision that no longer stands
 ]
 
@@ -97,7 +106,7 @@ class Notice:
     @property
     def fingerprint(self) -> str:
         """The page carries this, so what goes is exactly what the recruiter read."""
-        return f"{self.route}-{hashlib.sha256(self.text.encode()).hexdigest()[:16]}"
+        return f"{self.route}-{_digest(self.text)}"
 
 
 @dataclass(frozen=True)
@@ -157,6 +166,8 @@ def tries(session: Session, candidate_id: int) -> dict[int, list[Try]]:
             made.append(Try(event.actor, event.created_at, "sending"))
         elif event.kind == sign_offs.NOTICE_CONTACTED:
             made.append(Try(event.actor, event.created_at, "contacted"))
+        elif event.kind == sign_offs.NOTICE_ARRIVED:
+            made.append(Try(event.actor, event.created_at, "arrived"))
         elif made:  # how that try went; with none before it, it's the first send
             made[-1] = replace(made[-1], status=event.detail["status"])
     return found
@@ -164,11 +175,18 @@ def tries(session: Session, candidate_id: int) -> dict[int, list[Try]]:
 
 @dataclass(frozen=True)
 class Untold:
-    """A decision that stands, whose notice failed: what trying again would send now."""
+    """A decision that stands, whose notice failed or was cut off: what sending it again would send
+    now."""
 
     decision_id: int
+    status: str  # as in ``SignOff.notice``: "failed", or "sending" for one that was cut off
     tries: int
     notice: Notice
+
+    @property
+    def not_known(self) -> bool:
+        """It may have arrived, so a recruiter checks before it goes again."""
+        return self.status == sign_offs.NOT_KNOWN
 
     @property
     def token(self) -> str:
@@ -177,7 +195,7 @@ class Untold:
 
 
 def open_retry(session: Session, row: Candidate, settings: Settings, clock: Clock) -> Untold | None:
-    """The failed notice waiting on this candidate, or None. A changed answer comes first: the
+    """The unsettled notice waiting on this candidate, or None. A changed answer comes first: the
     new decision settles what they're told."""
     assert row.id is not None
     decision = sign_offs.untold(session, row.id)
@@ -187,7 +205,58 @@ def open_retry(session: Session, row: Candidate, settings: Settings, clock: Cloc
     state = CandidateState.model_validate(row.state)
     current = _outcome_now(state, settings, clock).reasons
     notice = _plan_notice(row, state, state.reasons, current, settings, clock.now())
-    return Untold(decision.id, len(tries(session, row.id).get(decision.id, [])), notice)
+    made = tries(session, row.id).get(decision.id, [])
+    return Untold(decision.id, decision.notice, len(made), notice)
+
+
+# Whether a notice that was cut off got there, as far as Twilio's own log can say.
+Arrival = Literal[
+    "arrived",
+    "on_its_way",  # Twilio has it, and it isn't delivered yet
+    "did_not_arrive",  # Twilio has it, and says it failed
+    "not_there",  # Twilio never got it
+    "unknown",  # we couldn't ask, or the log isn't clear
+    "sample",  # a made-up candidate is never messaged
+]
+_DELIVERED = frozenset({"delivered", "read"})
+_UNDELIVERED = frozenset({"failed", "undelivered", "canceled"})
+
+
+async def find_arrival(
+    engine: Engine, candidate_id: int, decision_id: int, senders: Senders, settings: Settings
+) -> Arrival:
+    """Look for the notice that was cut off in Twilio's log. Our own transcript can't tell: a
+    message is stored there after the send, so one that was cut off never is."""
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        phone, is_sample = row.phone, row.is_sample
+        started = sign_offs.last_send(session, candidate_id, decision_id)
+        detail = started.detail if started is not None else None
+    if is_sample:
+        return "sample"
+    if senders.log is None or detail is None:
+        return "unknown"
+    try:
+        logged = await senders.log.sent_to(phone)
+    except Exception as exc:
+        log.warning("could not look up a rejection notice: %s", type(exc).__name__)
+        return "unknown"
+    slack = timedelta(seconds=settings.notice_lookup_slack_seconds)
+    since = datetime.fromisoformat(detail["started"]) - slack
+    recent = [m for m in logged if m.created_at >= since]
+    statuses = {m.status for m in recent if _digest(m.body) == detail["text"]}
+    if statuses & _DELIVERED:
+        return "arrived"
+    if statuses - _UNDELIVERED:
+        return "on_its_way"
+    if statuses:
+        return "did_not_arrive"
+    # Another message to them since then could be ours with its text changed on the way.
+    return "unknown" if recent else "not_there"
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _plan_notice(
@@ -288,12 +357,16 @@ async def retry_notice(
     seen: Seen,
     shown_try: str,
     shown_notice: str,
+    checked: bool,
     senders: Senders,
     settings: Settings,
     clock: Clock,
 ) -> Result:
-    """Send a failed notice again, as it would go now. The decision stays as it was. Only ever a
-    recruiter's click: nothing retries a notice on its own."""
+    """Send a notice again, as it would go now. The decision stays as it was. Only ever a
+    recruiter's click: nothing retries a notice on its own.
+
+    One that was cut off may have arrived, and nobody should be rejected twice. So it needs
+    ``checked``, the recruiter's word that it didn't, and Twilio's log is asked once more."""
     async with phone_lock(_phone(engine, candidate_id)):
         with session_scope(engine) as session:
             row = store.get_candidate(session, candidate_id)
@@ -306,13 +379,29 @@ async def retry_notice(
             notice = untold.notice
             if not notice.sends or notice.fingerprint != shown_notice:
                 return "notice_changed"
-            if not sign_offs.claim_failed_notice(session, untold.decision_id, "sending"):
+        arrival: Arrival | None = None
+        if untold.not_known:
+            if not checked:
+                return "check_first"
+            arrival = await find_arrival(
+                engine, candidate_id, untold.decision_id, senders, settings
+            )
+            if arrival in ("arrived", "on_its_way"):
+                return "it_arrived"
+        with session_scope(engine) as session:
+            row = store.get_candidate(session, candidate_id)
+            # A message that came in while Twilio was asked could be a STOP.
+            stale = _stale_page(session, row, seen)
+            if stale is not None:
+                return stale
+            if not sign_offs.claim_notice(session, untold.decision_id, untold.status, "sending"):
                 return "already_retried"
             state = CandidateState.model_validate(row.state)
             _close_keep_me(state)
             store.save_state(session, row, state, settings, clock, actor=recruiter)
             store.log_event(session, clock, recruiter, sign_offs.NOTICE_RETRIED, candidate_id,
-                            {"decision": untold.decision_id, "notice": notice.route})  # fmt: skip
+                            {"decision": untold.decision_id, "notice": notice.route,
+                             "was": untold.status, "arrival": arrival})  # fmt: skip
         await _send(engine, candidate_id, untold.decision_id, state, notice, senders, clock)
     return "done"
 
@@ -326,17 +415,51 @@ async def mark_contacted(
     settings: Settings,
     clock: Clock,
 ) -> Result:
-    """The recruiter told them another way, so the failed notice is settled. Sends nothing."""
+    """The recruiter told them another way, so the notice is settled. Sends nothing."""
     async with phone_lock(_phone(engine, candidate_id)):
         with session_scope(engine) as session:
             row = store.get_candidate(session, candidate_id)
             untold = _checked_retry(session, row, recruiter, shown_try, settings, clock)
             if not isinstance(untold, Untold):
                 return untold
-            if not sign_offs.claim_failed_notice(session, untold.decision_id, "contacted"):
-                return "already_retried"
-            store.log_event(session, clock, recruiter, sign_offs.NOTICE_CONTACTED, candidate_id,
-                            {"decision": untold.decision_id})  # fmt: skip
+            return _settle(session, candidate_id, untold, "contacted", sign_offs.NOTICE_CONTACTED,
+                           recruiter, clock)  # fmt: skip
+
+
+async def mark_arrived(
+    engine: Engine,
+    candidate_id: int,
+    *,
+    recruiter: str,
+    shown_try: str,
+    settings: Settings,
+    clock: Clock,
+) -> Result:
+    """The recruiter found that a notice that was cut off did arrive: it counts as sent."""
+    async with phone_lock(_phone(engine, candidate_id)):
+        with session_scope(engine) as session:
+            row = store.get_candidate(session, candidate_id)
+            untold = _checked_retry(session, row, recruiter, shown_try, settings, clock)
+            if not isinstance(untold, Untold):
+                return untold
+            if not untold.not_known:
+                return "already_retried"  # it clearly failed since
+            return _settle(session, candidate_id, untold, "sent", sign_offs.NOTICE_ARRIVED,
+                           recruiter, clock)  # fmt: skip
+
+
+def _settle(
+    session: Session,
+    candidate_id: int,
+    untold: Untold,
+    notice: str,
+    kind: str,
+    recruiter: str,
+    clock: Clock,
+) -> Result:
+    if not sign_offs.claim_notice(session, untold.decision_id, untold.status, notice):
+        return "already_retried"
+    store.log_event(session, clock, recruiter, kind, candidate_id, {"decision": untold.decision_id})
     return "done"
 
 
@@ -348,7 +471,7 @@ def _checked_retry(
     settings: Settings,
     clock: Clock,
 ) -> Untold | Result:
-    """The failed notice the page showed, or why it can't be settled now. A repeat of the
+    """The unsettled notice the page showed, or why it can't be settled now. A repeat of the
     recruiter's own click counts as done."""
     assert row.id is not None
     untold = open_retry(session, row, settings, clock)
@@ -390,10 +513,23 @@ async def _send(
     assert sender is not None, "a message inside the window and a template always have a sender"
     with session_scope(engine) as session:
         is_sample = store.get_candidate(session, candidate_id).is_sample
+        # Enough to find it in Twilio's log should the send be cut off: a hash, never the text,
+        # and real time, since Twilio's log doesn't follow the test clock.
+        store.log_event(
+            session, clock, "portal", sign_offs.NOTICE_SENDING, candidate_id,
+            {"decision": decision_id, "text": _digest(notice.text),
+             "started": SystemClock().now().isoformat()},
+        )  # fmt: skip
     delivery = await send_safely(sender, outbound, is_sample=is_sample,
                                  safe_text=safe_text(state))  # fmt: skip
-    # Safe wording instead of the notice means they haven't been told.
-    status = "failed" if delivery.blocked else delivery.result.status
+    if may_have_gone(delivery.result):
+        delivery = replace(delivery, result=replace(delivery.result, status="unknown"))
+    if delivery.blocked:  # safe wording went instead of the notice, so they haven't been told
+        status = "failed"
+    elif delivery.result.status == "unknown":
+        status = sign_offs.NOT_KNOWN
+    else:
+        status = delivery.result.status
     with session_scope(engine) as session:
         row = store.get_candidate(session, candidate_id)
         store.record_delivery(session, row, delivery, clock, outbound.template)

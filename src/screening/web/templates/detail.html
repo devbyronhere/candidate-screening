@@ -72,6 +72,7 @@
         {% if m.direction == "out" %}
           · {{ m.sent_via | sent_via_label }}
           {% if m.status == "failed" %}· <span class="badge failed">Not sent</span>{% endif %}
+          {% if m.status == "unknown" %}· <span class="badge unknown">Not known if it arrived</span>{% endif %}
           {% if m.template %}
           · <span class="badge simulated">{{ "Simulated" if m.status == "simulated" else "Template" }}: {{ m.template | humanise }}</span>
           {% if m.cost_usd is not none %}· ${{ "%.2f" % m.cost_usd }}{% endif %}

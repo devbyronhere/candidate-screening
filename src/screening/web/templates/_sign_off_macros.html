@@ -1,0 +1,34 @@
+{# Shared by the sign-off box and the check before sending a notice again. Import with context: they
+   read candidate, review and csrf_token. #}
+{% macro form_attributes(action) -%}
+method="post" action="/candidates/{{ candidate.id }}/{{ action }}" hx-post="/candidates/{{ candidate.id }}/{{ action }}" hx-target="#candidate" hx-select="#candidate" hx-swap="outerHTML show:top" hx-disabled-elt="find button"
+{%- endmacro %}
+{% macro hidden_fields() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="seen_message" value="{{ review.seen.message_id }}">
+      <input type="hidden" name="seen_answers" value="{{ review.seen.answers }}">
+{%- endmacro %}
+{# The exact text, the reason line, and how it will go. The same for a first send and a retry. #}
+{% macro notice_preview(notice) -%}
+{% if notice.sends %}
+      <p>They'll get exactly this:</p>
+      <blockquote class="preview" lang="{{ candidate.language }}">{{ notice.text }}</blockquote>
+      {% if not notice.gives_reason %}
+      <p class="no-reason"><strong>The reason isn't in this message.</strong> We only say it when it's one thing they can fix: licence, vehicle or insurance.</p>
+      {% endif %}
+      {% endif %}
+      <p class="muted">
+        {%- if notice.route == "message" %}
+        Goes as a normal WhatsApp message. Their 24 hour window is open until {{ review.window_closes }}.
+        {%- if review.recorded_only and not candidate.is_sample %} No WhatsApp account is connected here, so it's only recorded.{% endif %}
+        {%- elif notice.route == "template" %}
+        <span class="badge simulated">Simulated template</span>
+        Their 24 hour window has closed, so this needs a paid template, about ${{ "%.2f" % notice.cost_usd }}. It's logged here, not delivered.
+        {%- elif notice.route == "opted_out" %}
+        They said STOP, so nothing will be sent.
+        {%- else %}
+        Rejection notices are switched off, so nothing will be sent.
+        {%- endif %}
+        {%- if candidate.is_sample and notice.sends %} <strong>Sample candidate:</strong> it's saved in the transcript, never sent.{% endif %}
+      </p>
+{%- endmacro %}

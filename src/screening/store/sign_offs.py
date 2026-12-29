@@ -2,8 +2,8 @@
 (docs/decisions/human-sign-off-on-outcomes.md).
 
 Three kinds wait: a not eligible draft nobody has decided on, someone a recruiter did decide on who
-changed an answer since, and someone whose notice failed, so they haven't been told. Each decision
-is one ``sign_off`` row, numbered by ``round``."""
+changed an answer since, and someone whose notice failed or was cut off, so they may not know. Each
+decision is one ``sign_off`` row, numbered by ``round``."""
 
 from __future__ import annotations
 
@@ -19,11 +19,16 @@ from screening.agent.machine import OUTCOME_CHANGED_FLAG
 from screening.models import Candidate, Event, Message, SignOff
 from screening.vocab import Status
 
-# Event kinds about a notice: a send's result, a recruiter pressing Try again, and a recruiter
-# saying they told the candidate themselves.
-NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED = (
-    "rejection_notice", "notice_retried", "notice_contacted")  # fmt: skip
-NOTICE_EVENTS = (NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED)
+# A notice nobody can say arrived: it failed, or it was cut off and may have gone ("sending").
+NOT_KNOWN = "sending"
+UNSETTLED = ("failed", NOT_KNOWN)
+
+# Event kinds about a notice: a send starting and its result, then what a recruiter did about one
+# that didn't clearly go: sent it again, told the candidate themselves, or found it had arrived.
+NOTICE_SENDING, NOTICE_SENT = "notice_sending", "rejection_notice"
+NOTICE_RETRIED, NOTICE_CONTACTED, NOTICE_ARRIVED = (
+    "notice_retried", "notice_contacted", "notice_arrived")  # fmt: skip
+NOTICE_EVENTS = (NOTICE_SENT, NOTICE_RETRIED, NOTICE_CONTACTED, NOTICE_ARRIVED)
 
 
 def has_decided(session: Session, candidate_id: int) -> bool:
@@ -64,24 +69,32 @@ def set_notice(session: Session, decision_id: int, notice: str) -> None:
     session.exec(sa.update(SignOff).where(col(SignOff.id) == decision_id).values(notice=notice))
 
 
-def claim_failed_notice(session: Session, decision_id: int, notice: str) -> bool:
-    """Move a failed notice on, or return False if someone else already has. The condition is in
-    the update itself, so it holds even without the phone lock."""
+def claim_notice(session: Session, decision_id: int, was: str, notice: str) -> bool:
+    """Move an unsettled notice on, or return False if someone else already has. The condition is
+    in the update itself, so a failed notice is claimed once even without the phone lock. Sending
+    again after a cut-off goes from "sending" to "sending", so that one relies on the lock."""
     claimed = session.exec(
         sa.update(SignOff)
-        .where(col(SignOff.id) == decision_id, col(SignOff.notice) == "failed")
+        .where(col(SignOff.id) == decision_id, col(SignOff.notice) == was)
         .values(notice=notice)
     )
     return claimed.rowcount == 1
 
 
 def untold(session: Session, candidate_id: int) -> SignOff | None:
-    """The standing not eligible decision whose notice failed, so the candidate doesn't know.
-    Keeping a decision doesn't replace it, a new one does."""
+    """The standing not eligible decision whose notice failed or was cut off, so the candidate may
+    not know. Keeping a decision doesn't replace it, a new one does."""
     replacing = [d for d in history(session, candidate_id) if d.decision != "kept"]
-    if replacing and replacing[-1].notice == "failed":
+    if replacing and replacing[-1].notice in UNSETTLED:
         return replacing[-1]
     return None
+
+
+def last_send(session: Session, candidate_id: int, decision_id: int) -> Event | None:
+    """The latest time this decision's notice was handed to a sender."""
+    query = select(Event).where(Event.candidate_id == candidate_id, Event.kind == NOTICE_SENDING)
+    started = session.exec(query.order_by(col(Event.id).desc())).all()
+    return next((e for e in started if e.detail["decision"] == decision_id), None)
 
 
 def notice_events(session: Session, candidate_id: int) -> list[Event]:
@@ -105,7 +118,7 @@ def _is_untold() -> Any:
     )
     return (
         select(SignOff.id)
-        .where(SignOff.candidate_id == Candidate.id, SignOff.notice == "failed", ~replaced)
+        .where(SignOff.candidate_id == Candidate.id, col(SignOff.notice).in_(UNSETTLED), ~replaced)
         .exists()
     )
 

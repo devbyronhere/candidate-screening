@@ -29,7 +29,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 from screening.clock import Stopwatch
-from screening.sending import Button, Outbound, SendResult
+from screening.sending import Button, LoggedMessage, Outbound, SendResult
 from screening.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -193,6 +193,22 @@ class TwilioClient:
             next_uri = data.get("next_page_uri")
             url = f"{API_BASE}{next_uri}" if next_uri else None
             params = None  # the next page's URI carries its own query
+
+    async def sent_to(self, to: str) -> list[LoggedMessage]:
+        """The latest messages we sent to one number, with Twilio's delivery status. One page is
+        plenty for one person. Not filtered by date, since a message still queued has no
+        ``date_sent`` yet."""
+        params: dict[str, str | int] = {"To": to, "PageSize": self._page_size}
+        response = await self._request("GET", f"{self._account}/Messages.json", params=params)
+        return [
+            LoggedMessage(
+                body=str(item.get("body") or ""),
+                status=str(item["status"]),
+                created_at=parsedate_to_datetime(item["date_created"]).astimezone(UTC),
+            )
+            for item in response.json()["messages"]
+            if item.get("direction") != "inbound"
+        ]
 
     async def delete_media(self, message_sid: str) -> int:
         """Delete every photo or voice note attached to an inbound message, unread. Returns

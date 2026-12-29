@@ -19,6 +19,7 @@ from screening import sign_off
 from screening.agent.state import CandidateState
 from screening.db import Session, session_scope
 from screening.models import SIGN_OFF_NOTE_MAX_LENGTH, Candidate, SignOff
+from screening.store import candidates as store
 from screening.store import portal as portal_store
 from screening.store import sign_offs
 from screening.vocab import Status
@@ -45,6 +46,18 @@ PROBLEMS: dict[str, str] = {
     "decision_replaced": "This candidate has changed since, so that message no longer applies.",
     "reason_needed": "Fill in the reason, up to "
     f"{SIGN_OFF_NOTE_MAX_LENGTH} characters, and pick a status if you're moving them.",
+}
+
+
+# What Twilio's log said about a notice that was cut off, by ``sign_off.Arrival``. "unknown" has its
+# own wording in send_again.html, since someone then has to look by hand.
+ARRIVALS: dict[str, str] = {
+    "arrived": "it was delivered. Mark it below, and nothing more is sent.",
+    "on_its_way": "it has the message, and it isn't confirmed as delivered yet. It can still "
+    "arrive, for example when their phone is back on. Look again later, or mark it below.",
+    "did_not_arrive": "it couldn't be delivered.",
+    "not_there": "it has no record of the message, so it never went out.",
+    "sample": "This is a sample candidate, so nothing was ever sent.",
 }
 
 
@@ -139,12 +152,13 @@ def review_list(request: Request, portal: PortalDep) -> Response:
             assert row.id is not None
             made = sign_offs.history(session, row.id)
             again = bool(made) and sign_offs.needs_decision(session, row.id)
+            untold = sign_offs.untold(session, row.id)
             items.append(
                 {
                     "row": row,
                     "again": again,
                     "changes": _changes(row, made) if again else [],
-                    "untold": sign_offs.untold(session, row.id) is not None,
+                    "untold": untold.notice if untold is not None else None,
                     **_waiting(portal, row),
                 }
             )
@@ -169,6 +183,8 @@ def _require_candidate(portal: Portal, candidate_id: int) -> None:
 
 
 def _back(candidate_id: int, result: sign_off.Result) -> Response:
+    if result in ("check_first", "it_arrived"):  # that page asks Twilio and says what it found
+        return RedirectResponse(f"/candidates/{candidate_id}/send-again", status_code=303)
     query = "" if result == "done" else "?" + urlencode({"problem": result})
     return RedirectResponse(f"/candidates/{candidate_id}{query}", status_code=303)
 
@@ -208,12 +224,51 @@ async def retry_notice(
     seen: SeenDep,
     shown_try: Annotated[str, Form()],
     shown_notice: Annotated[str, Form()],
+    checked: Annotated[str, Form()] = "",
 ) -> Response:
     _require_candidate(portal, candidate_id)
     result = await sign_off.retry_notice(
         portal.engine, candidate_id, recruiter=_username(request), seen=seen, shown_try=shown_try,
-        shown_notice=shown_notice, senders=portal.senders, settings=portal.settings,
-        clock=portal.clock,
+        shown_notice=shown_notice, checked=checked == "yes", senders=portal.senders,
+        settings=portal.settings, clock=portal.clock,
+    )  # fmt: skip
+    return _back(candidate_id, result)
+
+
+@router.get("/candidates/{candidate_id:int}/send-again")
+async def send_again(request: Request, portal: PortalDep, candidate_id: int) -> Response:
+    """The check before a notice that was cut off goes again. Sends nothing."""
+    _require_candidate(portal, candidate_id)
+    with session_scope(portal.engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        untold = sign_off.open_retry(session, row, portal.settings, portal.clock)
+        if untold is None or not untold.not_known:
+            return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
+        review = review_context(session, portal, row)
+        started = sign_offs.last_send(session, candidate_id, untold.decision_id)
+        sent_at = portal.local_time(started.created_at, row.country) if started else ""
+    arrival = await sign_off.find_arrival(
+        portal.engine, candidate_id, untold.decision_id, portal.senders, portal.settings
+    )
+    context = {
+        "candidate": row,
+        "phone": row.phone.removeprefix("whatsapp:"),
+        "review": review,
+        "arrival": arrival,
+        "answer": ARRIVALS.get(arrival, ""),
+        "sent_at": sent_at,
+    }
+    return render(request, portal, "send_again.html", context)
+
+
+@router.post("/candidates/{candidate_id:int}/arrived")
+async def arrived(
+    request: Request, portal: PortalDep, candidate_id: int, shown_try: Annotated[str, Form()]
+) -> Response:
+    _require_candidate(portal, candidate_id)
+    result = await sign_off.mark_arrived(
+        portal.engine, candidate_id, recruiter=_username(request), shown_try=shown_try,
+        settings=portal.settings, clock=portal.clock,
     )  # fmt: skip
     return _back(candidate_id, result)
 
