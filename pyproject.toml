@@ -1,0 +1,80 @@
+[project]
+name = "screening"
+version = "0.1.0"
+description = "WhatsApp screening agent and recruiter tool for Grupo Sazón (fictional), hiring delivery drivers in Spain and Mexico."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "anthropic>=1.0",
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+    "sqlmodel>=0.0.24",
+    "alembic>=1.14",
+    "dateparser>=1.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.9",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/screening"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+# Docs keep their code samples as written; ruff only owns the Python files.
+extend-exclude = ["docs", "*.md"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "DTZ",      # no naive datetimes
+    "TID",      # banned APIs and imports
+    "RUF",      # ruff-specific
+    "PT",       # pytest style
+    "S",        # bandit security checks
+]
+ignore = [
+    "S101",     # assert is fine in tests
+    "RUF001",   # Spanish text uses characters ruff flags as ambiguous (¿, ¡)
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Time comes from the Clock, never the system clock directly (coding rules, test clock decision).
+"datetime.datetime.now".msg = "Read time from screening.clock.Clock, never the system clock."
+"datetime.datetime.utcnow".msg = "Read time from screening.clock.Clock, never the system clock."
+"datetime.datetime.today".msg = "Read time from screening.clock.Clock, never the system clock."
+"datetime.date.today".msg = "Read time from screening.clock.Clock, never the system clock."
+"time.time".msg = "Use screening.clock (Clock for dates, Stopwatch for in-turn timers)."
+
+[tool.ruff.lint.per-file-ignores]
+# The clock module is the one place allowed to read system time.
+"src/screening/clock.py" = ["TID251"]
+"tests/**" = ["S105", "S106", "S311"]
+"migrations/**" = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"

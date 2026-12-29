@@ -2,7 +2,7 @@
 
 A WhatsApp screening agent and a recruiter tool for Grupo Sazón, a (fictional) restaurant chain hiring about 1,000 delivery drivers a week across Spain and Mexico.
 
-**Status:** design stage. No code yet. Setup, demo and architecture sections get filled in as the build lands.
+**Status:** core agent built and tested offline: settings, state machine, the two Claude calls with their failure ladder, reply checks, database and migrations. Next: the Twilio webhook, scheduler, recruiter portal and eval runner.
 
 ## The problem in one line
 60% of candidates don't answer recruiters' calls, and 80% of recruiter time goes on people who were never going to qualify.
@@ -31,10 +31,37 @@ The aim is to meet the client's need as fast as possible with a small, sound cor
 | Every decision as a likely review question, with the answer | [docs/interview-prep.md](docs/interview-prep.md) |
 
 ## Setup
-Coming with the first code.
+Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.13 for you.
+
+```bash
+uv sync                      # install
+uv run pytest                # tests (no network, the model is faked)
+uv run ruff check . && uv run ruff format --check .
+uv run alembic upgrade head  # create or update data/screening.db
+```
+
+Real Claude calls need credentials: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Nothing in the tests uses them.
 
 ## Architecture
-Coming with the first code.
+**TL;DR:** code runs the conversation; Claude reads each message and words each reply.
+
+```
+message ─► extract (Claude, JSON) ─► apply + decide (code) ─► reply (Claude, JSON) ─► checks ─► send
+              │ fails                                            │ fails         │ fail twice
+              ▼                                                  ▼               ▼
+        "give me a moment"                               pre-written wording for the step
+```
+
+| Folder | What's in it |
+|---|---|
+| `src/screening/agent/` | State machine, gates and outcomes, reply checks, wording, the turn. No web or database code |
+| `src/screening/llm/` | Prompts, the call ladder (retry, Sonnet fallback, budget), the real gateway |
+| `src/screening/store/`, `models.py`, `db.py` | The only code that touches the database |
+| `config/` | Every setting, with its reason and decision link; pre-written messages |
+| `migrations/` | Alembic migrations |
+| `tests/` | Unit tests, with a fake model |
+
+More in [docs/technical-design.md](docs/technical-design.md).
 
 ## Potential improvements
 See [docs/ideas.md](docs/ideas.md).

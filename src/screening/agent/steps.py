@@ -1,0 +1,84 @@
+"""The step code picks for the reply: what to ask, with which options and facts.
+
+``id`` is the ``asks`` value the reply must match (evals/scenarios/README.md lists every id).
+Options are built by code, never by the model; the reply call only writes the text around them
+(docs/decisions/reply-checks-and-allowed-facts.md).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from screening.vocab import Reason, Status
+
+StepKind = Literal[
+    "ask",  # first time asking for something
+    "reask",  # the last answer couldn't be used; say what's needed, give an example
+    "clarify",  # the answer was ambiguous; offer the choices, never guess on a gate
+    "confirm",  # read something back for a yes or no
+    "plan",  # a plan-to-fix question after a failed gate
+    "outcome",  # tell the outcome (never a rejection before a recruiter signs off)
+    "waiting",  # nothing to ask; we're waiting on the candidate (upload) or done
+]
+
+
+class Step(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    kind: StepKind
+    field: str | None = None
+    options: list[str] = Field(default_factory=list)
+    facts: dict[str, Any] = Field(default_factory=dict)
+    reask_reason: str | None = None
+    outcome: Status | None = None
+    outcome_reason: Reason | None = None
+    upload_link: bool = False
+
+    @property
+    def length_key(self) -> str:
+        """Which ``reply_max_chars_by_step`` entry applies."""
+        if self.kind == "outcome":
+            return "outcome"
+        if self.id == "confirm":
+            return "confirm"
+        if self.id == "store_choice":
+            return "store_choice"
+        return self.id
+
+
+# Steps whose answer is a field value, mapped to the field that must be filled.
+FIELD_OF_STEP: dict[str, str] = {
+    "full_name": "full_name",
+    "age_18_plus": "age_18_plus",
+    "right_to_work": "right_to_work",
+    "location": "postcode",
+    "store_choice": "stores_chosen",
+    "store_choice_numbers": "stores_chosen",
+    "own_vehicle": "own_vehicle",
+    "vehicle_type": "vehicle_type",
+    "licence_class": "licence_class",
+    "licence_years_held": "licence_years_held",
+    "insured_for_rider": "insured_for_rider",
+    "availability": "availability",
+    "preferred_schedule": "preferred_schedule",
+    "shift_grid": "shift_grid",
+    "start_date": "start_date",
+    "experience": "experience_years",
+}
+
+# Yes or no steps, and what a "yes" confirms.
+CONFIRM_STEPS: dict[str, str] = {
+    "store_choice_confirm": "store_choice",
+    "shift_grid_confirm": "shift_grid",
+    "start_date_confirm": "start_date",
+    "confirm": "readback",
+}
+
+# Fixed choices per step, as option ids. Labels per language live in config/messages.yaml.
+YES_NO = ["yes", "no"]
+STORE_CHOICE = ["store_all", "store_choose"]
+AVAILABILITY = ["full_time", "part_time", "weekends"]
+SCHEDULE = ["morning", "afternoon", "evening", "flexible"]

@@ -37,8 +37,16 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 
 ## Layout
 - docs/: brief, design, requirements map, decisions, investigations, assumptions, ideas, on-site checks
-- config/: settings and defaults (not yet created)
-- src/, tests/, evals/scenarios/, samples/: code, unit tests, scenario evals, exported conversations (not yet created)
+- config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
+- src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
+- migrations/: Alembic. tests/: unit tests with a fake model
+- evals/scenarios/, samples/: scenario evals, exported conversations (runner not built yet)
 
 ## Commands
-None yet. Add setup, run, test and eval commands here when the code exists.
+- Install: `uv sync`
+- Test: `uv run pytest` (no network; the model is faked)
+- Lint and format: `uv run ruff check .` and `uv run ruff format --check .`
+- Migrations: `uv run alembic upgrade head`, `uv run alembic check`; new one with `uv run alembic revision --autogenerate -m "<what>"`
+- Run and eval commands: add when the webhook and eval runner exist.
+
+Coding rules and how each is checked: [docs/coding-rules.md](docs/coding-rules.md).

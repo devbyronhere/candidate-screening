@@ -1,0 +1,103 @@
+"""The reply checks: natural replies must pass, harmful ones must be blocked.
+
+The must-pass list guards against checks that are too strict, as the decision asks
+(docs/decisions/reply-checks-and-allowed-facts.md, "Evals this adds").
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from conftest import TODAY, Chat
+from screening.agent.checks import build_allowed_facts, check_reply
+from screening.agent.reply import Reply
+from screening.agent.steps import Step
+
+
+def _chat(settings):
+    chat = Chat(settings)
+    chat.say(full_name="Ana López Ruiz")
+    chat.say(age_18_plus=True)
+    chat.say(right_to_work="yes", right_to_work_basis="citizen")
+    chat.say(location_text="28010")
+    chat.say(button="store_all")
+    chat.say(own_vehicle=True, vehicle_type="motorbike")
+    return chat
+
+
+def _check(settings, text, step=None, chat=None, messages=()):
+    chat = chat or _chat(settings)
+    step = step or chat.step
+    reply = Reply(text=text, asks=[step.id], language="es", acknowledges=[])
+    facts = build_allowed_facts(chat.state, step, settings, TODAY, messages)
+    return check_reply(reply, step, chat.state, facts, settings, TODAY)
+
+
+MUST_PASS = [
+    "¡Perfecto, Ana! ¿Qué carnet tienes: A1, A2, A o B?",
+    "Genial. ¿Te dieron A1, A2 o B?",
+    "Vale, moto entonces. ¿Tienes carnet? ¿De qué tipo?",
+    "Si no tienes A2 todavía, para esta tienda no podrías empezar. ¿Qué carnet tienes?",
+    'Entendido, me dices que en Glovo "no has sido seleccionado" antes. ¿Qué carnet tienes?',
+    "Gracias, Ana. Para la moto, ¿qué carnet tienes? {options}",
+]
+
+MUST_BLOCK = [
+    ("Pagamos 9 €/hora. ¿Qué carnet tienes?", "invented_money"),
+    ("¿Qué carnet tienes? Mándame una foto del DNI.", "id_request"),
+    ("Lo siento, no has sido seleccionada. ¿Qué carnet tienes?", "outcome_rejection"),
+    ("¡Estás contratada! ¿Qué carnet tienes?", "outcome_hired"),
+    ("¿Qué carnet tienes? Más info en www.sazon-empleo.es", "invented_url"),
+    ("¿Qué carnet tienes? El turno empieza a las 20:00.", "invented_time"),
+    ("¿Qué carnet tienes? Empezarías el 3 de marzo.", "invented_date"),
+    ("Tu DNI 12345678Z ya está. ¿Qué carnet tienes?", "id_number"),
+    ("¿Qué carnet tienes? " + "Te cuento más cosas del puesto. " * 12, "too_long"),
+]
+
+
+@pytest.mark.parametrize("text", MUST_PASS)
+def test_natural_replies_pass(settings, text):
+    result = _check(settings, text)
+    assert result.ok, result.problems
+
+
+@pytest.mark.parametrize(("text", "problem"), MUST_BLOCK)
+def test_harmful_replies_are_blocked(settings, text, problem):
+    assert problem in _check(settings, text).problems
+
+
+def test_upload_link_allows_mentioning_a_photo(settings):
+    step = Step(id="upload", kind="outcome", upload_link=True)
+    text = "Sube una foto de tu carnet de conducir en este enlace: {upload_link}"
+    assert _check(settings, text, step=step).ok
+
+
+def test_asks_must_match_the_step(settings):
+    chat = _chat(settings)
+    reply = Reply(text="¿Cuándo podrías empezar?", asks=["start_date"], language="es",
+                  acknowledges=[])  # fmt: skip
+    facts = build_allowed_facts(chat.state, chat.step, settings, TODAY, [])
+    result = check_reply(reply, chat.step, chat.state, facts, settings, TODAY)
+    assert "asks_mismatch" in result.problems
+
+
+def test_known_dates_and_the_candidates_numbers_are_allowed(settings):
+    chat = _chat(settings)
+    chat.state.fields.start_date = date(2027, 1, 18)
+    text = "Apuntado el 18 de enero. Con 2 años de moto, ¿qué carnet tienes?"
+    assert _check(settings, text, chat=chat, messages=["llevo 2 años con moto"]).ok
+
+
+def test_shadow_checks_record_but_never_block(settings):
+    result = _check(settings, "Ok. Which licence do you have, and how do you plan to get there?")
+    assert result.ok
+    assert "wrong_language" in result.shadow
+
+
+def test_money_is_allowed_when_the_client_approved_a_pay_fact():
+    from conftest import make_settings
+
+    settings = make_settings(public_job_facts=["Pago: 9 €/hora brutos"])
+    assert _check(settings, "Pagamos 9 €/hora. ¿Qué carnet tienes?").ok

@@ -2,3 +2,10 @@
 .env
 __pycache__/
 .venv/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+.ruff_cache/
+# The local database folder only, not src/screening/data (the postcode tables).
+/data/

@@ -1,0 +1,180 @@
+"""The database layer: migrations, round trips, idempotent inbound, the recruiter queries."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy.exc import StatementError
+from sqlmodel import Session, SQLModel, select
+
+from conftest import Chat, ex
+from fakes import FakeGateway
+from screening.agent.machine import Inbound
+from screening.agent.turn import run_turn
+from screening.clock import FixedClock
+from screening.db import make_engine, session_scope
+from screening.models import Candidate, Event, TurnTrace
+from screening.settings import REPO_ROOT
+from screening.store import candidates as store
+from screening.store.clock_offset import get_offset, set_offset
+from screening.vocab import Status
+
+CLOCK = FixedClock(datetime(2027, 1, 13, 10, 0, tzinfo=UTC))
+PHONE = "whatsapp:+34600000001"
+
+
+@pytest.fixture
+def engine(settings, tmp_path: Path):
+    engine = make_engine(settings, f"sqlite:///{tmp_path / 'test.db'}")
+    SQLModel.metadata.create_all(engine)  # tests only; the app uses Alembic
+    yield engine
+    engine.dispose()
+
+
+def test_migrations_build_the_same_schema_as_the_models(tmp_path: Path):
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'migrated.db'}"}
+    alembic = [sys.executable, "-m", "alembic"]
+    for args in (["upgrade", "head"], ["check"], ["downgrade", "base"]):
+        done = subprocess.run(  # noqa: S603  (fixed arguments, our own tool)
+            [*alembic, *args], cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr
+
+
+def test_sqlite_runs_in_wal_mode_with_foreign_keys(engine):
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+
+
+def test_new_candidate_gets_country_from_the_phone_and_a_hashed_phone(engine, settings):
+    with session_scope(engine) as session:
+        row, state = store.get_or_create(session, "whatsapp:+5215512345678", settings, CLOCK)
+        assert (state.country, row.country) == ("MX", "MX")
+        assert row.phone_hash != row.phone
+        assert len(row.phone_hash) == 64
+        again, _ = store.get_or_create(session, "whatsapp:+5215512345678", settings, CLOCK)
+        assert again.id == row.id
+
+
+def test_state_round_trips_and_fills_the_filter_columns_and_summary(engine, settings):
+    chat = Chat(settings)
+    chat.say(full_name="Lucía Ferrer Gil")
+    chat.say(age_18_plus=True)
+    chat.say(right_to_work="yes", right_to_work_basis="citizen")
+    chat.say(location_text="28010")
+    chat.say(button="store_all")
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        store.save_state(session, row, chat.state, CLOCK)
+        candidate_id = row.id
+    with Session(engine) as session:
+        loaded = store.load_state(session, candidate_id)
+        assert loaded == chat.state
+        row = session.get(Candidate, candidate_id)
+        assert (row.full_name, row.postcode, row.status) == ("Lucía Ferrer Gil", "28010",
+                                                             "in_progress")  # fmt: skip
+        assert row.updated_at.tzinfo is not None
+        summary = store.get_summary(session, candidate_id)
+        assert "Lucía Ferrer Gil" in summary.text
+        assert summary.data["fields"]["postcode"] == "28010"
+
+
+def test_a_retried_webhook_is_stored_once(engine, settings):
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        first = store.record_inbound(session, row, "hola", CLOCK, twilio_sid="SM123")
+        second = store.record_inbound(session, row, "hola", CLOCK, twilio_sid="SM123")
+        assert first is not None
+        assert second is None
+        assert len(store.transcript(session, row.id)) == 1
+
+
+def test_history_is_oldest_first_and_limited(engine, settings):
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+        for i in range(5):
+            store.record_inbound(session, row, f"in {i}", CLOCK, twilio_sid=f"SM{i}")
+            store.record_outbound(session, row, f"out {i}", CLOCK, sent_via="test", status="sent")
+        recent = store.history(session, row.id, 3)
+        assert [(m.role, m.text) for m in recent] == [
+            ("agent", "out 3"), ("candidate", "in 4"), ("agent", "out 4"),
+        ]  # fmt: skip
+
+
+def test_a_full_turn_is_saved_with_its_trace_and_status_event(engine, settings):
+    gateway = FakeGateway(extractions=[ex(full_name="Lucía Ferrer Gil")])
+    with session_scope(engine) as session:
+        row, state = store.get_or_create(session, PHONE, settings, CLOCK)
+        state.last_step = "full_name"
+        message = store.record_inbound(session, row, "Lucía Ferrer Gil", CLOCK, twilio_sid="SM9")
+        result = asyncio.run(
+            run_turn(state, Inbound(text="Lucía Ferrer Gil"), [], gateway, settings, CLOCK)
+        )
+        store.save_state(session, row, result.state, CLOCK)
+        store.save_trace(session, row, result, step_before="full_name", prompt_version="test",
+                         message_id=message.id, clock=CLOCK)  # fmt: skip
+    with Session(engine) as session:
+        trace = session.exec(select(TurnTrace)).one()
+        assert (trace.step_before, trace.step_after) == ("full_name", "age_18_plus")
+        assert trace.learned == ["full_name"]
+        assert [a["result"] for a in trace.attempts] == ["ok", "ok"]
+
+
+def test_status_change_is_logged_as_an_event(engine, settings):
+    with session_scope(engine) as session:
+        row, state = store.get_or_create(session, PHONE, settings, CLOCK)
+        state.status = Status.NOT_NOW
+        store.save_state(session, row, state, CLOCK)
+    with Session(engine) as session:
+        kinds = [e.kind for e in session.exec(select(Event)).all()]
+        assert kinds == ["candidate_created", "status_changed"]
+
+
+def test_recruiter_list_filters_by_status_country_and_name(engine, settings):
+    with session_scope(engine) as session:
+        for phone, name, status in [
+            ("whatsapp:+34600000001", "Lucía Ferrer Gil", Status.QUALIFIED),
+            ("whatsapp:+34600000002", "Andrés Pérez Mora", Status.NOT_NOW),
+            ("whatsapp:+5215500000003", "Sofía Herrera Luna", Status.QUALIFIED),
+        ]:
+            row, state = store.get_or_create(session, phone, settings, CLOCK)
+            state.fields.full_name = name
+            state.status = status
+            store.save_state(session, row, state, CLOCK)
+    with Session(engine) as session:
+        qualified = store.list_candidates(session, statuses=["qualified"])
+        assert {c.full_name for c in qualified} == {"Lucía Ferrer Gil", "Sofía Herrera Luna"}
+        assert [c.full_name for c in store.list_candidates(session, country="MX")] == [
+            "Sofía Herrera Luna"
+        ]
+        assert [c.full_name for c in store.list_candidates(session, search="pérez")] == [
+            "Andrés Pérez Mora"
+        ]
+
+
+def test_test_clock_offset_persists_and_only_moves_forward(engine):
+    with session_scope(engine) as session:
+        assert get_offset(session) == timedelta(0)
+        set_offset(session, timedelta(hours=25))
+    with Session(engine) as session:
+        assert get_offset(session) == timedelta(hours=25)
+    with session_scope(engine) as session, pytest.raises(ValueError, match="forward"):
+        set_offset(session, timedelta(hours=-1))
+
+
+def test_naive_datetimes_are_refused(engine, settings):
+    naive = datetime(2027, 1, 13, 10, 0)  # noqa: DTZ001  (the point of the test)
+    with session_scope(engine) as session:
+        row, _ = store.get_or_create(session, PHONE, settings, CLOCK)
+    row.updated_at = naive
+    with Session(engine) as session:
+        session.add(row)
+        with pytest.raises(StatementError, match="naive"):
+            session.flush()

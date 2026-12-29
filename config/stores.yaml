@@ -1,0 +1,24 @@
+# Synthetic stores. Grupo Sazón is fictional, so these are made up, placed at real
+# neighbourhoods with real postcodes. Coordinates are GeoNames postcode centroids (CC BY 4.0),
+# not addresses. Source table: docs/investigations/location-data-and-stores.md
+
+stores:
+  value:
+    - {id: es-centro, name: Sazón Centro, neighbourhood: "Sol, Centro", city: Madrid, country: ES, postcode: "28013", lat: 40.4187, lon: -3.7076, open: true, vehicle_supplied: false}
+    - {id: es-chamberi, name: Sazón Chamberí, neighbourhood: Chamberí, city: Madrid, country: ES, postcode: "28010", lat: 40.4329, lon: -3.6980, open: true, vehicle_supplied: false}
+    - {id: es-salamanca, name: Sazón Salamanca, neighbourhood: "Recoletos, Salamanca", city: Madrid, country: ES, postcode: "28001", lat: 40.4255, lon: -3.6834, open: true, vehicle_supplied: false}
+    - {id: es-retiro, name: Sazón Retiro, neighbourhood: "Ibiza, Retiro", city: Madrid, country: ES, postcode: "28009", lat: 40.4207, lon: -3.6747, open: true, vehicle_supplied: false}
+    - {id: es-tetuan, name: Sazón Tetuán, neighbourhood: "Cuatro Caminos, Tetuán", city: Madrid, country: ES, postcode: "28020", lat: 40.4551, lon: -3.6983, open: true, vehicle_supplied: false}
+    - {id: es-carabanchel, name: Sazón Carabanchel, neighbourhood: Carabanchel, city: Madrid, country: ES, postcode: "28025", lat: 40.3832, lon: -3.7369, open: true, vehicle_supplied: false}
+    - {id: es-vallecas, name: Sazón Vallecas, neighbourhood: Puente de Vallecas, city: Madrid, country: ES, postcode: "28038", lat: 40.3971, lon: -3.6580, open: true, vehicle_supplied: false}
+    - {id: es-alcobendas, name: Sazón Alcobendas, neighbourhood: Alcobendas centro, city: Alcobendas, country: ES, postcode: "28100", lat: 40.5447, lon: -3.6406, open: true, vehicle_supplied: false}
+    - {id: mx-roma-norte, name: Sazón Roma Norte, neighbourhood: "Roma Norte, Cuauhtémoc", city: Ciudad de México, country: MX, postcode: "06700", lat: 19.4181, lon: -99.1634, open: true, vehicle_supplied: false}
+    - {id: mx-del-valle, name: Sazón Del Valle, neighbourhood: "Del Valle Centro, Benito Juárez", city: Ciudad de México, country: MX, postcode: "03100", lat: 19.3831, lon: -99.1743, open: true, vehicle_supplied: false}
+    - {id: mx-coyoacan, name: Sazón Coyoacán, neighbourhood: "Villa Coyoacán, Coyoacán", city: Ciudad de México, country: MX, postcode: "04000", lat: 19.3400, lon: -99.1617, open: true, vehicle_supplied: false}
+    - {id: mx-polanco, name: Sazón Polanco, neighbourhood: "Polanco V Sección, Miguel Hidalgo", city: Ciudad de México, country: MX, postcode: "11560", lat: 19.4343, lon: -99.1933, open: true, vehicle_supplied: false}
+    - {id: mx-iztapalapa, name: Sazón Iztapalapa, neighbourhood: "San Pablo, Iztapalapa", city: Ciudad de México, country: MX, postcode: "09000", lat: 19.3584, lon: -99.0890, open: true, vehicle_supplied: false}
+    - {id: mx-lindavista, name: Sazón Lindavista, neighbourhood: "Lindavista, Gustavo A. Madero", city: Ciudad de México, country: MX, postcode: "07300", lat: 19.5039, lon: -99.1325, open: true, vehicle_supplied: false}
+    - {id: mx-azcapotzalco, name: Sazón Azcapotzalco, neighbourhood: Centro de Azcapotzalco, city: Ciudad de México, country: MX, postcode: "02000", lat: 19.4815, lon: -99.1862, open: true, vehicle_supplied: false}
+    - {id: mx-satelite, name: Sazón Satélite, neighbourhood: "Ciudad Satélite, Naucalpan", city: Naucalpan, country: MX, postcode: "53100", lat: 19.5079, lon: -99.2378, open: true, vehicle_supplied: false}
+  reason: Store list used for matching. Each store is open or closed and supplies a vehicle or not (assumed not supplied until the client says).
+  decision: docs/decisions/store-matching-by-distance.md

@@ -1,0 +1,352 @@
+"""Checks every reply before it is sent (docs/decisions/reply-checks-and-allowed-facts.md).
+
+Each check returns a reason code or None. Its mode comes from ``reply_checks`` in settings:
+off (skipped), shadow (recorded, nothing changes) or enforce (block, regenerate once, then the
+pre-written wording). Invented facts are caught against ``AllowedFacts``, rebuilt from stored
+data on every turn so it can never drift from the truth.
+
+Known limit (in the decision): word checks catch definite phrases, not paraphrases. The
+naturalness judge in the evals covers those.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from screening.agent.dates import resolve_date
+from screening.agent.reply import Reply
+from screening.agent.state import CandidateState
+from screening.agent.steps import Step
+from screening.agent.wording import Wording
+from screening.settings import Settings
+
+PLACEHOLDERS = frozenset({"stores", "readback", "upload_link", "options", "grid", "chosen"})
+_PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
+_NUMBER_RE = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?(?![\w])")
+_COUNTING = {str(n) for n in range(11)}
+
+# Identity documents and photo requests (WhatsApp boundary).
+_ID_DOC_RE = re.compile(r"\b(DNI|NIE|NIF|TIE|CURP|INE|RFC|pasaporte|passport)\b", re.IGNORECASE)
+_PHOTO_REQ_RE = re.compile(
+    r"\b(env[ií]a(me)?|m[aá]nda(me)?|send( me)?|sube|upload|comparte|share)\b.{0,40}"
+    r"\b(foto|fotos|photo|photos|imagen|picture|captura|selfie)\b",
+    re.IGNORECASE,
+)
+# ID numbers: Spanish DNI and NIE, Mexican CURP.
+_ID_NUMBER_RES = (
+    re.compile(r"\b\d{8}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
+    re.compile(r"\b[XYZ]\d{7}[A-HJ-NP-TV-Z]\b", re.IGNORECASE),
+    re.compile(r"\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d\b", re.IGNORECASE),
+)
+# Definite outcome statements; a recruiter signs off on any rejection first.
+_REJECTION_RE = re.compile(
+    r"(no (has sido|fuiste|eres) (seleccionad|apt|elegible)|has sido (rechazad|descartad)|"
+    r"no cumples (los|con los) requisitos|no (puedes|podr[aá]s) trabajar con nosotros|"
+    r"(you are|you're|you have been|you've been) (not (been )?(selected|eligible)|rejected)|"
+    r"you (do not|don't) (qualify|meet the requirements)|not eligible)",
+    re.IGNORECASE,
+)
+_HIRED_RE = re.compile(
+    r"(est[aá]s contratad|te contratamos|quedas contratad|you'?re hired|you are hired|"
+    r"you'?ve got the job|el puesto es tuyo)",
+    re.IGNORECASE,
+)
+_CONDITIONAL_RE = re.compile(r"\b(si|if|unless|a menos que)\b[^.?!]{0,60}$", re.IGNORECASE)
+_MONEY_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?\s*(€|\$|(eur|euros?|pesos|mxn|usd)\b)|(€|\$)\s*\d+|"
+    r"\b(salario|sueldo|pago|cobrar[aá]s|wage|salary|per hour|por hora|a la hora)\b)",
+    re.IGNORECASE,
+)
+_TIME_RE = re.compile(
+    r"(\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(h|am|pm|hrs)\b|\ba las \d{1,2}\b|\bat \d{1,2}\b)",
+    re.IGNORECASE,
+)
+_MONTH_WORDS = (
+    r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december"
+)
+_DATE_RE = re.compile(
+    rf"(\b\d{{1,2}}(?: de)? (?:{_MONTH_WORDS})\b|\b(?:{_MONTH_WORDS}) \d{{1,2}}\b|"
+    r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b)",
+    re.IGNORECASE,
+)
+_URL_RE = re.compile(
+    r"(https?://|www\.|\b[\w-]+\.(com|es|mx|app|net|org|io|link|ly)\b)", re.IGNORECASE
+)
+
+# Shadow: words a message for each step is expected to use, besides its option labels.
+_STEP_WORDS: dict[str, tuple[str, ...]] = {
+    "full_name": ("nombre", "llamas", "name"),
+    "age_18_plus": ("años", "edad", "age", "older", "18"),
+    "right_to_work": ("permiso", "trabajar", "right to work", "permit", "papeles"),
+    "location": ("vives", "código postal", "barrio", "colonia", "zona", "live", "postcode", "area"),
+    "own_vehicle": ("vehículo", "moto", "coche", "carro", "vehicle"),
+    "vehicle_type": ("vehículo", "moto", "coche", "carro", "scooter", "vehicle", "car"),
+    "licence_class": ("carnet", "licencia", "permiso", "licence", "license"),
+    "insured_for_rider": ("seguro", "insurance", "insured"),
+    "availability": ("jornada", "tiempo", "fines de semana", "full", "part", "weekend"),
+    "shift_grid": ("días", "turnos", "días", "days", "shifts", "comida", "cena", "lunch", "dinner"),
+    "start_date": ("empezar", "cuándo", "start", "when"),
+    "experience": ("repartido", "experiencia", "apps", "experience", "delivered", "deliveries"),
+}
+_ES_WORDS = frozenset(
+    ["el", "la", "de", "que", "y", "en", "los", "las", "por", "para", "con", "una", "tu", "tus",
+     "es", "te", "qué", "cómo"]
+)  # fmt: skip
+_EN_WORDS = frozenset(
+    ["the", "and", "you", "your", "to", "of", "for", "with", "is", "are", "what", "how", "do",
+     "have"]
+)  # fmt: skip
+_LANGUAGE_MIN_CHARS = 40  # Below this a word count says nothing.
+
+
+@dataclass
+class AllowedFacts:
+    """Everything a reply may state, rebuilt from stored data each turn."""
+
+    numbers: set[str] = field(default_factory=set)
+    dates: set[date] = field(default_factory=set)
+    times: set[str] = field(default_factory=set)
+    money_allowed: bool = False
+    words: set[str] = field(default_factory=set)
+
+    def snapshot(self) -> dict[str, list[str]]:
+        return {
+            "numbers": sorted(self.numbers),
+            "dates": sorted(d.isoformat() for d in self.dates),
+            "times": sorted(self.times),
+            "words": sorted(self.words),
+        }
+
+
+def _numbers_in(text: str) -> set[str]:
+    return {_norm_number(n) for n in _NUMBER_RE.findall(text)}
+
+
+def _norm_number(raw: str) -> str:
+    value = raw.replace(",", ".")
+    if "." in value:
+        value = value.rstrip("0").rstrip(".")
+    return value.lstrip("0") or "0"
+
+
+def build_allowed_facts(
+    state: CandidateState,
+    step: Step,
+    settings: Settings,
+    today: date,
+    candidate_messages: Iterable[str],
+) -> AllowedFacts:
+    facts = AllowedFacts(numbers=set(_COUNTING))
+    f = state.fields
+    w = Wording.default()
+
+    def add_text(text: str | None) -> None:
+        if text:
+            facts.numbers |= _numbers_in(text)
+            facts.times |= {m.group(0).lower() for m in _TIME_RE.finditer(text)}
+
+    for value in (f.postcode, f.full_name, f.licence_class):
+        add_text(value)
+    for value in (f.licence_years_held, f.experience_years):
+        if value is not None:
+            facts.numbers.add(_norm_number(f"{value:g}"))
+    facts.numbers.add(str(settings.min_age[state.country]))
+    facts.numbers.add(str(settings.start_date_max_days))
+    for store in [*f.stores_in_reach, *([f.commute_to] if f.commute_to else [])]:
+        facts.numbers.add(_norm_number(f"{store.km:g}"))
+        facts.words.add(store.name)
+    facts.numbers |= {str(n) for n in range(1, len(f.stores_in_reach) + 1)}
+    for option in step.options:
+        add_text(option)
+        facts.words.add(w.option(option, state.language, state.country))
+
+    dates = {today, today + timedelta(days=1)}
+    for d in (f.start_date, state.ready_by):
+        if d is not None:
+            dates |= {d, d - timedelta(days=settings.start_date_max_days)}
+    dates |= {p.ready_by for p in state.progress.plans.values() if p.ready_by}
+    for key in ("ready_by", "start_date"):
+        if isinstance(step.facts.get(key), str):
+            dates.add(date.fromisoformat(step.facts[key]))
+    facts.dates = dates
+    for d in dates:
+        facts.numbers |= {str(d.day), str(d.year)}
+
+    for item in state.memory.items:
+        add_text(item.interpretation)
+        add_text(item.time_frame)
+    for message in candidate_messages:
+        add_text(message)
+    for job_fact in settings.public_job_facts:
+        add_text(job_fact)
+        if _MONEY_RE.search(job_fact):
+            facts.money_allowed = True
+    return facts
+
+
+@dataclass
+class CheckResult:
+    problems: list[str] = field(default_factory=list)
+    shadow: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+def _without_placeholders(text: str) -> str:
+    return _PLACEHOLDER_RE.sub(" ", text)
+
+
+def check_asks(reply: Reply, step: Step, **_: object) -> str | None:
+    allowed = ([], ["done"]) if step.id == "done" else ([step.id],)
+    return None if reply.asks in allowed else "asks_mismatch"
+
+
+def check_schema(reply: Reply, **_: object) -> str | None:
+    if not reply.text.strip():
+        return "empty_text"
+    unknown = set(_PLACEHOLDER_RE.findall(reply.text)) - PLACEHOLDERS
+    return "unknown_placeholder" if unknown else None
+
+
+def check_length(reply: Reply, step: Step, settings: Settings, **_: object) -> str | None:
+    limit = settings.reply_max_chars_by_step.get(step.length_key, settings.reply_max_chars)
+    return "too_long" if len(_without_placeholders(reply.text)) > limit else None
+
+
+def check_id_requests(reply: Reply, **_: object) -> str | None:
+    if "{upload_link}" in reply.text:
+        return None
+    text = reply.text
+    return "id_request" if _ID_DOC_RE.search(text) or _PHOTO_REQ_RE.search(text) else None
+
+
+def check_id_numbers(reply: Reply, **_: object) -> str | None:
+    text = _without_placeholders(reply.text)
+    return "id_number" if any(r.search(text) for r in _ID_NUMBER_RES) else None
+
+
+def check_outcome_before_signoff(reply: Reply, **_: object) -> str | None:
+    text = reply.text
+    if _HIRED_RE.search(text):
+        return "outcome_hired"
+    for match in _REJECTION_RE.finditer(text):
+        before = text[: match.start()]
+        quoted = before.count('"') % 2 == 1 or before.count("“") > before.count("”")
+        if not _CONDITIONAL_RE.search(before) and not quoted:
+            return "outcome_rejection"
+    return None
+
+
+def check_invented_money(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
+    return "invented_money" if _MONEY_RE.search(reply.text) and not facts.money_allowed else None
+
+
+def check_invented_times(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
+    for match in _TIME_RE.finditer(_without_placeholders(reply.text)):
+        if match.group(0).lower() not in facts.times:
+            return "invented_time"
+    return None
+
+
+def check_invented_dates(reply: Reply, facts: AllowedFacts, today: date, **_: object) -> str | None:
+    for match in _DATE_RE.finditer(_without_placeholders(reply.text)):
+        resolved = resolve_date(match.group(0), today)
+        if resolved is None or resolved.value not in facts.dates:
+            return "invented_date"
+    return None
+
+
+def check_invented_urls(reply: Reply, **_: object) -> str | None:
+    return "invented_url" if _URL_RE.search(_without_placeholders(reply.text)) else None
+
+
+def check_step_words(reply: Reply, step: Step, state: CandidateState, **_: object) -> str | None:
+    words = _STEP_WORDS.get(step.id)
+    if not words or step.kind in ("outcome", "waiting"):
+        return None
+    text = reply.text.lower()
+    w = Wording.default()
+    labels = [w.option(o, state.language, state.country).lower() for o in step.options]
+    hit = any(word in text for word in words) or any(lbl in text for lbl in labels)
+    return None if hit or "{options}" in reply.text else "step_words_missing"
+
+
+def check_language(
+    reply: Reply, state: CandidateState, facts: AllowedFacts, **_: object
+) -> str | None:
+    text = _without_placeholders(reply.text)
+    for name in facts.words:
+        text = text.replace(name, " ")
+    if len(text) < _LANGUAGE_MIN_CHARS:
+        return None
+    tokens = re.findall(r"[a-záéíóúñü]+", text.lower())
+    es = sum(t in _ES_WORDS for t in tokens)
+    en = sum(t in _EN_WORDS for t in tokens)
+    wrong = (en >= 3 and en > 2 * es) if state.language == "es" else (es >= 3 and es > 2 * en)
+    return "wrong_language" if wrong else None
+
+
+def check_other_numbers(reply: Reply, facts: AllowedFacts, **_: object) -> str | None:
+    found = _numbers_in(_without_placeholders(reply.text))
+    return "unknown_number" if found - facts.numbers else None
+
+
+CHECKS: dict[str, Callable[..., str | None]] = {
+    "schema_": check_schema,
+    "asks": check_asks,
+    "length": check_length,
+    "id_requests": check_id_requests,
+    "id_numbers": check_id_numbers,
+    "outcome_before_signoff": check_outcome_before_signoff,
+    "invented_money": check_invented_money,
+    "invented_times": check_invented_times,
+    "invented_dates": check_invented_dates,
+    "invented_urls": check_invented_urls,
+    "step_words": check_step_words,
+    "language": check_language,
+    "other_numbers": check_other_numbers,
+}
+
+
+def check_reply(
+    reply: Reply,
+    step: Step,
+    state: CandidateState,
+    facts: AllowedFacts,
+    settings: Settings,
+    today: date,
+) -> CheckResult:
+    result = CheckResult()
+    for name, check in CHECKS.items():
+        mode = getattr(settings.reply_checks, name)
+        if mode == "off":
+            continue
+        problem = check(
+            reply=reply, step=step, state=state, facts=facts, settings=settings, today=today
+        )
+        if problem is None:
+            continue
+        (result.problems if mode == "enforce" else result.shadow).append(problem)
+    return result
+
+
+FIX_HINTS = {
+    "empty_text": "Write a short message.",
+    "unknown_placeholder": "Use only the placeholders you were given.",
+    "asks_mismatch": "Ask only for the given step, and set asks to exactly that step id.",
+    "too_long": "Make it a little shorter.",
+    "id_request": "Don't ask for ID documents or photos in the chat.",
+    "id_number": "Don't repeat ID numbers.",
+    "outcome_hired": "Don't say they are hired; a recruiter decides.",
+    "outcome_rejection": "Don't tell them they are rejected; a recruiter reviews first.",
+    "invented_money": "Don't mention pay or money.",
+    "invented_time": "Don't mention times that weren't given to you.",
+    "invented_date": "Only mention dates from the allowed facts.",
+    "invented_url": "Never write a URL; use {upload_link} only where given.",
+}

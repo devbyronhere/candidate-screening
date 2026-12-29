@@ -1,0 +1,263 @@
+# Every tunable value, with its default, a one-line reason and the decision it comes from.
+# Settings change only by editing this file and pushing (docs/decisions/settings-yaml-pydantic.md).
+# Secrets never go here: they come from environment variables.
+# The full table, with basis labels, is in docs/decisions/settings-in-config-admin-panel-after-gate.md.
+
+# --- Models and calls ---------------------------------------------------------------------------
+
+llm_model:
+  value: claude-haiku-5-5
+  reason: Fast and cheap enough for chat, strong at extraction and Spanish.
+  decision: docs/decisions/llm-choice.md
+
+llm_fallback_model:
+  value: claude-sonnet-5-6
+  reason: Used once after the main model fails twice; a different failure profile.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_effort:
+  value: medium
+  reason: The API's default for Haiku 5.5, sent explicitly so it is visible; the latency test decides whether low is enough.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
+llm_max_tokens:
+  value: 1024
+  reason: Haiku 5.5 thinking counts toward the output budget, so leave room beyond the short answer.
+  decision: docs/decisions/claude-calls-json-outputs-two-step.md
+
+llm_connect_timeout_seconds:
+  value: 5
+  reason: Connection problems show in a second or two, so fail fast and retry.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_timeout_seconds:
+  value: 30
+  reason: Room for a slow but healthy answer; conservative, not tight.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_max_retries:
+  value: 1
+  reason: One SDK retry for network, timeout, 429 and 5xx errors before the fallback model.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_bad_output_retries:
+  value: 1
+  reason: Bad JSON or a schema miss gets one retry on the same model, told what was wrong, before the fallback.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+llm_retry_max_tokens:
+  value: 2048
+  reason: When a call runs out of output tokens, the one retry gets this larger budget, since thinking counts toward it.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+turn_budget_seconds:
+  value: 60
+  reason: Hard cap on the whole fallback ladder for one turn, so retries never reach minutes.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+holding_message_after_seconds:
+  value: 10
+  reason: Send one short holding message if a reply is slow, so it never feels like silence.
+  decision: docs/decisions/model-timeouts-and-fallback.md
+
+# --- Language and country -----------------------------------------------------------------------
+
+default_language:
+  value: es
+  reason: Used when the first message doesn't show a language; most candidates write Spanish.
+  decision: docs/design.md
+
+country_from_phone_prefix:
+  value: true
+  reason: The number's country code is free, early information about the country.
+  decision: docs/decisions/country-from-phone-number.md
+
+prefix_country_map:
+  value:
+    "34": ES
+    "52": MX
+    "1": MX
+    "3": ES
+    "4": ES
+    "5": MX
+  reason: Longest prefix wins. Spain and Mexico by code, other Europe (3, 4) to Spain, the Americas (1, 5) to Mexico. A guess, stated out loud so it can be corrected.
+  decision: docs/decisions/country-from-phone-number.md
+
+default_country:
+  value: ES
+  reason: Used when the code doesn't map to a country.
+  decision: docs/decisions/country-from-phone-number.md
+
+country_timezones:
+  value:
+    ES: Europe/Madrid
+    MX: America/Mexico_City
+  reason: Relative dates ("next Monday") are resolved against the candidate's local date.
+  decision: docs/decisions/country-from-phone-number.md
+
+# --- Gates ----------------------------------------------------------------------------------------
+
+min_age:
+  value:
+    ES: 18
+    MX: 18
+  reason: Spain is client policy (night shifts, insurance); in Mexico under 18s can't drive for work.
+  decision: docs/decisions/right-to-work-and-age.md
+
+require_work_permit_upload:
+  value:
+    ES: true
+    MX: true
+  reason: Non-citizens upload proof of work authorisation before a recruiter calls; citizens never see the step.
+  decision: docs/decisions/right-to-work-and-age.md
+
+bicycles_allowed:
+  value: false
+  reason: Bicycles are out by default; a bicycle-only rider goes to not now and the talent pool.
+  decision: docs/decisions/licence-gate-by-vehicle.md
+
+insurance_reask_enabled:
+  value: true
+  reason: Policies that only cover the owner or exclude delivery work are a common hidden blocker.
+  decision: docs/decisions/screening-questions.md
+
+start_date_max_days:
+  value: 30
+  reason: A start date later than this means not now, with a ready-by date.
+  decision: docs/decisions/start-date-and-ready-soon.md
+
+max_field_attempts:
+  value: 2
+  reason: After this many failed tries on the same field, move on and flag it for the recruiter.
+  decision: docs/design.md
+
+# --- Stores and distance -----------------------------------------------------------------------
+
+max_distance_km_by_vehicle:
+  value:
+    moped: 10
+    motorbike: 10
+    car: 12
+    bicycle: 4
+    e_bike: 4
+  reason: Straight-line limit so the commute doesn't eat a 3 to 4 hour shift. No source gives a figure.
+  decision: docs/decisions/store-matching-by-distance.md
+
+supplied_vehicle_max_distance_km:
+  value: 5
+  reason: A rider using the store's vehicle only has to get to the store.
+  decision: docs/decisions/vehicle-supply-per-store.md
+
+max_stores_shown:
+  value: null
+  reason: No limit; the store list goes in a plain text message, so there is no 10-row cap.
+  decision: docs/decisions/store-matching-by-distance.md
+
+location_pin_allowed:
+  value: true
+  reason: Accept a WhatsApp location pin; it is converted to the nearest postcode and dropped.
+  decision: docs/decisions/store-matching-by-distance.md
+
+offer_commute_when_none_nearby:
+  value: true
+  reason: Ask about commuting to the nearest store rather than turning the candidate away.
+  decision: docs/decisions/store-matching-by-distance.md
+
+# --- Work fit -------------------------------------------------------------------------------------
+
+shift_slots:
+  value: [lunch, dinner]
+  reason: The slots in the availability grid, matching how comparable chains run shifts.
+  decision: docs/decisions/screening-questions.md
+
+experience_platforms:
+  value: [glovo, uber_eats, just_eat, rappi, didi_food, deliveroo]
+  reason: Platform ids the experience answer is mapped to; anything else is kept as "other".
+  decision: docs/decisions/screening-questions.md
+
+# --- Conversation and replies ------------------------------------------------------------------
+
+chat_history_max_messages:
+  value: 40
+  reason: A screening is about 20 to 30 messages; the candidate memory covers anything older.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
+memory_max_items:
+  value: 20
+  reason: Free-form memory items sent to the model, newest kept; never-drop items sit outside the cap.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
+max_questions_per_message:
+  value: 1
+  reason: One question per message for v1; pairing two short questions is an A/B test for later.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
+reply_max_chars:
+  value: 300
+  reason: Messaging, not email. One idea per message, under about 300 characters.
+  decision: docs/decisions/agent-architecture-state-machine.md
+
+reply_max_chars_by_step:
+  value:
+    confirm: 600
+    store_choice: 500
+    outcome: 500
+  reason: The read-back, the store list and outcome messages are naturally longer; counts only the model's text.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+reply_checks:
+  value:
+    schema: enforce
+    asks: enforce
+    length: enforce
+    id_requests: enforce
+    id_numbers: enforce
+    outcome_before_signoff: enforce
+    invented_money: enforce
+    invented_times: enforce
+    invented_dates: enforce
+    invented_urls: enforce
+    step_words: shadow
+    language: shadow
+    other_numbers: shadow
+  reason: Enforce only the checks that protect against real harm; shadow logs without blocking.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+public_job_facts:
+  value: []
+  reason: Empty until the client approves pay or shift wording; until then a recruiter answers.
+  decision: docs/decisions/reply-checks-and-allowed-facts.md
+
+interactive_messages_enabled:
+  value: true
+  reason: Buttons and lists for fixed choices; off switches to numbered text.
+  decision: docs/decisions/interactive-messages-with-text-fallback.md
+
+# --- Traces and logs ----------------------------------------------------------------------------
+
+trace_enabled:
+  value: true
+  reason: Record a trace of every turn, so any conversation can be explained and replayed.
+  decision: docs/decisions/turn-traces-and-event-log.md
+
+trace_store_allowed_facts:
+  value: true
+  reason: Save the allowed facts with each trace, for exact replay of a blocked reply.
+  decision: docs/decisions/turn-traces-and-event-log.md
+
+log_message_bodies:
+  value: false
+  reason: No message text in logs; the transcript lives in the database.
+  decision: docs/decisions/logging-security-privacy.md
+
+# --- Storage --------------------------------------------------------------------------------------
+
+database_url:
+  value: sqlite:///data/screening.db
+  reason: One SQLite file on the volume; tests and the Postgres CI job pass their own URL.
+  decision: docs/decisions/database-sqlite-sqlmodel.md
+
+sqlite_busy_timeout_ms:
+  value: 5000
+  reason: SQLite allows one writer at a time; a second writer waits this long instead of failing at once.
+  decision: docs/decisions/database-sqlite-sqlmodel.md

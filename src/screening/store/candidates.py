@@ -1,0 +1,249 @@
+"""Candidates, their messages, traces and summaries."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+from collections.abc import Sequence
+from dataclasses import asdict
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, col, select
+
+from screening.agent.rules import country_from_phone
+from screening.agent.state import CandidateState
+from screening.agent.summary import summary_data, summary_text
+from screening.agent.turn import HistoryMessage, TurnResult
+from screening.clock import Clock
+from screening.models import Candidate, CandidateStore, Event, Message, Summary, TurnTrace
+from screening.settings import Settings
+
+# The key for hashing phone numbers in logs and traces. Set it in the host's secrets; the
+# fallback is for local runs and tests with synthetic numbers only.
+_HASH_KEY_ENV = "PHONE_HASH_KEY"
+_DEV_HASH_KEY = "local-dev-only"
+
+
+def hash_phone(phone: str) -> str:
+    key = os.environ.get(_HASH_KEY_ENV, _DEV_HASH_KEY).encode()
+    return hmac.new(key, phone.encode(), hashlib.sha256).hexdigest()
+
+
+def get_or_create(
+    session: Session, phone: str, settings: Settings, clock: Clock
+) -> tuple[Candidate, CandidateState]:
+    row = session.exec(select(Candidate).where(Candidate.phone == phone)).first()
+    if row is not None:
+        return row, CandidateState.model_validate(row.state)
+    country = country_from_phone(phone, settings)
+    state = CandidateState(phone=phone, country=country, language=settings.default_language)
+    now = clock.now()
+    row = Candidate(
+        phone=phone,
+        phone_hash=hash_phone(phone),
+        country=state.country,
+        language=state.language,
+        status=state.status.value,
+        flags=[],
+        state=state.model_dump(mode="json"),
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(row)
+    session.flush()
+    log_event(session, clock, "agent", "candidate_created", row.id, {"country": country})
+    return row, state
+
+
+def load_state(session: Session, candidate_id: int) -> CandidateState:
+    row = session.get(Candidate, candidate_id)
+    if row is None:
+        raise LookupError(f"no candidate {candidate_id}")
+    return CandidateState.model_validate(row.state)
+
+
+def save_state(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+    """Store the state and refresh the filter columns, the store links and the summary."""
+    before = row.status
+    f = state.fields
+    row.state = state.model_dump(mode="json")
+    row.country = state.country
+    row.language = state.language
+    row.status = state.status.value
+    row.reason = state.reason.value if state.reason else None
+    row.ready_by = state.ready_by
+    row.keep_me = f.keep_me
+    row.full_name = f.full_name
+    row.postcode = f.postcode
+    row.vehicle_type = f.vehicle_type
+    row.last_step = state.last_step
+    row.flags = list(state.flags)
+    row.updated_at = clock.now()
+    session.add(row)
+    _save_stores(session, row, state)
+    _save_summary(session, row, state, clock)
+    if before != row.status:
+        detail = {"from": before, "to": row.status, "reason": row.reason}
+        log_event(session, clock, "agent", "status_changed", row.id, detail)
+
+
+def _save_stores(session: Session, row: Candidate, state: CandidateState) -> None:
+    assert row.id is not None
+    for link in session.exec(select(CandidateStore).where(CandidateStore.candidate_id == row.id)):
+        session.delete(link)
+    session.flush()
+    chosen = state.fields.stores_chosen
+    for d in state.fields.stores_in_reach:
+        is_chosen = chosen == "all" or (isinstance(chosen, list) and d.store_id in chosen)
+        session.add(CandidateStore(candidate_id=row.id, store_id=d.store_id,
+                                   distance_km=d.km, chosen=is_chosen))  # fmt: skip
+    commute = state.fields.commute_to
+    if commute is not None and commute.store_id not in {
+        d.store_id for d in state.fields.stores_in_reach
+    }:
+        session.add(CandidateStore(candidate_id=row.id, store_id=commute.store_id,
+                                   distance_km=commute.km, chosen=True, commute=True))  # fmt: skip
+
+
+def _save_summary(session: Session, row: Candidate, state: CandidateState, clock: Clock) -> None:
+    assert row.id is not None
+    summary = session.get(Summary, row.id) or Summary(candidate_id=row.id, text="", data={},
+                                                      generated_at=clock.now())  # fmt: skip
+    summary.text = summary_text(state)
+    summary.data = summary_data(state)
+    summary.generated_at = clock.now()
+    session.add(summary)
+
+
+def record_inbound(
+    session: Session,
+    row: Candidate,
+    body: str,
+    clock: Clock,
+    *,
+    twilio_sid: str | None,
+    button_id: str | None = None,
+) -> Message | None:
+    """Store an incoming message. Returns None when this Twilio message was already stored, so
+    a retried webhook never runs a turn twice."""
+    assert row.id is not None
+    if twilio_sid is not None:
+        seen = session.exec(select(Message).where(Message.twilio_sid == twilio_sid)).first()
+        if seen is not None:
+            return None
+    now = clock.now()
+    message = Message(candidate_id=row.id, direction="in", body=body, button_id=button_id,
+                      twilio_sid=twilio_sid, status="received", created_at=now)  # fmt: skip
+    try:
+        with session.begin_nested():
+            session.add(message)
+    except IntegrityError:
+        return None  # a concurrent duplicate won the race
+    row.last_inbound_at = now
+    session.add(row)
+    return message
+
+
+def record_outbound(
+    session: Session, row: Candidate, body: str, clock: Clock, *, sent_via: str, status: str
+) -> Message:
+    assert row.id is not None
+    message = Message(candidate_id=row.id, direction="out", body=body, status=status,
+                      sent_via=sent_via, created_at=clock.now())  # fmt: skip
+    session.add(message)
+    session.flush()
+    return message
+
+
+def history(session: Session, candidate_id: int, limit: int) -> list[HistoryMessage]:
+    """The last ``limit`` messages, oldest first, as the agent sees them."""
+    rows = session.exec(
+        select(Message)
+        .where(Message.candidate_id == candidate_id)
+        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+        .limit(limit)
+    ).all()
+    return [
+        HistoryMessage("candidate" if m.direction == "in" else "agent", m.body)
+        for m in reversed(rows)
+    ]
+
+
+def save_trace(
+    session: Session,
+    row: Candidate,
+    result: TurnResult,
+    *,
+    step_before: str | None,
+    prompt_version: str,
+    message_id: int | None,
+    clock: Clock,
+) -> TurnTrace:
+    assert row.id is not None
+    trace = TurnTrace(
+        candidate_id=row.id,
+        message_id=message_id,
+        step_before=step_before,
+        step_after=result.step.id if result.step else None,
+        prompt_version=prompt_version,
+        stalled=result.stalled,
+        used_fallback=result.used_fallback,
+        alert=result.alert,
+        problems=list(result.problems),
+        shadow=list(result.shadow),
+        attempts=[asdict(a) for a in result.attempts],
+        steps=[asdict(t) for t in result.trace],
+        learned=list(result.applied.learned) if result.applied else [],
+        allowed_facts=result.allowed_facts,
+        created_at=clock.now(),
+    )
+    session.add(trace)
+    return trace
+
+
+def log_event(
+    session: Session,
+    clock: Clock,
+    actor: str,
+    kind: str,
+    candidate_id: int | None,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    session.add(Event(actor=actor, kind=kind, candidate_id=candidate_id, detail=detail or {},
+                      created_at=clock.now()))  # fmt: skip
+
+
+def list_candidates(
+    session: Session,
+    *,
+    statuses: Sequence[str] = (),
+    country: str | None = None,
+    search: str | None = None,
+    limit: int = 200,
+) -> list[Candidate]:
+    """For the recruiter list: newest activity first, with optional filters."""
+    query = select(Candidate)
+    if statuses:
+        query = query.where(col(Candidate.status).in_(statuses))
+    if country:
+        query = query.where(Candidate.country == country)
+    if search:
+        query = query.where(col(Candidate.full_name).icontains(search))
+    query = query.order_by(col(Candidate.updated_at).desc()).limit(limit)
+    return list(session.exec(query).all())
+
+
+def transcript(session: Session, candidate_id: int) -> list[Message]:
+    return list(
+        session.exec(
+            select(Message)
+            .where(Message.candidate_id == candidate_id)
+            .order_by(col(Message.created_at), col(Message.id))
+        ).all()
+    )
+
+
+def get_summary(session: Session, candidate_id: int) -> Summary | None:
+    return session.get(Summary, candidate_id)

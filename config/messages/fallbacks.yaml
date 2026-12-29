@@ -1,0 +1,169 @@
+# Pre-written wording, used when the reply call fails or a reply fails an enforced check twice.
+# Decision: docs/decisions/reply-checks-and-allowed-facts.md (step 4) and
+# docs/decisions/model-timeouts-and-fallback.md (the last rung of the ladder).
+#
+# Keys are step ids (the `asks` values in evals/scenarios/README.md). Each has `es` and `en`;
+# `es-MX` overrides `es` where Mexican wording differs (licencia, not carnet). Placeholders in
+# braces are filled by code from stored data, never by the model. Tú form, short, friendly.
+# Option labels for buttons live under `options`.
+
+hold:
+  es: "Dame un momento, enseguida te respondo."
+  en: "Give me a moment, I'll reply shortly."
+holding:
+  es: "Un segundo…"
+  en: "One second…"
+
+full_name:
+  es: "¡Hola! Soy el asistente virtual (IA) de Grupo Sazón para el puesto de repartidor. Para empezar, ¿cómo te llamas? Nombre y apellidos, por favor."
+  en: "Hi! I'm Grupo Sazón's virtual assistant (AI) for the delivery rider job. To start, what's your full name?"
+age_18_plus:
+  es: "¿Tienes {min_age} años o más?"
+  en: "Are you {min_age} or older?"
+right_to_work:
+  es: "¿Tienes permiso para trabajar en España?"
+  es-MX: "¿Tienes permiso para trabajar en México?"
+  en: "Do you have the right to work in {country_name}?"
+location:
+  es: "¿Dónde vives? Me vale el código postal o el barrio."
+  es-MX: "¿Dónde vives? Me sirve el código postal o la colonia."
+  en: "Where do you live? Your postcode or neighbourhood is fine."
+store_choice:
+  es: "Estas tiendas te quedan cerca:\n{stores}\n¿Te valen todas o prefieres elegir?"
+  es-MX: "Estas tiendas te quedan cerca:\n{stores}\n¿Te sirven todas o prefieres elegir?"
+  en: "These stores are near you:\n{stores}\nAre all of them OK, or would you like to choose?"
+store_choice_numbers:
+  es: "Dime los números de las tiendas que prefieras:\n{stores}"
+  en: "Tell me the numbers of the stores you'd like:\n{stores}"
+store_choice_confirm:
+  es: "Entonces: {chosen}. ¿Correcto?"
+  en: "So that's {chosen}. Right?"
+commute_offer:
+  es: "No tenemos tiendas muy cerca de ti. La más cercana es {nearest_name}, a {nearest_km} km. ¿Te vendría bien ir hasta allí?"
+  en: "We don't have stores very close to you. The nearest is {nearest_name}, {nearest_km} km away. Would getting there work for you?"
+own_vehicle:
+  es: "¿Tienes vehículo propio para repartir?"
+  en: "Do you have your own vehicle for deliveries?"
+vehicle_type:
+  es: "¿Qué vehículo es: moto, scooter o coche?"
+  es-MX: "¿Qué vehículo es: moto, motoneta o carro?"
+  en: "What vehicle is it: motorbike, moped or car?"
+licence_class:
+  es: "¿Qué carnet de conducir tienes? ({options})"
+  es-MX: "¿Qué licencia de manejo tienes? ({options})"
+  en: "Which driving licence do you have? ({options})"
+licence_years_held:
+  es: "¿Cuántos años hace que tienes el carnet B?"
+  en: "How many years have you held your B licence?"
+insured_for_rider:
+  es: "¿Tu seguro cubre repartir con el vehículo?"
+  en: "Does your insurance cover making deliveries with the vehicle?"
+availability:
+  es: "¿Buscas jornada completa, media jornada o solo fines de semana?"
+  es-MX: "¿Buscas tiempo completo, medio tiempo o solo fines de semana?"
+  en: "Are you looking for full time, part time or weekends only?"
+preferred_schedule:
+  es: "¿Qué horario prefieres: mañana, tarde, noche o te da igual?"
+  en: "Which hours suit you best: morning, afternoon, evening, or flexible?"
+shift_grid:
+  es: "¿Qué días y turnos puedes? Por ejemplo: lunes y miércoles cena, sábado comida y cena."
+  en: "Which days and shifts can you do? For example: Monday and Wednesday dinner, Saturday lunch and dinner."
+shift_grid_confirm:
+  es: "Apunto: {grid}. ¿Correcto?"
+  en: "I've got: {grid}. Is that right?"
+start_date:
+  es: "¿Cuándo podrías empezar?"
+  en: "When could you start?"
+start_date_confirm:
+  es: "Entonces podrías empezar el {start_date}. ¿Correcto?"
+  en: "So you could start on {start_date}. Right?"
+experience:
+  es: "¿Has repartido antes? Si es así, ¿cuánto tiempo y con qué apps?"
+  en: "Have you done deliveries before? If so, for how long and with which apps?"
+confirm:
+  es: "Repaso lo que tengo:\n{readback}\n¿Está todo bien?"
+  en: "Here's what I have:\n{readback}\nIs everything right?"
+
+plan_to_fix.age:
+  es: "Gracias. ¿Cuándo cumples {min_age}?"
+  en: "Thanks. When do you turn {min_age}?"
+plan_to_fix.right_to_work:
+  es: "Gracias. ¿Estás tramitando el permiso? Si es así, ¿para cuándo lo esperas?"
+  en: "Thanks. Are you applying for a permit? If so, when do you expect it?"
+plan_to_fix.vehicle:
+  es: "Vale. ¿Tienes pensado conseguir un vehículo? Si es así, ¿para cuándo?"
+  en: "OK. Are you planning to get a vehicle? If so, by when?"
+plan_to_fix.licence:
+  es: "Vale. ¿Tienes pensado sacarte el carnet que hace falta? Si es así, ¿para cuándo?"
+  es-MX: "Va. ¿Tienes pensado sacar la licencia que hace falta? Si es así, ¿para cuándo?"
+  en: "OK. Are you planning to get the licence you'd need? If so, by when?"
+plan_to_fix.insurance:
+  es: "Vale. ¿Podrías ampliar el seguro para repartir? Si es así, ¿para cuándo?"
+  en: "OK. Could you extend your insurance to cover deliveries? If so, by when?"
+
+outcome.qualified:
+  es: "¡Genial, {name}! Cumples los requisitos. Último paso: sube tus documentos en este enlace: {upload_link}"
+  en: "Great, {name}! You meet the requirements. Last step: upload your documents at this link: {upload_link}"
+outcome.not_now:
+  es: "Gracias, {name}. Ahora mismo no podemos seguir, pero nos encantaría volver a hablar más adelante. ¿Quieres que guardemos tus datos para futuras ofertas?"
+  en: "Thanks, {name}. We can't go ahead right now, but we'd love to talk again later. Would you like us to keep your details for future openings?"
+outcome.not_eligible:
+  es: "Gracias por tus respuestas, {name}. Un recruiter revisará tu solicitud y te escribirá. ¿Quieres que guardemos tus datos para futuras ofertas?"
+  en: "Thanks for your answers, {name}. A recruiter will review your application and get back to you. Would you like us to keep your details for future openings?"
+upload:
+  es: "Aquí tienes otra vez el enlace para subir tus documentos: {upload_link}"
+  en: "Here's the link to upload your documents again: {upload_link}"
+keep_me:
+  es: "¿Quieres que guardemos tus datos para futuras ofertas?"
+  en: "Would you like us to keep your details for future openings?"
+done:
+  es: "¡Gracias! Si necesitas algo, escríbeme."
+  en: "Thanks! If you need anything, just message me."
+
+reask_prefix:
+  es: "Perdona, no lo he entendido bien."
+  en: "Sorry, I didn't quite get that."
+clarify:
+  es: "¿Te refieres a {options}?"
+  en: "Do you mean {options}?"
+
+options:
+  # Quoted: PyYAML reads bare yes and no as booleans.
+  "yes": {es: "Sí", en: "Yes"}
+  "no": {es: "No", en: "No"}
+  not_sure: {es: "No lo sé", en: "Not sure"}
+  store_all: {es: "Todas", en: "All of them"}
+  store_choose: {es: "Prefiero elegir", en: "Let me choose"}
+  full_time: {es: "Jornada completa", es-MX: "Tiempo completo", en: "Full time"}
+  part_time: {es: "Media jornada", es-MX: "Medio tiempo", en: "Part time"}
+  weekends: {es: "Fines de semana", en: "Weekends"}
+  morning: {es: "Mañana", en: "Morning"}
+  afternoon: {es: "Tarde", en: "Afternoon"}
+  evening: {es: "Noche", en: "Evening"}
+  flexible: {es: "Me da igual", en: "Flexible"}
+  moped: {es: "Scooter", es-MX: "Motoneta", en: "Moped"}
+  motorbike: {es: "Moto", en: "Motorbike"}
+  car: {es: "Coche", es-MX: "Carro", en: "Car"}
+  bicycle: {es: "Bici", en: "Bicycle"}
+  e_bike: {es: "Bici eléctrica", en: "E-bike"}
+  none: {es: "Ninguno", en: "None"}
+  AM: {es: "AM", en: "AM"}
+  A1: {es: "A1", en: "A1"}
+  A2: {es: "A2", en: "A2"}
+  A: {es: "A", en: "A"}
+  B: {es: "B", en: "B"}
+
+days:
+  mon: {es: "lunes", en: "Monday"}
+  tue: {es: "martes", en: "Tuesday"}
+  wed: {es: "miércoles", en: "Wednesday"}
+  thu: {es: "jueves", en: "Thursday"}
+  fri: {es: "viernes", en: "Friday"}
+  sat: {es: "sábado", en: "Saturday"}
+  sun: {es: "domingo", en: "Sunday"}
+slots:
+  lunch: {es: "comida", en: "lunch"}
+  dinner: {es: "cena", en: "dinner"}
+countries:
+  ES: {es: "España", en: "Spain"}
+  MX: {es: "México", en: "Mexico"}

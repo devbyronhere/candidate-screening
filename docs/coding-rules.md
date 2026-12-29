@@ -1,6 +1,19 @@
 # Coding rules
 
-**Status: stub.** Finished before the build starts (it's on the "Before we build" list in [open questions](open-questions.md)). Every rule comes from an agreed decision, says how it's enforced, and links its source. When the code exists, CLAUDE.md points here.
+**Status: in progress.** The core build enforces the rules marked **checked** below; the rest land with the webhook, scheduler, uploads and portal. Every rule comes from an agreed decision, says how it's enforced, and links its source. CLAUDE.md points here.
+
+## Checked today
+| Rule | Check |
+|---|---|
+| `agent/` and `llm/` never import FastAPI, SQLModel, `models.py`, `db.py` or `store/` | `tests/test_architecture.py` |
+| Only `llm/` imports the Anthropic SDK | `tests/test_architecture.py` |
+| Every setting has a reason and a decision link that exists, and config matches the settings model | `tests/test_architecture.py`, plus the loader refuses unknown keys |
+| No `datetime.now()`, `utcnow()`, `today()` or `time.time()` outside `clock.py` | ruff banned-API rule (TID251) in CI |
+| Naive datetimes can't reach the database | `UTCDateTime` column type refuses them; `tests/test_store.py` |
+| Migrations match the models | `alembic check` in CI and in `tests/test_store.py` |
+| Inbound stored once per Twilio `MessageSid` | unique column plus `tests/test_store.py` |
+| Lists, labels and links built by code; candidate text wrapped as data in prompts | `agent/wording.py`, `llm/prompts.py`, reply checks in `tests/test_checks.py` |
+| Lint and format | `ruff check` and `ruff format --check` in CI |
 
 **TL;DR:** these are the rules that keep the hand-in simple *and* keep the planned moves cheap (Postgres for the pilot, Django later). A rule nobody checks is a wish, so each one names its check.
 
