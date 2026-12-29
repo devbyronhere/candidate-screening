@@ -30,7 +30,7 @@ Don't read docs/investigations/ unless a task needs the evidence behind a decisi
 6. No crash on junk input, LLM timeout or bad model output
 7. Recruiter tool: list, filter, open a candidate, see summary and transcript
 8. Messages short and on tone
-9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 121 of 125 runs ([scorecard](docs/eval-scorecard.md))
+9. About 15 eval scenarios pass, sample conversations exported. Met 29 Dec: 143 of 144 runs ([scorecard](docs/eval-scorecard.md))
 
 ## Statuses
 in progress, qualified, verified, not now, not eligible. Defined in [docs/decisions/outcomes-and-statuses.md](docs/decisions/outcomes-and-statuses.md).
@@ -38,7 +38,7 @@ in progress, qualified, verified, not now, not eligible. Defined in [docs/decisi
 ## Layout
 - docs/: brief, design, requirements map, decisions, investigations, assumptions, roadmap, on-site checks
 - config/: settings and defaults, each with a reason and decision link; config/messages/ holds pre-written wording
-- src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only)
+- src/screening/: agent/ (state machine, no framework code), llm/ (Claude calls), store/ + models.py + db.py (database only), web/ (portal, webhook, upload page, demo chat), data/ (place names, postcodes, seed candidates), evals/ (scenario runner), and top-level files for the scheduler, sending, Twilio, sign-off and settings
 - migrations/: Alembic. tests/: unit tests with a fake model
 - evals/scenarios/, evals/cassettes/, samples/: scenario evals, recorded model calls, exported conversations. Runner in src/screening/evals/
 
