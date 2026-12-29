@@ -614,7 +614,7 @@ async def test_an_outcome_that_changes_is_logged_with_the_old_and_new_status(eng
 async def test_after_stop_a_changed_answer_is_saved_and_nothing_is_sent(engine, settings):
     world = World(engine, settings)
     await _to_qualified(world)
-    await world.say("STOP", opt_out=True)
+    await world.inbound("STOP", "SM-stop")  # read by code, so no extraction is used up
     sent = len(world.text_sender.sent)
     world.gateway.extractions.append(ex(licence_held=False))
     assert await world.inbound("Ya no tengo carnet", "SM-after-stop") is None

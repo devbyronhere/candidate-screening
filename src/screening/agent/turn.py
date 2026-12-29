@@ -27,6 +27,7 @@ from screening.agent.checks import (
     check_reply,
     placeholders_for,
 )
+from screening.agent.common_answers import asks_to_stop
 from screening.agent.extraction import Extraction, MemoryOp, empty_extraction
 from screening.agent.gateway import Attempt, ExtractRequest, ModelGateway, ReplyRequest
 from screening.agent.machine import (
@@ -82,6 +83,7 @@ class TurnResult:
     trace: list[TraceStep] = field(default_factory=list)
     allowed_facts: dict[str, list[str]] | None = None
     applied: Applied | None = None
+    silent: bool = False  # nothing goes to the candidate
 
 
 async def run_turn(
@@ -148,11 +150,13 @@ async def _run(
         trace.append(TraceStep(name, int((stopwatch.elapsed() - started) * 1000), result))
 
     # 1. Read the message. A tap with no text needs no model, and nor does one on an older
-    # question: its label is no answer to this one.
+    # question: its label is no answer to this one. A clear STOP never waits for the model either:
+    # ``apply_extraction`` reads it, so it works when the model is down.
     started = stopwatch.elapsed()
     extraction: Extraction
     old_tap = inbound.button_id is not None and step_answered(state, inbound) is None
-    if inbound.text.strip() and not (old_tap and state.last_step):
+    unread = (old_tap and state.last_step) or asks_to_stop(inbound.text)
+    if inbound.text.strip() and not unread:
         result = await gateway.extract(
             _extract_request(state, inbound, chat, today),
             stopwatch.remaining(settings.turn_budget_seconds),
@@ -164,6 +168,7 @@ async def _run(
                 state=state,
                 text=on_its_own("hold", state),
                 stalled=True,
+                silent=state.progress.opted_out,
                 alert=result.alert,
                 attempts=attempts,
                 trace=trace,
@@ -197,8 +202,11 @@ async def _run(
     # "Let's pick up where we left off" only when there's something left to pick up.
     returning = returning and step.kind not in ("outcome", "waiting")
 
-    if applied.silent:
-        return TurnResult(state=new_state, text="", attempts=attempts, trace=trace, applied=applied)
+    # After STOP they get one goodbye, whatever they write next.
+    if applied.silent or new_state.progress.goodbye_sent:
+        return TurnResult(
+            state=new_state, text="", attempts=attempts, trace=trace, applied=applied, silent=True
+        )
 
     # 3. Word the reply, check it, regenerate once, then fall back.
     candidate_texts = [m.text for m in recent if m.role == "candidate"] + [inbound.text]
@@ -293,6 +301,7 @@ async def _run(
     if step.upload_link:
         new_state.progress.upload_link_sent = True
     mark_asked(new_state, step)
+    new_state.progress.goodbye_sent = new_state.progress.opted_out
     return TurnResult(
         state=new_state,
         text=text,

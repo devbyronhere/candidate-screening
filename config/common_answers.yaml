@@ -26,6 +26,23 @@ ignore:
        güey, wey, la verdad, pues, bueno]
   en: [lol, lmao, haha, hahaha, hehe, thanks, thank you, please, mate, to be honest, tbh, well]
 
+# Not an answer: the whole message asks us to stop. Read at every step and after any outcome, before
+# Claude is called, so it works when Claude is down (docs/decisions/logging-security-privacy.md).
+# Only clear forms. Left out because they can be an answer or mean something smaller: "no", "para"
+# ("para, ¿qué moto?"), "alto", "cancelar", "ya no", "no me interesa". Claude reads the longer ones.
+any_step:
+  stop:
+    es: [stop, baja, dame de baja, darme de baja, denme de baja, dadme de baja, quiero darme de baja,
+         quiero la baja, me quiero dar de baja, date de baja, baja ya, no me escribas más, no me escribáis más,
+         no me escriban más, no me escribas, no me escribáis, no me escriban, deja de escribirme,
+         dejad de escribirme, dejen de escribirme, no me mandes más mensajes, no me mandéis más mensajes,
+         no me manden más mensajes, no quiero más mensajes, no quiero recibir más mensajes]
+    en: [stop it, stop now, stop stop, stop all, stopall, unsubscribe, unsubscribe me, opt out, opt me out,
+         stop messaging me, stop texting me, stop writing to me, stop contacting me, stop messages,
+         stop sending me messages, stop sending messages, don't message me again, don't message me anymore,
+         don't text me again, don't contact me again, do not message me again, do not contact me again,
+         no more messages]
+
 age_18_plus:
   "yes": &yes
     es: [sí, sip, sí claro, claro, claro que sí, sí sí, así es, por supuesto, simón]

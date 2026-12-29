@@ -19,6 +19,7 @@ from screening.settings import CONFIG_DIR
 from screening.text import fold
 
 COMMON_ANSWERS_PATH = CONFIG_DIR / "common_answers.yaml"
+ANY_STEP = "any_step"  # phrases that count whatever we asked
 
 _YES_NO: dict[str, dict[str, Any]] = {
     "yes": {"confirmation": "yes"},
@@ -64,6 +65,7 @@ FILLS: dict[str, dict[str, dict[str, Any]]] = {
         for gate in ("right_to_work", "vehicle", "licence", "insurance")
     },
     "keep_me": _same_id("keep_me", "yes", "no"),
+    ANY_STEP: {"stop": {"opt_out": True}},
 }  # fmt: skip
 
 # "siiii" and "noooo". Never digits, so a number stays the number they typed.
@@ -112,7 +114,15 @@ class CommonAnswers:
         return self._meaning.get((step, said)) or self._meaning.get((step, bare))
 
     def examples(self) -> Iterable[tuple[str, dict[str, Any], list[str]]]:
-        """The question, what an answer fills in and the phrases, for the extraction prompt."""
+        """The question, what an answer fills in and the phrases, for the extraction prompt. The
+        model never gets a message that only asks us to stop, so those aren't in it."""
         for step, meanings in self.phrases.items():
+            if step == ANY_STEP:
+                continue
             for meaning, said in meanings.items():
                 yield step, FILLS[step][meaning], said
+
+
+def asks_to_stop(text: str) -> bool:
+    """Whether the whole message is a clear "stop messaging me", with no model needed."""
+    return CommonAnswers.default().meaning(ANY_STEP, text) is not None

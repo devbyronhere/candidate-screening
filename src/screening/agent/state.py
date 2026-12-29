@@ -112,6 +112,7 @@ class Progress(_Model):
     status_before_change: Status | None = None
     upload_link_sent: bool = False
     opted_out: bool = False
+    goodbye_sent: bool = False  # the one reply they get after opting out
 
 
 class MemoryItem(_Model):

@@ -76,7 +76,8 @@ def retry_wanted(
         _close(session, item, "superseded", clock)
         return False
     if not window_open(candidate.last_inbound_at, clock.now(), settings):
-        _give_up(session, candidate, settings, clock)
+        if not CandidateState.model_validate(candidate.state).progress.opted_out:
+            _give_up(session, candidate, settings, clock)
         _close(session, item, "window_closed", clock)
         return False
     return True

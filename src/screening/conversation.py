@@ -30,16 +30,18 @@ from weakref import WeakValueDictionary
 from sqlalchemy.engine import Engine
 
 from screening import stall_retry
+from screening.agent.common_answers import asks_to_stop
 from screening.agent.gateway import ModelGateway
-from screening.agent.machine import Inbound
+from screening.agent.machine import Inbound, record_opt_out
 from screening.agent.nudges import plan_nudges, returning_after_silence
 from screening.agent.state import CandidateState, Gate
 from screening.agent.steps import CONFIRM_STEPS
 from screening.agent.turn import HistoryMessage, TurnResult, run_turn
 from screening.agent.wording import safe_text
 from screening.clock import Clock
-from screening.db import session_scope
+from screening.db import Session, session_scope
 from screening.llm.prompts import PROMPT_VERSION
+from screening.models import Candidate
 from screening.sending import Button, Delivery, Outbound, Senders, SendResult, send_safely
 from screening.settings import Settings
 from screening.store import candidates as store
@@ -134,9 +136,27 @@ def store_inbound(
         )  # fmt: skip
         if message is None:
             return None
+        if asks_to_stop(message.body):
+            _save_opt_out(session, row, settings, clock)
         session.flush()
         assert message.id is not None
         return message.id
+
+
+def _save_opt_out(session: Session, row: Candidate, settings: Settings, clock: Clock) -> None:
+    """A clear STOP is saved with the message itself, before any turn runs. So it holds if the turn
+    fails, the app restarts, or it's found too late to answer."""
+    state = CandidateState.model_validate(row.state)
+    if state.progress.opted_out:
+        return
+    record_opt_out(state)
+    store.save_state(session, row, state, settings, clock)
+    store.log_event(session, clock, "candidate", "opted_out", row.id)
+    assert row.id is not None
+    assert row.last_inbound_at is not None
+    due.replace_nudges(session, row.id, [], row.last_inbound_at)
+    for item in due.pending_stall_retries(session, row.id):
+        due.mark_done(session, item, clock.now(), "opted_out")
 
 
 async def run_stored_turn(
@@ -232,8 +252,10 @@ async def _run_locked(
         if retry_item_id is not None and not result.stalled:
             text = stall_retry.resume_text(result, text)
         sent: Delivery | None = None
-        silent = result.applied is not None and result.applied.silent
-        if not silent and (retry_item_id is None or not result.stalled):
+        # STOP can arrive while this turn runs. Its own turn is next and says goodbye, so this
+        # reply is dropped.
+        stopped = not loaded.state.progress.opted_out and _opted_out(engine, loaded.candidate_id)
+        if not (result.silent or stopped) and (retry_item_id is None or not result.stalled):
             # The window is open: they just wrote, or the retry checked it.
             outbound = Outbound(to=phone, text=text, buttons=_buttons(result))
             sender = senders.pick(outbound, window_open=True)
@@ -243,6 +265,8 @@ async def _run_locked(
         with session_scope(engine) as session:
             row = store.get_candidate(session, loaded.candidate_id)
             message = store.get_message(session, message_id)
+            if CandidateState.model_validate(row.state).progress.opted_out:
+                record_opt_out(result.state)  # kept, even if it was stored after this turn began
             tell_we_gave_up = stall_retry.before_save(
                 session, row, result, message_id=message_id, retry_item_id=retry_item_id,
                 send_status=sent.result.status if sent else None, settings=settings, clock=clock,
@@ -358,6 +382,12 @@ def _buttons(result: TurnResult) -> tuple[Button, ...]:
     return tuple(Button(id=f"{result.step.id}:{option}", label=label) for option, label in pairs)
 
 
+def _opted_out(engine: Engine, candidate_id: int) -> bool:
+    with session_scope(engine) as session:
+        row = store.get_candidate(session, candidate_id)
+        return CandidateState.model_validate(row.state).progress.opted_out
+
+
 async def _send_and_record(
     engine: Engine,
     candidate_id: int,
@@ -367,6 +397,10 @@ async def _send_and_record(
     senders: Senders,
     clock: Clock,
 ) -> None:
+    """Send a line that isn't a turn's reply ("one moment", "a recruiter will message you").
+    Never to someone who opted out, even a second ago."""
+    if _opted_out(engine, candidate_id):
+        return
     outbound = Outbound(to=phone, text=text)
     sent = await send_safely(senders.text, outbound, safe_text=safe_text(state))
     with session_scope(engine) as session:

@@ -22,7 +22,7 @@ from typing import cast
 from pydantic import ValidationError
 
 from screening.agent import gates
-from screening.agent.common_answers import FILLS, CommonAnswers
+from screening.agent.common_answers import FILLS, CommonAnswers, asks_to_stop
 from screening.agent.dates import ResolvedDate, resolve_date
 from screening.agent.extraction import Extraction, empty_extraction
 from screening.agent.geo import Gazetteer, LocationLookup
@@ -143,6 +143,14 @@ def step_answered(state: CandidateState, inbound: Inbound) -> str | None:
     return None if held else asked
 
 
+def record_opt_out(state: CandidateState) -> None:
+    """They asked us to stop. It withdraws consent to keep their details too
+    (docs/decisions/talent-pool-keep-me-question.md)."""
+    state.progress.opted_out = True
+    state.progress.keep_me_pending = False
+    state.fields.keep_me = "no"
+
+
 def apply_extraction(
     state: CandidateState,
     ex: Extraction,
@@ -169,10 +177,8 @@ def apply_extraction(
         if asked is None and state.last_step is not None:
             return applied
 
-    if ex.opt_out:
-        p.opted_out = True
-        f.keep_me = "no"  # STOP withdraws consent too (talent-pool-keep-me-question.md)
-        p.keep_me_pending = False
+    if ex.opt_out or asks_to_stop(inbound.text):
+        record_opt_out(state)
         return applied
     if (
         ex.language is not None
